@@ -10,3 +10,4 @@ All notable changes to DSDN are recorded here. API changes are recorded in [api/
 - CI: pull-request checks, an e2e job that runs the lab preflight, and an XRd nightly gated on a self-hosted runner.
 - `lab/preflight.sh`, which checks that a machine can forward uSID, and `lab/README.md`.
 - WP1: a smoke test that imports every generated API package from the main module through the `replace`, a check that no external API package imports `dsdn.identity`, and a `go mod tidy` check in CI.
+- WP2a: the srv6-labs-22 dataset as GoBMP JSON Lines files with a manifest, `internal/dataset` (conversion, manifest and model counts), and the `arango2gobmp` converter.
