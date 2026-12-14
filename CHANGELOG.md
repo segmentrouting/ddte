@@ -9,3 +9,4 @@ All notable changes to DSDN are recorded here. API changes are recorded in [api/
 - Monorepo skeleton (WP0): the main Go module with a `replace` to `./api`, stub binaries in `cmd/`, the `internal/` and `pkg/` trees, the Makefile targets `tools`, `generate`, `build`, `test`, `lint` and `e2e`, `.golangci.yml`, and a test that enforces the license header on every source file.
 - CI: pull-request checks, an e2e job that runs the lab preflight, and an XRd nightly gated on a self-hosted runner.
 - `lab/preflight.sh`, which checks that a machine can forward uSID, and `lab/README.md`.
+- WP1: a smoke test that imports every generated API package from the main module through the `replace`, a check that no external API package imports `dsdn.identity`, and a `go mod tidy` check in CI.
