@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DSDN Authors
+#
+# The minimal FRR/Linux end-to-end job. Until WP8 lands it runs only the lab
+# preflight, so the kernel and privilege assumptions are checked on the real
+# hosted runner from the first week.
+
+name: e2e
+
+on:
+  pull_request:
+    paths:
+      - 'cmd/**'
+      - 'internal/**'
+      - 'pkg/**'
+      - 'api/**'
+      - 'lab/**'
+      - 'Makefile'
+      - 'go.mod'
+      - '.github/workflows/e2e.yml'
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: e2e (preflight)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kernel and iproute2
+        run: |
+          uname -r
+          ip -V
+      # WP8 adds installing containerlab and running the end-to-end test.
+      - run: make e2e

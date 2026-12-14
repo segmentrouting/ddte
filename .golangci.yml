@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DSDN Authors
+
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: standard
+  enable:
+    - errorlint # wrap errors with %w, compare with errors.Is and errors.As
+    - misspell
+    - noctx # pass a context through every call that does I/O
+    - revive # exported identifiers have doc comments
+  exclusions:
+    paths:
+      # Generated protobuf and gRPC code. Matches from the root and from api/.
+      - (^|/)gen/go/
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  exclusions:
+    paths:
+      - (^|/)gen/go/

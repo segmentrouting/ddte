@@ -1,12 +1,46 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The DSDN Authors
-#
-# Minimal Makefile: only the target needed to generate API code. WP0 adds
-# build, test, lint and e2e.
 
-.PHONY: generate
+# Pinned tool versions. CI and contributors run the same ones: `make tools`
+# installs them into ./bin, which comes first on PATH for every target below.
+BUF_VERSION := v1.76.0
+GOLANGCI_LINT_VERSION := v2.16.0
+
+export PATH := $(CURDIR)/bin:$(PATH)
+
+.PHONY: all tools generate build test lint e2e
+
+all: build
+
+# tools installs the pinned buf and golangci-lint into ./bin.
+tools:
+	GOBIN=$(CURDIR)/bin go install github.com/bufbuild/buf/cmd/buf@$(BUF_VERSION)
+	GOBIN=$(CURDIR)/bin go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
+
 # generate rebuilds the committed Go code in api/gen/go from the protos. The
 # protoc plugins are pinned in api/go.mod (api/tools/tools.go) and run through
 # go run, so nothing needs installing besides buf and Go.
 generate:
 	cd api && rm -rf gen/go && buf generate
+
+# build builds every binary in cmd/ into ./bin.
+build:
+	go build -o bin/ ./cmd/...
+
+# test runs the unit tests of both Go modules. They need no network and no
+# external service.
+test:
+	go test -count=1 ./...
+	cd api && go test -count=1 ./...
+
+# lint runs golangci-lint on both Go modules, then buf lint. The license header
+# check runs as part of `make test`.
+lint:
+	golangci-lint run ./...
+	cd api && golangci-lint run ./... && buf lint
+
+# e2e runs the containerlab end-to-end tests in lab/. Until WP8 lands it runs
+# only the preflight, which checks the machine can run the lab at all.
+e2e:
+	lab/preflight.sh
+	@echo "e2e: no end-to-end tests yet; WP8 adds them"

@@ -10,6 +10,7 @@ DSDN is an open-source SRv6 SDN control system. Endpoints and headends request S
 | v0.1 implementation brief | [docs/briefs/v0.1.md](docs/briefs/v0.1.md) |
 | API (v1alpha1 draft) | [api/](api/) |
 | Open questions | [docs/open-questions.md](docs/open-questions.md) |
+| Lab requirements and preflight | [lab/README.md](lab/README.md) |
 | Instructions for coding agents | [AGENTS.md](AGENTS.md), [AGENTS-AUGMENT.md](AGENTS-AUGMENT.md) |
 
 ## Layout
@@ -22,6 +23,18 @@ DSDN is an open-source SRv6 SDN control system. Endpoints and headends request S
 | `deploy/` | Container builds and Helm charts |
 | `lab/` | Datasets, containerlab topologies, end-to-end tests |
 | `docs/` | Design documents |
+
+## Development
+
+You need Go (the version in `go.mod`) and, for the API, `buf`. `make tools` installs the pinned `buf` and `golangci-lint` into `./bin`, which the Makefile puts first on `PATH`.
+
+| Command | What it does |
+| --- | --- |
+| `make generate` | Regenerates `api/gen/go` from the protos |
+| `make build` | Builds every binary in `cmd/` into `./bin` |
+| `make test` | Unit tests for both Go modules, plus the license header check. No network, no external services |
+| `make lint` | `golangci-lint` on both modules, and `buf lint` |
+| `make e2e` | The containerlab end-to-end tests. Needs a Linux kernel that forwards uSID; see [lab/README.md](lab/README.md) |
 
 ## License
 
