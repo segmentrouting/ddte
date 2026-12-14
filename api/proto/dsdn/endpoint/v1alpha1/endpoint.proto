@@ -211,9 +211,16 @@ message PathUpdate {
 
 // --- Unary forms ---------------------------------------------------------------
 
+// The unary forms are stateless: there is no Hello, so there is no session in
+// which to declare capabilities once. A unary request therefore carries what
+// Hello would have carried. The "declare once" rule applies to the Session
+// stream only.
 message RequestPathRequest {
+  // The endpoint's capabilities, as Hello.capabilities.
   dsdn.common.v1alpha1.Capabilities capabilities = 1;
   PathRequest request = 2;
+  // The endpoint's data-plane source addresses, as Hello.source_addresses.
+  repeated string source_addresses = 3;
 }
 
 message RequestPathResponse {

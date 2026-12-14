@@ -14,6 +14,7 @@ All notable changes to the DSDN API are recorded here. `v1alpha1` packages may c
 - `topology.Prefix.prefix_class` (`PrefixClass`): loopback, SRv6 locator, point-to-point or other, so prefixes are classified instead of dropped at ingest.
 - `topology.PrefixAdvertisement.source` (`IgpPrefixAttributes`, `BgpPrefixAttributes`, `RibView`): IGP re-advertisement flag and level; for BGP the peer address, next hop, AS path, local preference, origin AS with a derived marker, and the BMP RIB view. The key is prefix + advertiser + peer. Every advertisement is kept; best path is chosen at computation time.
 - `topology.BgpPeeringLink.sources` (`PeeringSource`): which sources contributed, BGP-LS EPE and the peer session.
+- `endpoint.RequestPathRequest.source_addresses`: the unary form is stateless, so it carries the source addresses (and the existing `capabilities`) that `Hello` carries on the stream. Documents that "declare once" applies to the `Session` stream only.
 
 ### Changed (breaking)
 
