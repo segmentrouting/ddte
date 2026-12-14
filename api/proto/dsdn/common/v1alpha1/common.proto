@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The DSDN Authors
 //
 // Common types shared by every DSDN API surface.
 // v1alpha1: breaking changes are allowed and must be noted in the changelog.

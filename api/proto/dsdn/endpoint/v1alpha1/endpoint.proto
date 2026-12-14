@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The DSDN Authors
 //
 // Endpoint API: how headends, hosts, pods, CPEs and gateways request and
 // keep SRv6 instructions. Served by app agents through the endpoint gateway.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The DSDN Authors
 //
 // Normalized topology model, published by the topology service on the bus
 // and served over the internal API. Collectors and adapters normalize vendor

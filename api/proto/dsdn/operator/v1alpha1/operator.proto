@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The DSDN Authors
 //
 // Operator API, v0.1 subset: the attribute registry and constraint profiles.
 // Policy, allocation and reservation services are added in later versions.
