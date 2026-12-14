@@ -242,13 +242,28 @@ message ReleaseLeasesRequest {
 
 message ReleaseLeasesResponse {}
 
+// PollUpdates is the stateless stand-in for pushed PathUpdate messages. The
+// sequence is the topology sequence, not a per-endpoint update counter, so any
+// agent can answer without having stored anything about the endpoint: it
+// recomputes the listed paths against the current topology and returns an
+// update for each one that a change after the given sequence invalidated.
 message PollUpdatesRequest {
+  reserved 2;
+  reserved "since_sequence";
+
   repeated string path_ids = 1;
-  // Return updates newer than this sequence.
-  uint64 since_sequence = 2;
+  // The topology sequence the endpoint last saw, from a PathResult's
+  // topology_version or a previous PollUpdatesResponse. Return updates for
+  // changes after it.
+  uint64 since_topology_sequence = 3;
 }
 
 message PollUpdatesResponse {
+  reserved 2;
+  reserved "sequence";
+
   repeated PathUpdate updates = 1;
-  uint64 sequence = 2;
+  // The topology sequence this answer was computed against. The endpoint
+  // sends it as since_topology_sequence in its next poll.
+  uint64 topology_sequence = 3;
 }

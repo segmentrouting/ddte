@@ -29,3 +29,7 @@ Presence semantics: measured and optional scalars become proto3 `optional`, so u
 Peer SID:
 
 - `topology.BgpPeeringLink`: `peer_node_sid` (field 8) is removed, and its number and name are reserved. It is replaced by the `peer_sid` oneof: `peer_node_mpls_label` (9) or `peer_node_srv6_sid` (10). The lab's EPE links carry MPLS labels, which cannot be used in an SRv6 carrier.
+
+Poll sequence:
+
+- `endpoint.PollUpdatesRequest`: `since_sequence` (field 2) is removed, and its number and name are reserved. It is replaced by `since_topology_sequence` (3). `endpoint.PollUpdatesResponse`: `sequence` (field 2) is removed, and its number and name are reserved. It is replaced by `topology_sequence` (3). The sequence is the topology sequence, so any agent can answer a poll without per-endpoint state.
