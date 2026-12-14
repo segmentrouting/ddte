@@ -10,6 +10,10 @@ All notable changes to the DSDN API are recorded here. `v1alpha1` packages may c
 - `dsdn.identity.v1alpha1` (internal-only): `IdentityService` with `Authenticate` and `Authorize`, `Principal`, `TrustTier`. Not exposed through any gateway; `common` and `endpoint` never import it.
 - `endpoint.Hello.source_addresses` and `endpoint.PathRequest.source_address`: the endpoint declares its data-plane source addresses and may name one per request.
 - `common.PathResult` and `endpoint.InstalledPath`: `destination_prefix`, `profile` and `source_address`, so an endpoint can install a route and an agent can recompute after `Replay`. Additive; not breaking.
+- `topology.Link.application_attributes` (`LinkApplicationAttributes`, `LinkApplication`): per-application link attributes from ASLA, including the Flex-Algo affinity as admin-group and extended admin-group bits. `admin_group` stays as the legacy field.
+- `topology.Prefix.prefix_class` (`PrefixClass`): loopback, SRv6 locator, point-to-point or other, so prefixes are classified instead of dropped at ingest.
+- `topology.PrefixAdvertisement.source` (`IgpPrefixAttributes`, `BgpPrefixAttributes`, `RibView`): IGP re-advertisement flag and level; for BGP the peer address, next hop, AS path, local preference, origin AS with a derived marker, and the BMP RIB view. The key is prefix + advertiser + peer. Every advertisement is kept; best path is chosen at computation time.
+- `topology.BgpPeeringLink.sources` (`PeeringSource`): which sources contributed, BGP-LS EPE and the peer session.
 
 ### Changed (breaking)
 
@@ -20,3 +24,7 @@ Presence semantics: measured and optional scalars become proto3 `optional`, so u
 - `common.MetricSummary`: `te_metric` and `delay_us` are now `optional`; unset when any link on the path lacks the value.
 - `endpoint.PathRequest`: `bandwidth_bps` is now `optional`.
 - `endpoint.LeaseRenewal`: `observed_bps` is now `optional`.
+
+Peer SID:
+
+- `topology.BgpPeeringLink`: `peer_node_sid` (field 8) is removed, and its number and name are reserved. It is replaced by the `peer_sid` oneof: `peer_node_mpls_label` (9) or `peer_node_srv6_sid` (10). The lab's EPE links carry MPLS labels, which cannot be used in an SRv6 carrier.
