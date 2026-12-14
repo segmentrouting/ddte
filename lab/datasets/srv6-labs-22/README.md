@@ -5,7 +5,17 @@ A Jalapeno ArangoDB export of the srv6-labs XRd topology: 17 IS-IS routers plus 
 | Path | Contents |
 | --- | --- |
 | `arango/` | The raw export, one JSON array per collection. The raw collections (`ls_node`, `ls_link`, `ls_prefix`, `ls_srv6_sid`, `peer`, `unicast_prefix_v4/v6`, `l3vpn_v4/v6_prefix`) are GoBMP messages with ArangoDB fields added. The derived collections (`igp_node`, `igpv4_graph`, `igpv6_graph`, `ipv4_graph`, `ipv6_graph`, `bgp_node`, `bgp_prefix_*`) are Jalapeno's processed output, kept as a reference for topology-service tests. |
-| `gobmp/` | Created in WP2: one JSON Lines file per GoBMP topic, as the replay collector publishes them. |
-| `manifest.yaml` | Created in WP2: message counts per topic and expected model counts. |
+| `gobmp/` | One JSON Lines file per GoBMP topic, `gobmp.parsed.<topic>.jsonl`: the messages the replay collector publishes. Each is the matching `arango/` record with only `_id`, `_key` and `_rev` removed, in the export's order. The L3VPN topics are GoBMP's `l3vpn_v4` and `l3vpn_v6`; the export calls their collections `l3vpn_v4_prefix` and `l3vpn_v6_prefix`. |
+| `manifest.yaml` | Message counts per topic and the expected model counts: routers, links per MT, links without delay, EPE links, SIDs per algorithm, BGP nodes and peers. |
 
 Lab values: the ASNs are unallocated; the IPv4 lab prefixes in 6.6.0.0, 9.9.0.0 and 96.1.0.0 fall in allocated address space and are kept for now. Revisit before the repository goes public. See `docs/briefs/v0.1.md` for the processing rules.
+
+## Regenerating `gobmp/`
+
+```sh
+go run ./lab/tools/arango2gobmp -in lab/datasets/srv6-labs-22/arango -out lab/datasets/srv6-labs-22/gobmp
+```
+
+`make test` fails if `gobmp/` differs from what the converter produces, if any message differs from its source record, or if the manifest disagrees with the messages.
+
+The export's record order is not arrival order: timestamps are not monotonic within a collection, and records are not sorted by key. `gobmp/` keeps the export's order and does not sort, so replay exercises the topology service with out-of-order input, which a live feed also produces. The export has only `add` messages; link-down and similar events come from replay scenario files.
