@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The DSDN Authors
 //
 // Common types shared by every DSDN API surface.
 // v1alpha1: breaking changes are allowed and must be noted in the changelog.
@@ -169,11 +170,13 @@ message Lease {
   google.protobuf.Duration renew_interval = 3;
 }
 
-// MetricSummary describes a path's quality.
+// MetricSummary describes a path's quality. te_metric and delay_us are unset
+// when any link on the path has no such value, since a partial sum would
+// understate the path.
 message MetricSummary {
   uint32 igp_metric = 1;
-  uint32 te_metric = 2;
-  uint32 delay_us = 3;
+  optional uint32 te_metric = 2;
+  optional uint32 delay_us = 3;
   uint32 hop_count = 4;
 }
 
@@ -197,6 +200,16 @@ message PathResult {
   FactoredInstructions factored = 6;
   MetricSummary metrics = 7;
   Diversity achieved_diversity = 8;
+  // The destination the path applies to, as a resolved prefix in CIDR
+  // notation (a service name or host address is resolved server-side). The
+  // endpoint installs its route for this prefix.
+  string destination_prefix = 9;
+  // The constraint profile the path was computed under, so an agent can
+  // recompute it after a Replay.
+  ConstraintProfileRef profile = 10;
+  // The endpoint source address the path was computed for; matters when an
+  // endpoint declares several.
+  string source_address = 11;
   DebugInfo debug = 15;
 }
 
@@ -213,9 +226,33 @@ enum Reason {
   REASON_DRAINING = 6;
   REASON_LEASE_EXPIRED = 7;
   REASON_TOPOLOGY_CHANGED = 8;
+  // The agent does not implement the request. v0.1 agents answer a group
+  // request with this.
+  REASON_UNIMPLEMENTED = 9;
 }
 
 // ErrorDetail is carried in gRPC status details and in response messages.
+//
+// Where an error travels depends on the call. In the Session stream, a
+// per-request failure is an ErrorDetail inside PathResponse or GroupResponse
+// and the stream stays open; only a failure of the stream itself ends it with
+// a gRPC status. A unary call fails with a gRPC status whose details carry the
+// ErrorDetail. The status code for each reason is:
+//
+//   REASON_OUT_OF_POLICY           PERMISSION_DENIED
+//   REASON_CAPABILITY_INSUFFICIENT FAILED_PRECONDITION
+//   REASON_NO_PATH                 NOT_FOUND
+//   REASON_RESERVATION_FAILED      RESOURCE_EXHAUSTED
+//   REASON_PREEMPTED               ABORTED
+//   REASON_DRAINING                UNAVAILABLE
+//   REASON_LEASE_EXPIRED           NOT_FOUND
+//   REASON_TOPOLOGY_CHANGED        ABORTED
+//   REASON_UNIMPLEMENTED           UNIMPLEMENTED
+//
+// Failures that are not about policy or paths use plain gRPC codes with no
+// ErrorDetail: INVALID_ARGUMENT for a malformed or invalid request,
+// UNAUTHENTICATED for a credential that does not resolve, and
+// RESOURCE_EXHAUSTED for a rate limit.
 message ErrorDetail {
   Reason reason = 1;
   string message = 2;

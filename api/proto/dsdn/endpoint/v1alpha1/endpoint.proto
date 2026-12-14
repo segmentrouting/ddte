@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The DSDN Authors
 //
 // Endpoint API: how headends, hosts, pods, CPEs and gateways request and
 // keep SRv6 instructions. Served by app agents through the endpoint gateway.
@@ -63,6 +64,13 @@ message Hello {
   string agent_version = 2;
   // Informational only; never used for authorization.
   string endpoint_name = 3;
+  // The endpoint's data-plane source addresses (IPv4 or IPv6), one or more
+  // so multi-homed endpoints work. The server validates them against the
+  // principal's policy, never against the gRPC peer address, and resolves
+  // each to its first-hop node by longest-prefix match. A mismatch returns
+  // REASON_OUT_OF_POLICY. If empty, a dev-mode server falls back to the peer
+  // address.
+  repeated string source_addresses = 4;
 }
 
 // Welcome confirms the session.
@@ -78,6 +86,11 @@ message InstalledPath {
   string lease_id = 2;
   repeated dsdn.common.v1alpha1.Instruction instructions = 3;
   uint64 topology_sequence = 4;
+  // The destination prefix, profile and source address of the original
+  // result, echoed so the agent can recompute without the original request.
+  string destination_prefix = 5;
+  dsdn.common.v1alpha1.ConstraintProfileRef profile = 6;
+  string source_address = 7;
 }
 
 // Replay reports everything the endpoint has programmed, after a restart,
@@ -99,12 +112,16 @@ message PathRequest {
   string request_id = 1;
   dsdn.common.v1alpha1.Destination destination = 2;
   dsdn.common.v1alpha1.ConstraintProfileRef profile = 3;
-  // Optional bandwidth; 0 means none requested.
-  uint64 bandwidth_bps = 4;
+  // Optional bandwidth; unset means none requested.
+  optional uint64 bandwidth_bps = 4;
   // Optional group (maps to an SGT); checked against policy.
   string group = 5;
   bool want_backup = 6;
   bool want_factored = 7;
+  // Which of the declared source addresses this request uses. Empty means the
+  // session's default (its first declared address). It must be one of the
+  // addresses declared in Hello.
+  string source_address = 8;
 }
 
 message PathResponse {
@@ -129,6 +146,11 @@ message GroupMember {
 
 // GroupRequest asks for paths among a set of members that must be computed
 // together, for example disjoint paths or an MRC workload.
+//
+// The message is part of the API so it does not change when the group
+// coordinator arrives in v1. A v0.1 agent does not implement it and answers
+// with a GroupResponse whose error is REASON_UNIMPLEMENTED; the stream stays
+// open.
 message GroupRequest {
   string request_id = 1;
   string workload_id = 2;
@@ -155,8 +177,8 @@ message GroupResponse {
 // LeaseRenewal renews one lease and reports observed demand.
 message LeaseRenewal {
   string lease_id = 1;
-  // Observed traffic on the path since the last renewal; 0 if unknown.
-  uint64 observed_bps = 2;
+  // Observed traffic on the path since the last renewal; unset if unknown.
+  optional uint64 observed_bps = 2;
 }
 
 message Renew {
@@ -185,7 +207,17 @@ enum UpdateKind {
 
 // PathUpdate is pushed when an installed path becomes invalid or a better
 // one is available.
+//
+// For UPDATE_KIND_REPLACE, path_id names the installed path being replaced,
+// and replacement carries a new path_id and a new lease. Both paths are valid
+// at once, which is what makes the change make-before-break: the endpoint
+// installs the replacement, then removes the old path and releases the old
+// lease. The agent never reuses a path_id.
+//
+// For UPDATE_KIND_WITHDRAW, replacement is unset and the endpoint removes
+// the path and releases its lease.
 message PathUpdate {
+  // The installed path this update applies to.
   string path_id = 1;
   UpdateKind kind = 2;
   dsdn.common.v1alpha1.PathResult replacement = 3;
@@ -194,9 +226,16 @@ message PathUpdate {
 
 // --- Unary forms ---------------------------------------------------------------
 
+// The unary forms are stateless: there is no Hello, so there is no session in
+// which to declare capabilities once. A unary request therefore carries what
+// Hello would have carried. The "declare once" rule applies to the Session
+// stream only.
 message RequestPathRequest {
+  // The endpoint's capabilities, as Hello.capabilities.
   dsdn.common.v1alpha1.Capabilities capabilities = 1;
   PathRequest request = 2;
+  // The endpoint's data-plane source addresses, as Hello.source_addresses.
+  repeated string source_addresses = 3;
 }
 
 message RequestPathResponse {
@@ -218,13 +257,36 @@ message ReleaseLeasesRequest {
 
 message ReleaseLeasesResponse {}
 
+// PollUpdates is the stateless stand-in for pushed PathUpdate messages. The
+// sequence is the topology sequence, not a per-endpoint update counter, so any
+// agent can answer without having stored anything about the endpoint.
+//
+// Every listed path is recomputed and re-authorized against the current
+// topology, the current policy version and the current lease state, and an
+// update is returned for each path that is no longer valid or has a better
+// replacement. The topology sequence is only an optimization: it lets the
+// agent skip paths that no topology change since that sequence touched. It is
+// not the only trigger. Policy changes, lease expiry, preemption and draining
+// do not move the topology sequence, so the agent must check them on every
+// poll regardless of the sequence.
 message PollUpdatesRequest {
+  reserved 2;
+  reserved "since_sequence";
+
   repeated string path_ids = 1;
-  // Return updates newer than this sequence.
-  uint64 since_sequence = 2;
+  // The topology sequence the endpoint last saw, from a PathResult's
+  // topology_version or a previous PollUpdatesResponse. The agent may skip
+  // topology-based recomputation for paths no change after it touched; all
+  // other checks still run.
+  uint64 since_topology_sequence = 3;
 }
 
 message PollUpdatesResponse {
+  reserved 2;
+  reserved "sequence";
+
   repeated PathUpdate updates = 1;
-  uint64 sequence = 2;
+  // The topology sequence this answer was computed against. The endpoint
+  // sends it as since_topology_sequence in its next poll.
+  uint64 topology_sequence = 3;
 }

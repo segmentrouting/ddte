@@ -46,7 +46,7 @@ DSDN ships in four stages, starting with a lab milestone (v0.1) that proves the 
 
 | Stage | Apps and use cases | Southbound | Platform | Exit criterion |
 | --- | --- | --- | --- | --- |
-| v0.1 lab MVP | WAN TE: single-destination requests, constraint profiles with one operator-defined attribute | Linux seg6 agent | Topology from BGP-LS (gNMI on IOS-XR, GoBMP), BGP-LS dataset and replay collector, graph store, bus, dev-mode auth | In containerlab, a Linux host requests a low-latency path that honors a custom attribute, programs seg6, and packet capture on the lab nodes confirms the path |
+| v0.1 lab MVP | WAN TE: single-destination requests, constraint profiles with one operator-defined attribute | Linux seg6 agent | Topology from BGP-LS (gNMI on IOS-XR collected by gnmic, and GoBMP), BGP-LS dataset and replay collector, graph store, bus, dev-mode auth | In containerlab, a Linux host requests a low-latency path that honors a custom attribute, programs seg6, and packet capture on the lab nodes confirms the path |
 | v1 | WAN TE: path diversity, guaranteed bandwidth, group requests, binding-SID delivery for untrusted endpoints | IOS-XR headends, eBPF/Cilium agent | Identity and policy, reservation ledger, group coordinator, HA, operator API, read-only MCP, conformance suite | Production-ready WAN TE for headends and operator-managed hosts |
 | v2 | MRC app; auto-bandwidth; tactical optimization | MRC on AMD RDMA NICs (possibly NVIDIA ConnectX); fabric ACLs on SONiC; PCEP and BGP SR-policy gateway | Allocation service with DC fabric plans, fabric policy emitter, ISE and SGT integration | Multi-tenant AI fabric with tenant-managed hosts enforced in the fabric |
 | Later | Service chains with SGTs, VPC and Isovalent Private Networks augmentation, federation, metering | Additional vendors, DPUs, VPP | Digital twin, additional transports | Driven by contributors and design partners |
@@ -79,13 +79,13 @@ The network is modeled as many graphs, not one. A graph store holds every layer 
 
 ## Data collection and the message bus
 
-The first topology feed is BGP-LS over gRPC/gNMI with vendor-native YANG models, starting with IOS-XR. GoBMP adds BMP-based BGP and BGP-LS collection. Every feed publishes on a NATS JetStream bus.
+The first topology feed is BGP-LS over gNMI with vendor-native YANG models, starting with IOS-XR and collected by gnmic. GoBMP adds BMP-based BGP and BGP-LS collection. Every feed publishes on a NATS JetStream bus.
 
-**Collectors.** A collector runs out of process, speaks one source protocol, and normalizes vendor data into the platform's schemas before publishing. OpenConfig does not cover the BGP-LS data DSDN needs, so each vendor gets its own gNMI adapter: IOS-XR is implemented first, and the repository documents how to add Arista, Juniper and others. Telemetry is the exception to normalizing at the collector: Telegraf publishes in its own formats, a small normalizer republishes the signals apps act on (utilization, delay) as DSDN protobuf, and raw metrics flow to the bulk store.
+**Collectors.** A collector runs out of process and speaks one source protocol. Off-the-shelf collectors publish in their own formats: GoBMP publishes BMP-derived JSON and gnmic publishes gNMI updates. The topology service normalizes each into the platform's schemas in a per-source adapter, and every adapter produces the same model with the same keys, so the graph does not depend on which feed supplied it. DSDN contains no gNMI client code; gnmic does the subscribing, and a collector DSDN writes itself normalizes before publishing. OpenConfig does not cover the BGP-LS data DSDN needs, so each vendor needs its own mapping from its native YANG to the model: IOS-XR is implemented first, and the repository documents how to add Arista, Juniper and others. Telemetry follows the same pattern: Telegraf publishes in its own formats, a small normalizer republishes the signals apps act on (utilization, delay) as DSDN protobuf, and raw metrics flow to the bulk store.
 
 | Source | Protocol | Stage | Notes |
 | --- | --- | --- | --- |
-| BGP-LS topology | gNMI, vendor YANG (IOS-XR: Cisco-IOS-XR-ipv4-bgp-oper, link-state AFI) | v0.1 | IOS-XR adapter first; adapter guide for other vendors |
+| BGP-LS topology | gNMI through gnmic, vendor YANG (IOS-XR: Cisco-IOS-XR-ipv4-bgp-oper, link-state AFI) | v0.1 | gnmic publishes to NATS; a gNMI adapter in the topology service normalizes it. IOS-XR first; adapter guide for other vendors |
 | BGP (all AFI/SAFI) and BGP-LS | BMP via GoBMP | v0.1 | Reuses Jalapeno's mapping of AFI/SAFI data into the graph |
 | Link and interface telemetry | gNMI streaming | v1 | Utilization, errors, measured delay; reference collector is Telegraf (gNMI input, NATS JetStream output), with gnmic as a gNMI-specific alternative |
 | Traffic demand | IPFIX; vendor demand counters where available | v1 | Vendor counters are optional inputs |
@@ -307,7 +307,7 @@ DSDN is written in Go in a single repository, `github.com/segmentrouting/dsdn`, 
 | `cmd/dsdn-wan-te/` | WAN TE agent | v0.1 |
 | `cmd/dsdn-agent-linux/` | Linux endpoint agent | v0.1 |
 | `cmd/dsdnctl/` | Command-line tool | v0.1 |
-| `cmd/dsdn-collector-gnmi/`, `cmd/dsdn-programmer-iosxr/`, `cmd/dsdn-agent-cilium/` | gNMI collector, IOS-XR programmer, Cilium agent | v1 |
+| `cmd/dsdn-programmer-iosxr/`, `cmd/dsdn-agent-cilium/` | IOS-XR programmer, Cilium agent | v1 |
 | `cmd/dsdn-mrc/` | MRC app | v2 |
 | `internal/` | Private implementation, one package tree per component | v0.1 |
 | `pkg/` | Public packages: graph, constraints, solvers, encoders | v0.1 |
@@ -323,7 +323,7 @@ Separate repositories: `dsdn-sdk-python` (v1) and `dsdn-gui`, community-owned, o
 
 **Plugins.** Out-of-process gRPC plugins for collectors, enrichers, southbound programmers, identity-provider adapters and global optimizers: these gain language freedom and fault isolation and are not latency-critical. In-process Go interfaces for solvers, constraint evaluation and encoders, which run on every request.
 
-**Lab and CI.** Containerlab topologies boot the stack in CI on every pull request. WAN TE starts from the [7-node XRd topology](https://github.com/segmentrouting/srv6-labs/tree/main/2-use-case-topologies/xrd) in srv6-labs, and MRC from the [2-plane 4x8 Clos](https://github.com/segmentrouting/srv6-mrc-emulator/tree/main/topologies/2p-4x8) in srv6-mrc-emulator. Those may need more memory than a laptop has, so the lab also provides a minimal topology of a few FRR or Linux nodes for day-to-day development. A BGP-LS dataset, recorded from the XRd lab plus a generator for larger synthetic topologies, lives in `lab/`; a replay collector publishes it onto the bus, so CI, coding agents and contributors without routers or XRd images get a full topology. Two conformance suites grow with the project: one for the Endpoint API, so agent authors can claim compatibility, and one that runs crafted carriers of every kind against every rule the fabric policy emitter produces.
+**Lab and CI.** Containerlab topologies boot the stack in CI on every pull request. WAN TE starts from the [7-node XRd topology](https://github.com/segmentrouting/srv6-labs/tree/main/2-use-case-topologies/xrd) in srv6-labs, and MRC from the [2-plane 4x8 Clos](https://github.com/segmentrouting/srv6-mrc-emulator/tree/main/topologies/2p-4x8) in srv6-mrc-emulator. Those may need more memory than a laptop has, so the lab also provides a minimal topology of a few FRR or Linux nodes for day-to-day development. A BGP-LS dataset, recorded from the XRd lab (as GoBMP messages and as a gnmic capture) plus a generator for larger synthetic topologies, lives in `lab/`; a replay collector publishes it onto the bus, so CI, coding agents and contributors without routers or XRd images get a full topology. Two conformance suites grow with the project: one for the Endpoint API, so agent authors can claim compatibility, and one that runs crafted carriers of every kind against every rule the fabric policy emitter produces.
 
 **Community.** Apache 2.0 is the proposed license. Changes beyond small fixes go through lightweight design proposals in `docs/proposals/`. The project starts under segmentrouting and is structured so it can move to a neutral foundation such as LF Networking or the CNCF later.
 
@@ -349,7 +349,7 @@ DSDN's design draws on public standards and open-source projects. Each pattern b
 The IOS-XR path check is needed for v0.1; the other open items shape later components.
 
 - [x] **Service Layer API license.** Can Cisco relicense the Service Layer protobuf files, or grant written permission, so DSDN can redistribute generated code under Apache 2.0? Blocks the IOS-XR programmer and possibly the IOS-XR topology collector.
-- [ ] **IOS-XR BGP-LS path.** v0.1 uses gNMI with native YANG. Confirm in the lab that `Cisco-IOS-XR-ipv4-bgp-oper:bgp/instances/instance[instance-name='default']/instance-active/default-vrf/afi-safis/afi-safi[af-name='link-state']/networks/network` returns the full BGP-LS topology.
+- [ ] **IOS-XR BGP-LS path.** v0.1 uses gNMI with native YANG. The maintainer's gnmic capture in `lab/datasets/srv6-labs-22/gnmi/` answers this. Confirm in the lab that `Cisco-IOS-XR-ipv4-bgp-oper:bgp/instances/instance[instance-name='default']/instance-active/default-vrf/afi-safis/afi-safi[af-name='link-state']/networks/network` returns the full BGP-LS topology.
 - [ ] **Allocation plan format.** How are DC fabric plans and WAN plans expressed, and how do they share the tenant identifier space?
 - [ ] **MRC placement.** Does the MRC app take placement from the scheduler (Slurm, Kubernetes) and allocate only carrier sets and slices, or also solve slice packing? The answer affects only the allocation service's MRC interface, so it is deferred to the v2 design and does not block the platform or WAN TE.
 - [ ] **Flow-scoped requests.** Identities can be as fine as a single flow. How do flow-scoped requests aggregate into path classes and leases?

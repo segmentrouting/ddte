@@ -7,3 +7,41 @@ All notable changes to the DSDN API are recorded here. `v1alpha1` packages may c
 ### Added
 
 - Initial `v1alpha1` draft: `dsdn.common`, `dsdn.endpoint`, `dsdn.topology` and `dsdn.operator`.
+- `dsdn.identity.v1alpha1` (internal-only): `IdentityService` with `Authenticate` and `Authorize`, `Principal`, `TrustTier`. Not exposed through any gateway; `common` and `endpoint` never import it.
+- `endpoint.Hello.source_addresses` and `endpoint.PathRequest.source_address`: the endpoint declares its data-plane source addresses and may name one per request.
+- `common.PathResult` and `endpoint.InstalledPath`: `destination_prefix`, `profile` and `source_address`, so an endpoint can install a route and an agent can recompute after `Replay`. Additive; not breaking.
+- `topology.Link.application_attributes` (`LinkApplicationAttributes`, `LinkApplication`): per-application link attributes from ASLA, including the Flex-Algo affinity as admin-group and extended admin-group bits. `admin_group` stays as the legacy field.
+- `topology.Prefix.prefix_class` (`PrefixClass`): loopback, SRv6 locator, point-to-point or other, so prefixes are classified instead of dropped at ingest.
+- `topology.PrefixAdvertisement.source` (`IgpPrefixAttributes`, `BgpPrefixAttributes`, `RibView`): IGP re-advertisement flag and level; for BGP the peer address, next hop, AS path, local preference, origin AS with a derived marker, and the BMP RIB view. The key is prefix + advertiser + peer. Every advertisement is kept; best path is chosen at computation time.
+- `topology.BgpPeeringLink.sources` (`PeeringSource`): which sources contributed, BGP-LS EPE and the peer session.
+- `endpoint.RequestPathRequest.source_addresses`: the unary form is stateless, so it carries the source addresses (and the existing `capabilities`) that `Hello` carries on the stream. Documents that "declare once" applies to the `Session` stream only.
+- `common.Reason.REASON_UNIMPLEMENTED` (9): the agent does not implement the request.
+- `topology.LinkApplicationAttributes`: `te_metric`, `delay_min_us`, `delay_max_us` (all `optional`), `srlgs` and `user_defined_applications`. Flex-Algo computes on the delay in its ASLA entry. An empty applications list means the attributes apply to all applications (RFC 8919). The standard mask bits are recorded beside `LinkApplication`: RSVP-TE 0x80, SR Policy 0x40, LFA 0x20, Flex-Algo 0x10.
+
+- `api/go.mod` (`github.com/segmentrouting/dsdn/api`), pinned protoc-gen-go and protoc-gen-go-grpc through `api/tools/tools.go`, local plugins in `buf.gen.yaml`, and the generated Go code in `api/gen/go/`. Not an API change.
+
+### Changed (breaking)
+
+Presence semantics: measured and optional scalars become proto3 `optional`, so unset means unknown, never zero. The wire format is unchanged; `buf breaking` reports each as a cardinality change, and generated Go fields become pointers.
+
+- `topology.Link`: `local_link_id`, `remote_link_id`, `te_metric`, `delay_us`, `delay_min_us`, `delay_max_us`, `delay_variation_us`, `max_bandwidth_bps`, `reservable_bandwidth_bps` and `admin_group` are now `optional`.
+- `topology.Node`: `max_sid_depth` is now `optional`.
+- `common.MetricSummary`: `te_metric` and `delay_us` are now `optional`; unset when any link on the path lacks the value.
+- `endpoint.PathRequest`: `bandwidth_bps` is now `optional`.
+- `endpoint.LeaseRenewal`: `observed_bps` is now `optional`.
+
+Peer SID:
+
+- `topology.BgpPeeringLink`: `peer_node_sid` (field 8) is removed, and its number and name are reserved. It is replaced by the `peer_sid` oneof: `peer_node_mpls_label` (9) or `peer_node_srv6_sid` (10). The lab's EPE links carry MPLS labels, which cannot be used in an SRv6 carrier.
+
+Poll sequence:
+
+- `endpoint.PollUpdatesRequest`: `since_sequence` (field 2) is removed, and its number and name are reserved. It is replaced by `since_topology_sequence` (3). `endpoint.PollUpdatesResponse`: `sequence` (field 2) is removed, and its number and name are reserved. It is replaced by `topology_sequence` (3). The sequence is the topology sequence, so any agent can answer a poll without per-endpoint state.
+
+### Documented (no schema change)
+
+- `endpoint.PathUpdate`: for a replace, `path_id` is the installed path being replaced and `replacement` carries a new `path_id` and lease, so both are valid at once (make before break). A path ID is never reused.
+- `common.ErrorDetail`: proposed mapping from each `Reason` to a gRPC status code, and where an error travels (inside the response in a `Session` stream; in the status details on a unary call). Awaiting maintainer review.
+- `endpoint.GroupRequest`: v0.1 agents do not implement it and answer with a `GroupResponse` whose error is the new `REASON_UNIMPLEMENTED`.
+- `endpoint.PollUpdatesRequest`: every listed path is recomputed and re-authorized against current topology, policy version and lease state on each poll. The topology sequence only lets the agent skip unchanged topology work; policy changes, lease expiry, preemption and draining do not move it.
+- `topology.BgpPrefixAttributes.as_path`: AS_SET segments are flattened into the sequence; acceptable for v0.1.

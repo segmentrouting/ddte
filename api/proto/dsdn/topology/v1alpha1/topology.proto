@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The DSDN Authors
 //
 // Normalized topology model, published by the topology service on the bus
 // and served over the internal API. Collectors and adapters normalize vendor
@@ -86,8 +87,9 @@ message Node {
   repeated uint32 mt_ids = 9;
   repeated uint32 sr_algorithms = 10;
   repeated FlexAlgoDefinition flex_algos = 11;
-  // Base MPLS imposition / SRH maximum SID depth (node MSD type 1).
-  uint32 max_sid_depth = 12;
+  // Base MPLS imposition / SRH maximum SID depth (node MSD type 1). Unset
+  // means the node did not advertise one, which is not the same as zero.
+  optional uint32 max_sid_depth = 12;
   bool srv6_capable = 13;
   // uN SIDs, one or more per algorithm.
   repeated Srv6Sid node_sids = 14;
@@ -101,6 +103,21 @@ message BgpNode {
   string router_id = 3;
 }
 
+// PrefixClass classifies a prefix instead of dropping it at ingest. Consumers
+// filter by class: a path computation ignores point-to-point subnets, while
+// the identity service uses them to map a source address to its first-hop
+// node.
+enum PrefixClass {
+  PREFIX_CLASS_UNSPECIFIED = 0;
+  // An IPv4 /32 or IPv6 /128 host route, normally a node loopback.
+  PREFIX_CLASS_LOOPBACK = 1;
+  // An SRv6 locator: the prefix length equals locator block plus node length.
+  PREFIX_CLASS_SRV6_LOCATOR = 2;
+  // A point-to-point subnet: IPv4 /30 or /31, IPv6 /126 or /127.
+  PREFIX_CLASS_POINT_TO_POINT = 3;
+  PREFIX_CLASS_OTHER = 4;
+}
+
 // Prefix is a reachable IPv4 or IPv6 prefix.
 message Prefix {
   string key = 1;
@@ -108,11 +125,58 @@ message Prefix {
   uint32 length = 3;
   // Set for VPN prefixes.
   string route_distinguisher = 4;
+  PrefixClass prefix_class = 5;
 }
 
 // --- Edges ---------------------------------------------------------------------
 
+// LinkApplication is an application in an application-specific link
+// attributes (ASLA) application bit mask (RFC 8919, RFC 9350). The comment on
+// each value is its bit in the first octet of the standard application bit
+// mask.
+enum LinkApplication {
+  LINK_APPLICATION_UNSPECIFIED = 0;
+  // 0x80
+  LINK_APPLICATION_RSVP_TE = 1;
+  // 0x40
+  LINK_APPLICATION_SR_POLICY = 2;
+  // 0x20
+  LINK_APPLICATION_LOOP_FREE_ALTERNATE = 3;
+  // 0x10
+  LINK_APPLICATION_FLEX_ALGO = 4;
+}
+
+// LinkApplicationAttributes are link attributes that apply only to the
+// listed applications. A Flex-Algo include-any constraint reads the affinity
+// from the entry whose applications include LINK_APPLICATION_FLEX_ALGO, and
+// Flex-Algo computes on that entry's delay.
+message LinkApplicationAttributes {
+  // The standard applications these values apply to. If this list and
+  // user_defined_applications are both empty, the attributes apply to all
+  // applications (RFC 8919).
+  repeated LinkApplication applications = 1;
+  // 32-bit administrative group for these applications.
+  optional uint32 admin_group = 2;
+  // Extended administrative group (RFC 7308) as 32-bit words, in wire order.
+  repeated uint32 extended_admin_group = 3;
+  // Like the link-level fields, measured values here are unset when unknown,
+  // never zero.
+  optional uint32 te_metric = 4;
+  optional uint32 delay_min_us = 5;
+  optional uint32 delay_max_us = 6;
+  repeated uint32 srlgs = 7;
+  // The user-defined application bit mask, as on the wire. Unset or empty
+  // means no user-defined applications.
+  bytes user_defined_applications = 8;
+}
+
 // Link is a directed IGP adjacency, one per direction per MT.
+//
+// Measured and optional scalars use proto3 `optional`: unset means unknown,
+// never zero. A link without a delay has no delay, and the computation
+// library leaves it out of delay-based computations rather than treat it as
+// the cheapest link. Units are in the field names (_us, _bps) and are
+// normalized at ingest.
 message Link {
   string key = 1;
   string local_node_key = 2;
@@ -120,29 +184,48 @@ message Link {
   uint32 domain_id = 4;
   uint32 mt_id = 5;
   Protocol protocol = 6;
-  uint32 local_link_id = 7;
-  uint32 remote_link_id = 8;
+  // A link is keyed by link ID or by IP, so either may be absent.
+  optional uint32 local_link_id = 7;
+  optional uint32 remote_link_id = 8;
   string local_ip = 9;
   string remote_ip = 10;
   uint32 igp_metric = 11;
-  uint32 te_metric = 12;
-  uint32 delay_us = 13;
-  uint32 delay_min_us = 14;
-  uint32 delay_max_us = 15;
-  uint32 delay_variation_us = 16;
-  uint64 max_bandwidth_bps = 17;
-  uint64 reservable_bandwidth_bps = 18;
+  optional uint32 te_metric = 12;
+  optional uint32 delay_us = 13;
+  optional uint32 delay_min_us = 14;
+  optional uint32 delay_max_us = 15;
+  optional uint32 delay_variation_us = 16;
+  optional uint64 max_bandwidth_bps = 17;
+  optional uint64 reservable_bandwidth_bps = 18;
   repeated uint32 srlgs = 19;
-  uint32 admin_group = 20;
+  // Legacy 32-bit administrative group (affinity). Per-application values,
+  // including the Flex-Algo affinity, are in the application attributes.
+  optional uint32 admin_group = 20;
   // SR-MPLS adjacency SID labels.
   repeated uint32 adjacency_sids = 21;
   // SRv6 uA / End.X SIDs, per algorithm.
   repeated Srv6Sid endx_sids = 22;
+  // Per-application attributes from ASLA, one entry per distinct set of
+  // applications.
+  repeated LinkApplicationAttributes application_attributes = 23;
   map<string, dsdn.common.v1alpha1.AttributeValue> attributes = 30;
+}
+
+// PeeringSource says which source contributed to a BGP peering link. The two
+// are merged on (local IP, remote IP).
+enum PeeringSource {
+  PEERING_SOURCE_UNSPECIFIED = 0;
+  // A BGP-LS EPE link; carries the peer SIDs.
+  PEERING_SOURCE_BGP_LS_EPE = 1;
+  // A BMP peer message; carries session state.
+  PEERING_SOURCE_PEER_SESSION = 2;
 }
 
 // BgpPeeringLink connects an IGP node to an external BGP speaker (EPE).
 message BgpPeeringLink {
+  reserved 8;
+  reserved "peer_node_sid";
+
   string key = 1;
   string local_node_key = 2;
   string remote_bgp_node_key = 3;
@@ -150,7 +233,14 @@ message BgpPeeringLink {
   string remote_ip = 5;
   uint32 local_asn = 6;
   uint32 remote_asn = 7;
-  uint32 peer_node_sid = 8;
+  // The peer node SID, if any: an MPLS label (the lab's EPE links) or an
+  // SRv6 SID. A link with neither cannot be used for egress steering.
+  oneof peer_sid {
+    uint32 peer_node_mpls_label = 9;
+    Srv6Sid peer_node_srv6_sid = 10;
+  }
+  // Which sources contributed to this link.
+  repeated PeeringSource sources = 11;
   map<string, dsdn.common.v1alpha1.AttributeValue> attributes = 20;
 }
 
@@ -159,7 +249,48 @@ message PrefixSid {
   uint32 sid_index = 2;
 }
 
-// PrefixAdvertisement connects a node to a prefix it advertises.
+// IgpPrefixAttributes are the IGP-specific fields of an advertisement.
+message IgpPrefixAttributes {
+  // R flag: a re-advertised copy of a prefix originated elsewhere, for
+  // example inter-level leaking. Path computation prefers the original.
+  bool re_advertised = 1;
+  // The IS-IS level or OSPF version the advertisement came from.
+  Protocol protocol = 2;
+}
+
+// RibView is the BMP RIB an advertisement was read from. When both
+// post-policy and pre-policy views exist, computation uses post-policy.
+enum RibView {
+  RIB_VIEW_UNSPECIFIED = 0;
+  RIB_VIEW_ADJ_RIB_IN_PRE_POLICY = 1;
+  RIB_VIEW_ADJ_RIB_IN_POST_POLICY = 2;
+  RIB_VIEW_ADJ_RIB_OUT_PRE_POLICY = 3;
+  RIB_VIEW_ADJ_RIB_OUT_POST_POLICY = 4;
+  RIB_VIEW_LOC_RIB = 5;
+}
+
+// BgpPrefixAttributes are the BGP-specific fields of an advertisement.
+message BgpPrefixAttributes {
+  // The BGP peer the advertisement was learned from.
+  string peer_address = 1;
+  string next_hop = 2;
+  // The AS path with AS_SET segments flattened into the sequence, so set
+  // boundaries are lost. Acceptable for v0.1.
+  repeated uint32 as_path = 3;
+  optional uint32 local_preference = 4;
+  optional uint32 origin_as = 5;
+  // True when origin_as was taken from the last AS in as_path because the
+  // message did not carry one.
+  bool origin_as_derived = 6;
+  RibView rib_view = 7;
+}
+
+// PrefixAdvertisement connects a node to a prefix it advertises. Every
+// advertisement is kept, including re-advertised copies and losing BGP
+// paths; best path is chosen at computation time, not at ingest.
+//
+// The key is built from the prefix, the advertiser and, for BGP, the peer
+// (and the route distinguisher for VPN prefixes).
 message PrefixAdvertisement {
   string key = 1;
   // An IGP Node key or a BgpNode key.
@@ -168,6 +299,11 @@ message PrefixAdvertisement {
   uint32 metric = 4;
   repeated PrefixSid prefix_sids = 5;
   string source_router_id = 6;
+  // Source-specific fields.
+  oneof source {
+    IgpPrefixAttributes igp = 10;
+    BgpPrefixAttributes bgp = 11;
+  }
 }
 
 // --- Changes and snapshots -----------------------------------------------------
