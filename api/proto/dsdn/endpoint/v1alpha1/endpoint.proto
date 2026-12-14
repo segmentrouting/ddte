@@ -259,17 +259,25 @@ message ReleaseLeasesResponse {}
 
 // PollUpdates is the stateless stand-in for pushed PathUpdate messages. The
 // sequence is the topology sequence, not a per-endpoint update counter, so any
-// agent can answer without having stored anything about the endpoint: it
-// recomputes the listed paths against the current topology and returns an
-// update for each one that a change after the given sequence invalidated.
+// agent can answer without having stored anything about the endpoint.
+//
+// Every listed path is recomputed and re-authorized against the current
+// topology, the current policy version and the current lease state, and an
+// update is returned for each path that is no longer valid or has a better
+// replacement. The topology sequence is only an optimization: it lets the
+// agent skip paths that no topology change since that sequence touched. It is
+// not the only trigger. Policy changes, lease expiry, preemption and draining
+// do not move the topology sequence, so the agent must check them on every
+// poll regardless of the sequence.
 message PollUpdatesRequest {
   reserved 2;
   reserved "since_sequence";
 
   repeated string path_ids = 1;
   // The topology sequence the endpoint last saw, from a PathResult's
-  // topology_version or a previous PollUpdatesResponse. Return updates for
-  // changes after it.
+  // topology_version or a previous PollUpdatesResponse. The agent may skip
+  // topology-based recomputation for paths no change after it touched; all
+  // other checks still run.
   uint64 since_topology_sequence = 3;
 }
 

@@ -16,6 +16,7 @@ All notable changes to the DSDN API are recorded here. `v1alpha1` packages may c
 - `topology.BgpPeeringLink.sources` (`PeeringSource`): which sources contributed, BGP-LS EPE and the peer session.
 - `endpoint.RequestPathRequest.source_addresses`: the unary form is stateless, so it carries the source addresses (and the existing `capabilities`) that `Hello` carries on the stream. Documents that "declare once" applies to the `Session` stream only.
 - `common.Reason.REASON_UNIMPLEMENTED` (9): the agent does not implement the request.
+- `topology.LinkApplicationAttributes`: `te_metric`, `delay_min_us`, `delay_max_us` (all `optional`), `srlgs` and `user_defined_applications`. Flex-Algo computes on the delay in its ASLA entry. An empty applications list means the attributes apply to all applications (RFC 8919). The standard mask bits are recorded beside `LinkApplication`: RSVP-TE 0x80, SR Policy 0x40, LFA 0x20, Flex-Algo 0x10.
 
 ### Changed (breaking)
 
@@ -40,3 +41,5 @@ Poll sequence:
 - `endpoint.PathUpdate`: for a replace, `path_id` is the installed path being replaced and `replacement` carries a new `path_id` and lease, so both are valid at once (make before break). A path ID is never reused.
 - `common.ErrorDetail`: proposed mapping from each `Reason` to a gRPC status code, and where an error travels (inside the response in a `Session` stream; in the status details on a unary call). Awaiting maintainer review.
 - `endpoint.GroupRequest`: v0.1 agents do not implement it and answer with a `GroupResponse` whose error is the new `REASON_UNIMPLEMENTED`.
+- `endpoint.PollUpdatesRequest`: every listed path is recomputed and re-authorized against current topology, policy version and lease state on each poll. The topology sequence only lets the agent skip unchanged topology work; policy changes, lease expiry, preemption and draining do not move it.
+- `topology.BgpPrefixAttributes.as_path`: AS_SET segments are flattened into the sequence; acceptable for v0.1.

@@ -131,25 +131,43 @@ message Prefix {
 // --- Edges ---------------------------------------------------------------------
 
 // LinkApplication is an application in an application-specific link
-// attributes (ASLA) application bit mask (RFC 8919, RFC 9350).
+// attributes (ASLA) application bit mask (RFC 8919, RFC 9350). The comment on
+// each value is its bit in the first octet of the standard application bit
+// mask.
 enum LinkApplication {
   LINK_APPLICATION_UNSPECIFIED = 0;
+  // 0x80
   LINK_APPLICATION_RSVP_TE = 1;
+  // 0x40
   LINK_APPLICATION_SR_POLICY = 2;
+  // 0x20
   LINK_APPLICATION_LOOP_FREE_ALTERNATE = 3;
+  // 0x10
   LINK_APPLICATION_FLEX_ALGO = 4;
 }
 
 // LinkApplicationAttributes are link attributes that apply only to the
-// listed applications. A Flex-Algo include-any constraint reads the
-// affinity from the entry whose applications include LINK_APPLICATION_FLEX_ALGO.
+// listed applications. A Flex-Algo include-any constraint reads the affinity
+// from the entry whose applications include LINK_APPLICATION_FLEX_ALGO, and
+// Flex-Algo computes on that entry's delay.
 message LinkApplicationAttributes {
-  // The standard applications these values apply to.
+  // The standard applications these values apply to. If this list and
+  // user_defined_applications are both empty, the attributes apply to all
+  // applications (RFC 8919).
   repeated LinkApplication applications = 1;
   // 32-bit administrative group for these applications.
   optional uint32 admin_group = 2;
   // Extended administrative group (RFC 7308) as 32-bit words, in wire order.
   repeated uint32 extended_admin_group = 3;
+  // Like the link-level fields, measured values here are unset when unknown,
+  // never zero.
+  optional uint32 te_metric = 4;
+  optional uint32 delay_min_us = 5;
+  optional uint32 delay_max_us = 6;
+  repeated uint32 srlgs = 7;
+  // The user-defined application bit mask, as on the wire. Unset or empty
+  // means no user-defined applications.
+  bytes user_defined_applications = 8;
 }
 
 // Link is a directed IGP adjacency, one per direction per MT.
@@ -256,6 +274,8 @@ message BgpPrefixAttributes {
   // The BGP peer the advertisement was learned from.
   string peer_address = 1;
   string next_hop = 2;
+  // The AS path with AS_SET segments flattened into the sequence, so set
+  // boundaries are lost. Acceptable for v0.1.
   repeated uint32 as_path = 3;
   optional uint32 local_preference = 4;
   optional uint32 origin_as = 5;
