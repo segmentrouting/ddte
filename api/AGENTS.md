@@ -2,7 +2,7 @@
 
 Rules for `api/`, in addition to the root `AGENTS.md`.
 
-- **Contents:** protobuf definitions for every DSDN API surface (`dsdn.common`, `dsdn.endpoint`, `dsdn.topology`, `dsdn.operator`, all `v1alpha1`), buf configuration, and generated Go code in `gen/go/`.
+- **Contents:** protobuf definitions for every DSDN API surface (`dsdn.common`, `dsdn.endpoint`, `dsdn.topology`, `dsdn.operator`, `dsdn.identity`, all `v1alpha1`), buf configuration, and generated Go code in `gen/go/`.
 - **Module:** `api/` is its own Go module, `github.com/segmentrouting/dsdn/api`, so third-party endpoint agents can import the generated code without the rest of DSDN.
 - **Commands** (run from `api/`, or through the root Makefile): `buf lint`, `make generate` from the repository root (it runs `buf generate` with the pinned local plugins), and `buf breaking --against '../.git#branch=main,subdir=api'`.
 - **Every message and field change is reviewed by the maintainer before merge.** Lint-only fixes are listed in the PR.
