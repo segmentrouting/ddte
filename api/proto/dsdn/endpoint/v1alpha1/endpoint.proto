@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Endpoint API: how headends, hosts, pods, CPEs and gateways request and
+// keep SRv6 instructions. Served by app agents through the endpoint gateway.
+// v1alpha1: breaking changes are allowed and must be noted in the changelog.
+//
+// Rules every implementation follows:
+// - The tenant comes from the caller's authenticated identity, never from a
+//   request field.
+// - Responses carry instructions, never topology, except DebugInfo when the
+//   server runs in debug mode.
+// - Encoders respect declared capabilities and return
+//   REASON_CAPABILITY_INSUFFICIENT rather than truncate.
+
+syntax = "proto3";
+
+package dsdn.endpoint.v1alpha1;
+
+import "google/protobuf/duration.proto";
+import "dsdn/common/v1alpha1/common.proto";
+
+// EndpointService is the Endpoint API.
+service EndpointService {
+  // Session is the preferred interface: one long-lived bidirectional stream.
+  // The first client message must be Hello; Replay, if any, comes next.
+  rpc Session(stream SessionRequest) returns (stream SessionResponse);
+
+  // Unary forms for endpoints that cannot hold a stream.
+  rpc RequestPath(RequestPathRequest) returns (RequestPathResponse);
+  rpc RenewLeases(RenewLeasesRequest) returns (RenewLeasesResponse);
+  rpc ReleaseLeases(ReleaseLeasesRequest) returns (ReleaseLeasesResponse);
+  rpc PollUpdates(PollUpdatesRequest) returns (PollUpdatesResponse);
+}
+
+// --- Session stream ------------------------------------------------------------
+
+message SessionRequest {
+  oneof payload {
+    Hello hello = 1;
+    Replay replay = 2;
+    PathRequest path_request = 3;
+    GroupRequest group_request = 4;
+    Renew renew = 5;
+    Release release = 6;
+  }
+}
+
+message SessionResponse {
+  oneof payload {
+    Welcome welcome = 1;
+    ReplayResult replay_result = 2;
+    PathResponse path_response = 3;
+    GroupResponse group_response = 4;
+    RenewResult renew_result = 5;
+    PathUpdate path_update = 6;
+    dsdn.common.v1alpha1.ErrorDetail error = 7;
+  }
+}
+
+// Hello opens a session and declares capabilities once.
+message Hello {
+  dsdn.common.v1alpha1.Capabilities capabilities = 1;
+  string agent_version = 2;
+  // Informational only; never used for authorization.
+  string endpoint_name = 3;
+}
+
+// Welcome confirms the session.
+message Welcome {
+  string session_id = 1;
+  google.protobuf.Duration heartbeat_interval = 2;
+  uint64 topology_sequence = 3;
+}
+
+// InstalledPath is an instruction the endpoint has programmed.
+message InstalledPath {
+  string path_id = 1;
+  string lease_id = 2;
+  repeated dsdn.common.v1alpha1.Instruction instructions = 3;
+  uint64 topology_sequence = 4;
+}
+
+// Replay reports everything the endpoint has programmed, after a restart,
+// reconnect or failover. The agent keeps what is still valid and recomputes
+// only the rest.
+message Replay {
+  repeated InstalledPath installed = 1;
+}
+
+// ReplayResult tells the endpoint which installed paths survived.
+message ReplayResult {
+  repeated string kept_path_ids = 1;
+  repeated PathUpdate updates = 2;
+}
+
+// PathRequest asks for a path to one destination.
+message PathRequest {
+  // Client-chosen ID echoed in the response.
+  string request_id = 1;
+  dsdn.common.v1alpha1.Destination destination = 2;
+  dsdn.common.v1alpha1.ConstraintProfileRef profile = 3;
+  // Optional bandwidth; 0 means none requested.
+  uint64 bandwidth_bps = 4;
+  // Optional group (maps to an SGT); checked against policy.
+  string group = 5;
+  bool want_backup = 6;
+  bool want_factored = 7;
+}
+
+message PathResponse {
+  string request_id = 1;
+  oneof outcome {
+    dsdn.common.v1alpha1.PathResult result = 2;
+    dsdn.common.v1alpha1.ErrorDetail error = 3;
+  }
+}
+
+// Sharing controls whether a group's paths may share capacity with others.
+enum Sharing {
+  SHARING_UNSPECIFIED = 0;
+  SHARING_EXCLUSIVE = 1;
+  SHARING_SHARED = 2;
+}
+
+message GroupMember {
+  string member_id = 1;
+  string address = 2;
+}
+
+// GroupRequest asks for paths among a set of members that must be computed
+// together, for example disjoint paths or an MRC workload.
+message GroupRequest {
+  string request_id = 1;
+  string workload_id = 2;
+  repeated GroupMember members = 3;
+  dsdn.common.v1alpha1.ConstraintProfileRef profile = 4;
+  dsdn.common.v1alpha1.Diversity diversity = 5;
+  Sharing sharing = 6;
+  google.protobuf.Duration lease_duration = 7;
+}
+
+message MemberPath {
+  string source_member_id = 1;
+  string destination_member_id = 2;
+  dsdn.common.v1alpha1.PathResult result = 3;
+}
+
+message GroupResponse {
+  string request_id = 1;
+  string workload_id = 2;
+  repeated MemberPath paths = 3;
+  dsdn.common.v1alpha1.ErrorDetail error = 4;
+}
+
+// LeaseRenewal renews one lease and reports observed demand.
+message LeaseRenewal {
+  string lease_id = 1;
+  // Observed traffic on the path since the last renewal; 0 if unknown.
+  uint64 observed_bps = 2;
+}
+
+message Renew {
+  repeated LeaseRenewal renewals = 1;
+}
+
+message RenewResult {
+  repeated dsdn.common.v1alpha1.Lease renewed = 1;
+  repeated string expired_lease_ids = 2;
+}
+
+message Release {
+  repeated string lease_ids = 1;
+  // If true, keep forwarding state through a grace period before release.
+  bool drain = 2;
+}
+
+// UpdateKind says what a pushed update does to an installed path.
+enum UpdateKind {
+  UPDATE_KIND_UNSPECIFIED = 0;
+  // Install the replacement, then remove the old path (make before break).
+  UPDATE_KIND_REPLACE = 1;
+  // Remove the path; no replacement is available.
+  UPDATE_KIND_WITHDRAW = 2;
+}
+
+// PathUpdate is pushed when an installed path becomes invalid or a better
+// one is available.
+message PathUpdate {
+  string path_id = 1;
+  UpdateKind kind = 2;
+  dsdn.common.v1alpha1.PathResult replacement = 3;
+  dsdn.common.v1alpha1.Reason reason = 4;
+}
+
+// --- Unary forms ---------------------------------------------------------------
+
+message RequestPathRequest {
+  dsdn.common.v1alpha1.Capabilities capabilities = 1;
+  PathRequest request = 2;
+}
+
+message RequestPathResponse {
+  PathResponse response = 1;
+}
+
+message RenewLeasesRequest {
+  repeated LeaseRenewal renewals = 1;
+}
+
+message RenewLeasesResponse {
+  RenewResult result = 1;
+}
+
+message ReleaseLeasesRequest {
+  repeated string lease_ids = 1;
+  bool drain = 2;
+}
+
+message ReleaseLeasesResponse {}
+
+message PollUpdatesRequest {
+  repeated string path_ids = 1;
+  // Return updates newer than this sequence.
+  uint64 since_sequence = 2;
+}
+
+message PollUpdatesResponse {
+  repeated PathUpdate updates = 1;
+  uint64 sequence = 2;
+}

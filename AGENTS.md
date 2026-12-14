@@ -1,0 +1,117 @@
+# AGENTS.md
+
+Instructions for AI coding agents, and for the humans who work alongside them, in the DSDN repository. Also follow `AGENTS-AUGMENT.md` for execution, delegation and verification rules. A subdirectory may have its own `AGENTS.md` with rules for that directory; it adds to this file and never overrides it.
+
+## What DSDN is
+
+DSDN is an open-source SDN control system. Endpoints (headends, hosts, pods, CPEs, gateways, applications) request SRv6 instructions over a gRPC API; DSDN computes them against a live, multi-layer model of the network, and the endpoint programs its own forwarding. Operators can also push policies to headends. Each use case is an **app** (WAN TE first, MRC later) built on a shared **platform** (collection, topology, identity and policy, reservations, groups, allocation).
+
+## Sources of truth
+
+When sources disagree, the earlier one wins. Never resolve a disagreement silently: raise it.
+
+1. The protobuf definitions in `api/proto/`.
+2. The high-level design: `docs/hld.md`.
+3. The brief for the current milestone: `docs/briefs/` (currently `docs/briefs/v0.1.md`).
+4. This file and `AGENTS-AUGMENT.md`.
+5. Existing code and comments.
+
+If something you need is not specified in any of them, stop and ask, or record it in `docs/open-questions.md` in your PR. Do not invent product behavior.
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `api/` | Protobuf schemas, buf configuration and generated Go code; a separate Go module (`github.com/segmentrouting/dsdn/api`) |
+| `cmd/<binary>/` | One directory, binary and container image per component: `dsdn-platform`, `dsdn-replay`, `dsdn-wan-te`, `dsdn-agent-linux`, `dsdnctl` |
+| `internal/` | Private implementation, one package tree per component |
+| `pkg/` | Public Go packages other projects may import: graph, constraints, solvers, encoders |
+| `deploy/` | Container builds and Helm charts |
+| `lab/` | Datasets, the dataset generator, containerlab topologies, end-to-end and conformance tests |
+| `docs/` | HLD, briefs, design proposals (`proposals/`), handoffs (`handoffs/`), open questions, images |
+
+The main Go module is `github.com/segmentrouting/dsdn`. It consumes the `api` module through a `replace` directive pointing at `./api`.
+
+## Non-negotiables
+
+**Licensing**
+- Every source file starts with `// SPDX-License-Identifier: Apache-2.0` and the project copyright line.
+- Allowed dependency licenses: Apache-2.0, MIT, BSD-2/3-Clause, ISC, MPL-2.0. Ask before adding anything else (GPL, LGPL, AGPL, or unusual licenses).
+- Never add source-available or non-OSI dependencies (BSL/BUSL, SSPL, Elastic License, Commons Clause). This excludes, among others, ArangoDB 3.12+, Redpanda and Memgraph.
+- Do not copy vendor material into the repository. Cisco Service Layer protobuf files, when added, are used with permission recorded in `NOTICE`.
+
+**Confidential material**
+- Never paste, quote or summarize documents marked confidential, internal or under NDA into code, comments, commits, issues or prompts. If you are given one, stop and say so.
+- Design from the HLD and briefs only.
+
+**Security**
+- No secrets, credentials, private keys or customer data in the repository, test data included.
+- mTLS between components by default. Dev mode (static token) binds to loopback unless explicitly overridden, and logs a warning at startup.
+- Never log credentials, tokens or full certificates.
+- The Endpoint API returns instructions, never topology (no graph names, vertex or edge IDs, utilization data), except in debug mode, which the server must explicitly enable.
+- Tenant comes from the caller's identity, never from request fields.
+- Validate every input at the API boundary. Treat enricher and MCP-sourced data as untrusted.
+
+**Architecture**
+- API changes start in `api/` and land, reviewed, before the code that uses them changes.
+- Code shared between components lives in `pkg/` (public) or a shared `internal/` package, never copied between components.
+- The graph database is never on the request path. Apps compute against in-memory graphs built from a snapshot plus versioned changes.
+- Agents are stateless: everything they hold is rebuilt from the topology feed and client replay.
+- Solvers, constraint evaluation and encoders are in-process Go interfaces. Collectors, enrichers, southbound programmers, identity-provider adapters and global optimizers are out-of-process gRPC plugins.
+- WAN TE follows natural routing first: explicit paths only when a constraint requires them. MRC never pins flows to paths.
+- Encoders respect the endpoint's declared maximum SID depth and return `CAPABILITY_INSUFFICIENT` rather than truncate.
+- Reuse ideas from Jalapeno and syd where the HLD says to, not their code structure.
+
+## Tech stack
+
+| Area | Choice |
+| --- | --- |
+| Language | Go (version pinned in `go.mod`; use the current stable release) |
+| APIs | gRPC, protobuf managed with `buf`; REST via grpc-gateway |
+| Bus | NATS JetStream (`nats.go`) |
+| Store | Postgres with Apache AGE (`pgx`) |
+| Constraints | CEL (`cel-go`) |
+| Telemetry | OpenTelemetry (metrics, traces, logs); `log/slog` for structured logs |
+| Host programming | `vishvananda/netlink` (seg6, seg6local); `cilium/ebpf` |
+| Lab | Docker, containerlab |
+
+Ask before adding a new major dependency, even one with an allowed license.
+
+## Code conventions
+
+- `gofmt`, `goimports` and `golangci-lint` clean. Run `make lint` before every commit.
+- Pass `context.Context` through every call that does I/O. No goroutine without a way to stop it.
+- Wrap errors with `%w` and context. Return typed gRPC status codes with details at API boundaries (`OUT_OF_POLICY`, `CAPABILITY_INSUFFICIENT`, `NO_PATH`, `RESERVATION_FAILED`, `PREEMPTED`, `DRAINING`).
+- No package-level mutable state. Configuration comes from flags, environment and a config file, in that order of precedence.
+- Exported identifiers have doc comments. Comments explain why, not what.
+- Keep functions small and names plain; prefer the standard library.
+
+## Build and test
+
+| Command | What it does |
+| --- | --- |
+| `make generate` | Runs `buf generate` in `api/` |
+| `make build` | Builds every binary in `cmd/` |
+| `make test` | Unit tests, no network, no external services |
+| `make lint` | `golangci-lint`, `buf lint` |
+| `make e2e` | Containerlab end-to-end tests in `lab/` |
+
+- Tests are deterministic: no wall-clock sleeps, no unseeded randomness. Use table-driven tests. New behavior ships with tests; bug fixes ship with a test that fails without the fix.
+- Topology-dependent tests use the BGP-LS dataset in `lab/datasets/`, published by the replay collector. Never require a live router or XRd image in unit or CI tests.
+- API changes pass `buf lint` and `buf breaking`. Breaking changes are allowed only in `v1alpha*` packages and are noted in `api/CHANGELOG.md`.
+- CI runs only the jobs a change's paths require; the minimal FRR/Linux end-to-end test runs on every pull request once the lab exists.
+
+## Commits and pull requests
+
+- One logical change per pull request; keep them small enough to review in one sitting.
+- Commit messages: imperative subject under 72 characters, then a body explaining why.
+- Contributor sign-off follows the project's contributor agreement (DCO or CLA, to be decided). Until then, do not add sign-off lines on others' behalf.
+- Changes beyond small fixes reference a design proposal in `docs/proposals/`.
+- The PR description lists what changed, how it was tested, and any open questions.
+
+## Stop and ask when
+
+- A requirement is ambiguous, or the HLD, brief and protos disagree.
+- A change would alter an API, a security property, a license or a dependency.
+- You would need confidential material, credentials or real network data to proceed.
+- A test needs a live router or a non-public image.

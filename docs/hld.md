@@ -1,0 +1,361 @@
+# DSDN high-level design
+
+Dec 12, 2026 · @Bruce McDougall · Draft 0.1
+
+## Purpose and goals
+
+DSDN is an open-source SDN control system that gives any endpoint (a router headend, a host, a pod, a CPE, an application) SRv6 instructions computed against a live, multi-layer model of the network. Its primary model is "Google Maps"-style pull: the endpoint states what it needs, DSDN answers with forwarding instructions, and the endpoint programs its own forwarding. It also supports the traditional push model, in which operator intent drives DSDN to program headends directly. DSDN is intended as the open reference and ecosystem layer for SRv6 decentralized SDN, hosted under [github.com/segmentrouting](https://github.com/segmentrouting).
+
+**Goals**
+
+- **Use-case agnostic.** WAN traffic engineering is the first app. MRC, service chaining, VPC augmentation and others arrive as separate apps on shared infrastructure.
+- **Endpoint agnostic.** Any endpoint can consume DSDN's SDN services: headends, hosts, VMs, pods, SmartNICs and DPUs, CPEs, SD-WAN edges, and cloud or Kubernetes gateways.
+- **Pull and push.** Endpoints request instructions (pull). Operators can also instantiate policies on headends (push).
+- **Extensible constraints.** Operators add attributes such as sovereignty, carbon, cost or secure path to nodes and links without changing code.
+- **SRv6-first, transport-extensible.** Paths are computed as abstract paths and rendered by encoders; SRv6 uSID is the first encoder.
+- **Secure by design.** Every request is authenticated and authorized, and every issued instruction is enforceable in the data plane.
+- **Production grade.** High availability, horizontal scale to millions of endpoints, and full observability are design requirements, not later features.
+- **Easy to contribute to.** A developer runs the stack and a small lab topology on one machine with Docker and containerlab, behind stable, versioned APIs. Production deployments run on Kubernetes (see Deployment and packaging).
+
+**Non-goals**
+
+- A graphical UI. The APIs are designed so community projects can build one.
+- Replacing the IGP or BGP where they run. In WAN and front-end data-center networks, natural routing stays the default for most traffic. AI backend fabrics running MRC may have no routing protocols at all; there, DSDN supplies the paths over static, topology-derived forwarding.
+- Making per-packet or per-flow forwarding decisions. DSDN hands endpoints paths or sets of paths, and the endpoint chooses which packet or flow uses which: for example, MRC spraying packets across its set, or a Cilium policy steering a matched flow onto an SRv6 path.
+- Depending on proprietary vendor features. DSDN consumes them as optional inputs where they are exposed.
+- Reproducing earlier prototypes. [Jalapeno](https://github.com/cisco-open/jalapeno) and [syd](https://github.com/jalapeno/syd) inform the design but do not constrain it. Reuse their ideas, such as Jalapeno's mapping of BGP AFI/SAFI data into the graph and syd's programming-ready response fields, not their code structure. syd's pinning of flows to paths predates MRC and does not apply to it.
+
+## Design principles
+
+These ten principles guide component decisions. They are defaults, not absolutes: an app may depart from one when its use case requires it, and its design says so. When two principles conflict, the earlier one wins.
+
+1. **Secure by design.** No endpoint receives an instruction it is not authorized for. When an endpoint outside the operator's control writes its own carriers, every instruction issued to it can be checked at the first operator-controlled hop by a small, shape-based rule. For headends and operator-managed endpoints, data-plane checks are optional defense in depth.
+2. **Natural routing first, where routing runs.** In WAN and front-end data-center networks, most traffic follows IGP shortest paths and ECMP, broad intents use Flex-Algo, and explicit paths are issued only where a requirement needs them; bandwidth awareness is the exception. Apps for fabrics without routing protocols, such as MRC, issue explicit paths by design.
+3. **Separate collection, state, computation and programming.** Data collection, topology storage, path computation and device programming are independent components joined by versioned schemas, so each evolves and scales on its own.
+4. **Apps on a shared platform.** Each use case is an app with its own engine. Apps share collection, topology, identity, reservation and allocation services, and never each other's internals.
+5. **Stateless agents, recoverable state.** Computation agents keep no persistent state. On restart they rebuild from the topology feed plus state replayed by their clients. The only durable shared state is small: reservations, group assignments, allocations and policy. MRC follows the same pattern: NIC agents replay the carrier sets they have installed, and tenant slice and carrier-set allocations live in the allocation service.
+6. **Distributed where scale requires it.** WAN TE agents run regionally and close to their clients, in the style of BGP route reflectors, with no single computation bottleneck. Apps with fewer clients or slower timescales, such as MRC, which programs at workload placement time, may run as a single replicated service.
+7. **Paths are abstract; encodings are pluggable.** Solvers produce paths over the graph. Encoders render them as SRv6 uSID carriers today and other transports later.
+8. **Extensible without forking.** New attributes, constraints, data sources and southbound targets are added through registered schemas, expressions and plugins.
+9. **API-first and versioned.** Every interaction crosses a typed, versioned gRPC API. Schemas are the contract with contributors.
+10. **Vendor-neutral.** Multi-vendor support is designed in from the start. Vendor-specific capabilities are optional inputs that improve results when present and degrade gracefully when absent.
+
+## Scope and phasing
+
+DSDN ships in four stages, starting with a lab milestone (v0.1) that proves the pull model end to end on open-source routers. The phasing is a proposal; dates are set once the core team is staffed.
+
+| Stage | Apps and use cases | Southbound | Platform | Exit criterion |
+| --- | --- | --- | --- | --- |
+| v0.1 lab MVP | WAN TE: single-destination requests, constraint profiles with one operator-defined attribute | Linux seg6 agent | Topology from BGP-LS (gNMI on IOS-XR, GoBMP), BGP-LS dataset and replay collector, graph store, bus, dev-mode auth | In containerlab, a Linux host requests a low-latency path that honors a custom attribute, programs seg6, and packet capture on the lab nodes confirms the path |
+| v1 | WAN TE: path diversity, guaranteed bandwidth, group requests, binding-SID delivery for untrusted endpoints | IOS-XR headends, eBPF/Cilium agent | Identity and policy, reservation ledger, group coordinator, HA, operator API, read-only MCP, conformance suite | Production-ready WAN TE for headends and operator-managed hosts |
+| v2 | MRC app; auto-bandwidth; tactical optimization | MRC on AMD RDMA NICs (possibly NVIDIA ConnectX); fabric ACLs on SONiC; PCEP and BGP SR-policy gateway | Allocation service with DC fabric plans, fabric policy emitter, ISE and SGT integration | Multi-tenant AI fabric with tenant-managed hosts enforced in the fabric |
+| Later | Service chains with SGTs, VPC and Isovalent Private Networks augmentation, federation, metering | Additional vendors, DPUs, VPP | Digital twin, additional transports | Driven by contributors and design partners |
+
+## Architecture overview
+
+DSDN is layered: collectors feed a shared platform, apps compute on top of it, and endpoints and operators reach the apps through two gateways.
+
+![dsdn-architecture](./images/dsdn-architecture.png)
+
+Requests flow down from endpoints through the gateways to regional app agents. Topology flows up from the network through collectors and the bus. Southbound programmers apply what apps decide and report back what is actually programmed.
+
+## Topology and data model
+
+The network is modeled as many graphs, not one. A graph store holds every layer as the system of record, and each app builds the in-memory topologies it needs from a snapshot plus a stream of versioned changes.
+
+**Layers and subgraphs.** Following Jalapeno, a physical network is represented as several graphs: link layer, IGP per address family, SRv6 locators and SIDs, Flex-Algo, BGP peering and reachability for every AFI/SAFI, VPN and VRF subgraphs, and overlays. Endpoints attach at the edge of the graph, as attachment vertices on their ToR, PE or gateway, rather than as full graph nodes. This keeps the graph sized to the network, not to the endpoint count.
+
+**Portal edges.** A hop from one topology or domain to another is an edge that carries a reference (topology ID, vertex ID). The app that owns the target topology, or the graph store, resolves it. Federation between DSDN instances reuses the same mechanism.
+
+**Attributes.** Every vertex and edge carries typed attributes declared in an attribute registry. Built-in attributes cover IGP and TE metrics, delay, bandwidth, utilization, SRLG, affinity and maximum SID depth. Operators register their own, such as sovereignty zone, carbon intensity, cost per Gb or encryption type, and populate them through the operator API, collectors or enrichers.
+
+**Provenance and freshness.** Each attribute value records its source, collection time, TTL and confidence. The registry sets a freshness policy per attribute: stale compliance attributes (sovereignty, secure path) fail closed, and stale optimization attributes (carbon, cost) fail open. Enrichers that pull from external APIs or MCP servers are untrusted inputs, tagged with their provenance.
+
+**Versioning.** Every change carries a monotonic sequence number per topology, and snapshots are tagged with the sequence they include. Agents that apply the same snapshot and changes hold the same graph, and every response is stamped with the topology version it was computed against.
+
+**Persistent topology view.** The analytics app keeps a view that adds new elements immediately and removes failed elements only after a hold-down period. What-if analysis and capacity planning use it, so a transient failure does not erase part of the network from planning.
+
+**Graph store.** Postgres with [Apache AGE](https://news.apache.org/foundation/entry/asf-project-spotlight-apache-age) (openCypher and SQL, Apache 2.0, ASF governance) is the default. The same database holds reservations, allocations, policy and the audit log, which keeps the number of stateful components small. A storage interface allows other adapters, such as ArcadeDB. The graph store is never on the request path: apps compute in memory. ArangoDB is excluded because its source moved to the [Business Source License](https://www.github.com/arangodb/arangodb/blob/devel/LICENSE) from version 3.12.
+
+## Data collection and the message bus
+
+The first topology feed is BGP-LS over gRPC/gNMI with vendor-native YANG models, starting with IOS-XR. GoBMP adds BMP-based BGP and BGP-LS collection. Every feed publishes on a NATS JetStream bus.
+
+**Collectors.** A collector runs out of process, speaks one source protocol, and normalizes vendor data into the platform's schemas before publishing. OpenConfig does not cover the BGP-LS data DSDN needs, so each vendor gets its own gNMI adapter: IOS-XR is implemented first, and the repository documents how to add Arista, Juniper and others. Telemetry is the exception to normalizing at the collector: Telegraf publishes in its own formats, a small normalizer republishes the signals apps act on (utilization, delay) as DSDN protobuf, and raw metrics flow to the bulk store.
+
+| Source | Protocol | Stage | Notes |
+| --- | --- | --- | --- |
+| BGP-LS topology | gNMI, vendor YANG (IOS-XR: Cisco-IOS-XR-ipv4-bgp-oper, link-state AFI) | v0.1 | IOS-XR adapter first; adapter guide for other vendors |
+| BGP (all AFI/SAFI) and BGP-LS | BMP via GoBMP | v0.1 | Reuses Jalapeno's mapping of AFI/SAFI data into the graph |
+| Link and interface telemetry | gNMI streaming | v1 | Utilization, errors, measured delay; reference collector is Telegraf (gNMI input, NATS JetStream output), with gnmic as a gNMI-specific alternative |
+| Traffic demand | IPFIX; vendor demand counters where available | v1 | Vendor counters are optional inputs |
+| Path verification | SRv6 Path Tracing | v1 | Correlated by path ID |
+| Host telemetry | Cilium Hubble, DSDN agents, SmartNIC statistics | v1 | Endpoints act as sensors as well as consumers |
+| External attributes | REST APIs, MCP servers | v1 | Untrusted enrichers with provenance |
+| Identity context | SPIFFE, Cisco ISE (pxGrid) | v1 and v2 | Feeds the identity and policy service |
+
+**Real-time and bulk paths.** The real-time path carries topology changes, path-class invalidations and reservation events, and holds only current state. The bulk path carries time-series telemetry, flow records and history into a separate analytics store: a Prometheus-compatible time-series database such as VictoriaMetrics for link and interface metrics, including long-term retention, and ClickHouse for flow records and path history, both Apache 2.0, behind a storage interface so other stores such as InfluxDB can be added. Keeping history out of the real-time path is what keeps real-time state small.
+
+**Bus.** NATS JetStream is the default: a single binary, subject wildcards that suit per-topology and per-path-class fan-out, request-reply, and leaf nodes for edge sites. NATS remains [Apache 2.0 under the CNCF](https://www.cncf.io/announcements/2025/05/01/cncf-and-synadia-align-on-securing-the-future-of-the-nats-io-project/), and GoBMP publishes to NATS natively ([GoBMP README](https://github.com/sbezverk/gobmp/blob/master/README.md)). A Kafka adapter serves bulk telemetry and operators who already run Kafka. Redpanda is excluded because of its source-available license.
+
+**Schemas.** Message and API schemas are protobuf, kept in `api/`, with versioned packages (`v1alpha1`, then `v1`) and breaking-change checks in CI. A published compatibility policy tells collector authors which changes they must absorb.
+
+**Export.** DSDN emits OpenTelemetry metrics, logs and events. Splunk, Prometheus, Grafana and Elastic are exporters behind an OpenTelemetry Collector or a Kafka Connect sink, so no single analytics product shapes the core.
+
+## Platform services
+
+Six platform services sit between collection and the apps. All of their durable state lives in the platform's Postgres database, and none of them is on the per-request computation path except identity checks and reservations.
+
+| Service | Responsibility | Durable state | Stage |
+| --- | --- | --- | --- |
+| Topology service | Consumes collector messages, writes the graph store, publishes versioned changes, serves snapshots | Graph layers, attribute registry | v0.1 |
+| Identity and policy | Authenticates callers through identity-provider plugins; maps each identity to a tenant, trust tier, group (SGT) and the constraint profiles it may use; denies out-of-policy requests | Tenants, bindings, operator policy, audit log | v0.1 (dev mode), v1 |
+| Reservation ledger | Tracks reservable bandwidth per link and grants reservations atomically across every link of a path | Reservations, priorities | v1 |
+| Group coordinator | Assigns one agent per group of related requests from different clients, so disjoint or co-routed paths are computed together | Group assignments | v1 |
+| Allocation service | Allocates the SIDs, locators and identifiers DSDN owns, under per-domain allocation plans | Allocation plans and allocations | v1 (WAN), v2 (DC fabric) |
+| Fabric policy emitter | Generates data-plane enforcement rules from allocations and trust tiers and hands them to southbound programmers | Emitted rule sets and their versions | v2 |
+
+**Reservation ledger.** A reservation either succeeds on every link of the path or fails on all of them, in one database transaction, so there are no partial reservations to roll back. Priorities allow preemption, with notice to the affected holders. A reservation can be resized atomically on every link of its path, and a make-before-break move does not charge links shared by the old and new paths twice. Reservations are made per path class, not per endpoint, which keeps the transaction rate proportional to the number of classes. Each reservation belongs to the agent that made it and goes stale if that agent disconnects, with a cleanup timer before release.
+
+**Allocation plans.** A plan describes how one domain's identifier space is structured. A data-center fabric plan can use structured, class-based identifier ranges and power-of-two-aligned slices, because Clos fabrics are symmetric. A WAN plan cannot assume that. In WANs, locators, uA SIDs and any Flex-Algo instances are normally preconfigured on the routers, so DSDN learns them from the topology. DSDN allocates only what it owns, such as tenant and service identifiers and service-chain SIDs, plus new locators when a use case deploys a new uSID block over the topology. The plan format is still open (see Open questions).
+
+**Fabric policy emitter.** Where an endpoint that writes its own carriers is outside the network owner's control, each carrier layout an app can issue to it has a matching enforcement rule. The emitter turns allocations into those rules (ingress shape checks and egress checks for fabrics, binding-SID and filter configuration for PEs and gateways) and versions them alongside the allocations that produced them. Single-tenant deployments and operator-managed endpoints need no emitted rules, though an operator can enable them as defense in depth.
+
+## Apps and path computation
+
+Each use case is an app: a fleet of stateless, regional agents running its own engine on a shared contract and a shared computation library. Apps live in their own repositories and release on their own cadence.
+
+**App contract.** An app consumes topology snapshots and changes through the platform SDK; calls the identity, reservation, group and allocation services; exposes its services through the API gateways using the shared common types; and emits OpenTelemetry. It never reads another app's state directly.
+
+**Agents.** An agent holds client sessions and computes, close to its clients, in the style of a BGP route reflector. Each client is configured with an ordered list of agents (primary, then backups). Agents cache results per path class, so many endpoints with the same attachment point, destination and constraint profile share one computation. Session handling and computation can be split into separate tiers later if measurements call for it.
+
+| App | What it does | Stage |
+| --- | --- | --- |
+| WAN TE | Placement (include and avoid, latency bounds, operator attributes), path diversity, guaranteed bandwidth, binding-SID delivery to untrusted endpoints (headends and managed endpoints receive explicit paths); later auto-bandwidth and tactical optimization | v0.1 to v2 |
+| MRC | Issues each workload's entropy-value sets as SRv6 carrier sets to NIC agents when a workload is placed or its membership or the topology changes | v2 |
+| Analytics | Path and topology analytics, the persistent topology view, what-if analysis | v1 onward |
+| Service chain, VPC | Chains of SRv6-aware services with SGTs; path services for VPC-like overlays such as Isovalent Private Networks | Later |
+
+**MRC timescales.** The MRC app works at placement time. Spraying across the carrier set, congestion response and path health stay in the transport, at microsecond timescales. The MRC app never pins flows to paths. Path pinning remains appropriate for other use cases, including front-end data-center TE.
+
+**Congestion response target.** WAN TE reroutes the highest-priority traffic within 60 seconds of a congestion event, with 15-second telemetry collection and three consecutive samples over threshold before acting. Detection uses 45 seconds of that budget, so telemetry pipeline delay, computation, reservation, the push to the headend and make-before-break programming must fit in about 15 seconds. WAN TE triggers on congested links rather than per-policy averages, reroutes in priority order, and protects the control plane with per-policy hold-downs, a cap on changes per cycle and hysteresis. Collection interval and sample count are tunable per deployment.
+
+**Auto-bandwidth.** Auto-bandwidth, the SRv6 equivalent of RSVP-TE auto-bandwidth, is part of the WAN TE app and deployed as its own component, because it resizes and moves the paths WAN TE issues. It samples each policy's traffic (headend SR policy counters, or demand reported in lease renewals), computes an adjusted bandwidth over an adjustment interval with thresholds, minimum and maximum bandwidth, and overflow and underflow detection, then resizes the policy's reservation and reroutes it when the current path lacks capacity. It relies on the reservation ledger's resize and make-before-break accounting. Its detailed design is a separate proposal in `docs/proposals/`, building on [RFC 8733](https://www.rfc-editor.org/rfc/rfc8733) and the IETF work applying it to SR-TE and SRv6.
+
+**Computation library.** Shared code in the platform's public packages:
+
+- **Graph.** An in-memory multi-topology graph with portal edges, built from snapshot plus changes.
+- **Constraint engine.** Constraint profiles are named, operator-defined expressions in [CEL](https://github.com/google/cel-go) over registered attributes, replacing fixed constraint fields. When a Flex-Algo already satisfies a profile, the engine uses it instead of an explicit path (natural routing first).
+- **Solvers.** A Go interface with built-in shortest-path and constrained shortest-path, k-shortest paths, and disjoint pairs (link, node, SRLG) that report the diversity level actually achieved. Heavy global optimizers, such as ILP for auto-bandwidth, run out of process and in batch, never on the request path.
+- **Encoders.** The SRv6 uSID encoder produces the shortest segment list that enforces the path on top of IGP or Flex-Algo shortest paths, in uA or uN mode, using one carrier where possible. It respects the endpoint's declared maximum SID depth and returns `CAPABILITY_INSUFFICIENT` rather than truncating. Every carrier it emits matches a layout the fabric policy emitter can enforce.
+
+## Endpoint interaction model
+
+An endpoint holds a long-lived session with a regional agent, receives leased instructions with a precomputed backup, and replays what it has programmed whenever it reconnects. The model works the way a navigation app does: detection is local, the server is asked for a new route when needed, and the route is refreshed periodically.
+
+**Session lifecycle**
+
+1. **Connect.** The endpoint opens an mTLS session to the first reachable agent in its ordered list and presents its identity.
+2. **Declare capabilities, once.** Maximum SID depth, supported encapsulations (single carrier only, reduced encapsulation, full SRH), uSID format and mode (uA or uN), programming target, and probe support. Requests never repeat these.
+3. **Replay.** The endpoint sends the instructions and leases it has programmed, with their path IDs. The agent keeps those still valid, reconfirms their reservations, and recomputes only the rest. This is how agents rebuild state after a restart or failover without synchronizing with each other.
+4. **Request.** A single-destination request or a group request (below).
+5. **Receive.** Instructions, a lease, a disjoint backup and metadata.
+6. **Renew.** Jittered lease renewals double as liveness checks and demand reports.
+7. **Update.** The agent pushes replacement instructions on the session when a path becomes invalid or a better one is available.
+8. **Complete.** The endpoint releases its leases, with an optional graceful drain; every release carries a reason code.
+
+If a session drops, the agent marks its state stale and starts a cleanup timer; reservations are released only when the timer expires. If an endpoint can reach no agent for a long period, a state timeout applies: it falls back to natural routing, or drops traffic for profiles that must fail closed.
+
+**Request shapes**
+
+| Shape | Used by | Contents |
+| --- | --- | --- |
+| Single destination | WAN TE, general endpoints | Destination (an address, a prefix, or a service name such as an LLM endpoint or a DNS name routed through a SASE gateway), constraint profile name, optional bandwidth, optional group (SGT) where policy allows; tenant comes from identity, never from the request |
+| Group (workload) | MRC, disjoint or co-routed sets | Workload ID, member endpoints, diversity and sharing requirements, lease duration; the group coordinator treats it as one group |
+
+**Response contents.** Every result carries a path ID, the topology version used, the lease and its renewal deadline, programming-ready instructions (outer destination address, encapsulation flavor, SRH bytes when one is needed), the backup instruction, a metric summary (delay, IGP metric, hop count) and the diversity level achieved. Results can be returned in factored form: a set of path halves, a set of destination halves and a join rule the endpoint applies at send time, so a host with 1,024 peers and 256 paths stores 1,280 entries instead of 262,144. For MRC, each destination gets a carrier set rather than a single path.
+
+**Status codes.** Typed gRPC details: `OUT_OF_POLICY`, `CAPABILITY_INSUFFICIENT`, `NO_PATH`, `RESERVATION_FAILED`, `PREEMPTED` and `DRAINING`.
+
+**Notification at scale.** Agents keep an index from each link, node and SID to the path classes that use it. On a change, they recompute the affected classes and publish on per-class bus subjects, and each agent pushes the new instruction to its subscribed sessions. Work is proportional to affected classes, not endpoints. Endpoints that cannot hold a stream poll with a version token.
+
+**Failure timescales.** Network fast reroute (TI-LFA) protects transit failures in sub-second time. The endpoint's backup instruction, with optional endpoint probes, covers failures the endpoint detects. DSDN re-optimizes within seconds.
+
+**Avoiding herding.** For utilization-sensitive profiles, an agent hands out paths from a weighted set of near-equal candidates instead of sending every endpoint to the single best path. Most requests never involve bandwidth, because natural routing carries most traffic.
+
+**State size.** Current leases are small: at roughly 256 bytes each (an estimate), 10 million leases is about 2.5 GB across shards. History is what grows large, and it stays in the bulk path.
+
+## Security and trust model
+
+Every request is authenticated and authorized, and every instruction DSDN issues is enforceable at the first operator-controlled hop. How much of the SR domain an endpoint may see depends on its trust tier.
+
+| Tier | Example endpoints | Who writes the carrier | Enforcement |
+| --- | --- | --- | --- |
+| 1. Operator-managed | Headends; Cilium nodes and SmartNICs in an operator VPC; operator-managed CPEs and SD-WAN edges; enterprise laptops with an IT-managed eBPF agent | A DSDN agent or device the operator controls | At the endpoint; data-plane rules are optional defense in depth |
+| 2. Tenant-managed | Bare-metal hosts where the tenant holds root | The tenant | Shape rules at the first operator hop, as primary enforcement |
+| 3. Untrusted | Personal devices, IoT, mobile, third-party applications | Never the path: an endpoint with an encapsulation agent writes only a binding SID that steers its traffic to its PE or gateway, where the binding SID triggers an SR policy DSDN programs; an endpoint without an agent is steered at the PE or gateway | The SR domain stays closed; the path is never exposed |
+
+A tier-3 binding SID can also select a service treatment, for example a path through a scrubbing center or a SASE service, rather than only a transport path.
+
+**Authentication.** Identity-provider plugins: SPIFFE/SPIRE for workloads, X.509 device certificates for CPEs, gateways and routers, Cisco ISE for devices and their SGTs, and OIDC for operators. The identity service maps each identity to a tenant, a tier, a group and the constraint profiles it may use. An identity can be a host, a pod, an application or, through an agent's policy, a single flow: for example, a Cilium network policy that matches a flow and applies SRv6 TE.
+
+**Authorization.** Each request is checked against operator policy: allowed profile, allowed destination, bandwidth within quota, permitted group. A request that fails is denied with `OUT_OF_POLICY`. Rate limits apply per identity.
+
+**Data-plane enforcement.** Data-plane checks matter most where an endpoint outside the operator's control writes its own carriers (tier 2). In data-center fabrics, where an MRC source may hold hundreds of carriers per destination, ingress shape rules (IPv6 bitmask ACLs) and egress checks confine those hosts. In the WAN, PE platforms may not support bitmask ACLs, but a source usually uses only one or a few carriers per destination, so exact-match ACLs on the issued carriers may be enough; whether to use them or a binding SID is an open question. Tier-1 endpoints rely on the endpoint itself, and data-plane rules are optional defense in depth. Where rules are used, regular carrier layouts with the tenant identifier in a predictable position keep rule counts small, and carriers that need an SRH are beyond what a mask can inspect. Source address validation applies to every endpoint-facing port. The IETF [SRv6 security considerations draft](https://datatracker.ietf.org/doc/html/draft-ietf-spring-srv6-security-19) is the threat-model baseline.
+
+**Topology exposure.** By default, the endpoint API returns instructions, never topology: no graph names, vertex or edge IDs, or utilization summaries, which would leak network structure or reveal other tenants' activity. Policy can grant topology visibility to a tenant that has paid for it, such as a frontier-training customer on a dedicated cluster, scoped to the infrastructure that tenant owns. Workloads sensitive to traffic-analysis side channels belong in exclusive capacity tiers.
+
+**Groups and SGTs.** A request may carry a group that maps to a Security Group Tag. The SGT rides in the SID argument field and is enforced at the egress node: a PE, CPE, firewall or CNI. ISE or another AAA system is reached through the identity-provider plugin interface.
+
+**Debug mode.** For development and API testing, a server-side debug mode adds graph names, vertex and edge IDs, and allocation summaries to endpoint responses. It requires explicit server configuration and an operator credential with debug scope, marks every response as debug output, is audit-logged, and is refused when production identity providers are configured. A separate dev mode for the lab uses a static token and listens on loopback only unless overridden, so contributors can run the stack without identity infrastructure.
+
+**Platform hardening.** mTLS between all components, least-privilege service identities, signed releases with SBOMs, and a published security policy for vulnerability reports.
+
+## API surfaces
+
+DSDN exposes three API surfaces with different callers, authentication, volume and stability rules. Each app defines its own services, but all apps share one vocabulary of common types, and one gateway per surface presents them as a single API.
+
+| Surface | Callers | Authentication | Volume | Stability |
+| --- | --- | --- | --- | --- |
+| Endpoint API | Headends, hosts, pods, CPEs, gateways | mTLS with workload or device identity; rate-limited per identity | Very high | Highest: small and frozen early |
+| Operator API | Operators, UIs, automation, MCP clients | OIDC with role-based access | Low | Evolves faster, versioned |
+| Internal API | Platform services, apps, collectors | mTLS between service identities | High | May change between releases |
+
+**API gateways.** Every external connection to the DSDN control system terminates at an API gateway; external clients never connect to internal components. Each external surface (endpoint and operator) has its own gateway, built on [Envoy](https://www.envoyproxy.io/) (Apache 2.0, CNCF) rather than custom code. A gateway enforces TLS on every connection, authenticates callers and checks their roles against an external AAA system through Envoy's external authorization, applies rate limits, hides the internal architecture, and load-balances across service replicas. It passes the verified identity to the services behind it; fine-grained policy, such as which constraint profiles, destinations and groups a tenant may use, stays in the identity and policy service. Endpoint gateways run regionally beside the agents and hold the long-lived session streams; because clients replay their state on reconnect, sessions can move between agents without affinity. Components inside the boundary still authenticate each other with mTLS. Network feeds from routers to collectors (BMP, gNMI) are not HTTP and do not pass through the gateways; they are protected by layer-4 load balancing, ACLs and TLS for gNMI.
+
+**Common types.** A shared package defines the request envelope, constraint-profile references, carriers and segment lists, the factored result form, leases, path IDs, endpoint capabilities and status details. A new app reuses these rather than inventing its own, so clients and SDKs work across apps.
+
+**Operator API.** Manages policy, the attribute registry, constraint profiles, allocation plans, and views of reservations and groups. It also carries the push model: instantiating policies on headends that did not request them. Visualization data such as vertex and edge IDs lives here.
+
+**REST.** Each gRPC service is also served as REST through generated gateways and published OpenAPI definitions.
+
+**MCP.** Each app exposes an MCP server generated from annotations in its protobuf definitions, so the MCP tools cannot drift from the API. MCP is on the operator surface only, under the same role-based access. The first release offers read and what-if operations; any change an AI agent proposes needs explicit approval.
+
+**CLI.** `dsdnctl` is one command-line tool across all apps, built on the Operator API and the Go SDK and kept in its own repository. Core commands cover the platform: topology, identity and policy, reservations and allocations. Each app ships a plugin subcommand group, in the style of kubectl plugins (`dsdnctl wan-te …`, `dsdnctl mrc …`), so a new app needs no change to the CLI's core. A debug flag shows debug-mode fields when the server allows them.
+
+## Southbound programming targets
+
+Southbound programmers are out-of-process plugins that apply desired state idempotently and report the state actually programmed. That report is what clients replay when they reconnect. IOS-XR headends, Linux hosts and eBPF/Cilium are the v1 targets.
+
+| Target | Interface | Stage | Notes |
+| --- | --- | --- | --- |
+| IOS-XR headends | [Service Layer API](https://github.com/Cisco-Service-Layer/service-layer-objmodel): SR-TE policy service | v1 | Explicit segment lists and SRv6 binding SIDs, which also covers tier-3 binding-SID delivery on XR PEs |
+| Linux hosts | Netlink seg6 routes (encapsulation) and seg6local (decapsulation into tenant tables) | v0.1 | Reference agent in `cmd/dsdn-agent-linux/` |
+| eBPF / Cilium | Cilium SRv6 datapath, or eBPF programs through cilium/ebpf | v1 | Non-Kubernetes workloads can use a local Cilium agent |
+| Fabric switches | SONiC ACLs with arbitrary IPv6 masks ([sonic-swss #4404](https://github.com/sonic-net/sonic-swss/pull/4404)) | v2 | Emitted by the fabric policy emitter; NX-OS later |
+| MRC NICs | AMD RDMA NICs; possibly NVIDIA ConnectX | v2 | Carrier sets installed through the NIC's privileged control interface, never by the tenant |
+| Legacy headends | PCEP and BGP SR-policy gateway | v2 | Same agent APIs as any other headend |
+| Later | VPP, DPUs, other vendors' headends | Later | Contributed adapters |
+
+**Service Layer licensing.** The Service Layer API repository's LICENSE file reads "Cisco Confidential", but the project has Cisco's permission to use the protobuf definitions. A NOTICE file in DSDN's repositories records that permission, so outside contributors are not confused by the upstream license text.
+
+## High availability and scale
+
+No DSDN component synchronizes computation state with a peer. Agents recover from the topology feed plus client replay, and the small amount of durable state lives in replicated Postgres. The design target is millions of endpoint sessions.
+
+| Failure | Behavior |
+| --- | --- |
+| Transit link or node | Network fast reroute carries traffic; agents see the topology change, recompute affected path classes, and push replacements that endpoints apply make-before-break |
+| Endpoint or headend | The agent marks its state stale and starts a cleanup timer; a reconnect inside the timer replays and restores without a path change; otherwise reservations are released |
+| Agent | Clients move to the next agent in their list and replay; the restarted agent rebuilds from a snapshot plus replay, and clients rebalance back |
+| Session loss with both sides alive | Handled as the two cases above; the data plane keeps the last programmed state throughout |
+| Platform database | Postgres replication with automatic failover; agents reconnect and refresh, which re-requests anything lost in the replication window; after total storage loss, refreshes rebuild the ledger with priority arbitration |
+| Bus | JetStream clustering; agents reload from a snapshot if they miss changes |
+| Prolonged control-plane outage | Endpoint state timeout: fall back to natural routing, or fail closed for profiles that require it |
+
+**Scaling dimensions**
+
+- **Endpoints** scale with agents, added per region. Path-class caching means computation grows with distinct classes, not sessions.
+- **Reservations** scale with path classes, because endpoints account against class reservations rather than reserving individually.
+- **The graph** scales with the network, because endpoints attach at the edge rather than as graph nodes.
+- **History** scales in the bulk analytics store, outside the real-time path.
+
+**Geographic distribution.** Agents and bus leaf nodes run per region, close to clients. Platform services run in an active-standby pair of clusters, with database replication between sites. The specific Postgres high-availability tooling is a deployment choice, not part of the core.
+
+**Deployment and packaging.** Every component ships as a container image. In production, a central Kubernetes cluster (or an active-standby pair) runs the platform services, the database and the bus core, while app agents run as distributed instances: regional Kubernetes clusters, or containers on servers near their clients. Each component has a Helm chart, and an umbrella chart installs everything into one cluster for labs and small deployments. A developer needs Docker, plus containerlab to run router topologies. The deployment model for distributed WAN TE agents is still open (see Open questions).
+
+## Observability, verification and simulation
+
+DSDN must be able to prove that traffic took the path it issued, because constraints such as sovereignty and secure path are compliance claims. The path ID on every result is the thread that ties requests, programming and measurements together.
+
+**DSDN's own telemetry.** OpenTelemetry metrics, logs and traces, with one trace per request across gateway, agent, identity and ledger. Every policy decision, allow or deny, goes to the audit log.
+
+**Path verification.** In order of preference:
+
+1. SRv6 Path Tracing on routers that support it, correlated by path ID.
+2. Endpoint probes stamped with the path ID, offered as an optional service in the style of MRC's probing.
+3. IPFIX records with SRv6 fields where neither is available. In the v0.1 lab, packet capture on the lab nodes stands in for all three.
+
+**Analytics app.** Path analytics tracks the ECMP path set between endpoint pairs, reports changes and measures per-path delay. Topology analytics tracks change rates and maintains the persistent topology view.
+
+**What-if and digital twin.** Two tiers:
+
+- **Simulation:** a topology snapshot, a demand matrix and the same solvers the apps use, run in memory to sweep failure scenarios or demand growth at full scale.
+- **Emulation:** containerlab topologies (XRd, SONiC-VS, FRR) that validate southbound programming end to end. SONiC-VS lacks some programming channels, which matters only for emulation.
+
+**Metering.** A cost-per-Gb constraint implies counting bytes per tenant or path class. Accounting hooks draw on demand telemetry and host telemetry; each app defines its own model as its use case and endpoint types require.
+
+## Codebase and community
+
+DSDN is written in Go in a single repository, `github.com/segmentrouting/dsdn`, with one binary and container image per component. A proto change and the code that uses it land in one pull request, and coding agents and contributors see the whole system in one place. Components with a different owner, language or release cadence live in their own repositories.
+
+| Path | Contents | Stage |
+| --- | --- | --- |
+| `api/` | Protobuf schemas, buf configuration, generated Go code; a separate Go module so third-party agents import only the API | v0.1 |
+| `cmd/dsdn-platform/` | Platform services: topology service, identity and policy, operator API; later the reservation ledger, group coordinator, allocation service and fabric policy emitter | v0.1 |
+| `cmd/dsdn-replay/` | Replay collector | v0.1 |
+| `cmd/dsdn-wan-te/` | WAN TE agent | v0.1 |
+| `cmd/dsdn-agent-linux/` | Linux endpoint agent | v0.1 |
+| `cmd/dsdnctl/` | Command-line tool | v0.1 |
+| `cmd/dsdn-collector-gnmi/`, `cmd/dsdn-programmer-iosxr/`, `cmd/dsdn-agent-cilium/` | gNMI collector, IOS-XR programmer, Cilium agent | v1 |
+| `cmd/dsdn-mrc/` | MRC app | v2 |
+| `internal/` | Private implementation, one package tree per component | v0.1 |
+| `pkg/` | Public packages: graph, constraints, solvers, encoders | v0.1 |
+| `deploy/` | Container builds and Helm charts | v0.1 |
+| `lab/` | Datasets, generator, containerlab topologies, end-to-end and conformance tests | v0.1 |
+| `docs/` | HLD, briefs, design proposals, handoffs, open questions | v0.1 |
+
+Separate repositories: `dsdn-sdk-python` (v1) and `dsdn-gui`, community-owned, once the APIs stabilize.
+
+**Module paths.** The main Go module is `github.com/segmentrouting/dsdn`; `api/` is a separate module, `github.com/segmentrouting/dsdn/api`, which the main module consumes through a `replace` directive during development. A vanity import domain would change every import path, so it is either adopted before v1 or not at all.
+
+**Ownership and CI.** A `CODEOWNERS` file assigns reviewers per directory, and CI runs only the jobs a change's paths require.
+
+**Plugins.** Out-of-process gRPC plugins for collectors, enrichers, southbound programmers, identity-provider adapters and global optimizers: these gain language freedom and fault isolation and are not latency-critical. In-process Go interfaces for solvers, constraint evaluation and encoders, which run on every request.
+
+**Lab and CI.** Containerlab topologies boot the stack in CI on every pull request. WAN TE starts from the [7-node XRd topology](https://github.com/segmentrouting/srv6-labs/tree/main/2-use-case-topologies/xrd) in srv6-labs, and MRC from the [2-plane 4x8 Clos](https://github.com/segmentrouting/srv6-mrc-emulator/tree/main/topologies/2p-4x8) in srv6-mrc-emulator. Those may need more memory than a laptop has, so the lab also provides a minimal topology of a few FRR or Linux nodes for day-to-day development. A BGP-LS dataset, recorded from the XRd lab plus a generator for larger synthetic topologies, lives in `lab/`; a replay collector publishes it onto the bus, so CI, coding agents and contributors without routers or XRd images get a full topology. Two conformance suites grow with the project: one for the Endpoint API, so agent authors can claim compatibility, and one that runs crafted carriers of every kind against every rule the fabric policy emitter produces.
+
+**Community.** Apache 2.0 is the proposed license. Changes beyond small fixes go through lightweight design proposals in `docs/proposals/`. The project starts under segmentrouting and is structured so it can move to a neutral foundation such as LF Networking or the CNCF later.
+
+## Prior art and public references
+
+DSDN's design draws on public standards and open-source projects. Each pattern below has a public reference that implementers can consult directly.
+
+| Pattern in DSDN | Public reference |
+| --- | --- |
+| Pull model over a central topology and API; multi-graph modeling of BGP and BGP-LS data | [Jalapeno](https://github.com/cisco-open/jalapeno), [GoBMP](https://github.com/sbezverk/gobmp) |
+| Topology collection | BGP-LS, [RFC 9552](https://www.rfc-editor.org/rfc/rfc9552); SRv6 extensions, [RFC 9514](https://www.rfc-editor.org/rfc/rfc9514) |
+| Client state replay on reconnect | PCEP state synchronization, [RFC 8231](https://www.rfc-editor.org/rfc/rfc8231) and [RFC 8232](https://www.rfc-editor.org/rfc/rfc8232) |
+| Groups of related paths computed together | PCEP association groups, [RFC 8697](https://www.rfc-editor.org/rfc/rfc8697); diversity, [RFC 8800](https://www.rfc-editor.org/rfc/rfc8800) |
+| Central bandwidth accounting with atomic reservations | Stateful PCE, [RFC 8231](https://www.rfc-editor.org/rfc/rfc8231); ordinary database transactions |
+| Auto-bandwidth | [RFC 8733](https://www.rfc-editor.org/rfc/rfc8733); [SR-TE and SRv6 update draft](https://datatracker.ietf.org/doc/draft-ietf-pce-stateful-pce-autobw-update/) |
+| Natural routing with Flex-Algo | [RFC 9350](https://www.rfc-editor.org/rfc/rfc9350) |
+| SRv6 network programming and uSID | [RFC 8986](https://www.rfc-editor.org/rfc/rfc8986), [RFC 9800](https://www.rfc-editor.org/rfc/rfc9800) |
+| Host-originated SRv6 with packet spraying | [OCP MRC specification](https://www.opencompute.org/documents/ocp-mrc-1-0-pdf), [srv6-mrc-emulator](https://github.com/segmentrouting/srv6-mrc-emulator) |
+| SRv6 security baseline | [SRv6 security considerations draft](https://datatracker.ietf.org/doc/html/draft-ietf-spring-srv6-security-19) |
+
+## Open questions
+
+The IOS-XR path check is needed for v0.1; the other open items shape later components.
+
+- [x] **Service Layer API license.** Can Cisco relicense the Service Layer protobuf files, or grant written permission, so DSDN can redistribute generated code under Apache 2.0? Blocks the IOS-XR programmer and possibly the IOS-XR topology collector.
+- [ ] **IOS-XR BGP-LS path.** v0.1 uses gNMI with native YANG. Confirm in the lab that `Cisco-IOS-XR-ipv4-bgp-oper:bgp/instances/instance[instance-name='default']/instance-active/default-vrf/afi-safis/afi-safi[af-name='link-state']/networks/network` returns the full BGP-LS topology.
+- [ ] **Allocation plan format.** How are DC fabric plans and WAN plans expressed, and how do they share the tenant identifier space?
+- [ ] **MRC placement.** Does the MRC app take placement from the scheduler (Slurm, Kubernetes) and allocate only carrier sets and slices, or also solve slice packing? The answer affects only the allocation service's MRC interface, so it is deferred to the v2 design and does not block the platform or WAN TE.
+- [ ] **Flow-scoped requests.** Identities can be as fine as a single flow. How do flow-scoped requests aggregate into path classes and leases?
+- [ ] **Tier-2 enforcement in the WAN.** PE platforms may not support IPv6 bitmask ACLs, but exact-match ACLs on the few carriers a WAN source uses could work. Does the entry count (destinations times carriers, per endpoint port) stay within PE limits, or should tenant-managed WAN endpoints use binding SIDs?
+- [ ] **Bulk analytics store.** Proposed: VictoriaMetrics for metrics and ClickHouse for flow records and path history, behind a storage interface. [InfluxDB 3 Core](https://www.influxdata.com/products/influxdb-overview/influxdb-2-0/) is MIT/Apache-licensed but positioned as a single-node, recent-data engine, so it suits the lab better than long-term history. Confirm before v1.
+- [ ] **Deployment model.** How are distributed WAN TE agents packaged and placed relative to the central platform cluster, and what does a single-command lab install look like?
+- [ ] **Federation.** What does the API between DSDN instances look like, and how does it align with ISE federation work?
+- [ ] **Contributor agreement.** Contributors either add a Developer Certificate of Origin (DCO) sign-off line to each commit, certifying they have the right to submit it, or sign a Contributor License Agreement (CLA) once. Which does Cisco's open-source process require?
+- [ ] **Design partners.** Which two or three early adopters outside the core team, such as an operator, a neocloud or an enterprise, will run early releases and give feedback that shapes the first Endpoint API?

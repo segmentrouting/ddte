@@ -1,0 +1,16 @@
+# OS and editor files
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Build output
+/bin/
+/dist/
+
+# Local environment and maintainer notes
+.env
+*.local
+_private/
+
+# Generated Go code in api/gen/ is committed on purpose. Do not ignore it.

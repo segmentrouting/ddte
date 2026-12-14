@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Normalized topology model, published by the topology service on the bus
+// and served over the internal API. Collectors and adapters normalize vendor
+// and GoBMP data into these messages.
+// v1alpha1: breaking changes are allowed and must be noted in the changelog.
+//
+// Keys are deterministic and derived from protocol identifiers, so the same
+// router or link gets the same key from GoBMP, gNMI or the replay collector.
+
+syntax = "proto3";
+
+package dsdn.topology.v1alpha1;
+
+import "google/protobuf/timestamp.proto";
+import "dsdn/common/v1alpha1/common.proto";
+
+// TopologyService is internal: apps and analytics use it to build their
+// in-memory graphs.
+service TopologyService {
+  // GetSnapshot streams the current state in chunks; the last chunk has
+  // last = true. Apply WatchChanges from the snapshot's sequence + 1.
+  rpc GetSnapshot(GetSnapshotRequest) returns (stream GetSnapshotResponse);
+  // WatchChanges streams changes after from_sequence, in order.
+  rpc WatchChanges(WatchChangesRequest) returns (stream WatchChangesResponse);
+}
+
+// Layer is one of the graphs the topology service maintains. Flex-Algo
+// topologies are derived in memory by the computation library, not stored.
+enum Layer {
+  LAYER_UNSPECIFIED = 0;
+  // IGP IPv4 (MT 0).
+  LAYER_IGP_V4 = 1;
+  // IGP IPv6 (MT 2).
+  LAYER_IGP_V6 = 2;
+  // IGP plus BGP nodes, peering links and prefixes.
+  LAYER_COMPOSITE_V4 = 3;
+  LAYER_COMPOSITE_V6 = 4;
+}
+
+enum Protocol {
+  PROTOCOL_UNSPECIFIED = 0;
+  PROTOCOL_ISIS_L1 = 1;
+  PROTOCOL_ISIS_L2 = 2;
+  PROTOCOL_OSPFV2 = 3;
+  PROTOCOL_OSPFV3 = 4;
+  PROTOCOL_BGP = 5;
+  PROTOCOL_STATIC = 6;
+}
+
+// --- Vertices ------------------------------------------------------------------
+
+// FlexAlgoDefinition is an IGP Flex-Algo definition (RFC 9350).
+message FlexAlgoDefinition {
+  uint32 algorithm = 1;
+  uint32 metric_type = 2;
+  uint32 calculation_type = 3;
+  uint32 priority = 4;
+  repeated uint32 include_any = 5;
+  repeated uint32 include_all = 6;
+  repeated uint32 exclude_any = 7;
+}
+
+// Srv6Sid is a node (uN) or adjacency (uA, End.X) SID.
+message Srv6Sid {
+  string sid = 1;
+  // IANA SRv6 endpoint behavior code, for example 48 (uN) or 57 (uA).
+  uint32 endpoint_behavior = 2;
+  uint32 algorithm = 3;
+  dsdn.common.v1alpha1.SidStructure structure = 4;
+  uint32 weight = 5;
+  // Adjacency SIDs only: backup-eligible (B flag).
+  bool backup = 6;
+}
+
+// Node is an IGP router. A router in several IS-IS levels is one Node.
+message Node {
+  string key = 1;
+  string name = 2;
+  uint32 domain_id = 3;
+  string igp_router_id = 4;
+  repeated string router_ids = 5;
+  uint32 asn = 6;
+  repeated Protocol protocols = 7;
+  repeated string area_ids = 8;
+  repeated uint32 mt_ids = 9;
+  repeated uint32 sr_algorithms = 10;
+  repeated FlexAlgoDefinition flex_algos = 11;
+  // Base MPLS imposition / SRH maximum SID depth (node MSD type 1).
+  uint32 max_sid_depth = 12;
+  bool srv6_capable = 13;
+  // uN SIDs, one or more per algorithm.
+  repeated Srv6Sid node_sids = 14;
+  map<string, dsdn.common.v1alpha1.AttributeValue> attributes = 20;
+}
+
+// BgpNode is an external BGP speaker.
+message BgpNode {
+  string key = 1;
+  uint32 asn = 2;
+  string router_id = 3;
+}
+
+// Prefix is a reachable IPv4 or IPv6 prefix.
+message Prefix {
+  string key = 1;
+  string prefix = 2;
+  uint32 length = 3;
+  // Set for VPN prefixes.
+  string route_distinguisher = 4;
+}
+
+// --- Edges ---------------------------------------------------------------------
+
+// Link is a directed IGP adjacency, one per direction per MT.
+message Link {
+  string key = 1;
+  string local_node_key = 2;
+  string remote_node_key = 3;
+  uint32 domain_id = 4;
+  uint32 mt_id = 5;
+  Protocol protocol = 6;
+  uint32 local_link_id = 7;
+  uint32 remote_link_id = 8;
+  string local_ip = 9;
+  string remote_ip = 10;
+  uint32 igp_metric = 11;
+  uint32 te_metric = 12;
+  uint32 delay_us = 13;
+  uint32 delay_min_us = 14;
+  uint32 delay_max_us = 15;
+  uint32 delay_variation_us = 16;
+  uint64 max_bandwidth_bps = 17;
+  uint64 reservable_bandwidth_bps = 18;
+  repeated uint32 srlgs = 19;
+  uint32 admin_group = 20;
+  // SR-MPLS adjacency SID labels.
+  repeated uint32 adjacency_sids = 21;
+  // SRv6 uA / End.X SIDs, per algorithm.
+  repeated Srv6Sid endx_sids = 22;
+  map<string, dsdn.common.v1alpha1.AttributeValue> attributes = 30;
+}
+
+// BgpPeeringLink connects an IGP node to an external BGP speaker (EPE).
+message BgpPeeringLink {
+  string key = 1;
+  string local_node_key = 2;
+  string remote_bgp_node_key = 3;
+  string local_ip = 4;
+  string remote_ip = 5;
+  uint32 local_asn = 6;
+  uint32 remote_asn = 7;
+  uint32 peer_node_sid = 8;
+  map<string, dsdn.common.v1alpha1.AttributeValue> attributes = 20;
+}
+
+message PrefixSid {
+  uint32 algorithm = 1;
+  uint32 sid_index = 2;
+}
+
+// PrefixAdvertisement connects a node to a prefix it advertises.
+message PrefixAdvertisement {
+  string key = 1;
+  // An IGP Node key or a BgpNode key.
+  string advertiser_key = 2;
+  string prefix_key = 3;
+  uint32 metric = 4;
+  repeated PrefixSid prefix_sids = 5;
+  string source_router_id = 6;
+}
+
+// --- Changes and snapshots -----------------------------------------------------
+
+// Element is any vertex or edge, with the layers it belongs to.
+message Element {
+  repeated Layer layers = 1;
+  oneof kind {
+    Node node = 10;
+    BgpNode bgp_node = 11;
+    Prefix prefix = 12;
+    Link link = 13;
+    BgpPeeringLink bgp_peering_link = 14;
+    PrefixAdvertisement prefix_advertisement = 15;
+  }
+}
+
+enum ChangeOp {
+  CHANGE_OP_UNSPECIFIED = 0;
+  CHANGE_OP_UPSERT = 1;
+  CHANGE_OP_DELETE = 2;
+}
+
+// TopologyChange is one sequenced change. Sequences are monotonic per
+// topology service instance set and never reused.
+message TopologyChange {
+  uint64 sequence = 1;
+  ChangeOp op = 2;
+  Element element = 3;
+  google.protobuf.Timestamp observed_at = 4;
+  // Collector or adapter that produced the change, for example "gobmp".
+  string source = 5;
+}
+
+message GetSnapshotRequest {
+  repeated Layer layers = 1;
+}
+
+message GetSnapshotResponse {
+  // Sequence the snapshot is consistent with; the same in every chunk.
+  uint64 sequence = 1;
+  repeated Element elements = 2;
+  bool last = 3;
+}
+
+message WatchChangesRequest {
+  uint64 from_sequence = 1;
+  repeated Layer layers = 2;
+}
+
+message WatchChangesResponse {
+  repeated TopologyChange changes = 1;
+}
