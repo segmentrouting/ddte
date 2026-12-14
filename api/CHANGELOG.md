@@ -33,3 +33,7 @@ Peer SID:
 Poll sequence:
 
 - `endpoint.PollUpdatesRequest`: `since_sequence` (field 2) is removed, and its number and name are reserved. It is replaced by `since_topology_sequence` (3). `endpoint.PollUpdatesResponse`: `sequence` (field 2) is removed, and its number and name are reserved. It is replaced by `topology_sequence` (3). The sequence is the topology sequence, so any agent can answer a poll without per-endpoint state.
+
+### Documented (no schema change)
+
+- `endpoint.PathUpdate`: for a replace, `path_id` is the installed path being replaced and `replacement` carries a new `path_id` and lease, so both are valid at once (make before break). A path ID is never reused.

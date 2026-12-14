@@ -202,7 +202,17 @@ enum UpdateKind {
 
 // PathUpdate is pushed when an installed path becomes invalid or a better
 // one is available.
+//
+// For UPDATE_KIND_REPLACE, path_id names the installed path being replaced,
+// and replacement carries a new path_id and a new lease. Both paths are valid
+// at once, which is what makes the change make-before-break: the endpoint
+// installs the replacement, then removes the old path and releases the old
+// lease. The agent never reuses a path_id.
+//
+// For UPDATE_KIND_WITHDRAW, replacement is unset and the endpoint removes
+// the path and releases its lease.
 message PathUpdate {
+  // The installed path this update applies to.
   string path_id = 1;
   UpdateKind kind = 2;
   dsdn.common.v1alpha1.PathResult replacement = 3;
