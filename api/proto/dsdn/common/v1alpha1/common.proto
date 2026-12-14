@@ -170,11 +170,13 @@ message Lease {
   google.protobuf.Duration renew_interval = 3;
 }
 
-// MetricSummary describes a path's quality.
+// MetricSummary describes a path's quality. te_metric and delay_us are unset
+// when any link on the path has no such value, since a partial sum would
+// understate the path.
 message MetricSummary {
   uint32 igp_metric = 1;
-  uint32 te_metric = 2;
-  uint32 delay_us = 3;
+  optional uint32 te_metric = 2;
+  optional uint32 delay_us = 3;
   uint32 hop_count = 4;
 }
 

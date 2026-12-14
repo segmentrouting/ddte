@@ -112,8 +112,8 @@ message PathRequest {
   string request_id = 1;
   dsdn.common.v1alpha1.Destination destination = 2;
   dsdn.common.v1alpha1.ConstraintProfileRef profile = 3;
-  // Optional bandwidth; 0 means none requested.
-  uint64 bandwidth_bps = 4;
+  // Optional bandwidth; unset means none requested.
+  optional uint64 bandwidth_bps = 4;
   // Optional group (maps to an SGT); checked against policy.
   string group = 5;
   bool want_backup = 6;
@@ -172,8 +172,8 @@ message GroupResponse {
 // LeaseRenewal renews one lease and reports observed demand.
 message LeaseRenewal {
   string lease_id = 1;
-  // Observed traffic on the path since the last renewal; 0 if unknown.
-  uint64 observed_bps = 2;
+  // Observed traffic on the path since the last renewal; unset if unknown.
+  optional uint64 observed_bps = 2;
 }
 
 message Renew {
