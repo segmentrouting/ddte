@@ -15,23 +15,25 @@ Branch `wp0-skeleton`, stacked on `api-config-headers` (see "Decisions").
 
 ## Acceptance criteria
 
-The brief's WP0 criterion is that everything passes in CI. **CI has not run yet**: this was verified locally only, and the first CI run is the real check.
+The brief's WP0 criterion is that everything passes in CI. It does: on PR #3, `changes`, `lint, test, build`, `api (buf, generated code)` and `e2e (preflight)` all passed (runs 49364703448 and 49364703425). The Locally column records what was checked before pushing.
 
 | Criterion | Locally | CI |
 | --- | --- | --- |
-| `go.mod` with `replace` to `./api` | `go build ./...` passes | pending |
-| Makefile: `generate`, `build`, `test`, `lint`, `e2e` | `generate` is deterministic (clean tree after rerun); `build` makes five binaries; `test` and `lint` pass on both modules; `e2e` runs the preflight and exits 2 on macOS as designed | pending |
-| `.golangci.yml` | Exclusion proven: a formatting violation planted in `api/gen` is ignored, and one in `pkg/` is caught | pending |
-| CI workflow with path filters | The `changes` logic was run by hand on sample file lists; YAML parses | pending |
+| `go.mod` with `replace` to `./api` | `go build ./...` passes | pass (`lint, test, build`) |
+| Makefile: `generate`, `build`, `test`, `lint`, `e2e` | `generate` is deterministic (clean tree after rerun); `build` makes five binaries; `test` and `lint` pass on both modules; `e2e` runs the preflight and exits 2 on macOS as designed | pass |
+| `.golangci.yml` | Exclusion proven: a formatting violation planted in `api/gen` is ignored, and one in `pkg/` is caught | pass |
+| CI workflow with path filters | The `changes` logic was run by hand on sample file lists; YAML parses | pass |
 | `cmd/`, `internal/`, `pkg/`, `deploy/`, `lab/` trees | Present | n/a |
-| Three workflow files | Written; YAML parses | pending |
-| `lab/preflight.sh` | Failure path verified on a real Linux kernel (below). **Success path not seen.** | pending: first run is on the hosted runner |
+| Three workflow files | Written; YAML parses | pass |
+| `lab/preflight.sh` | Failure path verified on a real Linux kernel (below). | pass: End (uN) and End.X (uA) installed on the hosted runner |
 | Go pinned in both `go.mod` files | `go 1.27.5` in both | n/a |
-| `api/gen/` excluded from golangci-lint | Verified as above | pending |
+| `api/gen/` excluded from golangci-lint | Verified as above | pass |
 
 ### Preflight, what was and wasn't seen
 
-Run in a privileged `ubuntu:24.04` container on Docker Desktop (linuxkit kernel 7.0.14, iproute2 6.1.0). It failed with `lwt encapsulation type not supported`, because that kernel has `CONFIG_IPV6_SEG6_LWTUNNEL` unset (`/proc/config.gz`). That confirms the failure message and the exit status. Both are written up in `lab/README.md`: **Docker Desktop cannot run the lab.** I had no Linux machine with seg6 support, so the pass path is untested.
+**On the hosted runner it passes:** kernel `7.0.0-1020-azure`, iproute2 6.1.0, both routes installed. So iproute2 6.1.0 is new enough for `flavors next-csid`, and the privilege assumptions hold on `ubuntu-24.04`. This checks route installation only, not the lab itself.
+
+Locally, I ran it in a privileged `ubuntu:24.04` container on Docker Desktop (linuxkit kernel 7.0.14, iproute2 6.1.0). It failed with `lwt encapsulation type not supported`, because that kernel has `CONFIG_IPV6_SEG6_LWTUNNEL` unset (`/proc/config.gz`). That confirms the failure message and the exit status. Both are written up in `lab/README.md`: **Docker Desktop cannot run the lab.** The pass path was first seen on the hosted runner, not locally.
 
 ## Decisions the brief did not specify
 
@@ -54,7 +56,7 @@ Run in a privileged `ubuntu:24.04` container on Docker Desktop (linuxkit kernel 
 
 ## Open questions and risks
 
-1. **The hosted runner's iproute2 may be too old.** Ubuntu 24.04 ships iproute2 6.1.0 (it is the version in the container I tested). If it rejects `flavors next-csid`, the e2e job fails at the preflight from the first PR. That is what the preflight is for, but you should expect a red e2e check on the first run. The fix would be a newer iproute2 on the runner, built or fetched in the workflow. I didn't pre-empt it, because I can't tell from here whether 6.1 is enough.
-2. **Action pinning.** Actions are pinned to major tags, not commit SHAs. SHA pinning is the safer practice for a repo that will go public; I couldn't look up verified SHAs offline. Do you want it as a follow-up?
+1. **Resolved: the hosted runner's iproute2 is new enough.** I had expected 6.1.0 might reject `flavors next-csid`; it does not.
+2. **Action pinning and Node.** Actions are pinned to major tags, not commit SHAs. The run also warned that `actions/checkout@v4` targets Node.js 20, which is deprecated and is being forced to Node 24; a newer major is a follow-up. SHA pinning is the safer practice for a repo that will go public; I couldn't look up verified SHAs offline. Do you want it as a follow-up?
 3. **Required checks.** The job names are `changes`, `lint, test, build`, `api (buf, generated code)` and `e2e (preflight)`. Branch protection should reference them once the first run is green.
 4. **`api/` header PR.** Comment-only, but still a change to `api/`; it needs your review like any other.
