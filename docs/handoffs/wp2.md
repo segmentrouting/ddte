@@ -29,6 +29,8 @@ WP2 is delivered as four stacked pull requests. This file has one section per pu
 | Reproducible | `TestConvertIsReproducible` re-runs the converter and compares bytes with the committed files |
 | Manifest counts from the ingest-rules note | They match. I computed each count from the raw export independently first (including the SIDs per algorithm, which the note does not list), and all agree with the note |
 
+CI on PR #6: `lint, test, build` passed, and `api (buf, generated code)` was skipped by the path filter because nothing under `api/` changed, as designed.
+
 I checked that these tests fail when they should: a wrong manifest count, a changed value in one message, and two keys swapped within one message each fail.
 
 ### Decisions the brief did not specify
