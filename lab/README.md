@@ -1,0 +1,47 @@
+# lab
+
+Datasets, the dataset generator, containerlab topologies and the end-to-end tests.
+
+| Path | Contents | Work package |
+| --- | --- | --- |
+| `datasets/` | Recorded and generated BGP-LS datasets, for example `srv6-labs-22/` | WP2 |
+| `preflight.sh` | Checks that this machine can run the lab | WP0 |
+| `e2e/`, containerlab topologies | The minimal FRR/Linux lab and its end-to-end test | WP8 |
+
+## What the lab needs
+
+The lab's transit nodes forward uSID, so the machine needs:
+
+- A Linux kernel 6.6 or later with `CONFIG_IPV6_SEG6_LWTUNNEL`. Per the maintainer, End with NEXT-C-SID arrived in 6.1 and End.X with NEXT-C-SID in 6.6.
+- An iproute2 that supports `flavors next-csid`, in the host and in the lab node images.
+- Docker, and containerlab (WP8 installs it; it is not needed for the preflight).
+- Root, or passwordless `sudo`.
+
+## The preflight decides
+
+```sh
+lab/preflight.sh      # or: make e2e
+```
+
+It installs one End and one End.X `next-csid` route in a throwaway network namespace and stops with a clear message if the tool or the kernel refuses. Exit status 0 means the machine can run the lab, 1 means it cannot, 2 means the check could not run (not Linux, no root, missing tools). `make e2e` and the e2e CI job run it first. The versions above are guidance; if the preflight and this page disagree, the preflight is right.
+
+## Where it runs
+
+| Where | What runs | Notes |
+| --- | --- | --- |
+| Any machine, including macOS | `make test`, `make lint` | Pure Go and buf. No Docker, no root. |
+| GitHub-hosted `ubuntu-24.04` | The e2e job: the preflight today, the minimal FRR/Linux lab from WP8 | Runs on pull requests that touch `cmd/`, `internal/`, `pkg/`, `api/` or `lab/`, and on `main`. |
+| A Linux machine | `make e2e` | Natively, given the kernel above. |
+| macOS | `make e2e` inside a Linux VM | See below. |
+| The maintainer's Ubuntu VM | The XRd nightly | A self-hosted runner. It never runs pull-request code. XRd images need a Cisco account and are not redistributable. |
+
+### macOS
+
+**Docker Desktop cannot run the lab.** Its Linux VM kernel was built without `CONFIG_IPV6_SEG6_LWTUNNEL`: on Docker Desktop with kernel 7.0.14 (linuxkit) the preflight fails with `lwt encapsulation type not supported`, so a newer kernel number does not help.
+
+Use a Linux VM instead, and let the preflight confirm it:
+
+1. **OrbStack**, if the preflight passes on its kernel.
+2. **Lima with an Ubuntu 24.04 VM** as the fallback, which has a known kernel. Ubuntu 24.04 ships iproute2 6.1, which may be too old for `flavors next-csid`; the preflight will say so, and the fix is a newer iproute2 in the VM.
+
+Neither has been tried yet. Replace this paragraph with the working steps once one has.

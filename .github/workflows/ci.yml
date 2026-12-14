@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DSDN Authors
+#
+# Checks that run on every pull request: lint, unit tests and the API checks.
+# Each job runs only when the paths it covers changed. A skipped job reports
+# as skipped, so required checks still pass.
+
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+      api: ${{ steps.filter.outputs.api }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: filter
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          # What this change touches: a pull request against its base, a push
+          # against the commit before it. If the base is unknown, run everything.
+          if [ "$EVENT" = "pull_request" ]; then
+            base="$(git rev-parse HEAD^1)"
+          else
+            base="$BEFORE"
+          fi
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] ||
+            ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "api=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files="$(git diff --name-only "$base" HEAD)"
+          echo "$files"
+          # code: anything that is not documentation. The license header check
+          # covers scripts and workflows too, so they count.
+          if grep -Evq '^docs/|\.md$|^LICENSE$|^NOTICE$' <<<"$files"; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+          if grep -Eq '^api/|^Makefile$|^\.github/workflows/ci\.yml$' <<<"$files"; then
+            echo "api=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "api=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  go:
+    name: lint, test, build
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: make tools
+      - run: make lint
+      - run: make test
+      - run: make build
+
+  api:
+    name: api (buf, generated code)
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: api/go.mod
+      - run: make tools
+      - name: buf lint
+        run: cd api && ../bin/buf lint
+      - name: Generated code is up to date
+        run: |
+          make generate
+          git diff --exit-code -- api/gen
+      - name: buf breaking against the base branch
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          # v1alpha1 allows breaking changes, so this reports them; each one
+          # must have a line in api/CHANGELOG.md, which a reviewer checks.
+          if [ "$EVENT" = "pull_request" ]; then
+            against="../.git#ref=refs/remotes/origin/${BASE_REF},subdir=api"
+          else
+            against="../.git#ref=HEAD~1,subdir=api"
+          fi
+          cd api
+          ../bin/buf breaking --against "$against" || echo "::warning::buf breaking reported changes; confirm each is in api/CHANGELOG.md"
