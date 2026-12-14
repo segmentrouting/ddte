@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The DSDN Authors
+//
+// Internal identity API: how app agents authenticate a caller and ask whether
+// a request is allowed. Served by the identity and policy service inside
+// dsdn-platform.
+// v1alpha1: breaking changes are allowed and must be noted in the changelog.
+//
+// This package is internal-only. dsdn.common and dsdn.endpoint never import
+// it, and no API gateway exposes it. In v1 the Envoy endpoint gateway
+// supplies a verified identity, and an agent then skips Authenticate and
+// calls Authorize with the principal the gateway vouches for.
+//
+// Rules every implementation follows:
+// - The tenant comes from the principal, never from a request field.
+// - Credentials are never logged. A principal_id is safe to log.
+// - A denial never says which rule failed.
+
+syntax = "proto3";
+
+package dsdn.identity.v1alpha1;
+
+import "dsdn/common/v1alpha1/common.proto";
+
+// IdentityService maps credentials to principals and decides requests.
+service IdentityService {
+  // Authenticate resolves a credential to a Principal. An agent calls it once
+  // per session, on Hello or stream open, and caches the result. A credential
+  // that does not resolve fails with gRPC status UNAUTHENTICATED.
+  rpc Authenticate(AuthenticateRequest) returns (AuthenticateResponse);
+
+  // Authorize decides one action for a principal the agent has cached. An
+  // agent calls it for the session (declared source addresses) and for each
+  // path or group request.
+  rpc Authorize(AuthorizeRequest) returns (AuthorizeResponse);
+}
+
+// TrustTier is the endpoint's trust tier from the HLD's security model.
+enum TrustTier {
+  TRUST_TIER_UNSPECIFIED = 0;
+  // Tier 1: a DSDN agent or device the operator controls writes the carrier.
+  TRUST_TIER_OPERATOR_MANAGED = 1;
+  // Tier 2: the tenant holds root and writes the carrier.
+  TRUST_TIER_TENANT_MANAGED = 2;
+  // Tier 3: never receives a path, only a binding SID.
+  TRUST_TIER_UNTRUSTED = 3;
+}
+
+// Credential is what a caller presents. Never log it.
+message Credential {
+  oneof kind {
+    // Dev-mode static token. Accepted only when the server runs in dev mode.
+    string static_token = 1;
+  }
+}
+
+// Principal is the authenticated caller and what policy lets it do.
+message Principal {
+  // Stable opaque identifier, safe to log and to use as a cache key.
+  string principal_id = 1;
+  string tenant_id = 2;
+  TrustTier trust_tier = 3;
+  // Group names the principal may request; each maps to an SGT server-side.
+  repeated string groups = 4;
+  // Constraint profile names the principal may use.
+  repeated string allowed_profiles = 5;
+  // Destination prefixes (CIDR) the principal may request paths to.
+  repeated string allowed_destination_prefixes = 6;
+  // Source prefixes (CIDR) the principal may declare as data-plane source
+  // addresses. If empty, declared addresses must instead resolve to the
+  // principal's attachment node.
+  repeated string allowed_source_prefixes = 7;
+  // Topology Node key of the principal's first-hop node. If non-empty it
+  // overrides the longest-prefix match on the source address; if empty, the
+  // agent derives the node from the source address.
+  string attachment_node_key = 8;
+  // Version of the policy this principal was resolved against.
+  uint64 policy_version = 9;
+}
+
+message AuthenticateRequest {
+  Credential credential = 1;
+}
+
+message AuthenticateResponse {
+  Principal principal = 1;
+}
+
+// SessionAuthorization asks whether a session may use its declared
+// data-plane source addresses.
+message SessionAuthorization {
+  repeated string source_addresses = 1;
+}
+
+// PathAuthorization asks whether one path request is allowed.
+message PathAuthorization {
+  dsdn.common.v1alpha1.ConstraintProfileRef profile = 1;
+  // The destination exactly as the endpoint requested it.
+  dsdn.common.v1alpha1.Destination destination = 2;
+  // The destination prefix (CIDR) the agent resolved, which is what policy
+  // checks against allowed_destination_prefixes.
+  string resolved_destination_prefix = 3;
+  // The source address the request uses.
+  string source_address = 4;
+  // Requested bandwidth; unset means none.
+  optional uint64 bandwidth_bps = 5;
+  // Requested group name; empty means none.
+  string group = 6;
+}
+
+// GroupAuthorization asks whether one group request is allowed.
+message GroupAuthorization {
+  string workload_id = 1;
+  dsdn.common.v1alpha1.ConstraintProfileRef profile = 2;
+  repeated string member_addresses = 3;
+}
+
+message AuthorizeRequest {
+  // The principal_id from Authenticate.
+  string principal_id = 1;
+  oneof action {
+    SessionAuthorization session = 2;
+    PathAuthorization path = 3;
+    GroupAuthorization group = 4;
+  }
+}
+
+// AuthorizeResponse is the decision. It carries no detail about which rule
+// failed.
+message AuthorizeResponse {
+  bool allowed = 1;
+  // REASON_OUT_OF_POLICY when denied; REASON_UNSPECIFIED when allowed.
+  dsdn.common.v1alpha1.Reason reason = 2;
+  // Policy version the decision was made against. Agents can later cache
+  // policy locally and compare versions.
+  uint64 policy_version = 3;
+}

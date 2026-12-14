@@ -64,6 +64,13 @@ message Hello {
   string agent_version = 2;
   // Informational only; never used for authorization.
   string endpoint_name = 3;
+  // The endpoint's data-plane source addresses (IPv4 or IPv6), one or more
+  // so multi-homed endpoints work. The server validates them against the
+  // principal's policy, never against the gRPC peer address, and resolves
+  // each to its first-hop node by longest-prefix match. A mismatch returns
+  // REASON_OUT_OF_POLICY. If empty, a dev-mode server falls back to the peer
+  // address.
+  repeated string source_addresses = 4;
 }
 
 // Welcome confirms the session.
@@ -79,6 +86,11 @@ message InstalledPath {
   string lease_id = 2;
   repeated dsdn.common.v1alpha1.Instruction instructions = 3;
   uint64 topology_sequence = 4;
+  // The destination prefix, profile and source address of the original
+  // result, echoed so the agent can recompute without the original request.
+  string destination_prefix = 5;
+  dsdn.common.v1alpha1.ConstraintProfileRef profile = 6;
+  string source_address = 7;
 }
 
 // Replay reports everything the endpoint has programmed, after a restart,
@@ -106,6 +118,10 @@ message PathRequest {
   string group = 5;
   bool want_backup = 6;
   bool want_factored = 7;
+  // Which of the declared source addresses this request uses. Empty means the
+  // session's default (its first declared address). It must be one of the
+  // addresses declared in Hello.
+  string source_address = 8;
 }
 
 message PathResponse {
