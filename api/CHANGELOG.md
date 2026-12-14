@@ -15,6 +15,7 @@ All notable changes to the DSDN API are recorded here. `v1alpha1` packages may c
 - `topology.PrefixAdvertisement.source` (`IgpPrefixAttributes`, `BgpPrefixAttributes`, `RibView`): IGP re-advertisement flag and level; for BGP the peer address, next hop, AS path, local preference, origin AS with a derived marker, and the BMP RIB view. The key is prefix + advertiser + peer. Every advertisement is kept; best path is chosen at computation time.
 - `topology.BgpPeeringLink.sources` (`PeeringSource`): which sources contributed, BGP-LS EPE and the peer session.
 - `endpoint.RequestPathRequest.source_addresses`: the unary form is stateless, so it carries the source addresses (and the existing `capabilities`) that `Hello` carries on the stream. Documents that "declare once" applies to the `Session` stream only.
+- `common.Reason.REASON_UNIMPLEMENTED` (9): the agent does not implement the request.
 
 ### Changed (breaking)
 
@@ -38,3 +39,4 @@ Poll sequence:
 
 - `endpoint.PathUpdate`: for a replace, `path_id` is the installed path being replaced and `replacement` carries a new `path_id` and lease, so both are valid at once (make before break). A path ID is never reused.
 - `common.ErrorDetail`: proposed mapping from each `Reason` to a gRPC status code, and where an error travels (inside the response in a `Session` stream; in the status details on a unary call). Awaiting maintainer review.
+- `endpoint.GroupRequest`: v0.1 agents do not implement it and answer with a `GroupResponse` whose error is the new `REASON_UNIMPLEMENTED`.

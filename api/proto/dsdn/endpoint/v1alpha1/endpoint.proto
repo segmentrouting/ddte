@@ -146,6 +146,11 @@ message GroupMember {
 
 // GroupRequest asks for paths among a set of members that must be computed
 // together, for example disjoint paths or an MRC workload.
+//
+// The message is part of the API so it does not change when the group
+// coordinator arrives in v1. A v0.1 agent does not implement it and answers
+// with a GroupResponse whose error is REASON_UNIMPLEMENTED; the stream stays
+// open.
 message GroupRequest {
   string request_id = 1;
   string workload_id = 2;

@@ -226,6 +226,9 @@ enum Reason {
   REASON_DRAINING = 6;
   REASON_LEASE_EXPIRED = 7;
   REASON_TOPOLOGY_CHANGED = 8;
+  // The agent does not implement the request. v0.1 agents answer a group
+  // request with this.
+  REASON_UNIMPLEMENTED = 9;
 }
 
 // ErrorDetail is carried in gRPC status details and in response messages.
@@ -244,6 +247,7 @@ enum Reason {
 //   REASON_DRAINING                UNAVAILABLE
 //   REASON_LEASE_EXPIRED           NOT_FOUND
 //   REASON_TOPOLOGY_CHANGED        ABORTED
+//   REASON_UNIMPLEMENTED           UNIMPLEMENTED
 //
 // Failures that are not about policy or paths use plain gRPC codes with no
 // ErrorDetail: INVALID_ARGUMENT for a malformed or invalid request,
