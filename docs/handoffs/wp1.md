@@ -24,7 +24,7 @@ No proto changed, so there is no `api/` change in this PR.
 | Go code generated and importable | CI step "Generated code is up to date" (`make generate`, then no diff in `api/gen`); `internal/apicheck` imports it from the main module in `make test` |
 | `buf breaking` runs in CI | CI step "buf breaking against the base branch", with `subdir=api`. I ran the same command locally and confirmed it detects a renamed field |
 
-CI results for this PR are recorded under "CI" below.
+All three passed in CI on PR #5: `lint, test, build` (which runs `internal/apicheck` and the `go mod tidy` check) and `api (buf, generated code)`, with `changes` and `e2e (preflight)` also green.
 
 ## Decisions the brief did not specify
 
