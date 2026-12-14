@@ -229,6 +229,26 @@ enum Reason {
 }
 
 // ErrorDetail is carried in gRPC status details and in response messages.
+//
+// Where an error travels depends on the call. In the Session stream, a
+// per-request failure is an ErrorDetail inside PathResponse or GroupResponse
+// and the stream stays open; only a failure of the stream itself ends it with
+// a gRPC status. A unary call fails with a gRPC status whose details carry the
+// ErrorDetail. The status code for each reason is:
+//
+//   REASON_OUT_OF_POLICY           PERMISSION_DENIED
+//   REASON_CAPABILITY_INSUFFICIENT FAILED_PRECONDITION
+//   REASON_NO_PATH                 NOT_FOUND
+//   REASON_RESERVATION_FAILED      RESOURCE_EXHAUSTED
+//   REASON_PREEMPTED               ABORTED
+//   REASON_DRAINING                UNAVAILABLE
+//   REASON_LEASE_EXPIRED           NOT_FOUND
+//   REASON_TOPOLOGY_CHANGED        ABORTED
+//
+// Failures that are not about policy or paths use plain gRPC codes with no
+// ErrorDetail: INVALID_ARGUMENT for a malformed or invalid request,
+// UNAUTHENTICATED for a credential that does not resolve, and
+// RESOURCE_EXHAUSTED for a rate limit.
 message ErrorDetail {
   Reason reason = 1;
   string message = 2;

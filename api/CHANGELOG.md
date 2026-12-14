@@ -37,3 +37,4 @@ Poll sequence:
 ### Documented (no schema change)
 
 - `endpoint.PathUpdate`: for a replace, `path_id` is the installed path being replaced and `replacement` carries a new `path_id` and lease, so both are valid at once (make before break). A path ID is never reused.
+- `common.ErrorDetail`: proposed mapping from each `Reason` to a gRPC status code, and where an error travels (inside the response in a `Session` stream; in the status details on a unary call). Awaiting maintainer review.
