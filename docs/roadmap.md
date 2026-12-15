@@ -51,7 +51,7 @@ Most sub-projects consume the topology service's snapshot and change stream (WP3
 
 **Depends on.** WP3 snapshot and change stream. Development can start against the replay collector and the committed datasets.
 
-**Acceptance criteria.** Loads a snapshot and follows the change stream for srv6-labs-22 under replay; shows each layer and each Flex-Algo topology; shows a link flap from a replay scenario within one second of the change event; shows a path's nodes, links and SIDs for a golden request; never shows another tenant's paths. Built in its own repository under the same license and contribution rules.
+**Acceptance criteria.** Loads a snapshot and follows the change stream for srv6-labs-22 under replay; shows each layer and each Flex-Algo topology; shows a link flap from a replay scenario within one second of the change event; shows a path's nodes, links and SIDs for a TE scenario; never shows another tenant's paths. Built in its own repository under the same license and contribution rules.
 
 ### 3. Python SDK
 
@@ -75,15 +75,15 @@ Most sub-projects consume the topology service's snapshot and change stream (WP3
 
 **Depends on.** WP5. A short proposal defines the plugin interface before the first plugin.
 
-**Acceptance criteria.** The plugin interface is defined in `api/` and reviewed; each plugin registers its attributes, writes values with provenance and handles its source being unavailable without stale values outliving their TTL; a golden request that filters on a plugin-supplied attribute gives the expected path; plugin failures cannot block topology updates.
+**Acceptance criteria.** The plugin interface is defined in `api/` and reviewed; each plugin registers its attributes, writes values with provenance and handles its source being unavailable without stale values outliving their TTL; a TE scenario that filters on a plugin-supplied attribute gives the expected path; plugin failures cannot block topology updates.
 
 ### 6. XRd lab and nightly conformance
 
 **Scope.** The 22-node srv6-labs topology as a containerlab definition with configurations, a self-hosted runner, and a nightly job that compares DSDN's computed paths with how the routers actually forward.
 
-**Depends on.** WP2 golden requests. The full comparison needs WP6 and the XRd nightly workflow from WP0.
+**Depends on.** WP2 TE scenarios. The full comparison needs WP6 and the XRd nightly workflow from WP0.
 
-**Acceptance criteria.** Configurations are committed without credentials; the lab comes up from one command on the runner; the nightly runs only on schedule and manual dispatch against main, never on pull requests; for each golden request it confirms the routers forward along the expected path, using SRv6 Path Tracing where available and traceroute otherwise; results are published as a workflow artifact.
+**Acceptance criteria.** Configurations are committed without credentials; the lab comes up from one command on the runner; the nightly runs only on schedule and manual dispatch against main, never on pull requests; for each TE scenario it confirms the routers forward along the expected path, using SRv6 Path Tracing where available and traceroute otherwise; results are published as a workflow artifact.
 
 ### 7. Southbound push
 
@@ -99,7 +99,7 @@ Most sub-projects consume the topology service's snapshot and change stream (WP3
 
 **Depends on.** WP4 interfaces.
 
-**Acceptance criteria.** Each solver has golden requests in the brief's style, with expectations from an independent oracle; disjointness is verified, not assumed; results are deterministic under the brief's tie-break rule; benchmarks on generated topologies are recorded; the encoder turns every solver result into carriers under the SRv6 encoding rules without solver-specific code.
+**Acceptance criteria.** Each solver has TE scenarios in the brief's style, with expectations from an independent oracle; disjointness is verified, not assumed; results are deterministic under the brief's tie-break rule; benchmarks on generated topologies are recorded; the encoder turns every solver result into carriers under the SRv6 encoding rules without solver-specific code.
 
 ### 9. Data-plane agents
 

@@ -1,4 +1,6 @@
-# Golden path requests for srv6-labs-22
+# TE scenarios for srv6-labs-22
+
+These were first called the golden path requests; the name was dropped because it told a new reader nothing. The index in `docs/te-scenarios.md` explains each scenario.
 
 Fifteen path requests with the paths and carriers a correct implementation returns. WP4's library tests, WP6's API tests and the XRd nightly all use them. They are the contract for path computation and encoding, so changes need the maintainer's approval.
 
@@ -15,7 +17,7 @@ Fifteen path requests with the paths and carriers a correct implementation retur
 
 The oracle shares no code with `pkg/` or `internal/` and runs none of it. It reads the raw export, not `gobmp/`, so it also cross-checks the conversion. It applies the ingest rules of `docs/notes/jalapeno-graph-mapping.md` on its own: Level 1 and Level 2 records are one router, the IPv6 topology is used, affinity comes from the ASLA with the Flex-Algo application bit, a missing delay is absent (a link without one cannot be used by a delay computation), and delays stay in microseconds.
 
-The carriers are derived by hand from the oracle's paths, the SIDs in `gobmp/` and the encoding rules in `docs/briefs/v0.1.md`. `internal/dataset/golden_test.go` then checks, without Python, that:
+The carriers are derived by hand from the oracle's paths, the SIDs in `gobmp/` and the encoding rules in `docs/briefs/v0.1.md`. `internal/dataset/scenarios_test.go` then checks, without Python, that:
 
 - every hop the oracle reports is a link in `gobmp/` with that cost;
 - the chosen path is first by rule 10;
@@ -44,10 +46,10 @@ Review the diff before committing a changed `expected_paths.json`.
 - **`avoid`, `include`, `where`.** `where` filters nodes or links by an operator attribute. For a list such as `country_codes`, `within` keeps elements whose every value is in the given set and `excludes` keeps those with no value in it. An element without the attribute is excluded (fail closed).
 - **`exact`**: `reservation` (use the protected uA) or `compliance` (use the unprotected uA). Either requires every segment to be the only shortest path, and no hop over parallel links (a reservation sits on one link).
 - **A uN segment is safe** only if the path is a shortest path between its ends and every equal-cost shortest path also satisfies the request's constraints, because a router forwards a uN it does not own over all of them.
-- **`covers`** names the rules a request exercises. `golden_test.go` fails if a rule loses its coverage.
+- **`covers`** names the rules a request exercises. `scenarios_test.go` fails if a rule loses its coverage.
 
 ## Not covered
 
-- **Rule 3, parallel links**, which srv6-labs-22 lacks: see `../../srv6-labs-7-node-parallel/golden/`.
+- **Rule 3, parallel links**, which srv6-labs-22 lacks: see `../../srv6-labs-7-node-parallel/scenarios/`.
 - **Rule 8 by SID depth.** No constraint set on this dataset needs more than six SIDs, so the depth limit cannot be reached. Rule 8 is covered through the headend's declared uSID modes instead.
 - Rules 7 and 9, and the factored half-carrier form.

@@ -8,19 +8,19 @@ A stateless process that serves `EndpointService` (the `Session` stream and the 
 
 ## Acceptance criteria (brief, WP6)
 
-Endpoint API session: capabilities, replay, request, lease, renew, release; path-class cache; a topology change pushes replacement paths to affected sessions only; golden path tests pass through the API.
+Endpoint API session: capabilities, replay, request, lease, renew, release; path-class cache; a topology change pushes replacement paths to affected sessions only; TE scenario tests pass through the API.
 
 ## Shape of the work: three pull requests
 
 | Part | What | Done when |
 | --- | --- | --- |
 | 6a | `pkg/graph` learns prefixes; `internal/wante` resolves a source address to its attachment node and a destination (address, prefix or service name) to an egress node and a resolved prefix | unit tests over the dataset's prefixes |
-| 6b | The agent's session layer: Hello, Welcome, Replay, requests, leases, renew, release, unary RPCs, the identity interceptor, the path-class cache and the lease table | tests over a real gRPC connection; the golden requests that need no exactness input pass through the API |
-| 6c | Platform clients (topology stream, registry and profile sync, identity), the path-class index and change push, `dsdn-wan-te` main and config | topology change tests (a link removed in a replay scenario pushes replacements to affected sessions only); a restart test; every golden request through the API against the platform and replay collector in CI |
+| 6b | The agent's session layer: Hello, Welcome, Replay, requests, leases, renew, release, unary RPCs, the identity interceptor, the path-class cache and the lease table | tests over a real gRPC connection; the TE scenarios that need no exactness input pass through the API |
+| 6c | Platform clients (topology stream, registry and profile sync, identity), the path-class index and change push, `dsdn-wan-te` main and config | topology change tests (a link removed in a replay scenario pushes replacements to affected sessions only); a restart test; every TE scenario through the API against the platform and replay collector in CI |
 
 ## Decisions (each is open to change; the first four need a yes)
 
-1. **Exactness reaches the encoder from the request.** A `bandwidth_bps` on a request means `ExactReservation`. Compliance exactness (rule 6 and golden g11) has no source in the API today. I propose one additive field on `ConstraintProfile`, `bool exact = 9`, documented as "the path must be enforced hop by hop: a uN only where it is the only shortest path, and unprotected uAs". It is a separate api PR, opened with this proposal. Without it golden g11 cannot pass through the API.
+1. **Exactness reaches the encoder from the request.** A `bandwidth_bps` on a request means `ExactReservation`. Compliance exactness (rule 6 and scenario g11) has no source in the API today. I propose one additive field on `ConstraintProfile`, `bool exact = 9`, documented as "the path must be enforced hop by hop: a uN only where it is the only shortest path, and unprotected uAs". It is a separate api PR, opened with this proposal. Without it scenario g11 cannot pass through the API.
 2. **Trust tiers.** v0.1 serves tier 1 (operator-managed) and tier 2 endpoints with `Srv6Instruction`. Tier 3 (binding SIDs) needs the southbound push to a PE, which is not in v0.1, so a tier-3 principal's path request gets `REASON_UNIMPLEMENTED`. `BindingSidInstruction` is not produced.
 3. **No backup path.** `want_backup` is accepted and ignored: disjoint pairs are not in the brief's WP4 row and were not built. The response carries no `backup`, and `achieved_diversity` is `DIVERSITY_NONE`. A later change adds a disjoint solver.
 4. **Group requests answer `REASON_UNIMPLEMENTED`**, as the API already says v0.1 agents do.

@@ -221,9 +221,9 @@ func TestShortestDAG(t *testing.T) {
 	}
 }
 
-// --- The golden set -----------------------------------------------------------
+// --- The scenario set -----------------------------------------------------------
 
-type goldenRequest struct {
+type scenarioRequest struct {
 	ID      string `json:"id"`
 	Source  string `json:"source"`
 	Dest    string `json:"destination"`
@@ -236,7 +236,7 @@ type goldenRequest struct {
 	} `json:"profile"`
 }
 
-type goldenPath struct {
+type scenarioPath struct {
 	Cost  uint64 `json:"cost"`
 	Nodes []string
 	Hops  []struct {
@@ -246,10 +246,10 @@ type goldenPath struct {
 	}
 }
 
-type goldenResult struct {
+type scenarioResult struct {
 	ID       string `json:"id"`
 	NoPath   bool   `json:"no_path"`
-	Paths    []goldenPath
+	Paths    []scenarioPath
 	Segments []struct {
 		From           int    `json:"from_index"`
 		To             int    `json:"to_index"`
@@ -290,16 +290,16 @@ func pathKey(top *graph.Topology, p solvers.Path) string {
 	return s
 }
 
-// TestGoldenPaths solves every golden request that needs no operator attribute
+// TestScenarioPaths solves every TE scenario that needs no operator attribute
 // and compares with the independent oracle: the same set of optimal paths, the
 // same one first, and the same shortest-path facts between positions on it.
-func TestGoldenPaths(t *testing.T) {
+func TestScenarioPaths(t *testing.T) {
 	net := datasettest.Load(t, "srv6-labs-22")
-	var reqs []goldenRequest
-	readJSON(t, filepath.Join(net.Dir, "golden", "requests.json"), "requests", &reqs)
-	var res []goldenResult
-	readJSON(t, filepath.Join(net.Dir, "golden", "expected_paths.json"), "requests", &res)
-	want := map[string]goldenResult{}
+	var reqs []scenarioRequest
+	readJSON(t, filepath.Join(net.Dir, "scenarios", "requests.json"), "requests", &reqs)
+	var res []scenarioResult
+	readJSON(t, filepath.Join(net.Dir, "scenarios", "expected_paths.json"), "requests", &res)
+	want := map[string]scenarioResult{}
 	for _, r := range res {
 		want[r.ID] = r
 	}
@@ -371,7 +371,7 @@ func TestGoldenPaths(t *testing.T) {
 // positions on the chosen path with the oracle's table: the shortest cost, how
 // many shortest paths there are, and whether all of them survive the request's
 // constraints. A uN segment is safe only if these say so.
-func checkSegments(t *testing.T, native, constrained *graph.Topology, p solvers.Path, exp goldenResult) {
+func checkSegments(t *testing.T, native, constrained *graph.Topology, p solvers.Path, exp scenarioResult) {
 	t.Helper()
 	nodes := p.Nodes()
 	for _, s := range exp.Segments {

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The DSDN Authors
 #
-# Re-runs the independent path oracle for the golden requests and fails if its
-# output differs from the committed lab/datasets/srv6-labs-22/golden/
+# Re-runs the independent path oracle for the TE scenarios and fails if its
+# output differs from the committed lab/datasets/srv6-labs-22/scenarios/
 # expected_paths.json. The oracle is Python and networkx, shares no code with
 # DSDN. It reads the raw ArangoDB export for srv6-labs-22 and the generated
 # GoBMP files for srv6-labs-7-node-parallel. It runs when the dataset, the
@@ -10,20 +10,20 @@
 # that alters its output is noticed even when nothing in the repository moved.
 # Go tests need no Python: they read the committed file.
 
-name: golden-oracle
+name: scenario-oracle
 
 on:
   pull_request:
     paths:
       - 'lab/datasets/srv6-labs-22/arango/**'
-      - 'lab/datasets/srv6-labs-22/golden/**'
+      - 'lab/datasets/srv6-labs-22/scenarios/**'
       - 'lab/datasets/srv6-labs-7-node-parallel/**'
-      - '.github/workflows/golden-oracle.yml'
+      - '.github/workflows/scenario-oracle.yml'
   push:
     branches: [main]
     paths:
       - 'lab/datasets/srv6-labs-22/arango/**'
-      - 'lab/datasets/srv6-labs-22/golden/**'
+      - 'lab/datasets/srv6-labs-22/scenarios/**'
       - 'lab/datasets/srv6-labs-7-node-parallel/**'
   schedule:
     - cron: '17 5 * * 1'
@@ -38,7 +38,7 @@ concurrency:
 
 jobs:
   oracle:
-    name: golden oracle (${{ matrix.dataset }})
+    name: scenario oracle (${{ matrix.dataset }})
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
@@ -53,7 +53,7 @@ jobs:
             export: ../gobmp
     defaults:
       run:
-        working-directory: lab/datasets/${{ matrix.dataset }}/golden
+        working-directory: lab/datasets/${{ matrix.dataset }}/scenarios
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -62,10 +62,10 @@ jobs:
       - name: Install the pinned oracle dependencies
         run: |
           python -m venv "$RUNNER_TEMP/oracle-venv"
-          "$RUNNER_TEMP/oracle-venv/bin/pip" install --require-hashes -r ../../srv6-labs-22/golden/requirements.txt
+          "$RUNNER_TEMP/oracle-venv/bin/pip" install --require-hashes -r ../../srv6-labs-22/scenarios/requirements.txt
       - name: Run the oracle
         run: >
-          "$RUNNER_TEMP/oracle-venv/bin/python" -I ../../srv6-labs-22/golden/oracle.py
+          "$RUNNER_TEMP/oracle-venv/bin/python" -I ../../srv6-labs-22/scenarios/oracle.py
           --format ${{ matrix.format }}
           --export ${{ matrix.export }}
           --requests requests.json

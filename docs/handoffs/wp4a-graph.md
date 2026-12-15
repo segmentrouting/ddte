@@ -1,6 +1,6 @@
 # WP4 part a handoff: the graph
 
-Branch `wp4a-graph`, first of three WP4 changes (graph, solvers, constraints and encoder with the golden tests). No proto changed here; the list-attribute type that WP4c needs is PR #18.
+Branch `wp4a-graph`, first of three WP4 changes (graph, solvers, constraints and encoder with the scenario tests). No proto changed here; the list-attribute type that WP4c needs is PR #18.
 
 ## What was built
 
@@ -11,7 +11,7 @@ Branch `wp4a-graph`, first of three WP4 changes (graph, solvers, constraints and
 
 ## How the acceptance criterion is met (so far)
 
-The brief's WP4 row says "in-memory graph from snapshot plus changes". `TestLoadAndApply` covers the sequence handling. `TestDatasetTopologies` loads srv6-labs-22 through the real GoBMP adapter and checks, against the manifest and the independent Python oracle: router and link counts for algorithm 0, the router count in each Flex-Algo, and that every hop of every golden path is an edge of the topology its request is computed in, with the oracle's cost. That cross-check found a bug of mine: I had the Flex-Algo metric types as 1, 2, 3 where RFC 9350 says 0, 1, 2.
+The brief's WP4 row says "in-memory graph from snapshot plus changes". `TestLoadAndApply` covers the sequence handling. `TestDatasetTopologies` loads srv6-labs-22 through the real GoBMP adapter and checks, against the manifest and the independent Python oracle: router and link counts for algorithm 0, the router count in each Flex-Algo, and that every hop of every TE scenario is an edge of the topology its request is computed in, with the oracle's cost. That cross-check found a bug of mine: I had the Flex-Algo metric types as 1, 2, 3 where RFC 9350 says 0, 1, 2.
 
 Mutation checks, all caught: exclude-any ignored, include-any ignored, absent delay treated as zero, definition priority ignored, tie to the lower router ID, an ASLA for another application used, extended admin group not preferred, membership not required, MT ignored, request endpoints droppable, stale changes applied.
 
@@ -21,7 +21,7 @@ In `docs/open-questions.md` (WP4 rows): which Flex-Algo definition wins, how aff
 
 ## Not done
 
-- Solvers, CEL evaluation, the encoder, golden path tests, `docs/cel-environment.md`: the next two changes.
+- Solvers, CEL evaluation, the encoder, TE scenario tests, `docs/cel-environment.md`: the next two changes.
 - k-shortest paths and disjoint pairs (in the HLD, not in the brief's WP4 row): deferred to when a solver needs them.
 
 ## CI results

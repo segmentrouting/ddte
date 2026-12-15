@@ -1,11 +1,11 @@
-# Golden scenarios: an index of the traffic-engineering cases DSDN is tested against
+# TE scenarios: an index of the traffic-engineering cases DSDN is tested against
 
-The golden set is a list of path requests with the exact answer a correct DSDN must give. Each request is a small traffic-engineering scenario: "send traffic from A to B, under these constraints". This page explains every one in plain terms, so you can read it as a tour of what the WAN TE service does. The files themselves are the contract; this page is only an index.
+The scenario set is a list of path requests with the exact answer a correct DSDN must give. Each request is a small traffic-engineering scenario: "send traffic from A to B, under these constraints". This page explains every one in plain terms, so you can read it as a tour of what the WAN TE service does. The files themselves are the contract; this page is only an index.
 
 | Where | What |
 | --- | --- |
-| `lab/datasets/srv6-labs-22/golden/` | 15 scenarios (g01 to g15) on the 22-node lab (17 IS-IS routers named `xrd01`, `xrd02`, and so on). Start with its `README.md` |
-| `lab/datasets/srv6-labs-7-node-parallel/golden/` | 7 scenarios (p01 to p07) on a 7-router lab with parallel links between routers, which the 22-node lab lacks |
+| `lab/datasets/srv6-labs-22/scenarios/` | 15 scenarios (g01 to g15) on the 22-node lab (17 IS-IS routers named `xrd01`, `xrd02`, and so on). Start with its `README.md` |
+| `lab/datasets/srv6-labs-7-node-parallel/scenarios/` | 7 scenarios (p01 to p07) on a 7-router lab with parallel links between routers, which the 22-node lab lacks |
 | `requests.json` | the requests: source, destination, constraint profile, and the headend's declared capabilities |
 | `expected_paths.json` | every optimal path for each request. Written by an independent Python oracle that shares no code with DSDN |
 | `expected_carriers.json` | the SID list (the "carrier") each request must produce, or the error it must return. Derived by hand, never by a script |
@@ -73,9 +73,9 @@ Some pairs of routers here are joined by two links, with different countries or 
 
 ## How a case is checked
 
-1. The independent oracle (`lab/datasets/srv6-labs-22/golden/oracle.py`) recomputes every path from the raw data; CI fails if `expected_paths.json` differs.
-2. `internal/dataset/golden_test.go` checks that the hand-derived carriers are consistent with the data: every SID exists, a carrier packs to its address, a uN segment really is a shortest path, a uA is used only where needed, and the SID list is the shortest that works.
-3. `pkg/compute.TestGolden` runs every request through DSDN's own library (constraint engine, solver and encoder) and compares with both. All 22 pass.
+1. The independent oracle (`lab/datasets/srv6-labs-22/scenarios/oracle.py`) recomputes every path from the raw data; CI fails if `expected_paths.json` differs.
+2. `internal/dataset/scenarios_test.go` checks that the hand-derived carriers are consistent with the data: every SID exists, a carrier packs to its address, a uN segment really is a shortest path, a uA is used only where needed, and the SID list is the shortest that works.
+3. `pkg/compute.TestScenarios` runs every request through DSDN's own library (constraint engine, solver and encoder) and compares with both. All 22 pass.
 4. In WP6 the same requests go through the Endpoint API, and in the nightly XRd lab through real routers.
 
 Changes to `expected_carriers.json` need the maintainer's approval, because it is the definition of "correct".

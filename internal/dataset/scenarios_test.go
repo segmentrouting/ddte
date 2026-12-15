@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-// These tests check the golden files against each other and against the
+// These tests check the scenario files against each other and against the
 // dataset. They need no Python: the oracle's output is committed, and a CI job
 // re-runs the oracle and fails if the committed file is stale.
 //
@@ -22,9 +22,9 @@ import (
 // walks the oracle's chosen path and no other; it uses the fewest SIDs that
 // can do so; and the SIDs it names exist in the dataset.
 
-// goldenSets are the datasets that carry golden requests, with the number of
+// scenarioSets are the datasets that carry TE scenarios, with the number of
 // requests each must have.
-var goldenSets = []struct {
+var scenarioSets = []struct {
 	name         string
 	minRequests  int
 	maxRequests  int
@@ -34,9 +34,9 @@ var goldenSets = []struct {
 	{"srv6-labs-7-node-parallel", 7, 15, true},
 }
 
-func goldenDir(set string) string { return "../../lab/datasets/" + set + "/golden" }
+func scenarioDir(set string) string { return "../../lab/datasets/" + set + "/scenarios" }
 
-type goldenRequest struct {
+type scenarioRequest struct {
 	ID          string `json:"id"`
 	Source      string `json:"source"`
 	Destination string `json:"destination"`
@@ -50,7 +50,7 @@ type goldenRequest struct {
 	Covers []string `json:"covers"`
 }
 
-type goldenHop struct {
+type scenarioHop struct {
 	From         string `json:"from"`
 	To           string `json:"to"`
 	LocalLinkID  int    `json:"local_link_id"`
@@ -58,13 +58,13 @@ type goldenHop struct {
 	Cost         int    `json:"cost"`
 }
 
-type goldenPath struct {
-	Nodes []string    `json:"nodes"`
-	Hops  []goldenHop `json:"hops"`
-	Cost  int         `json:"cost"`
+type scenarioPath struct {
+	Nodes []string      `json:"nodes"`
+	Hops  []scenarioHop `json:"hops"`
+	Cost  int           `json:"cost"`
 }
 
-type goldenSegment struct {
+type scenarioSegment struct {
 	From     int `json:"from_index"`
 	To       int `json:"to_index"`
 	PathCost int `json:"path_cost"`
@@ -78,16 +78,16 @@ type goldenSegment struct {
 	Parallel bool `json:"crosses_parallel_links"`
 }
 
-type goldenResult struct {
-	ID       string          `json:"id"`
-	Metric   string          `json:"metric"`
-	NoPath   bool            `json:"no_path"`
-	Paths    []goldenPath    `json:"paths"`
-	Chosen   goldenPath      `json:"chosen"`
-	Segments []goldenSegment `json:"segment_costs"`
+type scenarioResult struct {
+	ID       string            `json:"id"`
+	Metric   string            `json:"metric"`
+	NoPath   bool              `json:"no_path"`
+	Paths    []scenarioPath    `json:"paths"`
+	Chosen   scenarioPath      `json:"chosen"`
+	Segments []scenarioSegment `json:"segment_costs"`
 }
 
-type goldenSID struct {
+type scenarioSID struct {
 	Kind        string `json:"kind"`
 	Node        string `json:"node"`
 	LocalLinkID int    `json:"local_link_id"`
@@ -95,23 +95,23 @@ type goldenSID struct {
 	SID         string `json:"sid"`
 }
 
-type goldenCarrier struct {
-	Algorithm int         `json:"algorithm"`
-	Carrier   string      `json:"carrier"`
-	SIDs      []goldenSID `json:"sids"`
+type scenarioCarrier struct {
+	Algorithm int           `json:"algorithm"`
+	Carrier   string        `json:"carrier"`
+	SIDs      []scenarioSID `json:"sids"`
 }
 
-type goldenExpectation struct {
-	ID          string          `json:"id"`
-	Source      string          `json:"source"`
-	Destination string          `json:"destination"`
-	Error       string          `json:"error"`
-	Carriers    []goldenCarrier `json:"carriers"`
+type scenarioExpectation struct {
+	ID          string            `json:"id"`
+	Source      string            `json:"source"`
+	Destination string            `json:"destination"`
+	Error       string            `json:"error"`
+	Carriers    []scenarioCarrier `json:"carriers"`
 }
 
-func readGolden[T any](t *testing.T, set, name, field string) []T {
+func readScenario[T any](t *testing.T, set, name, field string) []T {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(goldenDir(set), name))
+	b, err := os.ReadFile(filepath.Join(scenarioDir(set), name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,24 +126,24 @@ func readGolden[T any](t *testing.T, set, name, field string) []T {
 	return out
 }
 
-// goldenDataset is what the golden tests need from gobmp/: SIDs and links, by
+// scenarioDataset is what the scenario tests need from gobmp/: SIDs and links, by
 // router name.
-type goldenDataset struct {
+type scenarioDataset struct {
 	idByName map[string]string
-	un       map[string]string          // "node/algo" to the uN SID
-	ua       map[string]string          // "node/link/algo/protected" to the uA SID
-	links    map[string]goldenLinkAttrs // "from/lid/to/rid"
+	un       map[string]string            // "node/algo" to the uN SID
+	ua       map[string]string            // "node/link/algo/protected" to the uA SID
+	links    map[string]scenarioLinkAttrs // "from/lid/to/rid"
 }
 
-type goldenLinkAttrs struct {
+type scenarioLinkAttrs struct {
 	igp   int
 	delay *int
 }
 
-func loadGoldenDataset(t *testing.T, set string) goldenDataset {
+func loadScenarioDataset(t *testing.T, set string) scenarioDataset {
 	t.Helper()
 	dir := "../../lab/datasets/" + set + "/gobmp"
-	d := goldenDataset{idByName: map[string]string{}, un: map[string]string{}, ua: map[string]string{}, links: map[string]goldenLinkAttrs{}}
+	d := scenarioDataset{idByName: map[string]string{}, un: map[string]string{}, ua: map[string]string{}, links: map[string]scenarioLinkAttrs{}}
 	nameByID := map[string]string{}
 	each := func(topic string, fn func(m map[string]json.RawMessage)) {
 		err := EachMessage(filepath.Join(dir, FileName(topic)), func(line []byte) error {
@@ -203,7 +203,7 @@ func loadGoldenDataset(t *testing.T, set string) goldenDataset {
 		get(m, "local_link_id", &lid)
 		get(m, "remote_link_id", &rid)
 		get(m, "igp_metric", &igp)
-		attrs := goldenLinkAttrs{igp: igp}
+		attrs := scenarioLinkAttrs{igp: igp}
 		var delay int
 		if get(m, "unidir_link_delay", &delay) {
 			attrs.delay = &delay
@@ -229,7 +229,7 @@ func loadGoldenDataset(t *testing.T, set string) goldenDataset {
 // satisfy the request's constraints (the routers do not know them), and when
 // the path must be exact it must be the only one and cross no parallel links,
 // because a reservation sits on one link and a uN does not choose among them.
-func feasible(s goldenSegment, exact bool) bool {
+func feasible(s scenarioSegment, exact bool) bool {
 	return s.PathCost == s.Shortest && s.AllValid && (!exact || (s.Count == 1 && !s.Parallel))
 }
 
@@ -239,7 +239,7 @@ func feasible(s goldenSegment, exact bool) bool {
 // hop that no uN segment can express. The list ends at the destination: with
 // its uN, or with a uA whose node decapsulates and forwards the inner packet out
 // of the link. It returns -1 when no encoding exists.
-func fewestSIDs(n int, segs map[[2]int]goldenSegment, exact, uaAllowed bool) int {
+func fewestSIDs(n int, segs map[[2]int]scenarioSegment, exact, uaAllowed bool) int {
 	const inf = 1 << 20
 	byN, byA := make([]int, n), make([]int, n) // reached by a uN, or by a uA
 	for i := range byN {
@@ -267,20 +267,20 @@ func fewestSIDs(n int, segs map[[2]int]goldenSegment, exact, uaAllowed bool) int
 	return best
 }
 
-func TestGoldenFilesAgree(t *testing.T) {
+func TestScenarioFilesAgree(t *testing.T) {
 	have := map[string]bool{}
-	for _, set := range goldenSets {
+	for _, set := range scenarioSets {
 		t.Run(set.name, func(t *testing.T) {
-			reqs := readGolden[goldenRequest](t, set.name, "requests.json", "requests")
-			results := readGolden[goldenResult](t, set.name, "expected_paths.json", "requests")
-			expect := readGolden[goldenExpectation](t, set.name, "expected_carriers.json", "requests")
+			reqs := readScenario[scenarioRequest](t, set.name, "requests.json", "requests")
+			results := readScenario[scenarioResult](t, set.name, "expected_paths.json", "requests")
+			expect := readScenario[scenarioExpectation](t, set.name, "expected_carriers.json", "requests")
 			if len(reqs) < set.minRequests || len(reqs) > set.maxRequests {
-				t.Errorf("%d golden requests; expected %d to %d", len(reqs), set.minRequests, set.maxRequests)
+				t.Errorf("%d TE scenarios; expected %d to %d", len(reqs), set.minRequests, set.maxRequests)
 			}
 			if len(results) != len(reqs) || len(expect) != len(reqs) {
 				t.Fatalf("%d requests, %d oracle results, %d expectations", len(reqs), len(results), len(expect))
 			}
-			ds := loadGoldenDataset(t, set.name)
+			ds := loadScenarioDataset(t, set.name)
 			if got := ds.hasParallelLinks(); got != set.hasParallels {
 				t.Fatalf("dataset has parallel links: %t, want %t", got, set.hasParallels)
 			}
@@ -301,13 +301,13 @@ func TestGoldenFilesAgree(t *testing.T) {
 			"rule 3 (hop off the shortest path)", "rule 3 (exact across ECMP)", "rule 5", "rule 6",
 			"rule 8", "rule 10", "operator attribute", "missing delay is absent", "no path"} {
 			if !have[want] {
-				t.Errorf("no golden request covers %q", want)
+				t.Errorf("no TE scenario covers %q", want)
 			}
 		}
 	})
 }
 
-func (d goldenDataset) hasParallelLinks() bool {
+func (d scenarioDataset) hasParallelLinks() bool {
 	seen := map[string]bool{}
 	for k := range d.links {
 		parts := strings.Split(k, "/")
@@ -320,7 +320,7 @@ func (d goldenDataset) hasParallelLinks() bool {
 	return false
 }
 
-func checkRequest(t *testing.T, ds goldenDataset, req goldenRequest, res goldenResult, exp goldenExpectation) {
+func checkRequest(t *testing.T, ds scenarioDataset, req scenarioRequest, res scenarioResult, exp scenarioExpectation) {
 	t.Helper()
 	if res.ID != req.ID || exp.ID != req.ID {
 		t.Fatalf("ids differ: request %s, oracle %s, carriers %s", req.ID, res.ID, exp.ID)
@@ -339,7 +339,7 @@ func checkRequest(t *testing.T, ds goldenDataset, req goldenRequest, res goldenR
 	}
 	checkOraclePaths(t, ds, res)
 	exact := req.Profile.Exact != ""
-	segs := map[[2]int]goldenSegment{}
+	segs := map[[2]int]scenarioSegment{}
 	for _, s := range res.Segments {
 		segs[[2]int{s.From, s.To}] = s
 	}
@@ -349,14 +349,14 @@ func checkRequest(t *testing.T, ds goldenDataset, req goldenRequest, res goldenR
 		return
 	}
 	if len(exp.Carriers) != 1 {
-		t.Fatalf("%d carriers; every golden path fits in one", len(exp.Carriers))
+		t.Fatalf("%d carriers; every TE scenario fits in one", len(exp.Carriers))
 	}
 	checkCarrier(t, ds, req, res, exp.Carriers[0], n, segs, exact)
 }
 
 // checkOraclePaths checks that every hop the oracle reports is a link in the
 // dataset with that cost, and that the chosen path is first by rule 10.
-func checkOraclePaths(t *testing.T, ds goldenDataset, res goldenResult) {
+func checkOraclePaths(t *testing.T, ds scenarioDataset, res scenarioResult) {
 	t.Helper()
 	for _, p := range res.Paths {
 		for _, h := range p.Hops {
@@ -379,7 +379,7 @@ func checkOraclePaths(t *testing.T, ds goldenDataset, res goldenResult) {
 	if !slices.EqualFunc(res.Chosen.Nodes, res.Paths[0].Nodes, func(a, b string) bool { return a == b }) {
 		t.Error("the chosen path is not the first listed")
 	}
-	key := func(p goldenPath) string { // IGP IDs are fixed width, so strings order like keys
+	key := func(p scenarioPath) string { // IGP IDs are fixed width, so strings order like keys
 		var ids []string
 		for _, n := range p.Nodes {
 			ids = append(ids, ds.idByName[n])
@@ -401,7 +401,7 @@ func checkOraclePaths(t *testing.T, ds goldenDataset, res goldenResult) {
 }
 
 // slotOf returns the 16-bit field a SID contributes to a carrier.
-func slotOf(t *testing.T, s goldenSID) (uint16, [16]byte) {
+func slotOf(t *testing.T, s scenarioSID) (uint16, [16]byte) {
 	t.Helper()
 	a, err := netip.ParseAddr(s.SID)
 	if err != nil {
@@ -415,7 +415,7 @@ func slotOf(t *testing.T, s goldenSID) (uint16, [16]byte) {
 	return uint16(b[i])<<8 | uint16(b[i+1]), b
 }
 
-func checkCarrier(t *testing.T, ds goldenDataset, req goldenRequest, res goldenResult, c goldenCarrier, n int, segs map[[2]int]goldenSegment, exact bool) {
+func checkCarrier(t *testing.T, ds scenarioDataset, req scenarioRequest, res scenarioResult, c scenarioCarrier, n int, segs map[[2]int]scenarioSegment, exact bool) {
 	t.Helper()
 	if c.Algorithm != req.Profile.Algorithm {
 		t.Errorf("carrier algorithm %d, request algorithm %d (rule 4)", c.Algorithm, req.Profile.Algorithm)
@@ -500,7 +500,7 @@ func checkCarrier(t *testing.T, ds goldenDataset, req goldenRequest, res goldenR
 
 // checkCapabilityError checks that a CAPABILITY_INSUFFICIENT expectation is
 // earned: the path can be encoded, but not with what the headend declares.
-func checkCapabilityError(t *testing.T, req goldenRequest, exp goldenExpectation, n int, segs map[[2]int]goldenSegment, exact bool) {
+func checkCapabilityError(t *testing.T, req scenarioRequest, exp scenarioExpectation, n int, segs map[[2]int]scenarioSegment, exact bool) {
 	t.Helper()
 	if exp.Error != "CAPABILITY_INSUFFICIENT" {
 		t.Fatalf("unexpected error %q", exp.Error)

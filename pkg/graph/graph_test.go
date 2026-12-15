@@ -314,7 +314,7 @@ func TestDatasetTopologies(t *testing.T) {
 		}
 	}
 
-	raw, err := os.ReadFile(filepath.Join(net.Dir, "golden", "expected_paths.json"))
+	raw, err := os.ReadFile(filepath.Join(net.Dir, "scenarios", "expected_paths.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
