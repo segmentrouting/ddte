@@ -64,8 +64,33 @@ func inNS(t *testing.T, ns netns.NsHandle, fn func()) {
 	<-done
 }
 
-// newNS makes a namespace with loopback up and a global address on it.
+// newNS makes a namespace with loopback up and a data interface with a global address.
 func newNS(t *testing.T) (netns.NsHandle, *netlink.Handle) {
+	t.Helper()
+	ns, h := rawNS(t)
+	// A kernel built without seg6 encapsulation answers "operation not
+	// supported" (Docker Desktop's, for one). That is a failure in CI and a
+	// skip on a laptop.
+	probe := NewKernelIn(h, 250)
+	err := probe.Replace(KernelRoute{Prefix: netip.MustParsePrefix("2001:db8:fe::/48"), Table: 254, Interface: "sr0", Mode: ModeEncap, Segments: addrs("fc00::1")})
+	if errors.Is(err, syscall.EOPNOTSUPP) {
+		if os.Getenv("DSDN_TEST_NETNS") != "" {
+			t.Fatalf("this kernel has no seg6 encapsulation: %v", err)
+		}
+		t.Skipf("this kernel has no seg6 encapsulation: %v", err)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := probe.Delete(KernelRoute{Prefix: netip.MustParsePrefix("2001:db8:fe::/48"), Table: 254, Interface: "sr0"}); err != nil {
+		t.Fatal(err)
+	}
+	return ns, h
+}
+
+// rawNS makes the namespace: loopback up and a data interface with a global
+// address.
+func rawNS(t *testing.T) (netns.NsHandle, *netlink.Handle) {
 	t.Helper()
 	needRoot(t)
 	var ns netns.NsHandle
@@ -97,30 +122,25 @@ func newNS(t *testing.T) (netns.NsHandle, *netlink.Handle) {
 		t.Fatal(err)
 	}
 	t.Cleanup(h.Close)
-	lo, err := h.LinkByName("lo")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := h.LinkSetUp(lo); err != nil {
-		t.Fatal(err)
-	}
-	// A kernel built without seg6 encapsulation answers "operation not
-	// supported" (Docker Desktop's, for one). That is a failure in CI and a
-	// skip on a laptop.
-	probe := NewKernelIn(h, 250)
-	err = probe.Replace(KernelRoute{Prefix: netip.MustParsePrefix("2001:db8:fe::/48"), Table: 254, Interface: "lo", Mode: ModeEncap, Segments: addrs("fc00::1")})
-	if errors.Is(err, syscall.EOPNOTSUPP) {
-		if os.Getenv("DSDN_TEST_NETNS") != "" {
-			t.Fatalf("this kernel has no seg6 encapsulation: %v", err)
+	for _, name := range []string{"lo"} {
+		l, err := h.LinkByName(name)
+		if err != nil {
+			t.Fatal(err)
 		}
-		t.Skipf("this kernel has no seg6 encapsulation: %v", err)
+		if err := h.LinkSetUp(l); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err != nil {
+	// The data path is a dummy interface: it needs no neighbor and a capture
+	// socket sees every packet sent out of it.
+	dummy := &netlink.Dummy{LinkAttrs: netlink.LinkAttrs{Name: "sr0"}}
+	if err := h.LinkAdd(dummy); err != nil {
 		t.Fatal(err)
 	}
-	if err := probe.Delete(KernelRoute{Prefix: netip.MustParsePrefix("2001:db8:fe::/48"), Table: 254, Interface: "lo"}); err != nil {
+	if err := h.LinkSetUp(dummy); err != nil {
 		t.Fatal(err)
 	}
+	lo := dummy
 	addr, _ := netlink.ParseAddr("2001:db8:ff::1/128")
 	addr.Flags = unix.IFA_F_NODAD
 	if err := h.AddrAdd(lo, addr); err != nil {
@@ -142,16 +162,16 @@ func TestNetlinkRoundTrip(t *testing.T) {
 	k := NewKernelIn(h, 201)
 	other := NewKernelIn(h, 99) // a different owner in the same table
 
-	want := KernelRoute{Prefix: netip.MustParsePrefix("2001:db8:1::/48"), Table: 254, Interface: "lo", Mode: ModeEncapRed,
+	want := KernelRoute{Prefix: netip.MustParsePrefix("2001:db8:1::/48"), Table: 254, Interface: "sr0", Mode: ModeEncapRed,
 		Segments: addrs("fc00:0:3:4::", "fc00:0:5::", "fc00:0:9::")}
 	if err := k.Replace(want); err != nil {
 		t.Fatal(err)
 	}
-	v4 := KernelRoute{Prefix: netip.MustParsePrefix("10.7.0.0/16"), Table: 254, Interface: "lo", Mode: ModeEncap, Segments: addrs("fc00:0:3::")}
+	v4 := KernelRoute{Prefix: netip.MustParsePrefix("10.7.0.0/16"), Table: 254, Interface: "sr0", Mode: ModeEncap, Segments: addrs("fc00:0:3::")}
 	if err := k.Replace(v4); err != nil {
 		t.Fatal(err)
 	}
-	foreign := KernelRoute{Prefix: netip.MustParsePrefix("2001:db8:2::/48"), Table: 254, Interface: "lo", Mode: ModeEncap, Segments: addrs("fc00:0:3::")}
+	foreign := KernelRoute{Prefix: netip.MustParsePrefix("2001:db8:2::/48"), Table: 254, Interface: "sr0", Mode: ModeEncap, Segments: addrs("fc00:0:3::")}
 	if err := other.Replace(foreign); err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +187,7 @@ func TestNetlinkRoundTrip(t *testing.T) {
 	for _, r := range got {
 		byPrefix[r.Prefix] = r
 	}
-	if r := byPrefix[want.Prefix]; r.Mode != ModeEncapRed || r.Interface != "lo" || !slices.Equal(r.Segments, want.Segments) {
+	if r := byPrefix[want.Prefix]; r.Mode != ModeEncapRed || r.Interface != "sr0" || !slices.Equal(r.Segments, want.Segments) {
 		t.Errorf("read back %+v, want %+v", r, want)
 	}
 	if r := byPrefix[v4.Prefix]; r.Mode != ModeEncap || !slices.Equal(r.Segments, v4.Segments) {
@@ -214,7 +234,7 @@ func TestNetlinkRoundTrip(t *testing.T) {
 func TestNetlinkRoutesInAnotherTable(t *testing.T) {
 	_, h := newNS(t)
 	k := NewKernelIn(h, 201)
-	r := KernelRoute{Prefix: netip.MustParsePrefix("2001:db8:1::/48"), Table: 100, Interface: "lo", Mode: ModeEncap, Segments: addrs("fc00:0:3::")}
+	r := KernelRoute{Prefix: netip.MustParsePrefix("2001:db8:1::/48"), Table: 100, Interface: "sr0", Mode: ModeEncap, Segments: addrs("fc00:0:3::")}
 	if err := k.Replace(r); err != nil {
 		t.Fatal(err)
 	}
@@ -255,6 +275,8 @@ func parsePacket(b []byte) (packet, bool) {
 		p.inner = b[40]
 	case 41, 4: // IPv6 or IPv4 inside, no SRH
 		p.inner = b[6]
+	case 17: // not encapsulated at all: the test's assertions say so
+		p.inner = b[6]
 	default:
 		return packet{}, false
 	}
@@ -268,18 +290,18 @@ func capture(t *testing.T, ns netns.NsHandle, dst string) packet {
 	var got packet
 	var found bool
 	inNS(t, ns, func() {
-		fd, err := unix.Socket(unix.AF_PACKET, unix.SOCK_DGRAM, int(htons(unix.ETH_P_IPV6)))
+		fd, err := unix.Socket(unix.AF_PACKET, unix.SOCK_DGRAM, int(htons(unix.ETH_P_ALL)))
 		if err != nil {
 			t.Error(err)
 			return
 		}
 		defer func() { _ = unix.Close(fd) }()
-		lo, err := net.InterfaceByName("lo")
+		lo, err := net.InterfaceByName("sr0")
 		if err != nil {
 			t.Error(err)
 			return
 		}
-		if err := unix.Bind(fd, &unix.SockaddrLinklayer{Protocol: htons(unix.ETH_P_IPV6), Ifindex: lo.Index}); err != nil {
+		if err := unix.Bind(fd, &unix.SockaddrLinklayer{Protocol: htons(unix.ETH_P_ALL), Ifindex: lo.Index}); err != nil {
 			t.Error(err)
 			return
 		}
@@ -294,9 +316,14 @@ func capture(t *testing.T, ns netns.NsHandle, dst string) packet {
 			return
 		}
 		defer func() { _ = c.Close() }()
-		_, _ = c.Write([]byte("probe"))
+		if _, err := c.Write([]byte("probe")); err != nil {
+			t.Errorf("sending the probe: %v", err)
+			return
+		}
 		buf := make([]byte, 2048)
-		for range 8 {
+		// Only an all-protocol socket sees outgoing packets. Neighbor and router
+		// chatter arrives too, and is skipped.
+		for range 64 {
 			n, _, err := unix.Recvfrom(fd, buf, 0)
 			if err != nil {
 				t.Errorf("no packet: %v", err)
@@ -324,11 +351,11 @@ func TestTheKernelPutsTheSegmentsInPathOrder(t *testing.T) {
 	ns, h := newNS(t)
 	k := NewKernelIn(h, 201)
 	segs := addrs("fc00:0:3:4::", "fc00:0:5::", "fc00:0:9::")
-	// The outer destination needs a route to leave by; loopback will do.
+	// The outer destination needs a route to leave by.
 	for _, p := range []string{"fc00:0:3:4::/128"} {
 		_, dst, _ := net.ParseCIDR(p)
-		lo, _ := h.LinkByName("lo")
-		if err := h.RouteAdd(&netlink.Route{LinkIndex: lo.Attrs().Index, Dst: dst}); err != nil {
+		l, _ := h.LinkByName("sr0")
+		if err := h.RouteAdd(&netlink.Route{LinkIndex: l.Attrs().Index, Dst: dst}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -344,7 +371,7 @@ func TestTheKernelPutsTheSegmentsInPathOrder(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := k.Replace(KernelRoute{Prefix: netip.MustParsePrefix("2001:db8:1::/48"), Table: 254, Interface: "lo", Mode: tc.mode, Segments: segs}); err != nil {
+			if err := k.Replace(KernelRoute{Prefix: netip.MustParsePrefix("2001:db8:1::/48"), Table: 254, Interface: "sr0", Mode: tc.mode, Segments: segs}); err != nil {
 				t.Fatal(err)
 			}
 			p := capture(t, ns, "2001:db8:1::5")
@@ -365,7 +392,7 @@ func TestTheKernelPutsTheSegmentsInPathOrder(t *testing.T) {
 	}
 
 	t.Run("H.Encaps.Red with one segment has no SRH", func(t *testing.T) {
-		if err := k.Replace(KernelRoute{Prefix: netip.MustParsePrefix("2001:db8:1::/48"), Table: 254, Interface: "lo", Mode: ModeEncapRed, Segments: segs[:1]}); err != nil {
+		if err := k.Replace(KernelRoute{Prefix: netip.MustParsePrefix("2001:db8:1::/48"), Table: 254, Interface: "sr0", Mode: ModeEncapRed, Segments: segs[:1]}); err != nil {
 			t.Fatal(err)
 		}
 		p := capture(t, ns, "2001:db8:1::5")
