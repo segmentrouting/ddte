@@ -52,7 +52,7 @@ Docker Desktop's kernel has no seg6, so the lab cannot run on this Mac. The cont
 ## CI results
 
 PR #32: `lint, test, build`, `integration (postgres)`, `e2e (preflight)` and `changes` passed (`api` skipped).
-PR #33: `integration (postgres)`, `e2e` (including the five-router traffic test, 10 s) passed. See the PR for the final state of `lint, test, build` and `api`.
+PR #33: all five checks passed: `lint, test, build`, `integration (postgres)`, `api`, `changes`, and `e2e` (including the five-router traffic test).
 
 ## For your review
 
