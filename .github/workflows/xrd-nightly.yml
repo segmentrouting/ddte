@@ -31,6 +31,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: lab/preflight.sh
-      # WP8 adds bringing up the XRd lab, feeding the topology live, and
-      # comparing the TE scenarios against the routers' own forwarding.
-      - run: echo 'xrd nightly - no live test yet, WP8 adds it'
+      # The topology file lives on the runner, not in the repository: the XRd
+      # image and its startup configurations are not redistributable. Set the
+      # repository variable XRD_TOPOLOGY to its path on the runner.
+      - name: Deploy the XRd lab
+        run: sudo containerlab deploy -t "${{ vars.XRD_TOPOLOGY }}" --reconfigure
+      # UNTESTED, and deliberately incomplete: the live comparison is not
+      # written. It needs GoBMP peering with the XRd routers, the platform and
+      # WAN TE agent fed from it, and the TE scenarios compared with the
+      # routers' own forwarding. See docs/handoffs/wp8-lab-e2e.md.
+      - name: Live comparison
+        run: echo 'xrd nightly - the live comparison is not implemented yet'
+      - name: Destroy the XRd lab
+        if: ${{ always() }}
+        run: sudo containerlab destroy -t "${{ vars.XRD_TOPOLOGY }}" --cleanup

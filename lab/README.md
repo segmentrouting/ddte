@@ -31,8 +31,8 @@ It installs one End and one End.X `next-csid` route in a throwaway network names
 | Where | What runs | Notes |
 | --- | --- | --- |
 | Any machine, including macOS | `make test`, `make lint` | Pure Go and buf. No Docker, no root. |
-| GitHub-hosted `ubuntu-24.04` | The e2e job: the preflight today, the minimal FRR/Linux lab from WP8 | Runs on pull requests that touch `cmd/`, `internal/`, `pkg/`, `api/` or `lab/`, and on `main`. |
-| A Linux machine | `make e2e` | Natively, given the kernel above. |
+| GitHub-hosted `ubuntu-24.04` | The e2e job: the preflight, then the five-router lab and its traffic test (`make e2e-lab`) | Runs on pull requests that touch `cmd/`, `internal/`, `pkg/`, `api/` or `lab/`, and on `main`. |
+| A Linux machine | `make e2e`, `make e2e-lab` | Natively, given the kernel above. The lab test also needs containerlab, Docker, a Postgres and a NATS (see `lab/e2e/README.md`). |
 | macOS | `make e2e` inside a Linux VM | See below. |
 | The maintainer's Ubuntu VM | The XRd nightly | A self-hosted runner. It never runs pull-request code. XRd images need a Cisco account and are not redistributable. |
 

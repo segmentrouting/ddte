@@ -7,5 +7,5 @@
 # kernel; lab/preflight.sh checks it.
 FROM ubuntu:24.04
 RUN apt-get update \
- && apt-get install -y --no-install-recommends iproute2 tcpdump iputils-ping ca-certificates \
+ && apt-get install -y --no-install-recommends iproute2 tcpdump iputils-ping procps ca-certificates \
  && rm -rf /var/lib/apt/lists/*

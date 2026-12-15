@@ -17,6 +17,7 @@ import (
 const (
 	HostASource = "2001:db8:aa::2"
 	HostBAddr   = "2001:db8:bb::2"
+	HostANet    = "2001:db8:aa::/64"
 	HostBNet    = "2001:db8:bb::/64"
 )
 
