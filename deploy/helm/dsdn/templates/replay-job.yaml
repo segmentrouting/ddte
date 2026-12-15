@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DSDN Authors
+{{- if .Values.replay.enabled }}
+{{- $n := include "dsdn.name" . }}
+# Publishes the dataset to NATS after install and after each upgrade. Replaying
+# twice changes nothing, so a repeat is harmless.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $n }}-replay
+  labels: {{- include "dsdn.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  # NATS may still be starting; the job tries again.
+  backoffLimit: 20
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels: {{- include "dsdn.selector" (dict "root" . "name" "replay") | nindent 8 }}
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: replay
+          image: {{ .Values.images.replay }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          args:
+            - -dataset
+            - /datasets/{{ .Values.dataset }}/gobmp
+            - -nats-url
+            - {{ include "dsdn.natsUrl" . }}
+            {{- include "dsdn.tlsArgs" . | nindent 12 }}
+            - -loops
+            - "1"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: certs, mountPath: /certs, readOnly: true}
+      volumes:
+        - name: certs
+          secret: {secretName: {{ $n }}-nats-tls}
+{{- end }}

@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DSDN Authors
+#
+# Lints the Helm chart, then installs it in a throwaway kind cluster and asks it
+# for two paths through dsdnctl.
+
+name: helm
+
+on:
+  pull_request:
+    paths:
+      - 'deploy/**'
+      - 'cmd/**'
+      - 'internal/**'
+      - 'pkg/**'
+      - 'api/**'
+      - 'lab/datasets/**'
+      - 'go.mod'
+      - '.github/workflows/helm.yml'
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  helm:
+    name: helm (kind smoke)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Tool versions
+        run: |
+          helm version --short
+          kubectl version --client
+          # The hosted runner image normally has kind. If not, build it.
+          command -v kind || go install sigs.k8s.io/kind@latest
+          kind version
+      - run: helm lint deploy/helm/dsdn
+      - name: Lint with the optional parts on
+        run: helm lint deploy/helm/dsdn --set persistence.enabled=true --set gobmp.enabled=true --set nats.allowPlainClients=true --set replay.enabled=false
+      - run: deploy/helm/smoke.sh
