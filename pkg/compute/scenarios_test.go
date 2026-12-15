@@ -23,7 +23,7 @@ import (
 	"github.com/segmentrouting/dsdn/pkg/solvers"
 )
 
-type goldenRequest struct {
+type scenarioRequest struct {
 	ID      string `json:"id"`
 	Source  string `json:"source"`
 	Dest    string `json:"destination"`
@@ -44,7 +44,7 @@ type goldenRequest struct {
 	} `json:"headend"`
 }
 
-type goldenExpectation struct {
+type scenarioExpectation struct {
 	ID       string `json:"id"`
 	Error    string `json:"error"`
 	Carriers []struct {
@@ -60,7 +60,7 @@ type goldenExpectation struct {
 	} `json:"carriers"`
 }
 
-type goldenPaths struct {
+type scenarioPaths struct {
 	ID     string `json:"id"`
 	NoPath bool   `json:"no_path"`
 	Chosen struct {
@@ -87,7 +87,7 @@ func readField(t *testing.T, path, field string, into any) {
 	}
 }
 
-// loadAttributes sets the golden operator attribute (a list of countries per
+// loadAttributes sets the scenario operator attribute (a list of countries per
 // link, keyed "router:local-link-id") on the dataset's links, and returns the
 // registry definition.
 func loadAttributes(t *testing.T, net *datasettest.Net, dir string) []*operatorpb.AttributeDefinition {
@@ -143,14 +143,14 @@ func quote(names []string) string {
 	return "[" + strings.Join(q, ", ") + "]"
 }
 
-// TestGolden computes every golden request through the whole library (profile,
+// TestScenarios computes every TE scenario through the whole library (profile,
 // constraint engine, solver, encoder) and compares the result with the
 // independent oracle's path and the hand-derived carrier or error.
-func TestGolden(t *testing.T) {
+func TestScenarios(t *testing.T) {
 	for _, set := range []string{"srv6-labs-22", "srv6-labs-7-node-parallel"} {
 		t.Run(set, func(t *testing.T) {
 			net := datasettest.Load(t, set)
-			dir := filepath.Join(net.Dir, "golden")
+			dir := filepath.Join(net.Dir, "scenarios")
 			defs := loadAttributes(t, net, dir)
 			env, err := constraints.NewEnv(defs)
 			if err != nil {
@@ -158,9 +158,9 @@ func TestGolden(t *testing.T) {
 			}
 			eng := &compute.Engine{Graph: net.Graph, Env: env, Solver: solvers.SPF{}, Now: func() time.Time { return time.Unix(1_800_000_000, 0) }}
 
-			var reqs []goldenRequest
-			var exps []goldenExpectation
-			var paths []goldenPaths
+			var reqs []scenarioRequest
+			var exps []scenarioExpectation
+			var paths []scenarioPaths
 			readField(t, filepath.Join(dir, "requests.json"), "requests", &reqs)
 			readField(t, filepath.Join(dir, "expected_carriers.json"), "requests", &exps)
 			readField(t, filepath.Join(dir, "expected_paths.json"), "requests", &paths)
@@ -168,7 +168,7 @@ func TestGolden(t *testing.T) {
 			for i, rq := range reqs {
 				exp, want := exps[i], paths[i]
 				if exp.ID != rq.ID || want.ID != rq.ID {
-					t.Fatalf("golden files disagree on request %d: %s, %s, %s", i, rq.ID, exp.ID, want.ID)
+					t.Fatalf("scenario files disagree on request %d: %s, %s, %s", i, rq.ID, exp.ID, want.ID)
 				}
 				t.Run(rq.ID, func(t *testing.T) {
 					run(t, net, eng, rq, exp, want)
@@ -178,10 +178,10 @@ func TestGolden(t *testing.T) {
 	}
 }
 
-func run(t *testing.T, net *datasettest.Net, eng *compute.Engine, rq goldenRequest, exp goldenExpectation, want goldenPaths) {
+func run(t *testing.T, net *datasettest.Net, eng *compute.Engine, rq scenarioRequest, exp scenarioExpectation, want scenarioPaths) {
 	t.Helper()
-	// The golden profile, written as the operator's constraint profile.
-	p := &operatorpb.ConstraintProfile{Name: "golden", FlexAlgo: rq.Profile.Algorithm}
+	// The scenario profile, written as the operator's constraint profile.
+	p := &operatorpb.ConstraintProfile{Name: "scenarios", FlexAlgo: rq.Profile.Algorithm}
 	if rq.Profile.Metric == "delay" && rq.Profile.Algorithm == 0 {
 		p.Cost = "link.delay_us"
 	}

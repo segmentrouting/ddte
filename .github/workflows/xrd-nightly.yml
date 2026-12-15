@@ -32,5 +32,5 @@ jobs:
       - uses: actions/checkout@v4
       - run: lab/preflight.sh
       # WP8 adds bringing up the XRd lab, feeding the topology live, and
-      # comparing the golden requests against the routers' own forwarding.
+      # comparing the TE scenarios against the routers' own forwarding.
       - run: echo 'xrd nightly - no live test yet, WP8 adds it'

@@ -21,7 +21,7 @@ type Net struct {
 	Graph *graph.Graph
 	// Elements are the normalized elements the graph was loaded from.
 	Elements []*topologypb.Element
-	// NodeKey maps a router's name, as the golden requests use it, to its key.
+	// NodeKey maps a router's name, as the TE scenarios use it, to its key.
 	NodeKey map[string]string
 	// Dir is the dataset's directory.
 	Dir string

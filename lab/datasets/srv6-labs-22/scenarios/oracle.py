@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The DSDN Authors
-"""Independent oracle for the golden path requests.
+"""Independent oracle for the TE scenarios.
 
 Reads the raw ArangoDB export of srv6-labs-22 and requests.json, and writes
 expected_paths.json: for each request, every optimal path and the one the

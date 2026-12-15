@@ -7,7 +7,7 @@ WP2 is delivered as four stacked pull requests. This file has one section per pu
 | 2a | The dataset as GoBMP JSON Lines, the manifest, `internal/dataset`, the converter | merged (#6) |
 | 2b | Replay collector | merged (#7) |
 | 2c | Generator | merged (#8) |
-| 2d | Golden table and Python oracle | this PR |
+| 2d | Scenario table and Python oracle | this PR |
 
 ## 2a: dataset and manifest
 
@@ -45,7 +45,7 @@ I checked that these tests fail when they should: a wrong manifest count, a chan
 
 ### Not done
 
-- The replay collector, the generator, and the golden table and oracle: 2b, 2c and 2d.
+- The replay collector, the generator, and the scenario table and oracle: 2b, 2c and 2d.
 - `lab/datasets/srv6-labs-7-node/topology.yaml` is still untracked; it is the generator's fixture, so it will be committed with 2c.
 
 ### Findings for later pull requests
@@ -115,7 +115,7 @@ CI on PR #7: `lint, test, build`, `e2e (preflight)` and `changes` passed; `api (
 
 ### Not done
 
-- The generator, and the golden table and oracle: 2c and 2d.
+- The generator, and the scenario table and oracle: 2c and 2d.
 - The gnmic-capture replay mode, which belongs to WP3b.
 - Pacing is per message, not per recorded time gap. Replaying at the original arrival timing is not possible anyway, because timestamps are not monotonic in the export.
 
@@ -182,7 +182,7 @@ CI on PR #8: `lint, test, build`, `e2e (preflight)` and `changes` passed; `api (
 
 ### Not done
 
-- The golden table and oracle: 2d. They run on `srv6-labs-22`, not on this dataset, as the brief says.
+- The scenario table and oracle: 2d. They run on `srv6-labs-22`, not on this dataset, as the brief says.
 - Generated BGP data; asymmetric link values; Level 1 or multi-area output.
 
 ### Open questions
@@ -190,16 +190,16 @@ CI on PR #8: `lint, test, build`, `e2e (preflight)` and `changes` passed; `api (
 - Is the params schema right, in particular bit-mask affinities and `no_delay` as an explicit flag? Both follow the recorded data; please say if you would rather write affinity as named bits.
 - Do you want `7-node-config/*.cfg` in the repository, for the XRd nightly? If you add them I will check them for credentials first. The generator does not need them.
 
-## 2d: golden table and Python oracle
+## 2d: scenario table and Python oracle
 
 **Stop for your review.** Nothing in WP4 should depend on these files until you have approved the requests, the two `expected_carriers.json` files and the decisions below.
 
 ### What was built
 
-- `lab/datasets/srv6-labs-22/golden/`: 15 requests, `operator_attributes.json`, the oracle `oracle.py`, its output `expected_paths.json`, the hand-derived `expected_carriers.json`, `requirements.txt` (networkx 3.6.1 with hashes; BSD-3-Clause, no required dependencies) and a README that explains each file.
-- `lab/datasets/srv6-labs-7-node-parallel/`: a generated dataset (your 7-node topology plus a second xrd01-xrd05 link) with its own `golden/` of three requests. It exists because srv6-labs-22 has no parallel links. The oracle reads either dataset: `--format arango` for the raw export, `--format gobmp` for generated files.
-- `internal/dataset/golden_test.go`: Go consistency tests over both datasets, no Python needed.
-- `.github/workflows/golden-oracle.yml`: a job per dataset that re-runs the oracle from the hash-pinned requirements and fails on any diff. It runs on pull requests touching either dataset's inputs, on pushes to main, weekly and on demand.
+- `lab/datasets/srv6-labs-22/scenarios/`: 15 requests, `operator_attributes.json`, the oracle `oracle.py`, its output `expected_paths.json`, the hand-derived `expected_carriers.json`, `requirements.txt` (networkx 3.6.1 with hashes; BSD-3-Clause, no required dependencies) and a README that explains each file.
+- `lab/datasets/srv6-labs-7-node-parallel/`: a generated dataset (your 7-node topology plus a second xrd01-xrd05 link) with its own `scenarios/` of three requests. It exists because srv6-labs-22 has no parallel links. The oracle reads either dataset: `--format arango` for the raw export, `--format gobmp` for generated files.
+- `internal/dataset/scenarios_test.go`: Go consistency tests over both datasets, no Python needed.
+- `.github/workflows/scenario-oracle.yml`: a job per dataset that re-runs the oracle from the hash-pinned requirements and fails on any diff. It runs on pull requests touching either dataset's inputs, on pushes to main, weekly and on demand.
 - `docs/briefs/v0.1.md`: rule 9 rewritten and rule 2 clarified (see decisions 2 and 4).
 
 `expected_carriers.json` in both datasets is **derived by me by hand**; no script writes it. Each entry names its request's `source` and `destination` (a test checks they match `requests.json`). For the rule 1 requests the source does not matter: a single uN in the algorithm is valid from anywhere in it. Those are the files I most need you to read.
@@ -246,13 +246,13 @@ Country codes are **user-added data on links** (a list per link), not data on ro
 
 | Criterion | Evidence |
 | --- | --- |
-| 12 to 15 golden requests | 15 on srv6-labs-22, plus 7 on the generated dataset; `TestGoldenFilesAgree` checks the counts |
+| 12 to 15 TE scenarios | 15 on srv6-labs-22, plus 7 on the generated dataset; `TestScenarioFilesAgree` checks the counts |
 | Cover rules 1, 2, 8, each rule 3 trigger, rule 6, a link with no delay | See the tables. The coverage subtest fails if any of them loses its request, and if a request claims parallel links on a dataset that has none |
-| Paths from an independent oracle; the oracle in CI | `oracle.py`; `golden-oracle.yml`, one job per dataset. I checked that it catches a wrong oracle: treating a missing delay as zero changes its output |
-| Carriers hand-derived; a Go test checks each expands to the oracle's chosen path | `TestGoldenFilesAgree`. I checked that it catches wrong carriers: dropping a waypoint, the protected uA under compliance, a uN where exactness needs a uA, a wrong hop cost in the oracle file, a plain uN where an equal-cost parallel link breaks the constraint, the wrong parallel link, an extra SID (a uN after a final uA), and a wrong source in the carriers file each fail |
-| Python only in CI, Go tests need none | `golden_test.go` reads the committed files |
+| Paths from an independent oracle; the oracle in CI | `oracle.py`; `scenario-oracle.yml`, one job per dataset. I checked that it catches a wrong oracle: treating a missing delay as zero changes its output |
+| Carriers hand-derived; a Go test checks each expands to the oracle's chosen path | `TestScenarioFilesAgree`. I checked that it catches wrong carriers: dropping a waypoint, the protected uA under compliance, a uN where exactness needs a uA, a wrong hop cost in the oracle file, a plain uN where an equal-cost parallel link breaks the constraint, the wrong parallel link, an extra SID (a uN after a final uA), and a wrong source in the carriers file each fail |
+| Python only in CI, Go tests need none | `scenarios_test.go` reads the committed files |
 
-CI on PR #9: `lint, test, build`, `e2e (preflight)`, `changes` and both `golden oracle` jobs (srv6-labs-22 and srv6-labs-7-node-parallel) passed on the hosted runner; `api (buf, generated code)` was skipped by the path filter because nothing under `api/` changed.
+CI on PR #9: `lint, test, build`, `e2e (preflight)`, `changes` and both `scenario oracle` jobs (srv6-labs-22 and srv6-labs-7-node-parallel) passed on the hosted runner; `api (buf, generated code)` was skipped by the path filter because nothing under `api/` changed.
 
 ### Decisions the brief did not specify
 
