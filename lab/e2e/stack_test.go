@@ -1,0 +1,258 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The DSDN Authors
+
+//go:build e2e
+
+package e2e
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nats.go/jetstream"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
+	"gopkg.in/yaml.v3"
+
+	commonpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1"
+	endpointpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/endpoint/v1alpha1"
+	operatorpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/operator/v1alpha1"
+	"github.com/segmentrouting/dsdn/internal/datasettest"
+	"github.com/segmentrouting/dsdn/internal/identity"
+	"github.com/segmentrouting/dsdn/internal/platform"
+	"github.com/segmentrouting/dsdn/internal/replay"
+	"github.com/segmentrouting/dsdn/internal/topology/service"
+	"github.com/segmentrouting/dsdn/internal/wante"
+)
+
+// The tests need a Postgres and a NATS server with JetStream, as the
+// integration tests do. The lab test needs containerlab as well.
+const (
+	pgEnv   = "DSDN_TEST_POSTGRES_DSN"
+	natsEnv = "DSDN_TEST_NATS_URL"
+
+	// Dummy tokens: they exist only for the lifetime of a test run.
+	opsToken  = "dummy-e2e-ops-token"
+	hostToken = "dummy-e2e-host-a-token"
+)
+
+type syncLog struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (s *syncLog) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.buf.Write(p)
+}
+
+func withToken(ctx context.Context, token string) context.Context {
+	return metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+token)
+}
+
+// eventually polls until cond holds or the guard deadline passes. The platform
+// ingests asynchronously, so an end-to-end test has to wait for it.
+func eventually(t *testing.T, what string, cond func() (bool, string)) {
+	t.Helper()
+	deadline := time.Now().Add(90 * time.Second)
+	var last string
+	for time.Now().Before(deadline) {
+		ok, why := cond()
+		if ok {
+			return
+		}
+		last = why
+		time.Sleep(200 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for %s: %s", what, last)
+}
+
+func startGo(t *testing.T, what string, run func(context.Context) error) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- run(ctx) }()
+	t.Cleanup(func() {
+		cancel()
+		if err := <-done; !errors.Is(err, context.Canceled) {
+			t.Errorf("%s returned %v, want context.Canceled", what, err)
+		}
+	})
+}
+
+func resetBus(t *testing.T) {
+	t.Helper()
+	nc, err := nats.Connect(os.Getenv(natsEnv))
+	if err != nil {
+		t.Fatalf("connect to NATS at %s: %v", natsEnv, err)
+	}
+	defer nc.Close()
+	js, err := jetstream.New(nc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{replay.StreamName, service.ChangeStream} {
+		if err := js.DeleteStream(context.Background(), name); err != nil && !errors.Is(err, jetstream.ErrStreamNotFound) {
+			t.Fatal(err)
+		}
+	}
+}
+
+// stack is the control plane the lab test runs against: the replay collector's
+// dataset in NATS, the platform, and a WAN TE agent.
+type stack struct {
+	// Agent is the address hosts reach the WAN TE agent at.
+	Agent string
+}
+
+// startStack runs the control plane in this process. The WAN TE agent listens
+// on agentHost so that a container can reach it; use 127.0.0.1 when no
+// container needs to.
+func startStack(t *testing.T, agentHost string) stack {
+	t.Helper()
+	for _, env := range []string{pgEnv, natsEnv} {
+		if os.Getenv(env) == "" {
+			t.Fatalf("set %s to run the end-to-end tests", env)
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	t.Cleanup(cancel)
+	resetBus(t)
+	nt := datasettest.Load(t, "srv6-labs-5-node")
+
+	var names []string
+	profiles := Profiles()
+	for _, p := range profiles {
+		names = append(names, p.GetName())
+	}
+	policy := identity.PolicyFile{Version: 1, Principals: []identity.PrincipalSpec{
+		{ID: "ops", Tenant: "platform", Tier: "operator_managed", Operator: true, TokenSHA256: identity.HashToken(opsToken)},
+		{
+			ID: "host-a", Tenant: "lab", Tier: "operator_managed", TokenSHA256: identity.HashToken(hostToken), Profiles: names,
+			SrcPrefix: []string{HostANet}, DestPrefix: []string{HostBNet},
+		},
+	}}
+	raw, err := yaml.Marshal(policy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	policyPath := filepath.Join(t.TempDir(), "policy.yaml")
+	if err := os.WriteFile(policyPath, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	schema := fmt.Sprintf("t_e2e_%d", os.Getpid())
+
+	// The collector: publish the dataset the way GoBMP would.
+	pub, err := replay.DialNATS(ctx, replay.NATSOptions{URL: os.Getenv(natsEnv), Timeout: 10 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = pub.Close() }()
+	if err := replay.New(pub, replay.SystemClock{}, replay.Options{Dir: filepath.Join(nt.Dir, "gobmp"), Loops: 1}).Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	platLis, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pcfg := platform.Config{Dev: true, PolicyFile: policyPath, PostgresDSN: os.Getenv(pgEnv), PostgresSchema: schema,
+		NATSURL: os.Getenv(natsEnv), NATSStream: replay.StreamName, ChangeLogRetention: 24 * time.Hour}
+	startGo(t, "the platform", func(ctx context.Context) error {
+		return platform.Serve(ctx, platLis, pcfg, slog.New(slog.NewTextHandler(&syncLog{}, nil)))
+	})
+	pconn, err := grpc.NewClient(platLis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pconn.Close() })
+
+	cps := operatorpb.NewConstraintProfileServiceClient(pconn)
+	eventually(t, "the platform to take the profiles", func() (bool, string) {
+		for _, p := range profiles {
+			_, err := cps.CreateConstraintProfile(withToken(ctx, opsToken), &operatorpb.CreateConstraintProfileRequest{Profile: p})
+			if err != nil && !strings.Contains(err.Error(), "already") {
+				return false, err.Error()
+			}
+		}
+		return true, ""
+	})
+
+	agentLis, err := (&net.ListenConfig{}).Listen(ctx, "tcp", net.JoinHostPort(agentHost, "0"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := wante.ParseConfig([]string{"--dev", "--allow-non-loopback", "--platform", platLis.Addr().String(), "--registry-poll", "200ms"},
+		func(k string) string {
+			if k == wante.TokenEnv {
+				return opsToken
+			}
+			return ""
+		}, os.ReadFile, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	startGo(t, "the WAN TE agent", func(ctx context.Context) error {
+		return wante.Run(ctx, agentLis, cfg, os.ReadFile, slog.New(slog.NewTextHandler(&syncLog{}, nil)))
+	})
+	return stack{Agent: agentLis.Addr().String()}
+}
+
+// ask requests the path to host-b with a profile, as host-a would, and waits
+// until the agent has the topology to answer.
+func (s stack) ask(t *testing.T, profile string) *commonpb.PathResult {
+	t.Helper()
+	conn, err := grpc.NewClient(s.Agent, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	client := endpointpb.NewEndpointServiceClient(conn)
+	var res *commonpb.PathResult
+	eventually(t, "a path for "+profile, func() (bool, string) {
+		resp, err := client.RequestPath(withToken(t.Context(), hostToken), &endpointpb.RequestPathRequest{
+			Capabilities:    &commonpb.Capabilities{MaxSidDepth: 8, UsidModes: []commonpb.UsidMode{commonpb.UsidMode_USID_MODE_UN, commonpb.UsidMode_USID_MODE_UA}},
+			SourceAddresses: []string{HostASource},
+			Request: &endpointpb.PathRequest{
+				RequestId:   "e2e-" + profile,
+				Destination: &commonpb.Destination{Target: &commonpb.Destination_Address{Address: HostBAddr}},
+				Profile:     &commonpb.ConstraintProfileRef{Name: profile},
+			},
+		})
+		if err != nil {
+			return false, err.Error()
+		}
+		if res = resp.GetResponse().GetResult(); res == nil {
+			return false, fmt.Sprint(resp.GetResponse())
+		}
+		return true, ""
+	})
+	return res
+}
+
+// TestTheStackAnswersWithTheExpectedCarriers needs no lab: it asks the control
+// plane for host-a's two paths and checks the instruction, so a mistake in the
+// dataset, the profiles or the policy shows up before any traffic is sent.
+func TestTheStackAnswersWithTheExpectedCarriers(t *testing.T) {
+	s := startStack(t, "127.0.0.1")
+	for profile, carrier := range map[string]string{ProfileLowDelay: CarrierLowDelay, ProfileAvoidR2: CarrierAvoidR2} {
+		in := s.ask(t, profile).GetPrimary()[0].GetSrv6()
+		if got := strings.Join(in.GetSegments(), ","); got != carrier {
+			t.Errorf("%s: segments %s, want %s", profile, got, carrier)
+		}
+	}
+}
