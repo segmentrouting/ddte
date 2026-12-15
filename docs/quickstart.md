@@ -1,0 +1,271 @@
+# Quickstart
+
+This page gets DSDN running on your machine, asks it for paths, and then sends real traffic over a path it computed. It uses the replay collector, so no routers and no XRd images are needed until the last section.
+
+DSDN v0.1 is dev mode only: static tokens and plaintext gRPC between components. Use it in a lab.
+
+## How the pieces fit
+
+```
+ dataset ──replay──▶ NATS ──▶ platform ◀──── dsdnctl (operator: topology, profiles)
+ (BGP-LS messages)           (topology,           ▲
+                              identity,           │ topology feed
+                              operator API)       │
+                                  ▲          WAN TE agent ◀──── dsdnctl path request
+                                  │               ▲              or the Linux agent on a host
+                               Postgres             └── hosts ask for a path, get an instruction
+```
+
+- **Replay** (`dsdn-replay`) publishes a recorded or generated BGP-LS dataset to NATS, the way GoBMP would from live routers. The platform builds the same graph either way.
+- **Platform** (`dsdn-platform`) turns those messages into a topology graph in Postgres and serves it, the identity policy and the operator API (attributes, constraint profiles).
+- **WAN TE agent** (`dsdn-wan-te`) follows the platform's topology and answers path requests from endpoints with an SRv6 instruction.
+- **Endpoints** ask for paths. `dsdnctl path request` asks as a one-off; the Linux agent (`dsdn-agent-linux`) asks and programs the route on a real host.
+
+## Pick a path
+
+| You want | Go to | Needs |
+| --- | --- | --- |
+| The platform and WAN TE agent on one machine, with the 7 or 22 node dataset | [Docker Compose](#1-docker-compose) | Docker with compose, openssl, Go |
+| The same on Kubernetes | [Helm](#2-kubernetes-with-helm) | Docker, kind, kubectl, helm |
+| A real seg6 route and packets on the wire | [The 5-node lab](#3-real-traffic-the-5-node-lab) | A Linux machine, kernel 6.6 or later, containerlab |
+
+Docker Desktop on macOS runs sections 1 and 2 but not section 3: its Linux kernel has no seg6 support. Use a Linux machine or VM for section 3.
+
+## The datasets
+
+| Dataset | Routers | Use it for |
+| --- | --- | --- |
+| `srv6-labs-22` | 17 IS-IS routers (`xrd01` to `xrd18`, with gaps in the numbering) and 7 external BGP nodes; the lab is named 22-node | The TE scenarios: default IGP, Flex-Algo 128/129/130, lowest latency, include or avoid a router, an operator attribute. `docs/te-scenarios.md` explains each |
+| `srv6-labs-7-node` | 7 (`xrd01` to `xrd07`) | The smallest dataset to reason about by hand; Flex-Algo 128 and 129 |
+| `srv6-labs-7-node-parallel` | 7, with a second link between `xrd01` and `xrd05` | Parallel links |
+| `srv6-labs-5-node` | 5 (`r1` to `r5`) plus two host networks | The Linux lab in section 3 |
+
+Every router `N` in the 22 and 7 node datasets has the loopback `fc00:0:N::1`. A path request names an address; DSDN finds the router that advertises it.
+
+## 1. Docker Compose
+
+You need Docker with compose, openssl, and Go (to build `dsdnctl`).
+
+```sh
+git clone https://github.com/segmentrouting/dsdn && cd dsdn
+make build                                     # builds bin/dsdnctl and the other binaries
+
+# Tokens, the policy file and the NATS certificates. Nothing secret is committed.
+deploy/dev/gen-dev-config.sh --dataset srv6-labs-22 --profiles plain,avoid-xrd03,flex-128
+
+docker compose -f deploy/compose/compose.yaml up --build -d
+```
+
+The first build takes a few minutes. When it is up, `docker compose -f deploy/compose/compose.yaml ps -a` shows nats, postgres, platform and wan-te running and replay exited with status 0. The platform restarts a few times at first, until the replay has created the bus stream; that is normal.
+
+**The `--profiles` option matters.** The policy lets the host identity use only the constraint profiles listed there. A request for any other profile fails with `OUT_OF_POLICY`. To add one later, run `gen-dev-config.sh --force` with the new list and `docker compose ... up -d --force-recreate platform`.
+
+### Look at the topology
+
+The operator token reads and changes the platform; the host token asks for paths.
+
+```sh
+export DSDN_CTL_TOKEN=$(sed -n 's/^DSDN_OPS_TOKEN=//p' deploy/compose/.env)
+
+bin/dsdnctl topology show
+```
+```
+Topology sequence 1342        (your number will differ)
+
+ELEMENT                 COUNT
+bgp nodes               7
+bgp peering links       12
+links                   108
+nodes                   17
+prefix advertisements   117
+prefixes                103
+```
+
+`topology show nodes`, `links` and `prefixes` list the elements, and `-o json` gives the full detail for scripts. A link with no measured delay shows `-`, never `0us`: DSDN treats a missing value as missing.
+
+### Create constraint profiles
+
+A constraint profile is a named intent. Create three (the policy above allows exactly these names):
+
+```sh
+bin/dsdnctl profile create plain
+bin/dsdnctl profile create flex-128 --flex-algo 128
+bin/dsdnctl profile create avoid-xrd03 --node-filter '!(node.name in ["xrd03"])'
+bin/dsdnctl profile list
+```
+
+### Ask for paths
+
+Switch to the host token. DSDN computes the answer against the topology; `dsdnctl` prints it and programs nothing.
+
+```sh
+export DSDN_CTL_TOKEN=$(sed -n 's/^DSDN_HOST_TOKEN=//p' deploy/compose/.env)
+
+# Natural routing, xrd01 to xrd18: one SID, the routers' own shortest path.
+bin/dsdnctl path request fc00:0:18::1 --profile plain --source fc00:0:1::1
+```
+```
+Destination prefix:  fc00:0:18::1/128
+Profile:             plain
+Instruction 1:       H_ENCAPS_RED
+  Outer destination: fc00:0:18::
+  Segments:          fc00:0:18::
+  SRH:               none (a single carrier in the outer destination)
+Metrics:             igp 2, hops 2, delay 35us
+```
+
+```sh
+# Avoid xrd03: the shortest path no longer works, so DSDN adds a waypoint.
+bin/dsdnctl path request fc00:0:18::1 --profile avoid-xrd03 --source fc00:0:1::1
+#   Outer destination: fc00:0:16:18::     (the uN of xrd16, then the uN of xrd18)
+
+# Flex-Algo 128 from xrd18 to xrd16: one SID in the 128 block.
+bin/dsdnctl path request fc00:0:16::1 --profile flex-128 --source fc00:0:18::1
+#   Outer destination: fc00:1:16::
+```
+
+Read the carrier like this: `fc00:0:16:18::` is a 32-bit block (`fc00:0`, algorithm 0), then two 16-bit slots: go to router 16 by its shortest path, then to router 18. `fc00:1:16::` is the same idea in algorithm 128's block (`fc00:1`). `docs/te-scenarios.md` walks through every case and why.
+
+These three are TE scenarios g01, g08 and g03. The test suite checks all of them in CI against the same dataset.
+
+### The 7-node dataset
+
+```sh
+docker compose -f deploy/compose/compose.yaml down -v
+deploy/dev/gen-dev-config.sh --force --dataset srv6-labs-7-node
+docker compose -f deploy/compose/compose.yaml up -d
+```
+
+Router names are `xrd01` to `xrd07` and the loopbacks are `fc00:0:N::1`, so for example, after `bin/dsdnctl profile create plain` (with the operator token), `bin/dsdnctl path request fc00:0:4::1 --profile plain --source fc00:0:1::1` works with the host token. The default policy allows the profiles `plain`, `low-delay` and `avoid-r2`; pass `--profiles` to choose others. This dataset has Flex-Algo 128 and 129 only.
+
+### Inside the network, and clean up
+
+`dsdnctl` also runs as a container on the compose network:
+
+```sh
+docker compose -f deploy/compose/compose.yaml run --rm ctl profile list
+```
+
+Replay the dataset again with `docker compose -f deploy/compose/compose.yaml run --rm replay` (replaying twice changes nothing). To stop and delete everything, including the stored topology: `docker compose -f deploy/compose/compose.yaml down -v`. The generated `.env`, `policy.yaml` and `certs/` in `deploy/compose/` are ignored by git.
+
+More in `deploy/compose/README.md`.
+
+## 2. Kubernetes with Helm
+
+You need Docker, kubectl, helm, and a cluster. These steps use kind, a local cluster in Docker.
+
+```sh
+git clone https://github.com/segmentrouting/dsdn && cd dsdn
+
+# Build the images and load them into the cluster.
+for c in dsdn-platform dsdn-wan-te dsdnctl; do
+  docker build -f deploy/docker/Dockerfile --build-arg CMD=$c -t dsdn/${c#dsdn-}:dev .
+done
+docker build -f deploy/docker/Dockerfile --build-arg CMD=dsdn-replay --target replay -t dsdn/replay:dev .
+docker tag dsdn/dsdnctl:dev dsdn/ctl:dev
+kind create cluster --name dsdn
+kind load docker-image --name dsdn dsdn/platform:dev dsdn/wan-te:dev dsdn/replay:dev dsdn/ctl:dev
+
+helm install dsdn deploy/helm/dsdn --namespace dsdn --create-namespace --wait \
+  --set dataset=srv6-labs-22 \
+  --set 'policy.host.profiles={plain,avoid-xrd03,flex-128}'
+```
+
+On a cluster that pulls from a registry, push the images and set `images.platform`, `images.wanTe`, `images.replay` (and use the registry's name for the `ctl` image) instead of the `kind load` step.
+
+The chart makes its own tokens, a policy of token hashes, and NATS certificates, and keeps them across upgrades. Read the tokens and reach the services:
+
+```sh
+export OPS=$(kubectl -n dsdn get secret dsdn-tokens -o jsonpath='{.data.operator-token}' | base64 -d)
+export HOST=$(kubectl -n dsdn get secret dsdn-tokens -o jsonpath='{.data.host-token}' | base64 -d)
+kubectl -n dsdn port-forward svc/dsdn-platform 8443:8443 &
+kubectl -n dsdn port-forward svc/dsdn-wan-te 8444:8444 &
+
+DSDN_CTL_TOKEN=$OPS  bin/dsdnctl topology show
+DSDN_CTL_TOKEN=$OPS  bin/dsdnctl profile create plain
+DSDN_CTL_TOKEN=$HOST bin/dsdnctl path request fc00:0:18::1 --profile plain --source fc00:0:1::1
+```
+
+Everything after that is the same as in section 1. Remove it with `helm uninstall dsdn -n dsdn` or `kind delete cluster --name dsdn`. `helm template dsdn deploy/helm/dsdn` renders plain manifests if you prefer to apply those. More in `deploy/helm/README.md`.
+
+## 3. Real traffic: the 5-node lab
+
+This is the end-to-end test that CI runs. A Linux host asks the control plane for a path, programs a seg6 route with the Linux agent, and packet capture on the routers shows the SIDs. It needs a real Linux kernel with seg6 support, so use a Linux machine or VM, not Docker Desktop.
+
+You need: Linux with kernel 6.6 or later, Docker, [containerlab](https://containerlab.dev/install/), Go, passwordless `sudo`, and `iproute2` that understands `next-csid`. Check the machine first:
+
+```sh
+lab/preflight.sh        # exit status 0 means this machine can run the lab
+```
+
+The lab test needs a throwaway Postgres and NATS on loopback:
+
+```sh
+docker run -d --name dsdn-test-pg -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_USER=dsdn -e POSTGRES_DB=dsdn \
+  -p 127.0.0.1:15432:5432 apache/age:release_PG18_1.7.0
+docker run -d --name dsdn-test-nats -p 127.0.0.1:14222:4222 nats:2.11 -js
+
+export DSDN_TEST_POSTGRES_DSN='postgres://dsdn@127.0.0.1:15432/dsdn?sslmode=disable'
+export DSDN_TEST_NATS_URL=nats://127.0.0.1:14222
+make e2e-lab        # builds, deploys the lab, runs the test, destroys the lab
+```
+
+`make e2e-lab` builds the lab image and the Linux agent, deploys five Linux routers and two hosts with containerlab, runs the platform and WAN TE agent inside the test, starts `dsdn-agent-linux` in `host-a`, and checks what each router sees. A passing run logs, among the test names:
+
+```
+host-a route: 2001:db8:bb::/64  encap seg6 mode encap.red segs 1 [ fc00:1:5:: ] dev eth1 ...
+r1 saw tunnelled echo requests to fc00:1:5::
+r2 saw no echo requests
+r3 saw tunnelled echo requests to fc00:1:5::
+...
+host-a route: 2001:db8:bb::/64  encap seg6 mode encap.red segs 1 [ fc00:0:3:5:: ] dev eth1 ...
+r3 saw tunnelled echo requests to fc00:0:3:5::, fc00:0:5::
+r4 saw tunnelled echo requests to fc00:0:5::
+r2 saw no echo requests
+```
+
+The topology is two paths from `host-a` to `host-b`: through r2 (the IGP's best, 10 ms) and through r3 and r4 (longer, 1.5 ms). A delay-minimizing Flex-Algo profile and an "avoid r2" profile each steer traffic off r2. In the second case r3's uN shifts the carrier from `fc00:0:3:5::` to `fc00:0:5::`.
+
+### Explore the lab by hand
+
+To keep the lab up, deploy it yourself and run the test against it, or just look at the generated pieces:
+
+```sh
+sudo containerlab deploy -t lab/e2e/topology.yaml        # after building the image: docker build -t dsdn-lab-node:latest lab/e2e
+docker exec clab-dsdn-e2e-host-a ping -6 -c 3 2001:db8:bb::2
+docker exec clab-dsdn-e2e-r3 tcpdump -n -i any ip6
+docker exec clab-dsdn-e2e-host-a ip -6 route show proto 201     # the agent's routes, once it runs
+sudo containerlab destroy -t lab/e2e/topology.yaml --cleanup
+```
+
+`lab/e2e/README.md` has the diagram, what each file is, and the kernel behavior that shaped the scripts.
+
+## Live routers and live collection (not covered, untested)
+
+The datasets were recorded from, or generated to match, srv6-labs XRd topologies. To feed DSDN from live routers instead of replay, use goBMP (BMP from your routers) or gnmic and the gNMI adapter. Neither is tested with DSDN yet:
+
+- goBMP is available as an optional, untested service (`--profile live` in compose, `gobmp.enabled` in the chart). The stack's NATS requires TLS and goBMP's documentation shows no NATS TLS option, so it cannot connect without the lab-only override (`nats.allowPlainClients` in the chart, `allow_non_tls` in `deploy/compose/nats.conf`).
+- The gNMI topology adapter (WP3b) is not built; it waits for a gnmic capture of the lab.
+- The XRd images and startup configurations are not redistributable and are not in this repository. `lab/datasets/srv6-labs-7-node/topology.yaml` is the containerlab topology the 7-node dataset was generated from.
+
+## Troubleshooting
+
+| What you see | Why, and what to do |
+| --- | --- |
+| `dsdnctl: no path: OUT_OF_POLICY` | The host identity may use only the profiles in the policy, and only between its allowed prefixes. Regenerate the policy with `--profiles` (compose) or set `policy.host.profiles` (Helm). Also check `--source` and the destination are inside `--src` and `--dest` (default `fc00::/16`) |
+| `permission denied` or `OUT_OF_POLICY` on `profile list`, `topology show` | You used the host token. Operator commands need the operator token (`DSDN_OPS_TOKEN`) |
+| `set DSDN_CTL_TOKEN to your dev-mode token` | Export the token; dsdnctl reads it only from the environment, never a flag |
+| `... is not a loopback address; ... pass --allow-non-loopback` | Dev mode sends the token in clear text, so dsdnctl refuses a remote address unless you say so. Use the published loopback ports, or the flag on a trusted network |
+| `UNAVAILABLE` on `path request`, or `no path` right after start | The WAN TE agent has not loaded the topology or the profiles yet. Wait a few seconds and retry; it polls every 2 s |
+| Platform restarting | Until the replay has created the bus stream it exits and restarts; it settles after the replay finishes. If it keeps restarting, read its log: `docker compose -f deploy/compose/compose.yaml logs platform` |
+| `topology show` shows nothing | The replay has not run or has failed. `docker compose ... logs replay`. Run it again with `docker compose ... run --rm replay` |
+| Compose: `variable is not set: run deploy/dev/gen-dev-config.sh first` | Run the script once; it makes `.env`, `policy.yaml` and `certs/` |
+| The lab: `lwt encapsulation type not supported` or the preflight fails | The kernel has no seg6 support (Docker Desktop's, for example). Use a Linux machine; see `lab/README.md` |
+| The lab: containers or networks left over after a failed run | `sudo containerlab destroy -t lab/e2e/topology.yaml --cleanup`, then `docker rm -f dsdn-test-pg dsdn-test-nats` |
+
+## Where next
+
+- `docs/te-scenarios.md`: every TE scenario in plain terms.
+- `docs/hld.md`: the design. `docs/briefs/v0.1.md`: what v0.1 builds.
+- `lab/README.md`: the lab, the dataset generator, running on macOS.
+- `deploy/`: images, compose and Helm in detail.
