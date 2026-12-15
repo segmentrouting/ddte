@@ -21,11 +21,12 @@ type Graph struct {
 	seq   uint64
 	nodes map[string]*topologypb.Node
 	links map[string]*topologypb.Link
+	pfx   prefixes
 }
 
 // New returns an empty Graph.
 func New() *Graph {
-	return &Graph{nodes: map[string]*topologypb.Node{}, links: map[string]*topologypb.Link{}}
+	return &Graph{nodes: map[string]*topologypb.Node{}, links: map[string]*topologypb.Link{}, pfx: newPrefixes()}
 }
 
 // Sequence is the sequence of the last snapshot or change applied.
@@ -36,11 +37,12 @@ func (g *Graph) Sequence() uint64 {
 }
 
 // Load replaces the graph with a snapshot taken at sequence seq. Elements other
-// than IGP nodes and links are ignored: BGP nodes, peering links and prefixes do
-// not take part in path computation inside the IGP.
+// than IGP nodes and links and the IGP prefixes are ignored: BGP nodes and
+// peering links do not take part in path computation inside the IGP.
 func (g *Graph) Load(seq uint64, elements []*topologypb.Element) error {
 	nodes := map[string]*topologypb.Node{}
 	links := map[string]*topologypb.Link{}
+	pfx := newPrefixes()
 	for _, e := range elements {
 		switch k := e.GetKind().(type) {
 		case *topologypb.Element_Node:
@@ -53,11 +55,13 @@ func (g *Graph) Load(seq uint64, elements []*topologypb.Element) error {
 				return errors.New("snapshot has a link without a key")
 			}
 			links[k.Link.Key] = proto.Clone(k.Link).(*topologypb.Link)
+		case *topologypb.Element_Prefix, *topologypb.Element_PrefixAdvertisement:
+			pfx.apply(e, false)
 		}
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.seq, g.nodes, g.links = seq, nodes, links
+	g.seq, g.nodes, g.links, g.pfx = seq, nodes, links, pfx
 	return nil
 }
 
@@ -92,6 +96,8 @@ func (g *Graph) Apply(changes ...*topologypb.TopologyChange) error {
 			} else {
 				g.links[k.Link.GetKey()] = proto.Clone(k.Link).(*topologypb.Link)
 			}
+		case *topologypb.Element_Prefix, *topologypb.Element_PrefixAdvertisement:
+			g.pfx.apply(c.GetElement(), del)
 		}
 		g.seq = c.GetSequence()
 	}
