@@ -27,4 +27,4 @@ In `docs/open-questions.md`:
 
 ## CI results
 
-(to be filled in)
+All passed on PR #24: `lint, test, build`, `integration (postgres)`, `e2e (preflight)` and `changes`; `api (buf, generated code)` was skipped (no api paths changed). PR #23 (the api field) passed all five jobs, including `api` and its `buf breaking` check.
