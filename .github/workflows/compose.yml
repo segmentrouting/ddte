@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DSDN Authors
+#
+# Builds the images and runs the compose stack's smoke test: the platform, the
+# WAN TE agent and a replay of the 5-node dataset, asked for two paths through
+# dsdnctl.
+
+name: compose
+
+on:
+  pull_request:
+    paths:
+      - 'deploy/**'
+      - 'cmd/**'
+      - 'internal/**'
+      - 'pkg/**'
+      - 'api/**'
+      - 'lab/datasets/**'
+      - 'go.mod'
+      - '.github/workflows/compose.yml'
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compose:
+    name: compose (smoke)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: deploy/compose/smoke.sh

@@ -28,6 +28,9 @@ const (
 	TokenEnv    = "DSDN_CTL_TOKEN"
 	PlatformEnv = "DSDN_CTL_PLATFORM"
 	AgentEnv    = "DSDN_CTL_AGENT"
+	// AllowRemoteEnv set to "true" is the same as --allow-non-loopback, for a
+	// container that reaches the servers over a private network.
+	AllowRemoteEnv = "DSDN_CTL_ALLOW_NON_LOOPBACK"
 )
 
 const (
@@ -132,7 +135,7 @@ func newFlags(name string, o Options, c *common) *flag.FlagSet {
 	fs.SetOutput(o.Err)
 	fs.StringVar(&c.platform, "platform", envOr(o, PlatformEnv, defaultPlatform), "the platform address")
 	fs.StringVar(&c.agent, "agent", envOr(o, AgentEnv, defaultAgent), "the WAN TE agent address")
-	fs.BoolVar(&c.allowRemote, "allow-non-loopback", false, "talk to a non-loopback address (the token travels in clear text)")
+	fs.BoolVar(&c.allowRemote, "allow-non-loopback", o.Getenv(AllowRemoteEnv) == "true", "talk to a non-loopback address (the token travels in clear text)")
 	fs.StringVar(&c.output, "o", "table", "output format: table or json")
 	return fs
 }

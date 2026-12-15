@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DSDN Authors
+#
+# The v0.1 stack on one machine: NATS, Postgres, the platform, a WAN TE agent,
+# and a one-shot replay of a dataset. Dev mode: static tokens, plaintext gRPC.
+# Ports are published on loopback only.
+#
+#   deploy/dev/gen-dev-config.sh            # once: tokens and policy
+#   docker compose -f deploy/compose/compose.yaml up --build -d
+#
+# See deploy/compose/README.md.
+
+name: dsdn
+
+x-build: &build
+  context: ../..
+  dockerfile: deploy/docker/Dockerfile
+
+services:
+  nats:
+    image: nats:2.11-alpine
+    # JetStream on, with the monitoring port the health check reads.
+    command: ["-c", "/etc/nats/nats.conf"]
+    volumes:
+      - nats-data:/data
+      - ./nats.conf:/etc/nats/nats.conf:ro
+      - ./certs:/certs:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8222/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    # Published so a collector outside compose can reach it (mutual TLS).
+    ports:
+      - "127.0.0.1:4222:4222"
+
+  postgres:
+    image: apache/age:release_PG18_1.7.0
+    environment:
+      POSTGRES_USER: dsdn
+      POSTGRES_DB: dsdn
+      POSTGRES_PASSWORD: ${DSDN_PG_PASSWORD:?run deploy/dev/gen-dev-config.sh first}
+    volumes:
+      - pg-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dsdn -d dsdn"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  platform:
+    build:
+      <<: *build
+      args: {CMD: dsdn-platform}
+    image: dsdn/platform:dev
+    depends_on:
+      nats: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+    command: ["-dev", "-allow-non-loopback", "-listen", "0.0.0.0:8443",
+              "-policy-file", "/etc/dsdn/policy.yaml", "-nats-url", "tls://nats:4222",
+              "-tls-ca", "/certs/ca.pem", "-tls-cert", "/certs/client.pem", "-tls-key", "/certs/client.key"]
+    environment:
+      # The DSN holds the password, so it travels in the environment, not a flag.
+      DSDN_PLATFORM_POSTGRES_DSN: postgres://dsdn:${DSDN_PG_PASSWORD:?}@postgres:5432/dsdn?sslmode=disable
+    volumes:
+      - ./policy.yaml:/etc/dsdn/policy.yaml:ro
+      - ./certs:/certs:ro
+    ports:
+      - "127.0.0.1:8443:8443"
+    restart: on-failure
+
+  wan-te:
+    build:
+      <<: *build
+      args: {CMD: dsdn-wan-te}
+    image: dsdn/wan-te:dev
+    depends_on:
+      - platform
+    command: ["-dev", "-allow-non-loopback", "-listen", "0.0.0.0:8444", "-platform", "platform:8443",
+              "-registry-poll", "2s"]
+    environment:
+      DSDN_WAN_TE_PLATFORM_TOKEN: ${DSDN_OPS_TOKEN:?}
+    ports:
+      - "127.0.0.1:8444:8444"
+    restart: on-failure
+
+  # Publishes the dataset to NATS once and exits. The platform reads it from
+  # the stream whenever it starts, so the order does not matter. To publish
+  # again: docker compose run --rm replay
+  replay:
+    build:
+      <<: *build
+      target: replay
+      args: {CMD: dsdn-replay}
+    image: dsdn/replay:dev
+    depends_on:
+      nats: {condition: service_healthy}
+    command: ["-dataset", "/datasets/${DSDN_DATASET:-srv6-labs-7-node}/gobmp", "-nats-url", "tls://nats:4222",
+              "-tls-ca", "/certs/ca.pem", "-tls-cert", "/certs/client.pem", "-tls-key", "/certs/client.key", "-loops", "1"]
+    volumes:
+      - ./certs:/certs:ro
+    restart: "no"
+
+  # dsdnctl inside the network: docker compose run --rm ctl profile list
+  ctl:
+    profiles: [tools]
+    build:
+      <<: *build
+      args: {CMD: dsdnctl}
+    image: dsdn/ctl:dev
+    environment:
+      DSDN_CTL_PLATFORM: platform:8443
+      DSDN_CTL_AGENT: wan-te:8444
+      DSDN_CTL_ALLOW_NON_LOOPBACK: "true"
+      DSDN_CTL_TOKEN: ${DSDN_OPS_TOKEN:?}
+
+  # UNTESTED with DSDN. The live BGP-LS collector: point your routers' BMP
+  # sessions at this host's port 5000. Use it instead of replay, not with it.
+  # Start with: docker compose --profile live up -d
+  # Known gap: this stack's NATS demands TLS, and goBMP's README documents no
+  # NATS TLS option. Until that is sorted out, goBMP cannot connect here. Either
+  # find its TLS settings, or (lab only) add `allow_non_tls: true` to nats.conf,
+  # which also lets the platform's plaintext peers in.
+  gobmp:
+    profiles: [live]
+    image: ghcr.io/sbezverk/gobmp:latest
+    depends_on:
+      nats: {condition: service_healthy}
+    command: ["--source-port=5000", "--nats-server=nats://nats:4222"]
+    ports:
+      - "5000:5000"
+    restart: on-failure
+
+volumes:
+  nats-data:
+  pg-data:

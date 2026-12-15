@@ -183,6 +183,14 @@ func TestDevModeStaysOnLoopbackUnlessOverridden(t *testing.T) {
 	if _, _, err := r.run("profile", "list", "--platform", "10.0.0.5:8443", "--allow-non-loopback"); err != nil {
 		t.Errorf("override: %v", err)
 	}
+	env := map[string]string{TokenEnv: "t", PlatformEnv: "10.0.0.5:8443", AllowRemoteEnv: "true"}
+	if _, _, err := r.runEnv(env, "profile", "list"); err != nil {
+		t.Errorf("override by environment: %v", err)
+	}
+	env[AllowRemoteEnv] = "yes please"
+	if _, _, err := r.runEnv(env, "profile", "list"); err == nil {
+		t.Error("an environment value other than true lifted the loopback rule")
+	}
 }
 
 func TestProfiles(t *testing.T) {
