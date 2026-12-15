@@ -235,7 +235,7 @@ All in `lab/datasets/srv6-labs-22/golden/`; `golden/README.md` explains each fil
 | Carriers hand-derived; a Go test checks each expands to the oracle's chosen path | `TestGoldenFilesAgree`. I checked that it catches wrong carriers: dropping a waypoint, using the protected uA under compliance, using a uN where exactness needs a uA, and a wrong hop cost in the oracle file each fail |
 | Python only in CI, Go tests need none | `golden_test.go` reads the committed files |
 
-CI on this PR: to be recorded.
+CI on PR #9: `lint, test, build`, `e2e (preflight)`, `changes` and the new `golden oracle (networkx)` job passed on the hosted runner (the oracle installed from the hash-pinned requirements and reproduced `expected_paths.json` exactly); `api (buf, generated code)` was skipped by the path filter because nothing under `api/` changed.
 
 ### Decisions the brief did not specify (please review)
 
