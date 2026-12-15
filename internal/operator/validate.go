@@ -20,6 +20,7 @@ const (
 	maxAssignments   = 10000
 	maxKeyLen        = 512
 	maxStringValue   = 1024
+	maxListItems     = 256
 	maxExprLen       = 4096
 	maxWaypoints     = 64
 	maxDescriptorLen = 1024
@@ -88,6 +89,16 @@ func validateAssignment(a *operatorpb.AttributeAssignment, def *operatorpb.Attri
 	if s, ok := v.GetValue().(*commonpb.AttributeValue_StringValue); ok && len(s.StringValue) > maxStringValue {
 		return invalid("string value is too long")
 	}
+	if l, ok := v.GetValue().(*commonpb.AttributeValue_StringListValue); ok {
+		if len(l.StringListValue.GetValues()) > maxListItems {
+			return invalid("list value has more than %d items", maxListItems)
+		}
+		for _, item := range l.StringListValue.GetValues() {
+			if len(item) > maxStringValue {
+				return invalid("a list item is too long")
+			}
+		}
+	}
 	if p := v.GetProvenance(); p != nil {
 		if p.GetTtl() != nil && (p.GetTtl().CheckValid() != nil || p.GetTtl().AsDuration() < 0) {
 			return invalid("provenance ttl must be a non-negative duration")
@@ -112,6 +123,8 @@ func valueMatches(v *commonpb.AttributeValue, t operatorpb.AttributeType) bool {
 		return t == operatorpb.AttributeType_ATTRIBUTE_TYPE_DOUBLE
 	case *commonpb.AttributeValue_BoolValue:
 		return t == operatorpb.AttributeType_ATTRIBUTE_TYPE_BOOL
+	case *commonpb.AttributeValue_StringListValue:
+		return t == operatorpb.AttributeType_ATTRIBUTE_TYPE_STRING_LIST
 	}
 	return false
 }

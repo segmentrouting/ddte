@@ -9,6 +9,7 @@ import (
 
 	"cel.dev/cel-go/cel"
 	"google.golang.org/protobuf/reflect/protodesc"
+	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/descriptorpb"
 
 	operatorpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/operator/v1alpha1"
@@ -22,15 +23,20 @@ const celPackage = "dsdn.cel"
 type Env struct {
 	node, link *cel.Env
 	failOpen   map[string]bool
+	// defs are the registered attributes by name.
+	defs map[string]*operatorpb.AttributeDefinition
+	// The message descriptors the evaluator builds activations from.
+	nodeDesc, linkDesc, nodeAttrs, linkAttrs protoreflect.MessageDescriptor
 }
 
 // NewEnv builds the environment for the given attribute definitions. The node
 // expression sees only attributes that apply to nodes, and the link expression
 // only those that apply to links.
 func NewEnv(defs []*operatorpb.AttributeDefinition) (*Env, error) {
-	e := &Env{failOpen: map[string]bool{}}
+	e := &Env{failOpen: map[string]bool{}, defs: map[string]*operatorpb.AttributeDefinition{}}
 	var nodeAttrs, linkAttrs []*operatorpb.AttributeDefinition
 	for _, d := range defs {
+		e.defs[d.GetName()] = d
 		if d.GetFreshnessPolicy() == operatorpb.FreshnessPolicy_FRESHNESS_POLICY_FAIL_OPEN {
 			e.failOpen[d.GetName()] = true
 		}
@@ -51,6 +57,9 @@ func NewEnv(defs []*operatorpb.AttributeDefinition) (*Env, error) {
 	if err != nil {
 		return nil, fmt.Errorf("build constraint environment: %w", err)
 	}
+	msgs := file.Messages()
+	e.nodeDesc, e.linkDesc = msgs.ByName("Node"), msgs.ByName("Link")
+	e.nodeAttrs, e.linkAttrs = msgs.ByName("NodeAttributes"), msgs.ByName("LinkAttributes")
 	if e.node, err = cel.NewEnv(cel.TypeDescs(file), cel.Variable("node", cel.ObjectType(celPackage+".Node"))); err != nil {
 		return nil, fmt.Errorf("node environment: %w", err)
 	}
@@ -79,6 +88,8 @@ func attrFieldType(t operatorpb.AttributeType) (descriptorpb.FieldDescriptorProt
 		return descriptorpb.FieldDescriptorProto_TYPE_DOUBLE, nil
 	case operatorpb.AttributeType_ATTRIBUTE_TYPE_BOOL:
 		return descriptorpb.FieldDescriptorProto_TYPE_BOOL, nil
+	case operatorpb.AttributeType_ATTRIBUTE_TYPE_STRING_LIST:
+		return descriptorpb.FieldDescriptorProto_TYPE_STRING, nil
 	}
 	return 0, fmt.Errorf("unsupported attribute type %v", t)
 }
@@ -153,6 +164,14 @@ func attrMessage(name string, defs []*operatorpb.AttributeDefinition) (*descript
 		t, err := attrFieldType(d.GetType())
 		if err != nil {
 			return nil, fmt.Errorf("attribute %q: %w", d.GetName(), err)
+		}
+		if d.GetType() == operatorpb.AttributeType_ATTRIBUTE_TYPE_STRING_LIST {
+			// A list is repeated, so link.attributes.x is a list<string>.
+			m.Field = append(m.Field, &descriptorpb.FieldDescriptorProto{
+				Name: ptr(d.GetName()), Number: ptr(int32(i + 1)), Type: t.Enum(),
+				Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), JsonName: ptr(d.GetName()),
+			})
+			continue
 		}
 		addOptional(m, d.GetName(), t, int32(i+1))
 	}
