@@ -35,6 +35,10 @@ enum AttributeType {
   ATTRIBUTE_TYPE_INT = 2;
   ATTRIBUTE_TYPE_DOUBLE = 3;
   ATTRIBUTE_TYPE_BOOL = 4;
+  // A list of strings, for example the countries a link traverses. In CEL it
+  // is a list<string>, so `link.attributes.countries.all(c, c in ["FRA"])`
+  // works. An empty list is a value; an unset attribute is not.
+  ATTRIBUTE_TYPE_STRING_LIST = 5;
 }
 
 enum ElementKind {
