@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The DSDN Authors
+
+// Package ctl implements dsdnctl, the DSDN command-line tool. It is modeled on
+// kubectl: a noun and a verb (`dsdnctl profile create ...`), tables for people
+// and -o json for scripts. v0.1 is dev mode only: a static token from the
+// environment and plaintext gRPC.
+package ctl
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"strings"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+
+	"github.com/segmentrouting/dsdn/internal/config"
+	"github.com/segmentrouting/dsdn/internal/devauth"
+)
+
+// Environment variables dsdnctl reads. The token is never a flag: a flag shows
+// in process lists and shell history.
+const (
+	TokenEnv    = "DSDN_CTL_TOKEN"
+	PlatformEnv = "DSDN_CTL_PLATFORM"
+	AgentEnv    = "DSDN_CTL_AGENT"
+)
+
+const (
+	defaultPlatform = "127.0.0.1:8443"
+	defaultAgent    = "127.0.0.1:8444"
+)
+
+// Dialer opens a connection to addr that sends token with every call. Tests
+// replace it; the default is plaintext gRPC with a bearer token (dev mode).
+type Dialer func(addr, token string) (grpc.ClientConnInterface, func() error, error)
+
+// Options are what Run needs from its surroundings, so tests need no real
+// environment, terminal or network.
+type Options struct {
+	Getenv func(string) string
+	Out    io.Writer
+	Err    io.Writer
+	// ReadFile reads the files named by -f.
+	ReadFile func(string) ([]byte, error)
+	// Dial is optional.
+	Dial Dialer
+}
+
+func defaultDial(addr, token string) (grpc.ClientConnInterface, func() error, error) {
+	c, err := grpc.NewClient(addr,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithPerRPCCredentials(devauth.Token(token)))
+	if err != nil {
+		return nil, nil, err
+	}
+	return c, c.Close, nil
+}
+
+// errUsage marks an error that should be followed by the usage text.
+var errUsage = errors.New("usage")
+
+const usage = `dsdnctl talks to a DSDN platform and a WAN TE agent (dev mode).
+
+Usage:
+  dsdnctl topology show [nodes|links|prefixes] [--layer LAYER]
+  dsdnctl attribute list
+  dsdnctl attribute register NAME --type TYPE --applies-to KINDS [--freshness POLICY] [--ttl DURATION] [--description TEXT]
+  dsdnctl attribute set ELEMENT_KEY NAME VALUE
+  dsdnctl profile list
+  dsdnctl profile get NAME
+  dsdnctl profile create NAME [--flex-algo N] [--node-filter CEL] [--link-filter CEL] [--cost CEL] [--waypoint KEY]... [--exact]
+  dsdnctl profile create -f FILE
+  dsdnctl profile delete NAME
+  dsdnctl path request DESTINATION --profile NAME [--source ADDR] [--bandwidth BPS]
+
+Common flags:
+  --platform ADDR        the platform (default 127.0.0.1:8443, or DSDN_CTL_PLATFORM)
+  --agent ADDR           the WAN TE agent, for path request (default 127.0.0.1:8444, or DSDN_CTL_AGENT)
+  --allow-non-loopback   talk to a non-loopback address; the token then crosses the network in clear text
+  -o table|json          output format (default table)
+
+The token comes from DSDN_CTL_TOKEN: an operator token for topology, attribute
+and profile; an endpoint's token for path request.
+`
+
+// Run executes one dsdnctl command. args excludes the program name.
+func Run(ctx context.Context, args []string, o Options) error {
+	if o.Dial == nil {
+		o.Dial = defaultDial
+	}
+	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
+		_, _ = io.WriteString(o.Out, usage)
+		return nil
+	}
+	var err error
+	switch args[0] {
+	case "topology":
+		err = runTopology(ctx, args[1:], o)
+	case "attribute":
+		err = runAttribute(ctx, args[1:], o)
+	case "profile":
+		err = runProfile(ctx, args[1:], o)
+	case "path":
+		err = runPath(ctx, args[1:], o)
+	default:
+		err = fmt.Errorf("%w: unknown command %q", errUsage, args[0])
+	}
+	if errors.Is(err, flag.ErrHelp) {
+		return nil
+	}
+	if errors.Is(err, errUsage) {
+		_, _ = io.WriteString(o.Err, usage)
+	}
+	return err
+}
+
+// common holds the flags every command takes.
+type common struct {
+	platform, agent string
+	allowRemote     bool
+	output          string
+}
+
+// newFlags returns a flag set with the common flags registered.
+func newFlags(name string, o Options, c *common) *flag.FlagSet {
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.SetOutput(o.Err)
+	fs.StringVar(&c.platform, "platform", envOr(o, PlatformEnv, defaultPlatform), "the platform address")
+	fs.StringVar(&c.agent, "agent", envOr(o, AgentEnv, defaultAgent), "the WAN TE agent address")
+	fs.BoolVar(&c.allowRemote, "allow-non-loopback", false, "talk to a non-loopback address (the token travels in clear text)")
+	fs.StringVar(&c.output, "o", "table", "output format: table or json")
+	return fs
+}
+
+func envOr(o Options, key, def string) string {
+	if v := o.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
+
+// parse is flag parsing that allows flags after positional arguments, as
+// kubectl does: `profile create low-delay --flex-algo 128`. Flags and
+// positionals may interleave; a literal -- ends flags.
+func parse(fs *flag.FlagSet, args []string) ([]string, error) {
+	var pos []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			return nil, err
+		}
+		args = fs.Args()
+		if len(args) == 0 {
+			return pos, nil
+		}
+		pos = append(pos, args[0])
+		args = args[1:]
+	}
+}
+
+// connect checks the address and the token, then dials. The returned function
+// closes the connection.
+func connect(o Options, c common, addr string) (grpc.ClientConnInterface, func(), error) {
+	if c.output != "table" && c.output != "json" {
+		return nil, nil, fmt.Errorf("%w: -o must be table or json, not %q", errUsage, c.output)
+	}
+	token := o.Getenv(TokenEnv)
+	if token == "" {
+		return nil, nil, fmt.Errorf("set %s to your dev-mode token", TokenEnv)
+	}
+	host := addr
+	if i := strings.LastIndex(addr, ":"); i >= 0 {
+		host = strings.Trim(addr[:i], "[]")
+	}
+	if !c.allowRemote && !config.IsLoopback(host) {
+		return nil, nil, fmt.Errorf("%s is not a loopback address; dev mode sends the token in clear text, so pass --allow-non-loopback to go on", addr)
+	}
+	conn, closeFn, err := o.Dial(addr, token)
+	if err != nil {
+		return nil, nil, fmt.Errorf("connect to %s: %w", addr, err)
+	}
+	return conn, func() { _ = closeFn() }, nil
+}
