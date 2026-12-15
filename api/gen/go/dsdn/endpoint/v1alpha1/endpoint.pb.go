@@ -597,8 +597,12 @@ type InstalledPath struct {
 	DestinationPrefix string                         `protobuf:"bytes,5,opt,name=destination_prefix,json=destinationPrefix,proto3" json:"destination_prefix,omitempty"`
 	Profile           *v1alpha1.ConstraintProfileRef `protobuf:"bytes,6,opt,name=profile,proto3" json:"profile,omitempty"`
 	SourceAddress     string                         `protobuf:"bytes,7,opt,name=source_address,json=sourceAddress,proto3" json:"source_address,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// The bandwidth the path was requested with, echoed so the agent can
+	// recompute a reservation-style encoding after Replay. Unset if none was
+	// requested.
+	BandwidthBps  *uint64 `protobuf:"varint,8,opt,name=bandwidth_bps,json=bandwidthBps,proto3,oneof" json:"bandwidth_bps,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *InstalledPath) Reset() {
@@ -678,6 +682,13 @@ func (x *InstalledPath) GetSourceAddress() string {
 		return x.SourceAddress
 	}
 	return ""
+}
+
+func (x *InstalledPath) GetBandwidthBps() uint64 {
+	if x != nil && x.BandwidthBps != nil {
+		return *x.BandwidthBps
+	}
+	return 0
 }
 
 // Replay reports everything the endpoint has programmed, after a restart,
@@ -1979,7 +1990,7 @@ const file_dsdn_endpoint_v1alpha1_endpoint_proto_rawDesc = "" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12H\n" +
 	"\x12heartbeat_interval\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x11heartbeatInterval\x12+\n" +
-	"\x11topology_sequence\x18\x03 \x01(\x04R\x10topologySequence\"\xd3\x02\n" +
+	"\x11topology_sequence\x18\x03 \x01(\x04R\x10topologySequence\"\x8f\x03\n" +
 	"\rInstalledPath\x12\x17\n" +
 	"\apath_id\x18\x01 \x01(\tR\x06pathId\x12\x19\n" +
 	"\blease_id\x18\x02 \x01(\tR\aleaseId\x12E\n" +
@@ -1987,7 +1998,9 @@ const file_dsdn_endpoint_v1alpha1_endpoint_proto_rawDesc = "" +
 	"\x11topology_sequence\x18\x04 \x01(\x04R\x10topologySequence\x12-\n" +
 	"\x12destination_prefix\x18\x05 \x01(\tR\x11destinationPrefix\x12D\n" +
 	"\aprofile\x18\x06 \x01(\v2*.dsdn.common.v1alpha1.ConstraintProfileRefR\aprofile\x12%\n" +
-	"\x0esource_address\x18\a \x01(\tR\rsourceAddress\"M\n" +
+	"\x0esource_address\x18\a \x01(\tR\rsourceAddress\x12(\n" +
+	"\rbandwidth_bps\x18\b \x01(\x04H\x00R\fbandwidthBps\x88\x01\x01B\x10\n" +
+	"\x0e_bandwidth_bps\"M\n" +
 	"\x06Replay\x12C\n" +
 	"\tinstalled\x18\x01 \x03(\v2%.dsdn.endpoint.v1alpha1.InstalledPathR\tinstalled\"p\n" +
 	"\fReplayResult\x12\"\n" +
@@ -2227,6 +2240,7 @@ func file_dsdn_endpoint_v1alpha1_endpoint_proto_init() {
 		(*SessionResponse_PathUpdate)(nil),
 		(*SessionResponse_Error)(nil),
 	}
+	file_dsdn_endpoint_v1alpha1_endpoint_proto_msgTypes[4].OneofWrappers = []any{}
 	file_dsdn_endpoint_v1alpha1_endpoint_proto_msgTypes[7].OneofWrappers = []any{}
 	file_dsdn_endpoint_v1alpha1_endpoint_proto_msgTypes[8].OneofWrappers = []any{
 		(*PathResponse_Result)(nil),
