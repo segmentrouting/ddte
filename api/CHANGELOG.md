@@ -6,6 +6,8 @@ All notable changes to the DSDN API are recorded here. `v1alpha1` packages may c
 
 ### Added
 
+- `common.Reason.REASON_INVALID_REQUEST` (10) and `REASON_RESOURCE_EXHAUSTED` (11), so a malformed request or a reached quota or rate limit can be a typed per-request error on the Session stream and not only a gRPC status. The `ErrorDetail` comment now lists their status codes (INVALID_ARGUMENT, RESOURCE_EXHAUSTED) and no longer says these failures carry no ErrorDetail. Additive; not breaking.
+- `endpoint.InstalledPath.bandwidth_bps` (`optional`): the bandwidth the path was requested with, so a Replay can reproduce a reservation-style encoding. Additive; not breaking.
 - Initial `v1alpha1` draft: `dsdn.common`, `dsdn.endpoint`, `dsdn.topology` and `dsdn.operator`.
 - `dsdn.identity.v1alpha1` (internal-only): `IdentityService` with `Authenticate` and `Authorize`, `Principal`, `TrustTier`. Not exposed through any gateway; `common` and `endpoint` never import it.
 - `endpoint.Hello.source_addresses` and `endpoint.PathRequest.source_address`: the endpoint declares its data-plane source addresses and may name one per request.

@@ -229,6 +229,12 @@ enum Reason {
   // The agent does not implement the request. v0.1 agents answer a group
   // request with this.
   REASON_UNIMPLEMENTED = 9;
+  // The request is malformed or names something that does not exist, such as
+  // an unknown constraint profile.
+  REASON_INVALID_REQUEST = 10;
+  // A quota or rate limit was reached: too many paths held, or too many
+  // requests. Not about bandwidth; that is REASON_RESERVATION_FAILED.
+  REASON_RESOURCE_EXHAUSTED = 11;
 }
 
 // ErrorDetail is carried in gRPC status details and in response messages.
@@ -248,11 +254,13 @@ enum Reason {
 //   REASON_LEASE_EXPIRED           NOT_FOUND
 //   REASON_TOPOLOGY_CHANGED        ABORTED
 //   REASON_UNIMPLEMENTED           UNIMPLEMENTED
+//   REASON_INVALID_REQUEST         INVALID_ARGUMENT
+//   REASON_RESOURCE_EXHAUSTED      RESOURCE_EXHAUSTED
 //
-// Failures that are not about policy or paths use plain gRPC codes with no
-// ErrorDetail: INVALID_ARGUMENT for a malformed or invalid request,
-// UNAUTHENTICATED for a credential that does not resolve, and
-// RESOURCE_EXHAUSTED for a rate limit.
+// A credential that does not resolve is plain UNAUTHENTICATED with no
+// ErrorDetail. A malformed request or a reached limit carries a reason too,
+// so that on the Session stream it is a per-request ErrorDetail and the
+// stream stays open.
 message ErrorDetail {
   Reason reason = 1;
   string message = 2;

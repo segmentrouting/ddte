@@ -277,21 +277,29 @@ const (
 	// The agent does not implement the request. v0.1 agents answer a group
 	// request with this.
 	Reason_REASON_UNIMPLEMENTED Reason = 9
+	// The request is malformed or names something that does not exist, such as
+	// an unknown constraint profile.
+	Reason_REASON_INVALID_REQUEST Reason = 10
+	// A quota or rate limit was reached: too many paths held, or too many
+	// requests. Not about bandwidth; that is REASON_RESERVATION_FAILED.
+	Reason_REASON_RESOURCE_EXHAUSTED Reason = 11
 )
 
 // Enum value maps for Reason.
 var (
 	Reason_name = map[int32]string{
-		0: "REASON_UNSPECIFIED",
-		1: "REASON_OUT_OF_POLICY",
-		2: "REASON_CAPABILITY_INSUFFICIENT",
-		3: "REASON_NO_PATH",
-		4: "REASON_RESERVATION_FAILED",
-		5: "REASON_PREEMPTED",
-		6: "REASON_DRAINING",
-		7: "REASON_LEASE_EXPIRED",
-		8: "REASON_TOPOLOGY_CHANGED",
-		9: "REASON_UNIMPLEMENTED",
+		0:  "REASON_UNSPECIFIED",
+		1:  "REASON_OUT_OF_POLICY",
+		2:  "REASON_CAPABILITY_INSUFFICIENT",
+		3:  "REASON_NO_PATH",
+		4:  "REASON_RESERVATION_FAILED",
+		5:  "REASON_PREEMPTED",
+		6:  "REASON_DRAINING",
+		7:  "REASON_LEASE_EXPIRED",
+		8:  "REASON_TOPOLOGY_CHANGED",
+		9:  "REASON_UNIMPLEMENTED",
+		10: "REASON_INVALID_REQUEST",
+		11: "REASON_RESOURCE_EXHAUSTED",
 	}
 	Reason_value = map[string]int32{
 		"REASON_UNSPECIFIED":             0,
@@ -304,6 +312,8 @@ var (
 		"REASON_LEASE_EXPIRED":           7,
 		"REASON_TOPOLOGY_CHANGED":        8,
 		"REASON_UNIMPLEMENTED":           9,
+		"REASON_INVALID_REQUEST":         10,
+		"REASON_RESOURCE_EXHAUSTED":      11,
 	}
 )
 
@@ -1400,11 +1410,13 @@ func (x *PathResult) GetDebug() *DebugInfo {
 //	REASON_LEASE_EXPIRED           NOT_FOUND
 //	REASON_TOPOLOGY_CHANGED        ABORTED
 //	REASON_UNIMPLEMENTED           UNIMPLEMENTED
+//	REASON_INVALID_REQUEST         INVALID_ARGUMENT
+//	REASON_RESOURCE_EXHAUSTED      RESOURCE_EXHAUSTED
 //
-// Failures that are not about policy or paths use plain gRPC codes with no
-// ErrorDetail: INVALID_ARGUMENT for a malformed or invalid request,
-// UNAUTHENTICATED for a credential that does not resolve, and
-// RESOURCE_EXHAUSTED for a rate limit.
+// A credential that does not resolve is plain UNAUTHENTICATED with no
+// ErrorDetail. A malformed request or a reached limit carries a reason too,
+// so that on the Session stream it is a per-request ErrorDetail and the
+// stream stays open.
 type ErrorDetail struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Reason  Reason                 `protobuf:"varint,1,opt,name=reason,proto3,enum=dsdn.common.v1alpha1.Reason" json:"reason,omitempty"`
@@ -1865,7 +1877,7 @@ const file_dsdn_common_v1alpha1_common_proto_rawDesc = "" +
 	"\x17PROGRAMMING_TARGET_EBPF\x10\x02\x12\x1c\n" +
 	"\x18PROGRAMMING_TARGET_IOSXR\x10\x03\x12\x1f\n" +
 	"\x1bPROGRAMMING_TARGET_SMARTNIC\x10\x04\x12\x1c\n" +
-	"\x18PROGRAMMING_TARGET_OTHER\x10\x0f*\x8d\x02\n" +
+	"\x18PROGRAMMING_TARGET_OTHER\x10\x0f*\xc8\x02\n" +
 	"\x06Reason\x12\x16\n" +
 	"\x12REASON_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14REASON_OUT_OF_POLICY\x10\x01\x12\"\n" +
@@ -1876,7 +1888,10 @@ const file_dsdn_common_v1alpha1_common_proto_rawDesc = "" +
 	"\x0fREASON_DRAINING\x10\x06\x12\x18\n" +
 	"\x14REASON_LEASE_EXPIRED\x10\a\x12\x1b\n" +
 	"\x17REASON_TOPOLOGY_CHANGED\x10\b\x12\x18\n" +
-	"\x14REASON_UNIMPLEMENTED\x10\tB\xe8\x01\n" +
+	"\x14REASON_UNIMPLEMENTED\x10\t\x12\x1a\n" +
+	"\x16REASON_INVALID_REQUEST\x10\n" +
+	"\x12\x1d\n" +
+	"\x19REASON_RESOURCE_EXHAUSTED\x10\vB\xe8\x01\n" +
 	"\x18com.dsdn.common.v1alpha1B\vCommonProtoP\x01ZMgithub.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1;commonv1alpha1\xa2\x02\x03DCX\xaa\x02\x14Dsdn.Common.V1alpha1\xca\x02\x14Dsdn\\Common\\V1alpha1\xe2\x02 Dsdn\\Common\\V1alpha1\\GPBMetadata\xea\x02\x16Dsdn::Common::V1alpha1b\x06proto3"
 
 var (

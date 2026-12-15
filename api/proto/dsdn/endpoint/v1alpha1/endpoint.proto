@@ -91,6 +91,10 @@ message InstalledPath {
   string destination_prefix = 5;
   dsdn.common.v1alpha1.ConstraintProfileRef profile = 6;
   string source_address = 7;
+  // The bandwidth the path was requested with, echoed so the agent can
+  // recompute a reservation-style encoding after Replay. Unset if none was
+  // requested.
+  optional uint64 bandwidth_bps = 8;
 }
 
 // Replay reports everything the endpoint has programmed, after a restart,
