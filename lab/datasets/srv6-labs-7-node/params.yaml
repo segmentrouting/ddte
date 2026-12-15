@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DSDN Authors
+#
+# Parameters for generating the 7-node dataset from topology.yaml with
+# lab/tools/gendataset. The topology gives routers and links; this file gives
+# what a topology file cannot: algorithms, delays and operator attributes.
+#
+# Affinity and include_any values are bit masks: a link with affinity 6 matches
+# a Flex-Algo whose include_any holds 2 or 4. A link with no delay, or no
+# affinity, advertises none; it is never advertised as zero.
+
+dataset: srv6-labs-7-node
+
+algorithms:
+  - {id: 128, metric_type: 1, include_any: [2]}
+  - {id: 129, metric_type: 1, include_any: [4]}
+
+defaults:
+  metric: 10
+  delay_us: 10
+  bandwidth_bps: 1000000000
+
+links:
+  # A slower, higher-delay path between xrd02 and xrd03 so that delay and IGP
+  # metric disagree about the best path.
+  - {endpoints: ["xrd02", "xrd03"], metric: 10, delay_us: 500, affinity: 2}
+  - {endpoints: ["xrd03", "xrd04"], delay_us: 500, affinity: 2}
+  - {endpoints: ["xrd01", "xrd05"], affinity: 4}
+  - {endpoints: ["xrd05", "xrd06"], affinity: 4}
+  - {endpoints: ["xrd06", "xrd07"], affinity: 4}
+  # No measured delay on this one.
+  - {endpoints: ["xrd04", "xrd07"], no_delay: true}

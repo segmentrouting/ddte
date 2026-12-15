@@ -5,8 +5,8 @@ WP2 is delivered as four stacked pull requests. This file has one section per pu
 | PR | Contents | Status |
 | --- | --- | --- |
 | 2a | The dataset as GoBMP JSON Lines, the manifest, `internal/dataset`, the converter | merged (#6) |
-| 2b | Replay collector | this PR |
-| 2c | Generator | not started |
+| 2b | Replay collector | merged (#7) |
+| 2c | Generator | this PR |
 | 2d | Golden table and Python oracle | not started |
 
 ## 2a: dataset and manifest
@@ -123,3 +123,69 @@ CI on PR #7: `lint, test, build`, `e2e (preflight)` and `changes` passed; `api (
 
 - Does the lab need NATS username/password or token auth on the replay collector's connection, or is mTLS enough?
 - Please confirm `action: del` on a recorded `ls_link` message is what the topology adapter (WP3) should treat as a link withdrawal.
+
+## 2c: generator
+
+### What was built
+
+- `lab/generator`: reads a containerlab topology file (or builds a synthetic ring or grid) plus a parameters file, and produces the nine GoBMP topic files and a manifest. It uses no clock and no randomness, so output depends only on the inputs.
+- `lab/tools/gendataset`: the command line. `-topology <file> | -synthetic ring:<n> | grid:<r>x<c>`, `-params <file>`, `-out <dir>`.
+- `lab/datasets/srv6-labs-7-node/`: your `topology.yaml` (committed unchanged), a `params.yaml` I wrote, the generated `gobmp/` and `manifest.yaml` (135 messages), and a README that describes the shape of the generated messages.
+- `internal/replay` gained a test that the generated dataset replays.
+
+### The parameters schema (my proposal; please review)
+
+```yaml
+dataset: srv6-labs-7-node        # manifest name; default is the topology's name
+asn: 100000                      # default 100000
+isis_area: "49.0001"             # default
+timestamp: 2026-01-01T00:00:00Z  # first message; default as shown
+sid_block: fc00                  # first 16 bits of every SID; default fc00
+msd: 10
+algorithms:                      # Flex-Algo definitions; algorithm 0 always exists
+  - {id: 128, metric_type: 1, include_any: [2]}
+defaults: {metric: 10, delay_us: 10, bandwidth_bps: 1000000000, affinity: 0}
+links:                           # overrides; endpoints are "node" or "node:interface"
+  - {endpoints: ["xrd02", "xrd03"], delay_us: 500, affinity: 2}
+  - {endpoints: ["xrd04", "xrd07"], no_delay: true}
+```
+
+Affinity and `include_any` values are bit masks, as in `srv6-labs-22`. A value that is not set is absent in the output: `no_delay: true` (or no `delay_us` anywhere) removes the delay, and `affinity: 0` means no affinity, never an advertised zero. Unknown keys, a bandwidth that is not a whole number of kbps, duplicate algorithms, and an override that matches no link or several links are errors.
+
+### Acceptance criteria (the 2c part of WP2)
+
+| Criterion | Evidence |
+| --- | --- |
+| Generator produces a dataset from a containerlab topology file | `TestSevenNodeManifestMatchesItsMessages`; `TestCommittedSevenNodeDatasetIsReproducible` |
+| Plus parameters (algorithms, delays, operator attributes) | `TestAffinityAndDelayEncoding`, `TestNodeCarriesAlgorithmsAndFlexAlgoDefinitions`, `TestMissingDelayIsAbsentNotZero`, `TestParallelLinksNeedInterfacesToBeOverridden`, `TestSIDsAreUniqueAndPerAlgorithm` |
+| Larger synthetic topologies for scale tests | `TestSyntheticTopologiesAgreeWithDerivedCounts` (ring of 40, grid of 6x7) |
+| Has its own expected-counts manifest | The generator computes the manifest from the topology. Tests compare it with `dataset.ComputeModel` and `dataset.TopicCounts`, which count the messages, so each checks the other |
+| Output is faithful to GoBMP's shape | `TestGeneratedFieldsExistInTheRecordedDataset`: no top-level field appears that `srv6-labs-22` does not have. `TestEveryLinkIsReportedBothWaysInBothTopologies` |
+| Reproducible | The committed 7-node files are regenerated and compared byte for byte; `TestGenerateIsDeterministic` |
+| The replay collector can publish it | `TestGeneratedDatasetReplays` |
+
+I checked that the tests fail when they should: ignoring `no_delay`, and changing a default delay in `params.yaml` without regenerating, each fail several tests.
+
+CI on this PR: to be recorded.
+
+### Decisions the brief did not specify
+
+- **The generator models the IGP only.** The BGP topics (`peer`, `unicast_prefix_v4/v6`, `l3vpn_v4/v6`) are written as empty files so the replay collector, which expects all nine, works unchanged. BGP peering and EPE links are not generated.
+- **IS-IS Level 2, one area, both MT0 and MT2.** The 22-node data has both levels; one level is enough for the generator's purpose, and the Node key is independent of level. Both topologies are generated because the 22-node data reports each link in both.
+- **No SR-MPLS fields.** The generated network is SRv6 only, so there is no SRGB and no adjacency or prefix SIDs. Node MSD is type 1 with a configurable value, as in the recorded data.
+- **Addressing is derived**, not configurable: router `N` gets IGP ID `0000.0000.<N>` and router ID `10.0.x.y`; link `n` in file order gets IPv4 `10.1.x.y/31` and IPv6 `2001:db8:1:<n>::/127`. Local link IDs count per node in order of first use. A node's number is its position in the sorted node names, so it does not depend on the file's order.
+- **Delay and affinity are symmetric** (the same in both directions of a link). Asymmetric values would need a `reverse:` override; I left that out until a test needs it.
+- **Router and node hashes are MD5 of made-up strings**, not GoBMP's algorithm. Nothing in the note keys on them; the topology service derives keys from IGP IDs and link IDs.
+- **`isis_links_without_delay` counts messages**, as the 22-node manifest does: one link with no delay gives 4 (two directions times two topologies).
+- **The 7-node topology file has 9 links, not 8** as I said earlier. The subnet typo you fixed was the only problem I found in it.
+- **No new dependencies.** `gopkg.in/yaml.v3` was already in.
+
+### Not done
+
+- The golden table and oracle: 2d. They run on `srv6-labs-22`, not on this dataset, as the brief says.
+- Generated BGP data; asymmetric link values; Level 1 or multi-area output.
+
+### Open questions
+
+- Is the params schema right, in particular bit-mask affinities and `no_delay` as an explicit flag? Both follow the recorded data; please say if you would rather write affinity as named bits.
+- Do you want `7-node-config/*.cfg` in the repository, for the XRd nightly? If you add them I will check them for credentials first. The generator does not need them.
