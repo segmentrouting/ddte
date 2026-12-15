@@ -8,7 +8,7 @@ GOLANGCI_LINT_VERSION := v2.16.0
 
 export PATH := $(CURDIR)/bin:$(PATH)
 
-.PHONY: all tools generate build test test-integration test-netns lint e2e e2e-lab compose-smoke
+.PHONY: all tools generate build test test-integration test-netns lint e2e e2e-lab compose-smoke helm-smoke
 
 all: build
 
@@ -62,6 +62,11 @@ e2e-lab:
 # needs Docker with compose and openssl.
 compose-smoke:
 	deploy/compose/smoke.sh
+
+# helm-smoke installs the Helm chart in a throwaway kind cluster and asks it for
+# two paths. It needs Docker, kind, kubectl and helm.
+helm-smoke:
+	deploy/helm/smoke.sh
 
 # lint runs golangci-lint on both Go modules, then buf lint. The license header
 # check runs as part of `make test`.
