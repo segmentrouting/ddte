@@ -126,6 +126,13 @@ message ConstraintProfile {
   // Nodes the path must traverse, in order (topology Node keys). Avoiding a
   // node is expressed with node_filter instead.
   repeated string waypoint_node_keys = 8;
+  // If true, the path must be enforced hop by hop, as a compliance constraint
+  // such as sovereignty requires: a uN is used only where the path is the only
+  // shortest path between its ends, and a uA is the unprotected one, because a
+  // repair detour could break the constraint. A request with a bandwidth
+  // reservation is exact in the same way (with the protected uA) without this
+  // field.
+  bool exact = 9;
 }
 
 message CreateConstraintProfileRequest {
