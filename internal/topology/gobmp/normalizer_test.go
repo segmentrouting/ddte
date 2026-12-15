@@ -364,3 +364,61 @@ func TestChangesCarrySourceAndTime(t *testing.T) {
 		t.Fatalf("change = %+v", ch)
 	}
 }
+
+func TestApplyBatchReportsOnlyTheNetChange(t *testing.T) {
+	n := New(nil)
+	// A node that appears and is withdrawn inside the batch leaves no trace,
+	// and a node changed twice is reported once, in its final form.
+	ch, err := n.ApplyBatch([]topology.Message{
+		node("0000.0000.0001", 2, `,"name":"first"`),
+		node("0000.0000.0002", 2, ""),
+		msg("ls_node", `{"action":"del","domain_id":0,"igp_router_id":"0000.0000.0002","protocol_id":2}`),
+		node("0000.0000.0001", 2, `,"name":"final","timestamp":"2026-02-02T17:34:36Z"`),
+	})
+	if err != nil || ops(ch) != "UPS:node" || ch[0].Element.GetNode().Name != "final" || ch[0].ObservedAt.IsZero() {
+		t.Fatalf("changes = %q, err %v", ops(ch), err)
+	}
+	// Applying the same batch again changes nothing.
+	if ch, err = n.ApplyBatch([]topology.Message{node("0000.0000.0001", 2, `,"name":"final"`)}); err != nil || len(ch) != 0 {
+		t.Fatalf("repeat = %q, %v", ops(ch), err)
+	}
+	// Removals come first and dependents go before what they depend on.
+	apply1(t, n, node("0000.0000.0002", 2, ""))
+	apply1(t, n, link("0000.0000.0001", "0000.0000.0002", 5, ""))
+	ch, err = n.ApplyBatch([]topology.Message{
+		msg("ls_node", `{"action":"del","domain_id":0,"igp_router_id":"0000.0000.0002","protocol_id":2}`),
+		node("0000.0000.0003", 2, ""),
+	})
+	if err != nil || ops(ch) != "DEL:link DEL:node UPS:node" {
+		t.Fatalf("changes = %q, err %v", ops(ch), err)
+	}
+	// A rejected message stops the batch; what came before it stays applied.
+	ch, err = n.ApplyBatch([]topology.Message{node("0000.0000.0004", 2, ""), msg("ls_node", `{"action":"add"}`), node("0000.0000.0005", 2, "")})
+	if err == nil || !strings.Contains(err.Error(), "message 1") || ops(ch) != "UPS:node" || findNode(n, "0000.0000.0005") != nil {
+		t.Fatalf("changes = %q, err %v", ops(ch), err)
+	}
+}
+
+// Replaying a feed into an empty adapter message by message passes through
+// states that never existed; a batch reports only the final one.
+func TestBatchOfADatasetEqualsItsFinalState(t *testing.T) {
+	msgs := load(t, "srv6-labs-22")
+	one := New(nil)
+	feed(t, one, msgs)
+	batch := New(nil)
+	ch, err := batch.ApplyBatch(msgs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ch) != len(one.Elements()) {
+		t.Fatalf("batch reported %d changes for %d elements", len(ch), len(one.Elements()))
+	}
+	for _, c := range ch {
+		if c.Op != topologypb.ChangeOp_CHANGE_OP_UPSERT {
+			t.Fatal("a batch from empty reported a removal")
+		}
+	}
+	if !sameElements(one.Elements(), batch.Elements()) {
+		t.Fatal("batch state differs from message-by-message state")
+	}
+}

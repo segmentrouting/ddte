@@ -84,6 +84,36 @@ jobs:
       - run: make test
       - run: make build
 
+  integration:
+    name: integration (postgres)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    # A throwaway database for this job only. Trust authentication needs no
+    # password, and the container is reachable only from this runner.
+    services:
+      postgres:
+        image: apache/age:release_PG18_1.7.0
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_USER: dsdn
+          POSTGRES_DB: dsdn
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dsdn -d dsdn"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DSDN_TEST_POSTGRES_DSN: postgres://dsdn@127.0.0.1:5432/dsdn?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: make test-integration
+
   api:
     name: api (buf, generated code)
     needs: changes

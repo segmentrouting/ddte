@@ -5,6 +5,9 @@ version: "2"
 
 run:
   timeout: 5m
+  # Lint the tests that need a database as well.
+  build-tags:
+    - integration
 
 linters:
   default: standard

@@ -40,7 +40,15 @@ type Change struct {
 // it the same messages twice yields no changes the second time. It is not safe
 // for concurrent use.
 type Adapter interface {
+	// Apply processes one message and returns the changes it caused.
 	Apply(Message) ([]Change, error)
+	// ApplyBatch processes messages as one unit and returns only the net
+	// change: an element created and removed within the batch, or changed
+	// several times, shows up once or not at all. A consumer catching up
+	// after a restart uses it, so it never publishes states that existed
+	// only part-way through a replay. If a message is rejected, the messages
+	// before it stay applied and their net change is returned with the error.
+	ApplyBatch([]Message) ([]Change, error)
 	// Elements returns the current normalized state, ordered by element
 	// kind then key.
 	Elements() []*topologypb.Element
