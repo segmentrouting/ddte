@@ -755,8 +755,12 @@ func (x *CreateConstraintProfileRequest) GetProfile() *ConstraintProfile {
 }
 
 type CreateConstraintProfileResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Profile       *ConstraintProfile     `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Profile *ConstraintProfile     `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
+	// Advisory messages; the profile was created. For example, an expression
+	// reads a fail-open attribute without has(), so a missing or stale value
+	// excludes the element instead of being ignored.
+	Warnings      []string `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -794,6 +798,13 @@ func (*CreateConstraintProfileResponse) Descriptor() ([]byte, []int) {
 func (x *CreateConstraintProfileResponse) GetProfile() *ConstraintProfile {
 	if x != nil {
 		return x.Profile
+	}
+	return nil
+}
+
+func (x *CreateConstraintProfileResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -1092,9 +1103,10 @@ const file_dsdn_operator_v1alpha1_operator_proto_rawDesc = "" +
 	"\x11default_diversity\x18\a \x01(\x0e2\x1f.dsdn.common.v1alpha1.DiversityR\x10defaultDiversity\x12,\n" +
 	"\x12waypoint_node_keys\x18\b \x03(\tR\x10waypointNodeKeys\"e\n" +
 	"\x1eCreateConstraintProfileRequest\x12C\n" +
-	"\aprofile\x18\x01 \x01(\v2).dsdn.operator.v1alpha1.ConstraintProfileR\aprofile\"f\n" +
+	"\aprofile\x18\x01 \x01(\v2).dsdn.operator.v1alpha1.ConstraintProfileR\aprofile\"\x82\x01\n" +
 	"\x1fCreateConstraintProfileResponse\x12C\n" +
-	"\aprofile\x18\x01 \x01(\v2).dsdn.operator.v1alpha1.ConstraintProfileR\aprofile\"1\n" +
+	"\aprofile\x18\x01 \x01(\v2).dsdn.operator.v1alpha1.ConstraintProfileR\aprofile\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"1\n" +
 	"\x1bGetConstraintProfileRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"c\n" +
 	"\x1cGetConstraintProfileResponse\x12C\n" +
