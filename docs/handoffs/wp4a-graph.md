@@ -26,4 +26,4 @@ In `docs/open-questions.md` (WP4 rows): which Flex-Algo definition wins, how aff
 
 ## CI results
 
-(to be filled in)
+All passed on PR #19: `lint, test, build`, `integration (postgres)`, `e2e (preflight)` and `changes`; `api (buf, generated code)` was skipped (no api paths changed).
