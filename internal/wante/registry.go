@@ -10,7 +10,6 @@ import (
 	"sync"
 	"time"
 
-	"google.golang.org/grpc/credentials"
 	"google.golang.org/protobuf/proto"
 
 	operatorpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/operator/v1alpha1"
@@ -97,17 +96,3 @@ func (r *RegistrySync) SyncOnce(ctx context.Context) {
 func sameList[T proto.Message](a, b []T) bool {
 	return slices.EqualFunc(a, b, func(x, y T) bool { return proto.Equal(x, y) })
 }
-
-// tokenCredentials sends a bearer token with every call. Dev mode only: the
-// token travels in clear text unless the connection is secured, which is why
-// RequireTransportSecurity says no and the agent's configuration says so in
-// its startup warning.
-type tokenCredentials struct{ token string }
-
-func (t tokenCredentials) GetRequestMetadata(context.Context, ...string) (map[string]string, error) {
-	return map[string]string{"authorization": "Bearer " + t.token}, nil
-}
-
-func (tokenCredentials) RequireTransportSecurity() bool { return false }
-
-var _ credentials.PerRPCCredentials = tokenCredentials{}

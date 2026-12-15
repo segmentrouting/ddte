@@ -126,6 +126,8 @@ jobs:
           docker logs nats
           exit 1
       - run: make test-integration
+      # The Linux agent's seg6 tests need root and a network namespace.
+      - run: make test-netns
 
   api:
     name: api (buf, generated code)

@@ -8,7 +8,7 @@ GOLANGCI_LINT_VERSION := v2.16.0
 
 export PATH := $(CURDIR)/bin:$(PATH)
 
-.PHONY: all tools generate build test test-integration lint e2e
+.PHONY: all tools generate build test test-integration test-netns lint e2e
 
 all: build
 
@@ -43,6 +43,14 @@ test:
 # streams, so point it only at a throwaway NATS.
 test-integration:
 	go test -count=1 -tags integration ./...
+
+# test-netns runs the Linux agent's kernel tests: they program real seg6 routes
+# in a network namespace of their own, so they need root and a kernel built
+# with CONFIG_IPV6_SEG6_LWTUNNEL (Docker Desktop's is not). The test binary is
+# built first, so only it runs under sudo.
+test-netns:
+	go test -c -tags integration -o bin/agentlinux.test ./internal/agentlinux
+	sudo DSDN_TEST_NETNS=1 bin/agentlinux.test -test.run 'Netlink|TheKernel' -test.count=1 -test.v
 
 # lint runs golangci-lint on both Go modules, then buf lint. The license header
 # check runs as part of `make test`.
