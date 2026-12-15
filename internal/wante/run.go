@@ -24,6 +24,7 @@ import (
 	operatorpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/operator/v1alpha1"
 	topologypb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/topology/v1alpha1"
 	"github.com/segmentrouting/dsdn/internal/config"
+	"github.com/segmentrouting/dsdn/internal/devauth"
 	"github.com/segmentrouting/dsdn/internal/runner"
 	"github.com/segmentrouting/dsdn/pkg/graph"
 )
@@ -171,7 +172,7 @@ func Run(ctx context.Context, lis net.Listener, cfg AgentConfig, readFile func(s
 	}
 	conn, err := grpc.NewClient(cfg.Platform,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithPerRPCCredentials(tokenCredentials{token: cfg.PlatformToken}))
+		grpc.WithPerRPCCredentials(devauth.Token(cfg.PlatformToken)))
 	if err != nil {
 		_ = lis.Close()
 		return fmt.Errorf("platform: %w", err)

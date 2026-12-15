@@ -335,10 +335,3 @@ func TestRegistrySyncRunStops(t *testing.T) {
 		t.Errorf("Run returned %v", err)
 	}
 }
-
-func TestTokenCredentials(t *testing.T) {
-	md, err := tokenCredentials{token: "dummy"}.GetRequestMetadata(t.Context())
-	if err != nil || md["authorization"] != "Bearer dummy" {
-		t.Errorf("%v, %v", md, err)
-	}
-}
