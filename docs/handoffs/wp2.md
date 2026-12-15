@@ -166,7 +166,7 @@ Affinity and `include_any` values are bit masks, as in `srv6-labs-22`. A value t
 
 I checked that the tests fail when they should: ignoring `no_delay`, and changing a default delay in `params.yaml` without regenerating, each fail several tests.
 
-CI on this PR: to be recorded.
+CI on PR #8: `lint, test, build`, `e2e (preflight)` and `changes` passed; `api (buf, generated code)` was skipped by the path filter because nothing under `api/` changed.
 
 ### Decisions the brief did not specify
 
