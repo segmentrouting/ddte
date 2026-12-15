@@ -194,6 +194,7 @@ func Run(ctx context.Context, lis net.Listener, cfg AgentConfig, readFile func(s
 	}
 	feed := &Feed{
 		Client: topologypb.NewTopologyServiceClient(conn), Graph: g, Log: log,
+		OnReload: svc.Reloaded, OnChange: svc.Changed,
 	}
 	reg := &RegistrySync{
 		Attributes: operatorpb.NewAttributeServiceClient(conn), Profiles: operatorpb.NewConstraintProfileServiceClient(conn),

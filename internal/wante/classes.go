@@ -12,6 +12,7 @@ import (
 	commonpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1"
 	"github.com/segmentrouting/dsdn/pkg/compute"
 	"github.com/segmentrouting/dsdn/pkg/encoders"
+	"github.com/segmentrouting/dsdn/pkg/graph"
 )
 
 // classKey names a path class: endpoints with the same key get the same
@@ -46,6 +47,10 @@ type classResult struct {
 	// Sequence is the graph sequence the answer was computed at.
 	Sequence uint64
 	At       time.Time
+	// Basis is what a successful result depends on; BasisOK is false when it
+	// could not be listed, and the result then depends on everything.
+	Basis   basis
+	BasisOK bool
 }
 
 // classCache holds computed path classes. An entry serves a request only if
@@ -82,6 +87,33 @@ func (c *classCache) put(k classKey, e classResult) {
 		clear(c.m)
 	}
 	c.m[k] = e
+}
+
+// advance keeps what a batch of changes cannot have touched and drops the
+// rest. An added or changed element can improve any path, so those drop every
+// entry; a removal drops the entries whose basis holds the element. A failure
+// is dropped on any change, because a removal can turn a capability failure
+// into a path. Survivors are valid at the new sequence. Prefix changes do not
+// matter here: a class is routers, not prefixes.
+func (c *classCache) advance(d graph.Delta) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for k, e := range c.m {
+		keep := len(d.Added) == 0 && len(d.Modified) == 0 && e.Err == nil && e.BasisOK && !e.Basis.touches(d.Removed)
+		if !keep {
+			delete(c.m, k)
+			continue
+		}
+		e.Sequence = d.Sequence
+		c.m[k] = e
+	}
+}
+
+// clear empties the cache.
+func (c *classCache) clear() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	clear(c.m)
 }
 
 // size is the number of entries held.
