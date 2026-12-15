@@ -4,6 +4,10 @@ All notable changes to DSDN are recorded here. API changes are recorded in [api/
 
 ## Unreleased
 
+### Changed
+
+- v0.1 scope: WP3b (gNMI topology feed) and the nightly XRd conformance job move to v1.0. The v0.1 live lab test is now manual with GoBMP.
+
 ### Added
 
 - Deployment, part 2: a Helm chart for the v0.1 stack (`deploy/helm/dsdn`). NATS and Postgres as StatefulSets, the platform and WAN TE agent as Deployments, the dataset replay as a job, goBMP as an optional untested workload. The chart makes its own tokens, database password, policy (hashes only) and NATS certificates and keeps them across upgrades, so `values.yaml` holds no secret. `plain manifests` come from `helm template`. A kind smoke test (`make helm-smoke`, the `helm` CI workflow) installs it and checks the carriers through dsdnctl.

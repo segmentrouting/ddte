@@ -14,6 +14,10 @@ Status: draft. This file lists work that can be picked up alongside the v0.1 wor
 
 Most sub-projects consume the topology service's snapshot and change stream (WP3) or plug into the computation library's graph, solver and encoder interfaces (WP4). Contributors join once WP3 is complete and the WP4 interfaces are fixed. Sub-projects marked **Now** depend only on the protos, the datasets or the lab, and can start earlier.
 
+## Scheduled for v1.0
+
+Sub-project 1 (IS-IS LSDB and BGP-LS over gNMI, which includes WP3b of the v0.1 brief) and sub-project 6 (the nightly XRd conformance job and its live comparison) are moved out of v0.1 and into v1.0. v0.1's live lab test is manual and uses GoBMP only.
+
 ## Summary
 
 | # | Sub-project | Location | Depends on | Can start |
