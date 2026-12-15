@@ -43,5 +43,5 @@ echo "== deploying the lab"
 sudo containerlab deploy -t "$topology" --reconfigure
 
 echo "== running the traffic test"
-DSDN_E2E_AGENT_BIN="$root/bin/dsdn-agent-linux-lab" go test -count=1 -v -tags e2e ./lab/e2e || status=$?
+DSDN_E2E_AGENT_BIN="$root/bin/dsdn-agent-linux-lab" go test -count=1 -timeout 8m -v -tags e2e ./lab/e2e || status=$?
 exit "$status"

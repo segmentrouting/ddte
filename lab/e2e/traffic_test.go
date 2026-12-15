@@ -35,6 +35,10 @@ func sameSet(a, b []string) bool {
 	return slices.Equal(a, b)
 }
 
+// agentCmdline matches the agent's command line. Matching the process name
+// would fail: the kernel keeps only 15 characters of it.
+const agentCmdline = "^dsdn-agent-linux "
+
 func container(node string) string { return "clab-" + labName + "-" + node }
 
 // docker runs a docker command and returns its combined output.
@@ -105,7 +109,7 @@ func (c *capture) seen() (outer []string, plain bool) {
 func startCapture(t *testing.T, node string) *capture {
 	t.Helper()
 	c := &capture{node: node}
-	filter := "ip6[6] == 41 or (icmp6 and ip6[40] == 128)"
+	filter := "ip6[6] == 41 or (icmp6 and (ip6[40] == 128 or ip6[40] == 129))"
 	c.cmd = exec.CommandContext(t.Context(), "docker", "exec", container(node), "timeout", "120", "tcpdump", "-n", "-l", "-i", "any", filter)
 	c.cmd.Stdout, c.cmd.Stderr = c, c
 	if err := c.cmd.Start(); err != nil {
@@ -132,9 +136,9 @@ func runAgent(t *testing.T, agentAddr, routes string) (stop func()) {
 		"exec dsdn-agent-linux -dev -allow-non-loopback -agents "+agentAddr+" -routes-file /routes.yaml"+
 			" -source-addresses "+HostASource+" -endpoint-name host-a -retry-interval 1s -reconnect-delay 1s >/agent.log 2>&1")
 	return func() {
-		_, _ = inNode(t, "host-a", "pkill", "-TERM", "dsdn-agent-linux")
+		_, _ = inNode(t, "host-a", "pkill", "-TERM", "-f", agentCmdline)
 		eventually(t, "the agent to stop", func() (bool, string) {
-			_, err := inNode(t, "host-a", "pgrep", "dsdn-agent-linux")
+			_, err := inNode(t, "host-a", "pgrep", "-f", agentCmdline)
 			return err != nil, "still running"
 		})
 	}
@@ -145,11 +149,24 @@ func agentLog(t *testing.T) string {
 	return out
 }
 
-func ping(t *testing.T) {
+// ping sends three echo requests from host-a to host-b. If they are not
+// answered it reports what every watched node saw, so a failure shows where the
+// packets stopped.
+func ping(t *testing.T, watched ...*capture) {
 	t.Helper()
-	if out, err := inNode(t, "host-a", "ping", "-6", "-c", "3", "-W", "2", "-I", HostASource, HostBAddr); err != nil {
-		t.Fatalf("host-a cannot reach host-b: %v\n%s", err, out)
+	out, err := inNode(t, "host-a", "ping", "-6", "-c", "3", "-W", "2", "-I", HostASource, HostBAddr)
+	if err == nil {
+		return
 	}
+	var sb strings.Builder
+	for _, c := range watched {
+		sb.WriteString("--- " + c.node + "\n" + c.text() + "\n")
+	}
+	for _, n := range []string{"r1", "r3", "r4", "r5"} {
+		drops, _ := inNode(t, n, "sh", "-c", "grep -E 'Ip6(InHdrErrors|InAddrErrors|InNoRoutes|OutNoRoutes|InDiscards|OutDiscards) ' /proc/net/snmp6")
+		sb.WriteString("--- " + n + " counters\n" + drops + "\n")
+	}
+	t.Fatalf("host-a cannot reach host-b: %v\n%s\n%s", err, out, sb.String())
 }
 
 // TestTrafficFollowsTheInstruction is the v0.1 exit criterion: a Linux host
@@ -170,7 +187,7 @@ func TestTrafficFollowsTheInstruction(t *testing.T) {
 	// IGP's best path, through r2, and nothing is tunnelled.
 	t.Run("natural routing goes through r2", func(t *testing.T) {
 		r2, r3, r4 := startCapture(t, "r2"), startCapture(t, "r3"), startCapture(t, "r4")
-		ping(t)
+		ping(t, r2, r3, r4)
 		eventually(t, "r2 to see the echo request", func() (bool, string) {
 			_, plain := r2.seen()
 			return plain, r2.text()
@@ -201,8 +218,8 @@ func TestTrafficFollowsTheInstruction(t *testing.T) {
 		stop := runAgent(t, s.Agent, route(ProfileLowDelay))
 		defer stop()
 		routeShown(t, CarrierLowDelay)
-		r2, r3, r4 := startCapture(t, "r2"), startCapture(t, "r3"), startCapture(t, "r4")
-		ping(t)
+		r1, r2, r3, r4, r5 := startCapture(t, "r1"), startCapture(t, "r2"), startCapture(t, "r3"), startCapture(t, "r4"), startCapture(t, "r5")
+		ping(t, r1, r2, r3, r4, r5)
 		// No router on the way changes the destination: every algorithm 128
 		// hop forwards the one uN toward r5.
 		for _, c := range []*capture{r3, r4} {
@@ -220,8 +237,8 @@ func TestTrafficFollowsTheInstruction(t *testing.T) {
 		stop := runAgent(t, s.Agent, route(ProfileAvoidR2))
 		defer stop()
 		routeShown(t, CarrierAvoidR2)
-		r2, r3, r4 := startCapture(t, "r2"), startCapture(t, "r3"), startCapture(t, "r4")
-		ping(t)
+		r1, r2, r3, r4, r5 := startCapture(t, "r1"), startCapture(t, "r2"), startCapture(t, "r3"), startCapture(t, "r4"), startCapture(t, "r5")
+		ping(t, r1, r2, r3, r4, r5)
 		// r3 receives the carrier whole and sends it on shifted (the capture
 		// is on every interface, so it sees both); r4 only ever sees what is
 		// left of it.
