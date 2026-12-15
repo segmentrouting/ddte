@@ -58,4 +58,4 @@ Recorded in `docs/open-questions.md` (rows dated 2026-12-14, WP3a). The ones to 
 
 ## CI results
 
-(filled in after the PR's CI run)
+All passed on PR #13: `lint, test, build` (includes the dataset tests), `e2e (preflight)` and `changes`. `api (buf, generated code)` was skipped by the path filter, since no proto changed.
