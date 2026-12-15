@@ -26,8 +26,23 @@ import (
 // Linux topologies.
 type Topology struct {
 	Name  string
-	Nodes []string // sorted
-	Links []Link   // in the order the topology file lists them
+	Nodes []string // routers, sorted
+	Links []Link   // router to router, in the order the topology file lists them
+	// Hosts are the nodes labelled dsdn.role: host. A host is not part of the
+	// IGP: it hangs off one router by one link, and the router advertises the
+	// host's network as a stub prefix.
+	Hosts []HostLink
+}
+
+// RoleLabel is the node label that marks a host. Every other node is a router.
+const (
+	RoleLabel = "dsdn.role"
+	RoleHost  = "host"
+)
+
+// HostLink is a host and the one router link it hangs off.
+type HostLink struct {
+	Host, HostIf, Router, RouterIf string
 }
 
 // Link joins two interfaces. A and B are node names.
@@ -38,7 +53,8 @@ type Link struct {
 // LoadContainerlab reads a containerlab topology file. Only links of the form
 // `endpoints: ["node:if", "node:if"]` between declared nodes are supported;
 // anything else is an error, because silently dropping a link would produce a
-// dataset for a different network.
+// dataset for a different network. A node labelled `dsdn.role: host` is a
+// host: it is not a router, and its single link is recorded in Hosts.
 func LoadContainerlab(path string) (*Topology, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -47,7 +63,9 @@ func LoadContainerlab(path string) (*Topology, error) {
 	var f struct {
 		Name     string `yaml:"name"`
 		Topology struct {
-			Nodes map[string]yaml.Node `yaml:"nodes"`
+			Nodes map[string]struct {
+				Labels map[string]string `yaml:"labels"`
+			} `yaml:"nodes"`
 			Links []struct {
 				Endpoints []string `yaml:"endpoints"`
 			} `yaml:"links"`
@@ -57,7 +75,12 @@ func LoadContainerlab(path string) (*Topology, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	t := &Topology{Name: f.Name}
-	for n := range f.Topology.Nodes {
+	isHost := map[string]bool{}
+	for n, node := range f.Topology.Nodes {
+		if node.Labels[RoleLabel] == RoleHost {
+			isHost[n] = true
+			continue
+		}
 		t.Nodes = append(t.Nodes, n)
 	}
 	sort.Strings(t.Nodes)
@@ -73,7 +96,26 @@ func LoadContainerlab(path string) (*Topology, error) {
 			}
 			ends[j] = [2]string{node, ifc}
 		}
-		t.Links = append(t.Links, Link{ends[0][0], ends[0][1], ends[1][0], ends[1][1]})
+		l := Link{ends[0][0], ends[0][1], ends[1][0], ends[1][1]}
+		switch {
+		case isHost[l.A] && isHost[l.B]:
+			return nil, fmt.Errorf("%s: link %d joins two hosts, %s and %s", path, i, l.A, l.B)
+		case isHost[l.A]:
+			t.Hosts = append(t.Hosts, HostLink{Host: l.A, HostIf: l.AIf, Router: l.B, RouterIf: l.BIf})
+		case isHost[l.B]:
+			t.Hosts = append(t.Hosts, HostLink{Host: l.B, HostIf: l.BIf, Router: l.A, RouterIf: l.AIf})
+		default:
+			t.Links = append(t.Links, l)
+		}
+	}
+	linked := map[string]bool{}
+	for _, h := range t.Hosts {
+		linked[h.Host] = true
+	}
+	for h := range isHost {
+		if !linked[h] {
+			return nil, fmt.Errorf("%s: host %s has no link", path, h)
+		}
 	}
 	return t, t.validate()
 }
@@ -137,6 +179,24 @@ func (t *Topology) validate() error {
 			}
 			seen[e] = true
 		}
+	}
+	routers := map[string]bool{}
+	for _, n := range t.Nodes {
+		routers[n] = true
+	}
+	hosts := map[string]bool{}
+	for _, h := range t.Hosts {
+		if !routers[h.Router] {
+			return fmt.Errorf("host %s hangs off %s, which is not a router", h.Host, h.Router)
+		}
+		if hosts[h.Host] {
+			return fmt.Errorf("host %s has more than one link; a host hangs off one router by one link", h.Host)
+		}
+		hosts[h.Host] = true
+		if seen[h.Router+":"+h.RouterIf] {
+			return fmt.Errorf("interface %s:%s is used by two links", h.Router, h.RouterIf)
+		}
+		seen[h.Router+":"+h.RouterIf] = true
 	}
 	return nil
 }

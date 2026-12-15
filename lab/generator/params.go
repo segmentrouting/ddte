@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/netip"
 	"os"
 	"strings"
 	"time"
@@ -44,6 +45,16 @@ type Params struct {
 	Defaults LinkParams `yaml:"defaults"`
 	// Links override Defaults for the links they name.
 	Links []LinkOverride `yaml:"links"`
+	// Stubs give each host of the topology its network. The router the host
+	// hangs off advertises the prefix, takes its first address and gives the
+	// host the second.
+	Stubs []Stub `yaml:"stubs"`
+}
+
+// Stub is the network of one host.
+type Stub struct {
+	Host   string `yaml:"host"`
+	Prefix string `yaml:"prefix"`
 }
 
 // Algorithm is one Flex-Algo definition.
@@ -132,6 +143,17 @@ func (p *Params) validate() error {
 			return fmt.Errorf("algorithm %d is defined twice", a.ID)
 		}
 		seen[a.ID] = true
+	}
+	seenStub := map[string]bool{}
+	for i, st := range p.Stubs {
+		pfx, err := netip.ParsePrefix(st.Prefix)
+		if err != nil || !pfx.Addr().Is6() || pfx.Bits() > 126 || pfx.Masked() != pfx {
+			return fmt.Errorf("stubs[%d]: %q is not an IPv6 network prefix of at most /126", i, st.Prefix)
+		}
+		if seenStub[st.Host] {
+			return fmt.Errorf("stubs[%d]: host %q has two networks", i, st.Host)
+		}
+		seenStub[st.Host] = true
 	}
 	if len(p.Algorithms) > 0xfff {
 		return errors.New("too many algorithms")

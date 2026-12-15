@@ -6,7 +6,8 @@ Datasets, the dataset generator, containerlab topologies and the end-to-end test
 | --- | --- | --- |
 | `datasets/` | Recorded and generated BGP-LS datasets, for example `srv6-labs-22/` | WP2 |
 | `preflight.sh` | Checks that this machine can run the lab | WP0 |
-| `e2e/`, containerlab topologies | The minimal FRR/Linux lab and its end-to-end test | WP8 |
+| `e2e/` | The minimal lab: containerlab topology, params, node image, generated node scripts (`nodes/`), shared constants and checks | WP8 |
+| `labgen/`, `tools/genlab/` | Generate each lab node's setup script from the topology, params and dataset plan | WP8 |
 
 ## What the lab needs
 
@@ -45,3 +46,16 @@ Use a Linux VM instead, and let the preflight confirm it:
 2. **Lima with an Ubuntu 24.04 VM** as the fallback, which has a known kernel. Ubuntu 24.04 ships iproute2 6.1, which may be too old for `flavors next-csid`; the preflight will say so, and the fix is a newer iproute2 in the VM.
 
 Neither has been tried yet. Replace this paragraph with the working steps once one has.
+
+## The minimal lab (`e2e/`)
+
+Five Linux routers, two hosts. host-a reaches host-b either through r2 (IGP best, cost 20, 10 ms) or through r3 and r4 (cost 30, 1.5 ms). Algorithm 128 minimizes delay.
+
+Everything is generated from `e2e/topology.yaml` and `e2e/params.yaml`; regenerate after changing either:
+
+```sh
+go run ./lab/tools/gendataset -topology lab/e2e/topology.yaml -params lab/e2e/params.yaml -out lab/datasets/srv6-labs-5-node
+go run ./lab/tools/genlab -topology lab/e2e/topology.yaml -params lab/e2e/params.yaml -out lab/e2e/nodes
+```
+
+Tests fail if the committed files differ from the generator's output. Each node runs its script at start (`exec: sh /setup.sh`).
