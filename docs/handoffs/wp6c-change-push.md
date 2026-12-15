@@ -59,4 +59,4 @@ All in `docs/open-questions.md`. The ones that need your view:
 
 ## CI results
 
-To be filled in once both pull requests have run.
+All passed on #29 (6c-1) and #30 (6c-2): `lint, test, build`, `integration (postgres)` (which now runs the agent against the platform), `e2e (preflight)` and `changes`; `api (buf, generated code)` was skipped (no api paths changed).
