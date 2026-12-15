@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The DSDN Authors
+
+package wante
+
+import (
+	"fmt"
+	"slices"
+	"sync"
+	"time"
+
+	commonpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1"
+	"github.com/segmentrouting/dsdn/pkg/compute"
+	"github.com/segmentrouting/dsdn/pkg/encoders"
+)
+
+// classKey names a path class: endpoints with the same key get the same
+// computation. Only what changes the computed path or its carriers is in it.
+type classKey struct {
+	From, To string // router keys
+	Profile  string
+	Exact    encoders.Exactness
+	Caps     string
+}
+
+// capsKey is the part of an endpoint's capabilities that changes the
+// computation: the SRH depth, the uSID modes and the uSID format. Encapsulation
+// flavors only change how the result is written down.
+func capsKey(c *commonpb.Capabilities) string {
+	modes := make([]int, 0, len(c.GetUsidModes()))
+	for _, m := range c.GetUsidModes() {
+		modes = append(modes, int(m))
+	}
+	slices.Sort(modes)
+	modes = slices.Compact(modes)
+	f := c.GetUsidFormat()
+	return fmt.Sprintf("%d/%v/%d.%d.%d.%d", c.GetMaxSidDepth(), modes,
+		f.GetLocatorBlockLength(), f.GetLocatorNodeLength(), f.GetFunctionLength(), f.GetArgumentLength())
+}
+
+// classResult is a computed class, including a failure: that is as true as a
+// path until the topology changes.
+type classResult struct {
+	Result compute.Result
+	Err    error
+	// Sequence is the graph sequence the answer was computed at.
+	Sequence uint64
+	At       time.Time
+}
+
+// classCache holds computed path classes. An entry serves a request only if
+// the graph has not moved and it is younger than maxAge. The graph's sequence
+// is a coarse test, deliberately: the change-driven index that keeps entries
+// across unrelated changes comes with the change push (WP6c). The cache lives
+// inside the registry state, so a new profile or attribute set starts empty.
+type classCache struct {
+	mu     sync.Mutex
+	m      map[classKey]classResult
+	max    int
+	maxAge time.Duration
+}
+
+func newClassCache(limit int, maxAge time.Duration) *classCache {
+	return &classCache{m: map[classKey]classResult{}, max: limit, maxAge: maxAge}
+}
+
+// get returns the entry for k if it is still valid at sequence seq and time now.
+func (c *classCache) get(k classKey, seq uint64, now time.Time) (classResult, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.m[k]
+	if !ok || e.Sequence != seq || now.Sub(e.At) >= c.maxAge || now.Before(e.At) {
+		return classResult{}, false
+	}
+	return e, true
+}
+
+func (c *classCache) put(k classKey, e classResult) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.m) >= c.max {
+		clear(c.m)
+	}
+	c.m[k] = e
+}
+
+// size is the number of entries held.
+func (c *classCache) size() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.m)
+}

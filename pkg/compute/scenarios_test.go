@@ -5,44 +5,18 @@ package compute_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	commonpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1"
-	operatorpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/operator/v1alpha1"
 	"github.com/segmentrouting/dsdn/internal/datasettest"
 	"github.com/segmentrouting/dsdn/pkg/compute"
 	"github.com/segmentrouting/dsdn/pkg/constraints"
 	"github.com/segmentrouting/dsdn/pkg/encoders"
 	"github.com/segmentrouting/dsdn/pkg/solvers"
 )
-
-type scenarioRequest struct {
-	ID      string `json:"id"`
-	Source  string `json:"source"`
-	Dest    string `json:"destination"`
-	Profile struct {
-		Algorithm uint32   `json:"algorithm"`
-		Metric    string   `json:"metric"`
-		Include   []string `json:"include"`
-		Avoid     []string `json:"avoid"`
-		Exact     string   `json:"exact"`
-		Where     []struct {
-			Scope string `json:"scope"`
-			CEL   string `json:"cel"`
-		} `json:"where"`
-	} `json:"profile"`
-	Headend struct {
-		Modes    []string `json:"usid_modes"`
-		MaxDepth uint32   `json:"max_sid_depth"`
-	} `json:"headend"`
-}
 
 type scenarioExpectation struct {
 	ID       string `json:"id"`
@@ -72,77 +46,6 @@ type scenarioPaths struct {
 	} `json:"chosen"`
 }
 
-func readField(t *testing.T, path, field string, into any) {
-	t.Helper()
-	b, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var m map[string]json.RawMessage
-	if err := json.Unmarshal(b, &m); err != nil {
-		t.Fatal(err)
-	}
-	if err := json.Unmarshal(m[field], into); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// loadAttributes sets the scenario operator attribute (a list of countries per
-// link, keyed "router:local-link-id") on the dataset's links, and returns the
-// registry definition.
-func loadAttributes(t *testing.T, net *datasettest.Net, dir string) []*operatorpb.AttributeDefinition {
-	t.Helper()
-	var values map[string]map[string]map[string][]string
-	readField(t, filepath.Join(dir, "operator_attributes.json"), "values", &values)
-	byKey := map[string]map[string][]string{}
-	for k, v := range values["link"] {
-		byKey[k] = v
-	}
-	for _, e := range net.Elements {
-		l := e.GetLink()
-		if l == nil || l.LocalLinkId == nil {
-			continue
-		}
-		var name string
-		for n, key := range net.NodeKey {
-			if key == l.LocalNodeKey {
-				name = n
-			}
-		}
-		if v, ok := byKey[fmt.Sprintf("%s:%d", name, *l.LocalLinkId)]; ok {
-			l.Attributes = map[string]*commonpb.AttributeValue{
-				"country_codes": {Value: &commonpb.AttributeValue_StringListValue{StringListValue: &commonpb.StringList{Values: v["country_codes"]}}},
-			}
-		}
-	}
-	if err := net.Graph.Load(1, net.Elements); err != nil {
-		t.Fatal(err)
-	}
-	return []*operatorpb.AttributeDefinition{{
-		Name: "country_codes", Type: operatorpb.AttributeType_ATTRIBUTE_TYPE_STRING_LIST,
-		AppliesTo:       []operatorpb.ElementKind{operatorpb.ElementKind_ELEMENT_KIND_LINK},
-		FreshnessPolicy: operatorpb.FreshnessPolicy_FRESHNESS_POLICY_FAIL_CLOSED,
-	}}
-}
-
-func exactness(s string) encoders.Exactness {
-	switch s {
-	case "reservation":
-		return encoders.ExactReservation
-	case "compliance":
-		return encoders.ExactCompliance
-	}
-	return encoders.ExactNone
-}
-
-func quote(names []string) string {
-	var q []string
-	for _, n := range names {
-		q = append(q, fmt.Sprintf("%q", n))
-	}
-	return "[" + strings.Join(q, ", ") + "]"
-}
-
 // TestScenarios computes every TE scenario through the whole library (profile,
 // constraint engine, solver, encoder) and compares the result with the
 // independent oracle's path and the hand-derived carrier or error.
@@ -151,19 +54,18 @@ func TestScenarios(t *testing.T) {
 		t.Run(set, func(t *testing.T) {
 			net := datasettest.Load(t, set)
 			dir := filepath.Join(net.Dir, "scenarios")
-			defs := loadAttributes(t, net, dir)
+			defs := net.LoadScenarioAttributes(t)
 			env, err := constraints.NewEnv(defs)
 			if err != nil {
 				t.Fatal(err)
 			}
 			eng := &compute.Engine{Graph: net.Graph, Env: env, Solver: solvers.SPF{}, Now: func() time.Time { return time.Unix(1_800_000_000, 0) }}
 
-			var reqs []scenarioRequest
 			var exps []scenarioExpectation
 			var paths []scenarioPaths
-			readField(t, filepath.Join(dir, "requests.json"), "requests", &reqs)
-			readField(t, filepath.Join(dir, "expected_carriers.json"), "requests", &exps)
-			readField(t, filepath.Join(dir, "expected_paths.json"), "requests", &paths)
+			reqs := net.Scenarios(t)
+			datasettest.ReadScenarioField(t, filepath.Join(dir, "expected_carriers.json"), "requests", &exps)
+			datasettest.ReadScenarioField(t, filepath.Join(dir, "expected_paths.json"), "requests", &paths)
 
 			for i, rq := range reqs {
 				exp, want := exps[i], paths[i]
@@ -178,45 +80,17 @@ func TestScenarios(t *testing.T) {
 	}
 }
 
-func run(t *testing.T, net *datasettest.Net, eng *compute.Engine, rq scenarioRequest, exp scenarioExpectation, want scenarioPaths) {
+func run(t *testing.T, net *datasettest.Net, eng *compute.Engine, rq datasettest.Scenario, exp scenarioExpectation, want scenarioPaths) {
 	t.Helper()
-	// The scenario profile, written as the operator's constraint profile.
-	p := &operatorpb.ConstraintProfile{Name: "scenarios", FlexAlgo: rq.Profile.Algorithm}
-	if rq.Profile.Metric == "delay" && rq.Profile.Algorithm == 0 {
-		p.Cost = "link.delay_us"
-	}
-	if len(rq.Profile.Avoid) > 0 {
-		p.NodeFilter = "!(node.name in " + quote(rq.Profile.Avoid) + ")"
-	}
-	var linkExprs, nodeExprs []string
-	for _, w := range rq.Profile.Where {
-		if w.Scope == "node" {
-			nodeExprs = append(nodeExprs, w.CEL)
-		} else {
-			linkExprs = append(linkExprs, w.CEL)
-		}
-	}
-	p.LinkFilter = strings.Join(linkExprs, " && ")
-	if len(nodeExprs) > 0 {
-		if p.NodeFilter != "" {
-			nodeExprs = append(nodeExprs, p.NodeFilter)
-		}
-		p.NodeFilter = strings.Join(nodeExprs, " && ")
-	}
-	for _, n := range rq.Profile.Include {
-		p.WaypointNodeKeys = append(p.WaypointNodeKeys, net.NodeKey[n])
-	}
+	p := rq.ConstraintProfile(net)
 	prepared, _, err := eng.Prepare(p)
 	if err != nil {
 		t.Fatal(err)
 	}
-	caps := &commonpb.Capabilities{MaxSidDepth: rq.Headend.MaxDepth}
-	for _, m := range rq.Headend.Modes {
-		caps.UsidModes = append(caps.UsidModes, map[string]commonpb.UsidMode{"UN": commonpb.UsidMode_USID_MODE_UN, "UA": commonpb.UsidMode_USID_MODE_UA}[m])
-	}
+	caps := rq.Capabilities()
 	res, err := eng.Compute(context.Background(), compute.Request{
 		Source: net.NodeKey[rq.Source], Destination: net.NodeKey[rq.Dest],
-		Profile: prepared, Exact: exactness(rq.Profile.Exact), Capabilities: caps,
+		Profile: prepared, Exact: rq.Exactness(), Capabilities: caps,
 	})
 
 	switch exp.Error {

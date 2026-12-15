@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The DSDN Authors
+
+package datasettest
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	commonpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1"
+	operatorpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/operator/v1alpha1"
+	"github.com/segmentrouting/dsdn/pkg/encoders"
+)
+
+// Scenario is one TE scenario request from a dataset's scenarios/requests.json.
+type Scenario struct {
+	ID      string `json:"id"`
+	Source  string `json:"source"`
+	Dest    string `json:"destination"`
+	Profile struct {
+		Algorithm uint32   `json:"algorithm"`
+		Metric    string   `json:"metric"`
+		Include   []string `json:"include"`
+		Avoid     []string `json:"avoid"`
+		Exact     string   `json:"exact"`
+		Where     []struct {
+			Scope string `json:"scope"`
+			CEL   string `json:"cel"`
+		} `json:"where"`
+	} `json:"profile"`
+	Headend struct {
+		Modes    []string `json:"usid_modes"`
+		MaxDepth uint32   `json:"max_sid_depth"`
+	} `json:"headend"`
+}
+
+// ReadScenarioField reads one top-level field of a scenario JSON file into into.
+func ReadScenarioField(t testing.TB, path, field string, into any) {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(m[field], into); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Scenarios returns the dataset's TE scenario requests.
+func (n *Net) Scenarios(t testing.TB) []Scenario {
+	t.Helper()
+	var out []Scenario
+	ReadScenarioField(t, filepath.Join(n.Dir, "scenarios", "requests.json"), "requests", &out)
+	return out
+}
+
+// Exactness is the scenario's exactness as the encoder takes it.
+func (s Scenario) Exactness() encoders.Exactness {
+	switch s.Profile.Exact {
+	case "reservation":
+		return encoders.ExactReservation
+	case "compliance":
+		return encoders.ExactCompliance
+	}
+	return encoders.ExactNone
+}
+
+// Capabilities is the headend the scenario declares.
+func (s Scenario) Capabilities() *commonpb.Capabilities {
+	caps := &commonpb.Capabilities{MaxSidDepth: s.Headend.MaxDepth}
+	for _, m := range s.Headend.Modes {
+		caps.UsidModes = append(caps.UsidModes, map[string]commonpb.UsidMode{"UN": commonpb.UsidMode_USID_MODE_UN, "UA": commonpb.UsidMode_USID_MODE_UA}[m])
+	}
+	return caps
+}
+
+// ConstraintProfile writes the scenario's profile as the operator's
+// constraint profile. A compliance scenario sets the profile's exact flag.
+func (s Scenario) ConstraintProfile(n *Net) *operatorpb.ConstraintProfile {
+	p := &operatorpb.ConstraintProfile{Name: s.ID, FlexAlgo: s.Profile.Algorithm, Exact: s.Profile.Exact == "compliance"}
+	if s.Profile.Metric == "delay" && s.Profile.Algorithm == 0 {
+		p.Cost = "link.delay_us"
+	}
+	if len(s.Profile.Avoid) > 0 {
+		p.NodeFilter = "!(node.name in " + quote(s.Profile.Avoid) + ")"
+	}
+	var linkExprs, nodeExprs []string
+	for _, w := range s.Profile.Where {
+		if w.Scope == "node" {
+			nodeExprs = append(nodeExprs, w.CEL)
+		} else {
+			linkExprs = append(linkExprs, w.CEL)
+		}
+	}
+	p.LinkFilter = strings.Join(linkExprs, " && ")
+	if len(nodeExprs) > 0 {
+		if p.NodeFilter != "" {
+			nodeExprs = append(nodeExprs, p.NodeFilter)
+		}
+		p.NodeFilter = strings.Join(nodeExprs, " && ")
+	}
+	for _, name := range s.Profile.Include {
+		p.WaypointNodeKeys = append(p.WaypointNodeKeys, n.NodeKey[name])
+	}
+	return p
+}
+
+func quote(names []string) string {
+	var q []string
+	for _, n := range names {
+		q = append(q, fmt.Sprintf("%q", n))
+	}
+	return "[" + strings.Join(q, ", ") + "]"
+}
+
+// LoadScenarioAttributes sets the scenario operator attribute (a list of
+// countries per link, keyed "router:local-link-id") on the dataset's links,
+// reloads the graph, and returns the registry definition.
+func (n *Net) LoadScenarioAttributes(t testing.TB) []*operatorpb.AttributeDefinition {
+	t.Helper()
+	var values map[string]map[string]map[string][]string
+	ReadScenarioField(t, filepath.Join(n.Dir, "scenarios", "operator_attributes.json"), "values", &values)
+	byKey := values["link"]
+	for _, e := range n.Elements {
+		l := e.GetLink()
+		if l == nil || l.LocalLinkId == nil {
+			continue
+		}
+		var name string
+		for nm, key := range n.NodeKey {
+			if key == l.LocalNodeKey {
+				name = nm
+			}
+		}
+		if v, ok := byKey[fmt.Sprintf("%s:%d", name, *l.LocalLinkId)]; ok {
+			l.Attributes = map[string]*commonpb.AttributeValue{
+				"country_codes": {Value: &commonpb.AttributeValue_StringListValue{StringListValue: &commonpb.StringList{Values: v["country_codes"]}}},
+			}
+		}
+	}
+	if err := n.Graph.Load(1, n.Elements); err != nil {
+		t.Fatal(err)
+	}
+	return []*operatorpb.AttributeDefinition{{
+		Name: "country_codes", Type: operatorpb.AttributeType_ATTRIBUTE_TYPE_STRING_LIST,
+		AppliesTo:       []operatorpb.ElementKind{operatorpb.ElementKind_ELEMENT_KIND_LINK},
+		FreshnessPolicy: operatorpb.FreshnessPolicy_FRESHNESS_POLICY_FAIL_CLOSED,
+	}}
+}

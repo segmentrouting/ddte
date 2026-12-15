@@ -6,6 +6,7 @@ All notable changes to DSDN are recorded here. API changes are recorded in [api/
 
 ### Added
 
+- WP6b: the WAN TE agent's session layer in `internal/wante`: the `EndpointService` server (the `Session` stream, `RequestPath`, `RenewLeases`, `ReleaseLeases`, `PollUpdates`), bearer-token authentication through the IdentityService, per-request authorization, the lease table, the path-class cache, replay, and the SRH writer. All 22 TE scenarios pass through the API.
 - The "golden" path requests are now called TE scenarios: the `golden/` directories became `scenarios/`, `golden-oracle.yml` became `scenario-oracle.yml` (job `scenario oracle (...)`), the tests were renamed to match, and `docs/te-scenarios.md` is the index. File contents are unchanged.
 - Monorepo skeleton (WP0): the main Go module with a `replace` to `./api`, stub binaries in `cmd/`, the `internal/` and `pkg/` trees, the Makefile targets `tools`, `generate`, `build`, `test`, `lint` and `e2e`, `.golangci.yml`, and a test that enforces the license header on every source file.
 - CI: pull-request checks, an e2e job that runs the lab preflight, and an XRd nightly gated on a self-hosted runner.

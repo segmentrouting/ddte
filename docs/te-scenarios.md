@@ -76,7 +76,7 @@ Some pairs of routers here are joined by two links, with different countries or 
 1. The independent oracle (`lab/datasets/srv6-labs-22/scenarios/oracle.py`) recomputes every path from the raw data; CI fails if `expected_paths.json` differs.
 2. `internal/dataset/scenarios_test.go` checks that the hand-derived carriers are consistent with the data: every SID exists, a carrier packs to its address, a uN segment really is a shortest path, a uA is used only where needed, and the SID list is the shortest that works.
 3. `pkg/compute.TestScenarios` runs every request through DSDN's own library (constraint engine, solver and encoder) and compares with both. All 22 pass.
-4. In WP6 the same requests go through the Endpoint API, and in the nightly XRd lab through real routers.
+4. `internal/wante.TestScenariosThroughAPI` sends every request through the Endpoint API, as a session request and as a unary one, against a real gRPC server, and compares the carriers. All 22 pass, both ways. In the nightly XRd lab they will go through real routers.
 
 Changes to `expected_carriers.json` need the maintainer's approval, because it is the definition of "correct".
 
