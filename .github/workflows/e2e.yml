@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The DSDN Authors
 #
-# The minimal FRR/Linux end-to-end job. Until WP8 lands it runs only the lab
-# preflight, so the kernel and privilege assumptions are checked on the real
-# hosted runner from the first week.
+# The minimal end-to-end job: the lab preflight, then the five-router lab in
+# containerlab with a traffic test. A Linux host asks the control plane for a
+# path, programs a seg6 route, and packet capture on the transit routers shows
+# the expected SIDs. Containerlab is a tool the job installs; the repository
+# does not depend on it.
 
 name: e2e
 
@@ -33,11 +35,45 @@ jobs:
     name: e2e (preflight)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # A throwaway database for this job only (see ci.yml).
+    services:
+      postgres:
+        image: apache/age:release_PG18_1.7.0
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_USER: dsdn
+          POSTGRES_DB: dsdn
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dsdn -d dsdn"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DSDN_TEST_POSTGRES_DSN: postgres://dsdn@127.0.0.1:5432/dsdn?sslmode=disable
+      DSDN_TEST_NATS_URL: nats://127.0.0.1:4222
     steps:
       - uses: actions/checkout@v4
       - name: Kernel and iproute2
         run: |
           uname -r
           ip -V
-      # WP8 adds installing containerlab and running the end-to-end test.
       - run: make e2e
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Start NATS with JetStream
+        run: |
+          docker run -d --name nats -p 127.0.0.1:4222:4222 nats:2.11 -js
+          for i in $(seq 1 30); do
+            (echo > /dev/tcp/127.0.0.1/4222) 2>/dev/null && exit 0
+            sleep 1
+          done
+          echo "NATS did not start" >&2
+          docker logs nats
+          exit 1
+      - name: Install containerlab
+        run: curl -sL https://get.containerlab.dev | sudo bash
+      - name: Five-router lab traffic test
+        run: make e2e-lab

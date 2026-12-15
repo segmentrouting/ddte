@@ -201,13 +201,19 @@ func (g *graph) router(r generator.PlanRouter) string {
 	// the kernel's End cannot decapsulate a packet that has no SRH left, so
 	// its locators decapsulate and look the inner destination up in the main
 	// table. Every other router is a uN transit node.
+	//
+	// The routes sit on a dummy interface, sr0, not on lo: with a seg6local
+	// route on lo the kernel (7.0 on the CI runner) looks up the next hop and
+	// finds no route, even though the same lookup from the shell succeeds.
+	// Routes on a real interface work; FRR uses sr0 for the same reason.
 	b.WriteString("\n# SIDs\n")
+	b.WriteString("ip link add sr0 type dummy\nip link set sr0 up\n")
 	for _, a := range g.p.Algorithms {
 		loc := r.Locators[a.ID]
 		if attached != nil {
-			fmt.Fprintf(&b, "ip -6 route add %s encap seg6local action End.DT6 table %d dev lo\n", loc, mainTbl)
+			fmt.Fprintf(&b, "ip -6 route add %s encap seg6local action End.DT6 table %d dev sr0\n", loc, mainTbl)
 		} else {
-			fmt.Fprintf(&b, "ip -6 route add %s encap seg6local action End flavors next-csid lblen %d nflen %d dev lo\n", loc, blockLen, nodeLen)
+			fmt.Fprintf(&b, "ip -6 route add %s encap seg6local action End flavors next-csid lblen %d nflen %d dev sr0\n", loc, blockLen, nodeLen)
 		}
 	}
 

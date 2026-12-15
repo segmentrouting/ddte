@@ -8,7 +8,7 @@ GOLANGCI_LINT_VERSION := v2.16.0
 
 export PATH := $(CURDIR)/bin:$(PATH)
 
-.PHONY: all tools generate build test test-integration test-netns lint e2e
+.PHONY: all tools generate build test test-integration test-netns lint e2e e2e-lab
 
 all: build
 
@@ -51,6 +51,12 @@ test-integration:
 test-netns:
 	go test -c -tags integration -o bin/agentlinux.test ./internal/agentlinux
 	sudo DSDN_TEST_NETNS=1 bin/agentlinux.test -test.run 'Netlink|TheKernel' -test.count=1 -test.v
+
+# e2e-lab deploys the five-router lab with containerlab and runs the traffic
+# test against it (Linux only; see lab/README.md). It needs the same
+# DSDN_TEST_* services as test-integration.
+e2e-lab:
+	lab/e2e/run.sh
 
 # lint runs golangci-lint on both Go modules, then buf lint. The license header
 # check runs as part of `make test`.
