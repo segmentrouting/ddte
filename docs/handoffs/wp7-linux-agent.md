@@ -44,8 +44,8 @@ IPv4 SRv6 segments, L2 flavors, ECMP/weighted paths, `want_backup`, a local cont
 
 ## Limits of what I could test
 
-The netns tests could not run on my machine: Docker Desktop's kernel is built without seg6 encapsulation. The packet-capture mechanics were checked there with a plain route; the seg6 assertions ran for the first time in CI (see below).
+The netns tests could not run on my machine: Docker Desktop's kernel is built without seg6 encapsulation. The packet-capture mechanics were checked there with a plain route; the seg6 assertions ran for the first time in CI. That run showed the segment order was right and that my first expectation of Segments Left for reduced encapsulation was wrong (the kernel counts the omitted first segment, as RFC 8986 does); the test now says so.
 
 ## CI results
 
-To be filled in once PR #31 has passed.
+All passed on PR #31: `lint, test, build`, `integration (postgres)` (which now includes `make test-netns` on the runner's kernel), `api (buf, generated code)`, `e2e (preflight)` and `changes`. The first two CI runs failed in the netns test, for the two test mistakes described above; the agent code did not change.
