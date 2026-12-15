@@ -28,7 +28,7 @@ cleanup() {
 		for d in platform wan-te; do
 			echo "== $d"; kubectl -n "$ns" logs "deploy/$rel-$d" --tail 30 || true
 		done
-		echo "== replay"; kubectl -n "$ns" logs "job/$rel-replay" --tail 20 || true
+		echo "== replay"; kubectl -n "$ns" logs -l app.kubernetes.io/name=replay --tail 20 || true
 	fi
 	kind delete cluster --name "$cluster" >/dev/null 2>&1 || true
 	exit "$status"

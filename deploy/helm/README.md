@@ -8,7 +8,7 @@ One Helm chart for the v0.1 stack, `dsdn/`. Dev mode only: static tokens and pla
 | `<release>-postgres` | StatefulSet | 1 | Postgres with Apache AGE |
 | `<release>-platform` | Deployment | 1 | Topology service, identity and policy, operator API. One replica: two against one database and one stream have not been tested |
 | `<release>-wan-te` | Deployment | `wanTe.replicas` | Stateless; can run more than one |
-| `<release>-replay` | Job (post-install, post-upgrade hook) | | Publishes the dataset once; a repeat changes nothing |
+| `<release>-replay-<revision>` | Job | | Publishes the dataset at install and at each upgrade; a repeat changes nothing. The platform exits until the replay has created the bus stream, so it is a plain Job, not a hook |
 | `<release>-gobmp` | Deployment | 1 | Off by default; **untested** with DSDN |
 
 ## What the chart makes

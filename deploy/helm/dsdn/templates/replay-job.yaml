@@ -2,16 +2,16 @@
 # Copyright 2026 The DSDN Authors
 {{- if .Values.replay.enabled }}
 {{- $n := include "dsdn.name" . }}
-# Publishes the dataset to NATS after install and after each upgrade. Replaying
-# twice changes nothing, so a repeat is harmless.
+# Publishes the dataset to NATS at install and at each upgrade. Replaying twice
+# changes nothing, so a repeat is harmless. It is an ordinary Job, not a hook:
+# the platform exits until the replay has created the bus stream, so a hook,
+# which waits for the platform to be ready, would wait forever. A Job cannot be
+# changed in place, so each revision gets its own, and finished ones expire.
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ $n }}-replay
+  name: {{ $n }}-replay-{{ .Release.Revision }}
   labels: {{- include "dsdn.labels" . | nindent 4 }}
-  annotations:
-    "helm.sh/hook": post-install,post-upgrade
-    "helm.sh/hook-delete-policy": before-hook-creation
 spec:
   # NATS may still be starting; the job tries again.
   backoffLimit: 20
