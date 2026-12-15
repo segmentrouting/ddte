@@ -125,6 +125,10 @@ message CreateConstraintProfileRequest {
 
 message CreateConstraintProfileResponse {
   ConstraintProfile profile = 1;
+  // Advisory messages; the profile was created. For example, an expression
+  // reads a fail-open attribute without has(), so a missing or stale value
+  // excludes the element instead of being ignored.
+  repeated string warnings = 2;
 }
 
 message GetConstraintProfileRequest {

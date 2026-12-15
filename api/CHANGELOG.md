@@ -18,6 +18,8 @@ All notable changes to the DSDN API are recorded here. `v1alpha1` packages may c
 - `common.Reason.REASON_UNIMPLEMENTED` (9): the agent does not implement the request.
 - `topology.LinkApplicationAttributes`: `te_metric`, `delay_min_us`, `delay_max_us` (all `optional`), `srlgs` and `user_defined_applications`. Flex-Algo computes on the delay in its ASLA entry. An empty applications list means the attributes apply to all applications (RFC 8919). The standard mask bits are recorded beside `LinkApplication`: RSVP-TE 0x80, SR Policy 0x40, LFA 0x20, Flex-Algo 0x10.
 
+- `operator.CreateConstraintProfileResponse.warnings`: advisory messages from creating a profile, such as a fail-open attribute used without `has()`. Additive; not breaking.
+
 - `api/go.mod` (`github.com/segmentrouting/dsdn/api`), pinned protoc-gen-go and protoc-gen-go-grpc through `api/tools/tools.go`, local plugins in `buf.gen.yaml`, and the generated Go code in `api/gen/go/`. Not an API change.
 
 ### Changed (breaking)
