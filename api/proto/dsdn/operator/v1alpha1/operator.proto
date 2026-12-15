@@ -91,7 +91,12 @@ message SetAttributeValuesRequest {
 }
 
 message SetAttributeValuesResponse {
+  // Values stored against a topology element that exists.
   uint32 applied = 1;
+  // Values stored for an element key not yet in the topology. They are held
+  // and applied when the element appears. A key that never matches stays
+  // pending, which is how a mistyped key shows up.
+  uint32 pending = 2;
 }
 
 // --- Constraint profiles ---------------------------------------------------------
