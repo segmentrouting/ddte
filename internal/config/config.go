@@ -11,6 +11,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -85,4 +86,14 @@ func Load(name, envPrefix string, keys []Key, args []string, getenv func(string)
 		}
 	}
 	return nil
+}
+
+// IsLoopback is true only for an explicit loopback address or localhost; an
+// empty host means all interfaces.
+func IsLoopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }

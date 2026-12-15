@@ -119,18 +119,8 @@ func (c Config) Validate() error {
 	if err != nil {
 		return fmt.Errorf("listen %q: %w", c.Listen, err)
 	}
-	if !c.AllowNonLoopback && !isLoopback(host) {
+	if !c.AllowNonLoopback && !config.IsLoopback(host) {
 		return fmt.Errorf("listen %q is not loopback; dev mode binds to loopback unless -allow-non-loopback is set", c.Listen)
 	}
 	return nil
-}
-
-// isLoopback is true only for an explicit loopback address or localhost; an
-// empty host means all interfaces.
-func isLoopback(host string) bool {
-	if host == "localhost" {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
 }

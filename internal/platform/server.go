@@ -5,7 +5,6 @@ package platform
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -18,6 +17,7 @@ import (
 	topologypb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/topology/v1alpha1"
 	"github.com/segmentrouting/dsdn/internal/identity"
 	"github.com/segmentrouting/dsdn/internal/operator"
+	"github.com/segmentrouting/dsdn/internal/runner"
 )
 
 // Run listens on cfg.Listen and serves until ctx is cancelled.
@@ -68,7 +68,7 @@ func Serve(ctx context.Context, lis net.Listener, cfg Config, log *slog.Logger) 
 	identitypb.RegisterIdentityServiceServer(srv, identity.NewService(policy, log))
 	operatorpb.RegisterAttributeServiceServer(srv, opsvc)
 	operatorpb.RegisterConstraintProfileServiceServer(srv, opsvc)
-	runners := []func(context.Context) error{func(ctx context.Context) error { return serveGRPC(ctx, srv, lis) }}
+	runners := []func(context.Context) error{func(ctx context.Context) error { return runner.ServeGRPC(ctx, srv, lis) }}
 	if topo != nil {
 		topologypb.RegisterTopologyServiceServer(srv, topo.svc)
 		runners = append(runners, topo.runners...)
@@ -77,42 +77,8 @@ func Serve(ctx context.Context, lis net.Listener, cfg Config, log *slog.Logger) 
 	log.Warn("DEV MODE: static-token identity, plaintext gRPC; never use this outside a lab",
 		"listen", lis.Addr().String(), "policy_version", policy.Version(), "topology", topo != nil)
 
-	if err := runAll(ctx, runners); err != nil {
+	if err := runner.RunAll(ctx, runners); err != nil {
 		return err
 	}
 	return ctx.Err()
-}
-
-func serveGRPC(ctx context.Context, srv *grpc.Server, lis net.Listener) error {
-	done := make(chan error, 1)
-	go func() { done <- srv.Serve(lis) }()
-	select {
-	case err := <-done:
-		return err
-	case <-ctx.Done():
-		srv.GracefulStop()
-		if err := <-done; err != nil && !errors.Is(err, grpc.ErrServerStopped) {
-			return err
-		}
-		return nil
-	}
-}
-
-// runAll runs the loops together. The first to fail stops the rest, and its
-// error is returned once they have all ended; a clean end of ctx returns nil.
-func runAll(ctx context.Context, runners []func(context.Context) error) error {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	errs := make(chan error, len(runners))
-	for _, r := range runners {
-		go func() { errs <- r(ctx) }()
-	}
-	var first error
-	for range runners {
-		if err := <-errs; err != nil && !errors.Is(err, context.Canceled) && first == nil {
-			first = err
-			cancel()
-		}
-	}
-	return first
 }

@@ -80,6 +80,7 @@ type Service struct {
 	identity identitypb.IdentityServiceClient
 
 	state  atomic.Pointer[registry]
+	ready  atomic.Bool
 	leases *leaseTable
 	// newID makes an opaque ID with a prefix. Tests replace it.
 	newID func(prefix string) string
@@ -141,6 +142,19 @@ func (s *Service) SetRegistry(defs []*operatorpb.AttributeDefinition, profiles [
 	return errors.Join(errs...)
 }
 
+// MarkReady lets the agent serve. It starts not ready: until the topology and
+// the registry have been loaded, every call answers UNAVAILABLE, because "no
+// path" from an empty graph would be a wrong answer, not a missing one.
+func (s *Service) MarkReady() { s.ready.Store(true) }
+
+// notReady is the error for a call before MarkReady.
+func (s *Service) notReady() error {
+	if s.ready.Load() {
+		return nil
+	}
+	return status.Error(codes.Unavailable, "the agent is starting")
+}
+
 // Run removes expired and abandoned leases until ctx ends.
 func (s *Service) Run(ctx context.Context) error {
 	t := time.NewTicker(s.cfg.SweepInterval)
@@ -175,7 +189,7 @@ func (s *Service) issue(sp pathSpec, p *planned, sessionID string) (*commonpb.Pa
 	}
 	l.Spec.Dest = &commonpb.Destination{Target: &commonpb.Destination_Prefix{Prefix: p.DestPrefix.String()}}
 	if !s.leases.add(l, s.cfg.MaxLeasesPerPrincipal) {
-		return nil, reasoned(commonpb.Reason_REASON_UNSPECIFIED, codes.ResourceExhausted, "too many paths held for this principal")
+		return nil, exhausted("too many paths held for this principal")
 	}
 	return s.result(l, p), nil
 }
@@ -372,11 +386,11 @@ func (s *Service) recheck(ctx context.Context, l lease, sessionID string) (*endp
 	p, aerr := s.plan(ctx, l.Spec)
 	if aerr != nil {
 		switch {
-		case aerr.Reason != commonpb.Reason_REASON_UNSPECIFIED:
-			return withdraw(aerr.Reason)
 		case aerr.Code == codes.InvalidArgument:
 			// The profile is gone or no longer computes: no path under it.
 			return withdraw(commonpb.Reason_REASON_NO_PATH)
+		case aerr.Reason != commonpb.Reason_REASON_UNSPECIFIED:
+			return withdraw(aerr.Reason)
 		}
 		return nil, aerr.status()
 	}
@@ -426,7 +440,7 @@ func (s *Service) replay(ctx context.Context, caller *identitypb.Principal, caps
 		}
 		upd, err := s.recheck(ctx, l, sessionID)
 		if err != nil {
-			return nil, &apiError{Code: codes.Unavailable, Message: "installed paths could not be checked; retry the replay"}
+			return nil, unavailable("installed paths could not be checked; retry the replay")
 		}
 		if upd == nil {
 			if s.leases.reattach(l, s.cfg.MaxLeasesPerPrincipal) {
@@ -466,10 +480,15 @@ func replaySpec(caller *identitypb.Principal, caps *commonpb.Capabilities, sourc
 	if aerr != nil {
 		return pathSpec{}, aerr
 	}
-	return pathSpec{
+	sp := pathSpec{
 		Principal: caller, Caps: caps, Source: src, Profile: ip.GetProfile().GetName(),
 		Dest: &commonpb.Destination{Target: &commonpb.Destination_Prefix{Prefix: ip.GetDestinationPrefix()}},
-	}, nil
+	}
+	if ip.BandwidthBps != nil {
+		b := ip.GetBandwidthBps()
+		sp.Bandwidth = &b
+	}
+	return sp, nil
 }
 
 // pollUpdates rechecks the listed paths of principal.
@@ -496,7 +515,7 @@ func (s *Service) pollUpdates(ctx context.Context, principal string, ids []strin
 		// cache makes that cheap.
 		upd, err := s.recheck(ctx, l, l.SessionID)
 		if err != nil {
-			return nil, &apiError{Code: codes.Unavailable, Message: "paths could not be checked; retry the poll"}
+			return nil, unavailable("paths could not be checked; retry the poll")
 		}
 		if upd != nil {
 			out.Updates = append(out.Updates, upd)
@@ -511,6 +530,9 @@ func (s *Service) pollUpdates(ctx context.Context, principal string, ids []strin
 func (s *Service) RequestPath(ctx context.Context, req *endpointpb.RequestPathRequest) (*endpointpb.RequestPathResponse, error) {
 	caller, err := s.callerOf(ctx)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.notReady(); err != nil {
 		return nil, err
 	}
 	if !s.allowUnary(caller.GetPrincipalId()) {
@@ -532,7 +554,7 @@ func (s *Service) RequestPath(ctx context.Context, req *endpointpb.RequestPathRe
 	}
 	resp, aerr := s.requestPath(ctx, caller, req.GetCapabilities(), sources, pr, "")
 	if aerr != nil && aerr.Reason == commonpb.Reason_REASON_UNSPECIFIED {
-		// No reason code exists for these, so they travel as a gRPC status.
+		// No reason to report: the agent could not ask, so this is a status.
 		return nil, aerr.status()
 	}
 	return &endpointpb.RequestPathResponse{Response: resp}, nil
@@ -542,6 +564,9 @@ func (s *Service) RequestPath(ctx context.Context, req *endpointpb.RequestPathRe
 func (s *Service) RenewLeases(ctx context.Context, req *endpointpb.RenewLeasesRequest) (*endpointpb.RenewLeasesResponse, error) {
 	caller, err := s.callerOf(ctx)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.notReady(); err != nil {
 		return nil, err
 	}
 	if !s.allowUnary(caller.GetPrincipalId()) {
@@ -560,6 +585,9 @@ func (s *Service) ReleaseLeases(ctx context.Context, req *endpointpb.ReleaseLeas
 	if err != nil {
 		return nil, err
 	}
+	if err := s.notReady(); err != nil {
+		return nil, err
+	}
 	if !s.allowUnary(caller.GetPrincipalId()) {
 		return nil, status.Error(codes.ResourceExhausted, "too many requests")
 	}
@@ -573,6 +601,9 @@ func (s *Service) ReleaseLeases(ctx context.Context, req *endpointpb.ReleaseLeas
 func (s *Service) PollUpdates(ctx context.Context, req *endpointpb.PollUpdatesRequest) (*endpointpb.PollUpdatesResponse, error) {
 	caller, err := s.callerOf(ctx)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.notReady(); err != nil {
 		return nil, err
 	}
 	if !s.allowUnary(caller.GetPrincipalId()) {
