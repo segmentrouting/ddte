@@ -38,6 +38,10 @@ const (
 	AttributeType_ATTRIBUTE_TYPE_INT         AttributeType = 2
 	AttributeType_ATTRIBUTE_TYPE_DOUBLE      AttributeType = 3
 	AttributeType_ATTRIBUTE_TYPE_BOOL        AttributeType = 4
+	// A list of strings, for example the countries a link traverses. In CEL it
+	// is a list<string>, so `link.attributes.countries.all(c, c in ["FRA"])`
+	// works. An empty list is a value; an unset attribute is not.
+	AttributeType_ATTRIBUTE_TYPE_STRING_LIST AttributeType = 5
 )
 
 // Enum value maps for AttributeType.
@@ -48,6 +52,7 @@ var (
 		2: "ATTRIBUTE_TYPE_INT",
 		3: "ATTRIBUTE_TYPE_DOUBLE",
 		4: "ATTRIBUTE_TYPE_BOOL",
+		5: "ATTRIBUTE_TYPE_STRING_LIST",
 	}
 	AttributeType_value = map[string]int32{
 		"ATTRIBUTE_TYPE_UNSPECIFIED": 0,
@@ -55,6 +60,7 @@ var (
 		"ATTRIBUTE_TYPE_INT":         2,
 		"ATTRIBUTE_TYPE_DOUBLE":      3,
 		"ATTRIBUTE_TYPE_BOOL":        4,
+		"ATTRIBUTE_TYPE_STRING_LIST": 5,
 	}
 )
 
@@ -1129,13 +1135,14 @@ const file_dsdn_operator_v1alpha1_operator_proto_rawDesc = "" +
 	"\bprofiles\x18\x01 \x03(\v2).dsdn.operator.v1alpha1.ConstraintProfileR\bprofiles\"4\n" +
 	"\x1eDeleteConstraintProfileRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"!\n" +
-	"\x1fDeleteConstraintProfileResponse*\x96\x01\n" +
+	"\x1fDeleteConstraintProfileResponse*\xb6\x01\n" +
 	"\rAttributeType\x12\x1e\n" +
 	"\x1aATTRIBUTE_TYPE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15ATTRIBUTE_TYPE_STRING\x10\x01\x12\x16\n" +
 	"\x12ATTRIBUTE_TYPE_INT\x10\x02\x12\x19\n" +
 	"\x15ATTRIBUTE_TYPE_DOUBLE\x10\x03\x12\x17\n" +
-	"\x13ATTRIBUTE_TYPE_BOOL\x10\x04*\xb0\x01\n" +
+	"\x13ATTRIBUTE_TYPE_BOOL\x10\x04\x12\x1e\n" +
+	"\x1aATTRIBUTE_TYPE_STRING_LIST\x10\x05*\xb0\x01\n" +
 	"\vElementKind\x12\x1c\n" +
 	"\x18ELEMENT_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11ELEMENT_KIND_NODE\x10\x01\x12\x15\n" +
