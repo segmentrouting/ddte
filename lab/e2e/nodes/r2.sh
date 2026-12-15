@@ -19,8 +19,10 @@ sysctl -qw net.ipv6.conf.eth2.seg6_enabled=1
 ip -6 addr add 2001:db8:1:2::/127 dev eth2 nodad
 
 # SIDs
-ip -6 route add fc00:0:2::/48 encap seg6local action End flavors next-csid lblen 32 nflen 16 dev lo
-ip -6 route add fc00:1:2::/48 encap seg6local action End flavors next-csid lblen 32 nflen 16 dev lo
+ip link add sr0 type dummy
+ip link set sr0 up
+ip -6 route add fc00:0:2::/48 encap seg6local action End flavors next-csid lblen 32 nflen 16 dev sr0
+ip -6 route add fc00:1:2::/48 encap seg6local action End flavors next-csid lblen 32 nflen 16 dev sr0
 
 # Locators, by algorithm
 ip -6 route add fc00:0:1::/48 via 2001:db8:1:1:: dev eth1

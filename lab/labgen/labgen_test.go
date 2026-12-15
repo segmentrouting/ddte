@@ -112,7 +112,7 @@ func TestTransitRoutersAreUNAndEndRoutersDecapsulate(t *testing.T) {
 	s := scripts(t)
 	for _, r := range []string{"r2", "r3", "r4"} {
 		for _, loc := range []string{"fc00:0:" + r[1:] + "::/48", "fc00:1:" + r[1:] + "::/48"} {
-			want := "ip -6 route add " + loc + " encap seg6local action End flavors next-csid lblen 32 nflen 16 dev lo"
+			want := "ip -6 route add " + loc + " encap seg6local action End flavors next-csid lblen 32 nflen 16 dev sr0"
 			if !has(s[r], want) {
 				t.Errorf("%s lacks %q", r, want)
 			}
@@ -124,7 +124,7 @@ func TestTransitRoutersAreUNAndEndRoutersDecapsulate(t *testing.T) {
 	// r1 and r5 have hosts: their locators decapsulate, because the kernel's End
 	// cannot finish a path whose packet has no SRH.
 	for _, r := range []string{"r1", "r5"} {
-		if !has(s[r], "ip -6 route add fc00:0:"+r[1:]+"::/48 encap seg6local action End.DT6 table 254 dev lo") {
+		if !has(s[r], "ip -6 route add fc00:0:"+r[1:]+"::/48 encap seg6local action End.DT6 table 254 dev sr0") {
 			t.Errorf("%s does not decapsulate", r)
 		}
 		if strings.Contains(s[r], "action End flavors") {

@@ -28,8 +28,6 @@ diagnose() {
 		echo "== $n"
 		docker exec "clab-dsdn-e2e-$n" sh -c 'ip -6 addr show scope global; ip -6 route; sysctl net.ipv6.conf.all.forwarding net.ipv6.conf.all.seg6_enabled' 2>&1 || true
 	done
-	echo "== probe"
-	lab/e2e/probe.sh || true
 	echo "== host-a agent log"
 	docker exec clab-dsdn-e2e-host-a cat /agent.log 2>&1 || true
 }
