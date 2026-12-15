@@ -1,0 +1,79 @@
+{
+  "_comment": "Derived by hand from expected_paths.json, the SIDs in gobmp/ and the SRv6 encoding rules in docs/briefs/v0.1.md. No script writes this file; only the maintainer approves changes to it. A carrier is the F3216 outer destination address: the algorithm's 32-bit block, then one 16-bit slot per SID (a uN's node field, a uA's function field), the rest zero.",
+  "requests": [
+    {
+      "id": "p01-default-parallel",
+      "source": "xrd01",
+      "destination": "xrd04",
+      "carriers": [
+        {"algorithm": 0, "carrier": "fc00:0:4::",
+         "sids": [{"kind": "un", "node": "xrd04", "sid": "fc00:0:4::", "rule": 1}]}
+      ]
+    },
+    {
+      "id": "p02-avoid-country-parallel",
+      "source": "xrd01",
+      "destination": "xrd05",
+      "carriers": [
+        {"algorithm": 0, "carrier": "fc00:0:e004::",
+         "sids": [
+           {"kind": "ua", "node": "xrd01", "local_link_id": 3, "protected": true, "sid": "fc00:0:1:e004::", "rule": "3 (parallel links), 5, 6"}
+         ]}
+      ]
+    },
+    {
+      "id": "p03-exact-parallel",
+      "source": "xrd01",
+      "destination": "xrd05",
+      "carriers": [
+        {"algorithm": 0, "carrier": "fc00:0:e002::",
+         "sids": [
+           {"kind": "ua", "node": "xrd01", "local_link_id": 2, "protected": true, "sid": "fc00:0:1:e002::", "rule": "3 (parallel links, exact across ECMP), 5, 6 (reservation)"}
+         ]}
+      ]
+    },
+    {
+      "id": "p04-default-different-cost",
+      "source": "xrd03",
+      "destination": "xrd04",
+      "carriers": [
+        {"algorithm": 0, "carrier": "fc00:0:4::",
+         "sids": [{"kind": "un", "node": "xrd04", "sid": "fc00:0:4::", "rule": 1}]}
+      ]
+    },
+    {
+      "id": "p05-costlier-link-forced",
+      "source": "xrd03",
+      "destination": "xrd04",
+      "carriers": [
+        {"algorithm": 0, "carrier": "fc00:0:e004::",
+         "sids": [
+           {"kind": "ua", "node": "xrd03", "local_link_id": 3, "protected": true, "sid": "fc00:0:3:e004::", "rule": "3 (parallel links: the costlier link), 5, 6"}
+         ]}
+      ]
+    },
+    {
+      "id": "p06-reservation-cheaper-link",
+      "source": "xrd03",
+      "destination": "xrd04",
+      "carriers": [
+        {"algorithm": 0, "carrier": "fc00:0:e002::",
+         "sids": [
+           {"kind": "ua", "node": "xrd03", "local_link_id": 2, "protected": true, "sid": "fc00:0:3:e002::", "rule": "3 (parallel links: a reservation is on one link), 5, 6 (reservation)"}
+         ]}
+      ]
+    },
+    {
+      "id": "p07-uN-then-uA",
+      "source": "xrd02",
+      "destination": "xrd04",
+      "carriers": [
+        {"algorithm": 0, "carrier": "fc00:0:3:e004::",
+         "sids": [
+           {"kind": "un", "node": "xrd03", "sid": "fc00:0:3::", "rule": 2},
+           {"kind": "ua", "node": "xrd03", "local_link_id": 3, "protected": true, "sid": "fc00:0:3:e004::", "rule": "3 (parallel links: the costlier link), 5, 6"}
+         ]}
+      ]
+    }
+  ]
+}

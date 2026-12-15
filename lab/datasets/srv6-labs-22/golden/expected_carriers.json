@@ -1,0 +1,147 @@
+{
+  "_comment": "Derived by hand from expected_paths.json, the SIDs in gobmp/ and the SRv6 encoding rules in docs/briefs/v0.1.md. No script writes this file; only the maintainer approves changes to it. A carrier is the F3216 outer destination address: the algorithm's 32-bit block, then one 16-bit slot per SID (a uN's node field, a uA's function field), the rest zero.",
+  "requests": [
+    {
+      "id": "g01-default-igp",
+      "source": "xrd01",
+      "destination": "xrd18",
+      "carriers": [
+        {"algorithm": 0, "carrier": "fc00:0:18::",
+         "sids": [{"kind": "un", "node": "xrd18", "sid": "fc00:0:18::", "rule": 1}]}
+      ]
+    },
+    {
+      "id": "g02-default-igp-ecmp",
+      "source": "xrd01",
+      "destination": "xrd09",
+      "carriers": [
+        {"algorithm": 0, "carrier": "fc00:0:9::",
+         "sids": [{"kind": "un", "node": "xrd09", "sid": "fc00:0:9::", "rule": 1}]}
+      ]
+    },
+    {
+      "id": "g03-flex-128",
+      "source": "xrd18",
+      "destination": "xrd16",
+      "carriers": [
+        {"algorithm": 128, "carrier": "fc00:1:16::",
+         "sids": [{"kind": "un", "node": "xrd16", "sid": "fc00:1:16::", "rule": 1}]}
+      ]
+    },
+    {
+      "id": "g04-flex-129",
+      "source": "xrd09",
+      "destination": "xrd03",
+      "carriers": [
+        {"algorithm": 129, "carrier": "fc00:2:3::",
+         "sids": [{"kind": "un", "node": "xrd03", "sid": "fc00:2:3::", "rule": 1}]}
+      ]
+    },
+    {
+      "id": "g05-flex-130",
+      "source": "xrd09",
+      "destination": "xrd04",
+      "carriers": [
+        {"algorithm": 130, "carrier": "fc00:3:4::",
+         "sids": [{"kind": "un", "node": "xrd04", "sid": "fc00:3:4::", "rule": 1}]}
+      ]
+    },
+    {
+      "id": "g06-lowest-latency",
+      "source": "xrd02",
+      "destination": "xrd16",
+      "carriers": [
+        {"algorithm": 0, "carrier": "fc00:0:8:16::",
+         "sids": [
+           {"kind": "un", "node": "xrd08", "sid": "fc00:0:8::", "rule": 2},
+           {"kind": "un", "node": "xrd16", "sid": "fc00:0:16::", "rule": 2}
+         ]}
+      ]
+    },
+    {
+      "id": "g07-include-node",
+      "source": "xrd01",
+      "destination": "xrd18",
+      "carriers": [
+        {"algorithm": 0, "carrier": "fc00:0:15:18::",
+         "sids": [
+           {"kind": "un", "node": "xrd15", "sid": "fc00:0:15::", "rule": 2},
+           {"kind": "un", "node": "xrd18", "sid": "fc00:0:18::", "rule": 2}
+         ]}
+      ]
+    },
+    {
+      "id": "g08-avoid-node",
+      "source": "xrd01",
+      "destination": "xrd18",
+      "carriers": [
+        {"algorithm": 0, "carrier": "fc00:0:16:18::",
+         "sids": [
+           {"kind": "un", "node": "xrd16", "sid": "fc00:0:16::", "rule": 2},
+           {"kind": "un", "node": "xrd18", "sid": "fc00:0:18::", "rule": 2}
+         ]}
+      ]
+    },
+    {
+      "id": "g09-operator-attribute",
+      "source": "xrd03",
+      "destination": "xrd04",
+      "carriers": [
+        {"algorithm": 0, "carrier": "fc00:0:4::",
+         "sids": [{"kind": "un", "node": "xrd04", "sid": "fc00:0:4::", "rule": 2}]}
+      ]
+    },
+    {
+      "id": "g10-uA-hop-off-shortest-path",
+      "source": "xrd03",
+      "destination": "xrd04",
+      "carriers": [
+        {"algorithm": 130, "carrier": "fc00:3:e004::",
+         "sids": [
+           {"kind": "ua", "node": "xrd03", "local_link_id": 3, "protected": true, "sid": "fc00:3:3:e004::", "rule": "3 (hop off the shortest path), 5, 6"}
+         ]}
+      ]
+    },
+    {
+      "id": "g11-uA-unprotected",
+      "source": "xrd03",
+      "destination": "xrd04",
+      "carriers": [
+        {"algorithm": 130, "carrier": "fc00:3:e005::",
+         "sids": [
+           {"kind": "ua", "node": "xrd03", "local_link_id": 3, "protected": false, "sid": "fc00:3:3:e005::", "rule": "3 (hop off the shortest path), 5, 6 (compliance)"}
+         ]}
+      ]
+    },
+    {
+      "id": "g12-uA-exact-across-ecmp",
+      "source": "xrd03",
+      "destination": "xrd15",
+      "carriers": [
+        {"algorithm": 128, "carrier": "fc00:1:e00a::",
+         "sids": [
+           {"kind": "ua", "node": "xrd03", "local_link_id": 5, "protected": true, "sid": "fc00:1:3:e00a::", "rule": "3 (exact across ECMP), 5, 6 (reservation)"}
+         ]}
+      ]
+    },
+    {
+      "id": "g13-capability-insufficient",
+      "source": "xrd03",
+      "destination": "xrd04",
+      "error": "CAPABILITY_INSUFFICIENT",
+      "why": "The only encoding of this path needs the uA of g10; the headend declares uN only, and the path is never shortened to fit (rule 8)."
+    },
+    {
+      "id": "g14-no-path-affinity",
+      "source": "xrd01",
+      "destination": "xrd18",
+      "error": "NO_PATH"
+    },
+    {
+      "id": "g15-no-path-missing-delay",
+      "source": "xrd01",
+      "destination": "xrd09",
+      "error": "NO_PATH"
+    }
+  ]
+}

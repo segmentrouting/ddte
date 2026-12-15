@@ -1,0 +1,5 @@
+# networkx is BSD-3-Clause and has no required dependencies. Hashes cover the
+# wheel and the source archive; install with: pip install --require-hashes -r requirements.txt
+networkx==3.6.1 \
+    --hash=sha256:d47fbf302e7d9cbbb9e2555a0d267983d2aa476bac30e90dfbe5669bd57f3762 \
+    --hash=sha256:26b7c357accc0c8cde558ad486283728b65b6a95d85ee1cd66bafab4c8168509

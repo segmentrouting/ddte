@@ -72,24 +72,43 @@ func TestSevenNodeManifestMatchesItsMessages(t *testing.T) {
 	}
 }
 
-func TestCommittedSevenNodeDatasetIsReproducible(t *testing.T) {
-	_, _, d := gen7(t)
-	dir := t.TempDir()
-	if err := d.Write(dir); err != nil {
-		t.Fatal(err)
-	}
-	for _, rel := range append([]string{"manifest.yaml"}, gobmpFiles()...) {
-		got, err := os.ReadFile(filepath.Join(dir, rel))
-		if err != nil {
-			t.Fatal(err)
-		}
-		want, err := os.ReadFile(filepath.Join(sevenNode, rel))
-		if err != nil {
-			t.Fatalf("%v; regenerate with: go run ./lab/tools/gendataset ...", err)
-		}
-		if !bytes.Equal(got, want) {
-			t.Errorf("%s differs from the committed file; regenerate it with lab/tools/gendataset", rel)
-		}
+// The committed generated datasets must be what the generator produces from the
+// topology and params files beside them.
+func TestCommittedDatasetsAreReproducible(t *testing.T) {
+	for _, name := range []string{"srv6-labs-7-node", "srv6-labs-7-node-parallel"} {
+		t.Run(name, func(t *testing.T) {
+			committed := filepath.Join("..", "datasets", name)
+			topo, err := LoadContainerlab(filepath.Join(committed, "topology.yaml"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			p, err := LoadParams(filepath.Join(committed, "params.yaml"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			d, err := Generate(topo, p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkAgainstDerivedCounts(t, d)
+			dir := t.TempDir()
+			if err := d.Write(dir); err != nil {
+				t.Fatal(err)
+			}
+			for _, rel := range append([]string{"manifest.yaml"}, gobmpFiles()...) {
+				got, err := os.ReadFile(filepath.Join(dir, rel))
+				if err != nil {
+					t.Fatal(err)
+				}
+				want, err := os.ReadFile(filepath.Join(committed, rel))
+				if err != nil {
+					t.Fatalf("%v; regenerate with lab/tools/gendataset", err)
+				}
+				if !bytes.Equal(got, want) {
+					t.Errorf("%s differs from the committed file; regenerate it with lab/tools/gendataset", rel)
+				}
+			}
+		})
 	}
 }
 

@@ -18,6 +18,8 @@ go run ./lab/tools/gendataset \
     -out lab/datasets/srv6-labs-7-node
 ```
 
+`../srv6-labs-7-node-parallel/` is this network with a second xrd01-xrd05 link, for testing parallel links.
+
 The same tool builds larger datasets for scale tests, with no topology file: `-synthetic ring:<n>` or `-synthetic grid:<rows>x<cols>`.
 
 ## What the generated messages look like

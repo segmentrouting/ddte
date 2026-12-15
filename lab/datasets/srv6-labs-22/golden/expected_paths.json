@@ -1,0 +1,1488 @@
+{
+  "requests": [
+    {
+      "algorithm": 0,
+      "chosen": {
+        "cost": 2,
+        "hops": [
+          {
+            "cost": 1,
+            "from": "xrd01",
+            "local_link_id": 5,
+            "remote_link_id": 8,
+            "to": "xrd03"
+          },
+          {
+            "cost": 1,
+            "from": "xrd03",
+            "local_link_id": 6,
+            "remote_link_id": 4,
+            "to": "xrd18"
+          }
+        ],
+        "nodes": [
+          "xrd01",
+          "xrd03",
+          "xrd18"
+        ]
+      },
+      "id": "g01-default-igp",
+      "metric": "igp",
+      "paths": [
+        {
+          "cost": 2,
+          "hops": [
+            {
+              "cost": 1,
+              "from": "xrd01",
+              "local_link_id": 5,
+              "remote_link_id": 8,
+              "to": "xrd03"
+            },
+            {
+              "cost": 1,
+              "from": "xrd03",
+              "local_link_id": 6,
+              "remote_link_id": 4,
+              "to": "xrd18"
+            }
+          ],
+          "nodes": [
+            "xrd01",
+            "xrd03",
+            "xrd18"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 1
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 2,
+          "shortest_cost": 2,
+          "shortest_path_count": 1,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 2
+        }
+      ]
+    },
+    {
+      "algorithm": 0,
+      "chosen": {
+        "cost": 3,
+        "hops": [
+          {
+            "cost": 1,
+            "from": "xrd01",
+            "local_link_id": 5,
+            "remote_link_id": 8,
+            "to": "xrd03"
+          },
+          {
+            "cost": 1,
+            "from": "xrd03",
+            "local_link_id": 4,
+            "remote_link_id": 4,
+            "to": "xrd07"
+          },
+          {
+            "cost": 1,
+            "from": "xrd07",
+            "local_link_id": 6,
+            "remote_link_id": 4,
+            "to": "xrd09"
+          }
+        ],
+        "nodes": [
+          "xrd01",
+          "xrd03",
+          "xrd07",
+          "xrd09"
+        ]
+      },
+      "id": "g02-default-igp-ecmp",
+      "metric": "igp",
+      "paths": [
+        {
+          "cost": 3,
+          "hops": [
+            {
+              "cost": 1,
+              "from": "xrd01",
+              "local_link_id": 5,
+              "remote_link_id": 8,
+              "to": "xrd03"
+            },
+            {
+              "cost": 1,
+              "from": "xrd03",
+              "local_link_id": 4,
+              "remote_link_id": 4,
+              "to": "xrd07"
+            },
+            {
+              "cost": 1,
+              "from": "xrd07",
+              "local_link_id": 6,
+              "remote_link_id": 4,
+              "to": "xrd09"
+            }
+          ],
+          "nodes": [
+            "xrd01",
+            "xrd03",
+            "xrd07",
+            "xrd09"
+          ]
+        },
+        {
+          "cost": 3,
+          "hops": [
+            {
+              "cost": 1,
+              "from": "xrd01",
+              "local_link_id": 4,
+              "remote_link_id": 7,
+              "to": "xrd04"
+            },
+            {
+              "cost": 1,
+              "from": "xrd04",
+              "local_link_id": 4,
+              "remote_link_id": 6,
+              "to": "xrd08"
+            },
+            {
+              "cost": 1,
+              "from": "xrd08",
+              "local_link_id": 4,
+              "remote_link_id": 5,
+              "to": "xrd09"
+            }
+          ],
+          "nodes": [
+            "xrd01",
+            "xrd04",
+            "xrd08",
+            "xrd09"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 1
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 2,
+          "shortest_cost": 2,
+          "shortest_path_count": 1,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 3,
+          "shortest_cost": 3,
+          "shortest_path_count": 2,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 2,
+          "shortest_cost": 2,
+          "shortest_path_count": 1,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 2,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 3
+        }
+      ]
+    },
+    {
+      "algorithm": 128,
+      "chosen": {
+        "cost": 95,
+        "hops": [
+          {
+            "cost": 40,
+            "from": "xrd18",
+            "local_link_id": 4,
+            "remote_link_id": 6,
+            "to": "xrd03"
+          },
+          {
+            "cost": 5,
+            "from": "xrd03",
+            "local_link_id": 7,
+            "remote_link_id": 4,
+            "to": "xrd06"
+          },
+          {
+            "cost": 10,
+            "from": "xrd06",
+            "local_link_id": 3,
+            "remote_link_id": 6,
+            "to": "xrd04"
+          },
+          {
+            "cost": 20,
+            "from": "xrd04",
+            "local_link_id": 4,
+            "remote_link_id": 6,
+            "to": "xrd08"
+          },
+          {
+            "cost": 20,
+            "from": "xrd08",
+            "local_link_id": 5,
+            "remote_link_id": 5,
+            "to": "xrd16"
+          }
+        ],
+        "nodes": [
+          "xrd18",
+          "xrd03",
+          "xrd06",
+          "xrd04",
+          "xrd08",
+          "xrd16"
+        ]
+      },
+      "id": "g03-flex-128",
+      "metric": "delay",
+      "paths": [
+        {
+          "cost": 95,
+          "hops": [
+            {
+              "cost": 40,
+              "from": "xrd18",
+              "local_link_id": 4,
+              "remote_link_id": 6,
+              "to": "xrd03"
+            },
+            {
+              "cost": 5,
+              "from": "xrd03",
+              "local_link_id": 7,
+              "remote_link_id": 4,
+              "to": "xrd06"
+            },
+            {
+              "cost": 10,
+              "from": "xrd06",
+              "local_link_id": 3,
+              "remote_link_id": 6,
+              "to": "xrd04"
+            },
+            {
+              "cost": 20,
+              "from": "xrd04",
+              "local_link_id": 4,
+              "remote_link_id": 6,
+              "to": "xrd08"
+            },
+            {
+              "cost": 20,
+              "from": "xrd08",
+              "local_link_id": 5,
+              "remote_link_id": 5,
+              "to": "xrd16"
+            }
+          ],
+          "nodes": [
+            "xrd18",
+            "xrd03",
+            "xrd06",
+            "xrd04",
+            "xrd08",
+            "xrd16"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 40,
+          "shortest_cost": 40,
+          "shortest_path_count": 1,
+          "to_index": 1
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 45,
+          "shortest_cost": 45,
+          "shortest_path_count": 1,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 55,
+          "shortest_cost": 55,
+          "shortest_path_count": 1,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 75,
+          "shortest_cost": 75,
+          "shortest_path_count": 1,
+          "to_index": 4
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 95,
+          "shortest_cost": 95,
+          "shortest_path_count": 1,
+          "to_index": 5
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 5,
+          "shortest_cost": 5,
+          "shortest_path_count": 1,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 15,
+          "shortest_cost": 15,
+          "shortest_path_count": 1,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 35,
+          "shortest_cost": 35,
+          "shortest_path_count": 1,
+          "to_index": 4
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 55,
+          "shortest_cost": 55,
+          "shortest_path_count": 1,
+          "to_index": 5
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 2,
+          "path_cost": 10,
+          "shortest_cost": 10,
+          "shortest_path_count": 1,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 2,
+          "path_cost": 30,
+          "shortest_cost": 30,
+          "shortest_path_count": 1,
+          "to_index": 4
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 2,
+          "path_cost": 50,
+          "shortest_cost": 50,
+          "shortest_path_count": 1,
+          "to_index": 5
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 3,
+          "path_cost": 20,
+          "shortest_cost": 20,
+          "shortest_path_count": 1,
+          "to_index": 4
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 3,
+          "path_cost": 40,
+          "shortest_cost": 40,
+          "shortest_path_count": 1,
+          "to_index": 5
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 4,
+          "path_cost": 20,
+          "shortest_cost": 20,
+          "shortest_path_count": 1,
+          "to_index": 5
+        }
+      ]
+    },
+    {
+      "algorithm": 129,
+      "chosen": {
+        "cost": 45,
+        "hops": [
+          {
+            "cost": 5,
+            "from": "xrd09",
+            "local_link_id": 5,
+            "remote_link_id": 4,
+            "to": "xrd08"
+          },
+          {
+            "cost": 30,
+            "from": "xrd08",
+            "local_link_id": 6,
+            "remote_link_id": 4,
+            "to": "xrd04"
+          },
+          {
+            "cost": 10,
+            "from": "xrd04",
+            "local_link_id": 3,
+            "remote_link_id": 3,
+            "to": "xrd03"
+          }
+        ],
+        "nodes": [
+          "xrd09",
+          "xrd08",
+          "xrd04",
+          "xrd03"
+        ]
+      },
+      "id": "g04-flex-129",
+      "metric": "delay",
+      "paths": [
+        {
+          "cost": 45,
+          "hops": [
+            {
+              "cost": 5,
+              "from": "xrd09",
+              "local_link_id": 5,
+              "remote_link_id": 4,
+              "to": "xrd08"
+            },
+            {
+              "cost": 30,
+              "from": "xrd08",
+              "local_link_id": 6,
+              "remote_link_id": 4,
+              "to": "xrd04"
+            },
+            {
+              "cost": 10,
+              "from": "xrd04",
+              "local_link_id": 3,
+              "remote_link_id": 3,
+              "to": "xrd03"
+            }
+          ],
+          "nodes": [
+            "xrd09",
+            "xrd08",
+            "xrd04",
+            "xrd03"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 5,
+          "shortest_cost": 5,
+          "shortest_path_count": 1,
+          "to_index": 1
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 35,
+          "shortest_cost": 35,
+          "shortest_path_count": 1,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 45,
+          "shortest_cost": 45,
+          "shortest_path_count": 1,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 30,
+          "shortest_cost": 30,
+          "shortest_path_count": 1,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 40,
+          "shortest_cost": 40,
+          "shortest_path_count": 1,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 2,
+          "path_cost": 10,
+          "shortest_cost": 10,
+          "shortest_path_count": 1,
+          "to_index": 3
+        }
+      ]
+    },
+    {
+      "algorithm": 130,
+      "chosen": {
+        "cost": 40,
+        "hops": [
+          {
+            "cost": 5,
+            "from": "xrd09",
+            "local_link_id": 4,
+            "remote_link_id": 6,
+            "to": "xrd07"
+          },
+          {
+            "cost": 20,
+            "from": "xrd07",
+            "local_link_id": 4,
+            "remote_link_id": 4,
+            "to": "xrd03"
+          },
+          {
+            "cost": 5,
+            "from": "xrd03",
+            "local_link_id": 7,
+            "remote_link_id": 4,
+            "to": "xrd06"
+          },
+          {
+            "cost": 10,
+            "from": "xrd06",
+            "local_link_id": 3,
+            "remote_link_id": 6,
+            "to": "xrd04"
+          }
+        ],
+        "nodes": [
+          "xrd09",
+          "xrd07",
+          "xrd03",
+          "xrd06",
+          "xrd04"
+        ]
+      },
+      "id": "g05-flex-130",
+      "metric": "delay",
+      "paths": [
+        {
+          "cost": 40,
+          "hops": [
+            {
+              "cost": 5,
+              "from": "xrd09",
+              "local_link_id": 4,
+              "remote_link_id": 6,
+              "to": "xrd07"
+            },
+            {
+              "cost": 20,
+              "from": "xrd07",
+              "local_link_id": 4,
+              "remote_link_id": 4,
+              "to": "xrd03"
+            },
+            {
+              "cost": 5,
+              "from": "xrd03",
+              "local_link_id": 7,
+              "remote_link_id": 4,
+              "to": "xrd06"
+            },
+            {
+              "cost": 10,
+              "from": "xrd06",
+              "local_link_id": 3,
+              "remote_link_id": 6,
+              "to": "xrd04"
+            }
+          ],
+          "nodes": [
+            "xrd09",
+            "xrd07",
+            "xrd03",
+            "xrd06",
+            "xrd04"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 5,
+          "shortest_cost": 5,
+          "shortest_path_count": 1,
+          "to_index": 1
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 25,
+          "shortest_cost": 25,
+          "shortest_path_count": 1,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 30,
+          "shortest_cost": 30,
+          "shortest_path_count": 1,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 40,
+          "shortest_cost": 40,
+          "shortest_path_count": 1,
+          "to_index": 4
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 20,
+          "shortest_cost": 20,
+          "shortest_path_count": 1,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 25,
+          "shortest_cost": 25,
+          "shortest_path_count": 1,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 35,
+          "shortest_cost": 35,
+          "shortest_path_count": 1,
+          "to_index": 4
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 2,
+          "path_cost": 5,
+          "shortest_cost": 5,
+          "shortest_path_count": 1,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 2,
+          "path_cost": 15,
+          "shortest_cost": 15,
+          "shortest_path_count": 1,
+          "to_index": 4
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 3,
+          "path_cost": 10,
+          "shortest_cost": 10,
+          "shortest_path_count": 1,
+          "to_index": 4
+        }
+      ]
+    },
+    {
+      "algorithm": 0,
+      "chosen": {
+        "cost": 45,
+        "hops": [
+          {
+            "cost": 5,
+            "from": "xrd02",
+            "local_link_id": 4,
+            "remote_link_id": 8,
+            "to": "xrd04"
+          },
+          {
+            "cost": 20,
+            "from": "xrd04",
+            "local_link_id": 4,
+            "remote_link_id": 6,
+            "to": "xrd08"
+          },
+          {
+            "cost": 20,
+            "from": "xrd08",
+            "local_link_id": 5,
+            "remote_link_id": 5,
+            "to": "xrd16"
+          }
+        ],
+        "nodes": [
+          "xrd02",
+          "xrd04",
+          "xrd08",
+          "xrd16"
+        ]
+      },
+      "id": "g06-lowest-latency",
+      "metric": "delay",
+      "paths": [
+        {
+          "cost": 45,
+          "hops": [
+            {
+              "cost": 5,
+              "from": "xrd02",
+              "local_link_id": 4,
+              "remote_link_id": 8,
+              "to": "xrd04"
+            },
+            {
+              "cost": 20,
+              "from": "xrd04",
+              "local_link_id": 4,
+              "remote_link_id": 6,
+              "to": "xrd08"
+            },
+            {
+              "cost": 20,
+              "from": "xrd08",
+              "local_link_id": 5,
+              "remote_link_id": 5,
+              "to": "xrd16"
+            }
+          ],
+          "nodes": [
+            "xrd02",
+            "xrd04",
+            "xrd08",
+            "xrd16"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 1
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 2,
+          "shortest_cost": 2,
+          "shortest_path_count": 1,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 3,
+          "shortest_cost": 2,
+          "shortest_path_count": 1,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 2,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 2,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 3
+        }
+      ]
+    },
+    {
+      "algorithm": 0,
+      "chosen": {
+        "cost": 3,
+        "hops": [
+          {
+            "cost": 1,
+            "from": "xrd01",
+            "local_link_id": 5,
+            "remote_link_id": 8,
+            "to": "xrd03"
+          },
+          {
+            "cost": 1,
+            "from": "xrd03",
+            "local_link_id": 5,
+            "remote_link_id": 5,
+            "to": "xrd15"
+          },
+          {
+            "cost": 1,
+            "from": "xrd15",
+            "local_link_id": 7,
+            "remote_link_id": 5,
+            "to": "xrd18"
+          }
+        ],
+        "nodes": [
+          "xrd01",
+          "xrd03",
+          "xrd15",
+          "xrd18"
+        ]
+      },
+      "id": "g07-include-node",
+      "metric": "igp",
+      "paths": [
+        {
+          "cost": 3,
+          "hops": [
+            {
+              "cost": 1,
+              "from": "xrd01",
+              "local_link_id": 5,
+              "remote_link_id": 8,
+              "to": "xrd03"
+            },
+            {
+              "cost": 1,
+              "from": "xrd03",
+              "local_link_id": 5,
+              "remote_link_id": 5,
+              "to": "xrd15"
+            },
+            {
+              "cost": 1,
+              "from": "xrd15",
+              "local_link_id": 7,
+              "remote_link_id": 5,
+              "to": "xrd18"
+            }
+          ],
+          "nodes": [
+            "xrd01",
+            "xrd03",
+            "xrd15",
+            "xrd18"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 1
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 2,
+          "shortest_cost": 2,
+          "shortest_path_count": 1,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 3,
+          "shortest_cost": 2,
+          "shortest_path_count": 1,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 2,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 2,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 3
+        }
+      ]
+    },
+    {
+      "algorithm": 0,
+      "chosen": {
+        "cost": 4,
+        "hops": [
+          {
+            "cost": 1,
+            "from": "xrd01",
+            "local_link_id": 4,
+            "remote_link_id": 7,
+            "to": "xrd04"
+          },
+          {
+            "cost": 1,
+            "from": "xrd04",
+            "local_link_id": 5,
+            "remote_link_id": 6,
+            "to": "xrd16"
+          },
+          {
+            "cost": 1,
+            "from": "xrd16",
+            "local_link_id": 4,
+            "remote_link_id": 3,
+            "to": "xrd15"
+          },
+          {
+            "cost": 1,
+            "from": "xrd15",
+            "local_link_id": 7,
+            "remote_link_id": 5,
+            "to": "xrd18"
+          }
+        ],
+        "nodes": [
+          "xrd01",
+          "xrd04",
+          "xrd16",
+          "xrd15",
+          "xrd18"
+        ]
+      },
+      "id": "g08-avoid-node",
+      "metric": "igp",
+      "paths": [
+        {
+          "cost": 4,
+          "hops": [
+            {
+              "cost": 1,
+              "from": "xrd01",
+              "local_link_id": 4,
+              "remote_link_id": 7,
+              "to": "xrd04"
+            },
+            {
+              "cost": 1,
+              "from": "xrd04",
+              "local_link_id": 5,
+              "remote_link_id": 6,
+              "to": "xrd16"
+            },
+            {
+              "cost": 1,
+              "from": "xrd16",
+              "local_link_id": 4,
+              "remote_link_id": 3,
+              "to": "xrd15"
+            },
+            {
+              "cost": 1,
+              "from": "xrd15",
+              "local_link_id": 7,
+              "remote_link_id": 5,
+              "to": "xrd18"
+            }
+          ],
+          "nodes": [
+            "xrd01",
+            "xrd04",
+            "xrd16",
+            "xrd15",
+            "xrd18"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 1
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 2,
+          "shortest_cost": 2,
+          "shortest_path_count": 1,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": false,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 3,
+          "shortest_cost": 2,
+          "shortest_path_count": 1,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": false,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 4,
+          "shortest_cost": 2,
+          "shortest_path_count": 1,
+          "to_index": 4
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": false,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 2,
+          "shortest_cost": 2,
+          "shortest_path_count": 2,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": false,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 3,
+          "shortest_cost": 2,
+          "shortest_path_count": 1,
+          "to_index": 4
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 2,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 2,
+          "path_cost": 2,
+          "shortest_cost": 2,
+          "shortest_path_count": 1,
+          "to_index": 4
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 3,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 4
+        }
+      ]
+    },
+    {
+      "algorithm": 0,
+      "chosen": {
+        "cost": 100,
+        "hops": [
+          {
+            "cost": 100,
+            "from": "xrd03",
+            "local_link_id": 3,
+            "remote_link_id": 3,
+            "to": "xrd04"
+          }
+        ],
+        "nodes": [
+          "xrd03",
+          "xrd04"
+        ]
+      },
+      "id": "g09-operator-attribute",
+      "metric": "delay",
+      "paths": [
+        {
+          "cost": 100,
+          "hops": [
+            {
+              "cost": 100,
+              "from": "xrd03",
+              "local_link_id": 3,
+              "remote_link_id": 3,
+              "to": "xrd04"
+            }
+          ],
+          "nodes": [
+            "xrd03",
+            "xrd04"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 1
+        }
+      ]
+    },
+    {
+      "algorithm": 130,
+      "chosen": {
+        "cost": 100,
+        "hops": [
+          {
+            "cost": 100,
+            "from": "xrd03",
+            "local_link_id": 3,
+            "remote_link_id": 3,
+            "to": "xrd04"
+          }
+        ],
+        "nodes": [
+          "xrd03",
+          "xrd04"
+        ]
+      },
+      "id": "g10-uA-hop-off-shortest-path",
+      "metric": "delay",
+      "paths": [
+        {
+          "cost": 100,
+          "hops": [
+            {
+              "cost": 100,
+              "from": "xrd03",
+              "local_link_id": 3,
+              "remote_link_id": 3,
+              "to": "xrd04"
+            }
+          ],
+          "nodes": [
+            "xrd03",
+            "xrd04"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": false,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 100,
+          "shortest_cost": 15,
+          "shortest_path_count": 1,
+          "to_index": 1
+        }
+      ]
+    },
+    {
+      "algorithm": 130,
+      "chosen": {
+        "cost": 100,
+        "hops": [
+          {
+            "cost": 100,
+            "from": "xrd03",
+            "local_link_id": 3,
+            "remote_link_id": 3,
+            "to": "xrd04"
+          }
+        ],
+        "nodes": [
+          "xrd03",
+          "xrd04"
+        ]
+      },
+      "id": "g11-uA-unprotected",
+      "metric": "delay",
+      "paths": [
+        {
+          "cost": 100,
+          "hops": [
+            {
+              "cost": 100,
+              "from": "xrd03",
+              "local_link_id": 3,
+              "remote_link_id": 3,
+              "to": "xrd04"
+            }
+          ],
+          "nodes": [
+            "xrd03",
+            "xrd04"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": false,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 100,
+          "shortest_cost": 15,
+          "shortest_path_count": 1,
+          "to_index": 1
+        }
+      ]
+    },
+    {
+      "algorithm": 128,
+      "chosen": {
+        "cost": 50,
+        "hops": [
+          {
+            "cost": 50,
+            "from": "xrd03",
+            "local_link_id": 5,
+            "remote_link_id": 5,
+            "to": "xrd15"
+          }
+        ],
+        "nodes": [
+          "xrd03",
+          "xrd15"
+        ]
+      },
+      "id": "g12-uA-exact-across-ecmp",
+      "metric": "delay",
+      "paths": [
+        {
+          "cost": 50,
+          "hops": [
+            {
+              "cost": 50,
+              "from": "xrd03",
+              "local_link_id": 5,
+              "remote_link_id": 5,
+              "to": "xrd15"
+            }
+          ],
+          "nodes": [
+            "xrd03",
+            "xrd15"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": false,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 50,
+          "shortest_cost": 50,
+          "shortest_path_count": 2,
+          "to_index": 1
+        }
+      ]
+    },
+    {
+      "algorithm": 130,
+      "chosen": {
+        "cost": 100,
+        "hops": [
+          {
+            "cost": 100,
+            "from": "xrd03",
+            "local_link_id": 3,
+            "remote_link_id": 3,
+            "to": "xrd04"
+          }
+        ],
+        "nodes": [
+          "xrd03",
+          "xrd04"
+        ]
+      },
+      "id": "g13-capability-insufficient",
+      "metric": "delay",
+      "paths": [
+        {
+          "cost": 100,
+          "hops": [
+            {
+              "cost": 100,
+              "from": "xrd03",
+              "local_link_id": 3,
+              "remote_link_id": 3,
+              "to": "xrd04"
+            }
+          ],
+          "nodes": [
+            "xrd03",
+            "xrd04"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": false,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 100,
+          "shortest_cost": 15,
+          "shortest_path_count": 1,
+          "to_index": 1
+        }
+      ]
+    },
+    {
+      "algorithm": 129,
+      "id": "g14-no-path-affinity",
+      "metric": "delay",
+      "no_path": true
+    },
+    {
+      "algorithm": 0,
+      "id": "g15-no-path-missing-delay",
+      "metric": "delay",
+      "no_path": true
+    }
+  ]
+}

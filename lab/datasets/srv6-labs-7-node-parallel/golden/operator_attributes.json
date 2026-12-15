@@ -1,0 +1,169 @@
+{
+  "_comment": "Operator-assigned data, not collected from the network. country_codes lists the countries a link traverses (ISO 3166-1 alpha-3), the same in both directions. The lists are from the maintainer's metadata for the 7-node lab, except the two added links, which are invented: the second xrd01-xrd05 link also crosses BEL (xrd01 link 3 is the original, link 2 the added one), and the second xrd03-xrd04 link crosses SVK and HUN instead of UKR (xrd03 link 2 is the original, link 3 the added one, with a higher IGP metric).",
+  "attributes": [
+    {
+      "name": "country_codes",
+      "scope": "link",
+      "type": "list<string>",
+      "missing": "exclude"
+    }
+  ],
+  "values": {
+    "link": {
+      "xrd01:1": {
+        "country_codes": [
+          "NLD",
+          "DEU"
+        ]
+      },
+      "xrd01:2": {
+        "country_codes": [
+          "NLD",
+          "BEL",
+          "GBR"
+        ]
+      },
+      "xrd01:3": {
+        "country_codes": [
+          "NLD",
+          "GBR"
+        ]
+      },
+      "xrd02:1": {
+        "country_codes": [
+          "NLD",
+          "DEU"
+        ]
+      },
+      "xrd02:2": {
+        "country_codes": [
+          "DEU",
+          "POL"
+        ]
+      },
+      "xrd02:3": {
+        "country_codes": [
+          "DEU",
+          "FRA"
+        ]
+      },
+      "xrd03:1": {
+        "country_codes": [
+          "DEU",
+          "POL"
+        ]
+      },
+      "xrd03:2": {
+        "country_codes": [
+          "POL",
+          "UKR",
+          "ROM"
+        ]
+      },
+      "xrd03:3": {
+        "country_codes": [
+          "POL",
+          "SVK",
+          "HUN",
+          "ROM"
+        ]
+      },
+      "xrd04:1": {
+        "country_codes": [
+          "POL",
+          "UKR",
+          "ROM"
+        ]
+      },
+      "xrd04:2": {
+        "country_codes": [
+          "ROM",
+          "SRB",
+          "BIH",
+          "HRV",
+          "ITA"
+        ]
+      },
+      "xrd04:3": {
+        "country_codes": [
+          "GBR",
+          "BEL",
+          "DEU",
+          "AUT",
+          "HUN",
+          "ROM"
+        ]
+      },
+      "xrd04:4": {
+        "country_codes": [
+          "POL",
+          "SVK",
+          "HUN",
+          "ROM"
+        ]
+      },
+      "xrd05:1": {
+        "country_codes": [
+          "NLD",
+          "BEL",
+          "GBR"
+        ]
+      },
+      "xrd05:2": {
+        "country_codes": [
+          "NLD",
+          "GBR"
+        ]
+      },
+      "xrd05:3": {
+        "country_codes": [
+          "GBR",
+          "BEL",
+          "DEU",
+          "AUT",
+          "HUN",
+          "ROM"
+        ]
+      },
+      "xrd05:4": {
+        "country_codes": [
+          "GBR",
+          "FRA"
+        ]
+      },
+      "xrd06:1": {
+        "country_codes": [
+          "DEU",
+          "FRA"
+        ]
+      },
+      "xrd06:2": {
+        "country_codes": [
+          "GBR",
+          "FRA"
+        ]
+      },
+      "xrd06:3": {
+        "country_codes": [
+          "FRA",
+          "ITA"
+        ]
+      },
+      "xrd07:1": {
+        "country_codes": [
+          "ROM",
+          "SRB",
+          "BIH",
+          "HRV",
+          "ITA"
+        ]
+      },
+      "xrd07:2": {
+        "country_codes": [
+          "FRA",
+          "ITA"
+        ]
+      }
+    }
+  }
+}
