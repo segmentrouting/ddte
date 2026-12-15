@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DSDN Authors
+#
+# What topology.yaml cannot say about the end-to-end lab: the Flex-Algo, the
+# link delays and the hosts' networks. Read by gendataset and genlab.
+
+dataset: srv6-labs-5-node
+
+# Algorithm 128 minimizes link delay (metric type 1), so a path that is not the
+# IGP's best can be the shortest one in it.
+algorithms:
+  - {id: 128, metric_type: 1}
+
+defaults:
+  metric: 10
+  delay_us: 500
+  bandwidth_bps: 1000000000
+
+links:
+  - {endpoints: ["r1:eth1", "r2:eth1"], delay_us: 5000}
+  - {endpoints: ["r2:eth2", "r5:eth1"], delay_us: 5000}
+
+stubs:
+  - {host: host-a, prefix: "2001:db8:aa::/64"}
+  - {host: host-b, prefix: "2001:db8:bb::/64"}

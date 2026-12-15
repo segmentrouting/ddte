@@ -96,6 +96,9 @@ func Generate(t *Topology, p *Params) (*Dataset, error) {
 	for _, name := range t.Nodes {
 		g.sidMessages(g.nodes[name])
 	}
+	if err := g.stubMessages(); err != nil {
+		return nil, err
+	}
 	if g.err != nil {
 		return nil, g.err
 	}
@@ -105,6 +108,19 @@ func Generate(t *Topology, p *Params) (*Dataset, error) {
 		}
 	}
 	return &Dataset{Messages: g.out, Manifest: g.manifest(links)}, nil
+}
+
+// stubMessages has each host's router advertise the host's network.
+func (g *gen) stubMessages() error {
+	plan, err := BuildPlan(g.t, g.p)
+	if err != nil {
+		return err
+	}
+	for _, h := range plan.Hosts {
+		m := *g.p.Defaults.Metric
+		g.prefix(g.nodes[h.Router], h.Network.Addr().String(), h.Network.Bits(), &mtLink{MT: mtIPv6}, &m, nil)
+	}
+	return nil
 }
 
 // assignLinkIDs gives each interface a local link ID, in the order the
@@ -212,16 +228,7 @@ func (g *gen) sidMessages(n *node) {
 // and each end's point-to-point prefixes.
 func (g *gen) linkMessages(idx int, l Link, lp LinkParams) {
 	a, b := g.nodes[l.A], g.nodes[l.B]
-	n := idx + 1
-	v4 := [2]netip.Addr{
-		netip.AddrFrom4([4]byte{10, 1, byte(n >> 7), byte((n & 127) * 2)}),
-		netip.AddrFrom4([4]byte{10, 1, byte(n >> 7), byte((n&127)*2 + 1)}),
-	}
-	v6base := [16]byte{0x20, 0x01, 0x0d, 0xb8, 0, 1}
-	binary.BigEndian.PutUint16(v6base[6:], uint16(n))
-	v6 := [2]netip.Addr{netip.AddrFrom16(v6base)}
-	v6base[15] = 1
-	v6[1] = netip.AddrFrom16(v6base)
+	v4, v6 := linkAddrs(idx + 1)
 
 	metric := *lp.Metric
 	for _, mt := range []int{mtIPv4, mtIPv6} {
