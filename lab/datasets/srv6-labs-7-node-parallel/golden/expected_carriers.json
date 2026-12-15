@@ -3,6 +3,8 @@
   "requests": [
     {
       "id": "p01-default-parallel",
+      "source": "xrd01",
+      "destination": "xrd04",
       "carriers": [
         {"algorithm": 0, "carrier": "fc00:0:4::",
          "sids": [{"kind": "un", "node": "xrd04", "sid": "fc00:0:4::", "rule": 1}]}
@@ -10,21 +12,23 @@
     },
     {
       "id": "p02-avoid-country-parallel",
+      "source": "xrd01",
+      "destination": "xrd05",
       "carriers": [
-        {"algorithm": 0, "carrier": "fc00:0:e004:5::",
+        {"algorithm": 0, "carrier": "fc00:0:e004::",
          "sids": [
-           {"kind": "ua", "node": "xrd01", "local_link_id": 3, "protected": true, "sid": "fc00:0:1:e004::", "rule": "3 (parallel links), 5, 6"},
-           {"kind": "un", "node": "xrd05", "sid": "fc00:0:5::", "rule": 2}
+           {"kind": "ua", "node": "xrd01", "local_link_id": 3, "protected": true, "sid": "fc00:0:1:e004::", "rule": "3 (parallel links), 5, 6"}
          ]}
       ]
     },
     {
       "id": "p03-exact-parallel",
+      "source": "xrd01",
+      "destination": "xrd05",
       "carriers": [
-        {"algorithm": 0, "carrier": "fc00:0:e002:5::",
+        {"algorithm": 0, "carrier": "fc00:0:e002::",
          "sids": [
-           {"kind": "ua", "node": "xrd01", "local_link_id": 2, "protected": true, "sid": "fc00:0:1:e002::", "rule": "3 (parallel links, exact across ECMP), 5, 6 (reservation)"},
-           {"kind": "un", "node": "xrd05", "sid": "fc00:0:5::", "rule": 2}
+           {"kind": "ua", "node": "xrd01", "local_link_id": 2, "protected": true, "sid": "fc00:0:1:e002::", "rule": "3 (parallel links, exact across ECMP), 5, 6 (reservation)"}
          ]}
       ]
     }

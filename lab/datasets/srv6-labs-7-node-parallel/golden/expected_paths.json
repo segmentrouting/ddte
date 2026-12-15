@@ -81,6 +81,7 @@
       "segment_costs": [
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": true,
           "from_index": 0,
           "path_cost": 10,
           "shortest_cost": 10,
@@ -89,6 +90,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": true,
           "from_index": 0,
           "path_cost": 20,
           "shortest_cost": 20,
@@ -97,6 +99,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 1,
           "path_cost": 10,
           "shortest_cost": 10,
@@ -146,6 +149,7 @@
       "segment_costs": [
         {
           "all_shortest_valid": false,
+          "crosses_parallel_links": true,
           "from_index": 0,
           "path_cost": 10,
           "shortest_cost": 10,
@@ -211,6 +215,7 @@
       "segment_costs": [
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": true,
           "from_index": 0,
           "path_cost": 10,
           "shortest_cost": 10,

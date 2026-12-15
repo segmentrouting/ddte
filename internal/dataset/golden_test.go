@@ -73,6 +73,9 @@ type goldenSegment struct {
 	// AllValid is whether every shortest path between the two routers satisfies
 	// the request's constraints. A uN is only safe when it does.
 	AllValid bool `json:"all_shortest_valid"`
+	// Parallel is whether a hop of the segment is over a pair of routers that
+	// have more than one link.
+	Parallel bool `json:"crosses_parallel_links"`
 }
 
 type goldenResult struct {
@@ -99,9 +102,11 @@ type goldenCarrier struct {
 }
 
 type goldenExpectation struct {
-	ID       string          `json:"id"`
-	Error    string          `json:"error"`
-	Carriers []goldenCarrier `json:"carriers"`
+	ID          string          `json:"id"`
+	Source      string          `json:"source"`
+	Destination string          `json:"destination"`
+	Error       string          `json:"error"`
+	Carriers    []goldenCarrier `json:"carriers"`
 }
 
 func readGolden[T any](t *testing.T, set, name, field string) []T {
@@ -222,16 +227,18 @@ func loadGoldenDataset(t *testing.T, set string) goldenDataset {
 // feasible reports whether a uN for the segment's far end reproduces the path:
 // the path must be a shortest path between its ends, every shortest path must
 // satisfy the request's constraints (the routers do not know them), and when
-// the path must be exact it must be the only one.
+// the path must be exact it must be the only one and cross no parallel links,
+// because a reservation sits on one link and a uN does not choose among them.
 func feasible(s goldenSegment, exact bool) bool {
-	return s.PathCost == s.Shortest && s.AllValid && (!exact || s.Count == 1)
+	return s.PathCost == s.Shortest && s.AllValid && (!exact || (s.Count == 1 && !s.Parallel))
 }
 
 // fewestSIDs is the smallest number of SIDs that carries the path, under
 // rules 2 and 3: a uN reaches a later node when the path between them is the
 // shortest one (and the only one when the path must be exact); a uA crosses one
-// hop that no uN segment can express. The list ends with the destination's uN.
-// It returns -1 when no encoding exists.
+// hop that no uN segment can express. The list ends at the destination: with
+// its uN, or with a uA whose node decapsulates and forwards the inner packet out
+// of the link. It returns -1 when no encoding exists.
 func fewestSIDs(n int, segs map[[2]int]goldenSegment, exact, uaAllowed bool) int {
 	const inf = 1 << 20
 	byN, byA := make([]int, n), make([]int, n) // reached by a uN, or by a uA
@@ -253,7 +260,7 @@ func fewestSIDs(n int, segs map[[2]int]goldenSegment, exact, uaAllowed bool) int
 			}
 		}
 	}
-	best := min(byN[n-1], byA[n-1]+1)
+	best := min(byN[n-1], byA[n-1])
 	if best >= inf {
 		return -1
 	}
@@ -317,6 +324,9 @@ func checkRequest(t *testing.T, ds goldenDataset, req goldenRequest, res goldenR
 	t.Helper()
 	if res.ID != req.ID || exp.ID != req.ID {
 		t.Fatalf("ids differ: request %s, oracle %s, carriers %s", req.ID, res.ID, exp.ID)
+	}
+	if exp.Source != req.Source || exp.Destination != req.Destination {
+		t.Fatalf("the carriers file says %s to %s; the request says %s to %s", exp.Source, exp.Destination, req.Source, req.Destination)
 	}
 	if res.NoPath {
 		if exp.Error != "NO_PATH" {
@@ -453,13 +463,10 @@ func checkCarrier(t *testing.T, ds goldenDataset, req goldenRequest, res goldenR
 
 	// Follow the carrier along the chosen path, as the routers would.
 	path, pos := res.Chosen, 0
-	for i, s := range c.SIDs {
+	for _, s := range c.SIDs {
 		switch s.Kind {
 		case "un":
 			j := slices.Index(path.Nodes, s.Node)
-			if i == len(c.SIDs)-1 && j == pos && pos == n-1 {
-				continue // the destination's own uN, after a uA arrived there
-			}
 			if j <= pos {
 				t.Fatalf("uN of %s is not ahead of position %d on %v", s.Node, pos, path.Nodes)
 			}
@@ -478,8 +485,11 @@ func checkCarrier(t *testing.T, ds goldenDataset, req goldenRequest, res goldenR
 		}
 	}
 	last := c.SIDs[len(c.SIDs)-1]
-	if pos != n-1 || last.Kind != "un" || last.Node != req.Destination {
-		t.Errorf("the carrier ends at position %d with %+v; it must end with the destination's uN", pos, last)
+	// The carrier ends at the destination: with its uN, or with the uA of the
+	// last hop, whose node decapsulates and forwards the inner packet out of the
+	// link.
+	if pos != n-1 || (last.Kind == "un" && last.Node != req.Destination) {
+		t.Errorf("the carrier ends at position %d with %+v; it must end at the destination %s", pos, last, req.Destination)
 	}
 
 	// Fewest SIDs (rule 2).

@@ -57,6 +57,7 @@
       "segment_costs": [
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 1,
           "shortest_cost": 1,
@@ -65,6 +66,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 2,
           "shortest_cost": 2,
@@ -73,6 +75,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 1,
           "path_cost": 1,
           "shortest_cost": 1,
@@ -186,6 +189,7 @@
       "segment_costs": [
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 1,
           "shortest_cost": 1,
@@ -194,6 +198,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 2,
           "shortest_cost": 2,
@@ -202,6 +207,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 3,
           "shortest_cost": 3,
@@ -210,6 +216,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 1,
           "path_cost": 1,
           "shortest_cost": 1,
@@ -218,6 +225,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 1,
           "path_cost": 2,
           "shortest_cost": 2,
@@ -226,6 +234,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 2,
           "path_cost": 1,
           "shortest_cost": 1,
@@ -339,6 +348,7 @@
       "segment_costs": [
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 40,
           "shortest_cost": 40,
@@ -347,6 +357,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 45,
           "shortest_cost": 45,
@@ -355,6 +366,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 55,
           "shortest_cost": 55,
@@ -363,6 +375,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 75,
           "shortest_cost": 75,
@@ -371,6 +384,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 95,
           "shortest_cost": 95,
@@ -379,6 +393,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 1,
           "path_cost": 5,
           "shortest_cost": 5,
@@ -387,6 +402,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 1,
           "path_cost": 15,
           "shortest_cost": 15,
@@ -395,6 +411,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 1,
           "path_cost": 35,
           "shortest_cost": 35,
@@ -403,6 +420,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 1,
           "path_cost": 55,
           "shortest_cost": 55,
@@ -411,6 +429,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 2,
           "path_cost": 10,
           "shortest_cost": 10,
@@ -419,6 +438,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 2,
           "path_cost": 30,
           "shortest_cost": 30,
@@ -427,6 +447,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 2,
           "path_cost": 50,
           "shortest_cost": 50,
@@ -435,6 +456,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 3,
           "path_cost": 20,
           "shortest_cost": 20,
@@ -443,6 +465,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 3,
           "path_cost": 40,
           "shortest_cost": 40,
@@ -451,6 +474,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 4,
           "path_cost": 20,
           "shortest_cost": 20,
@@ -532,6 +556,7 @@
       "segment_costs": [
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 5,
           "shortest_cost": 5,
@@ -540,6 +565,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 35,
           "shortest_cost": 35,
@@ -548,6 +574,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 45,
           "shortest_cost": 45,
@@ -556,6 +583,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 1,
           "path_cost": 30,
           "shortest_cost": 30,
@@ -564,6 +592,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 1,
           "path_cost": 40,
           "shortest_cost": 40,
@@ -572,6 +601,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 2,
           "path_cost": 10,
           "shortest_cost": 10,
@@ -669,6 +699,7 @@
       "segment_costs": [
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 5,
           "shortest_cost": 5,
@@ -677,6 +708,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 25,
           "shortest_cost": 25,
@@ -685,6 +717,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 30,
           "shortest_cost": 30,
@@ -693,6 +726,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 40,
           "shortest_cost": 40,
@@ -701,6 +735,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 1,
           "path_cost": 20,
           "shortest_cost": 20,
@@ -709,6 +744,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 1,
           "path_cost": 25,
           "shortest_cost": 25,
@@ -717,6 +753,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 1,
           "path_cost": 35,
           "shortest_cost": 35,
@@ -725,6 +762,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 2,
           "path_cost": 5,
           "shortest_cost": 5,
@@ -733,6 +771,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 2,
           "path_cost": 15,
           "shortest_cost": 15,
@@ -741,6 +780,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 3,
           "path_cost": 10,
           "shortest_cost": 10,
@@ -822,6 +862,7 @@
       "segment_costs": [
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 1,
           "shortest_cost": 1,
@@ -830,6 +871,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 2,
           "shortest_cost": 2,
@@ -838,6 +880,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 3,
           "shortest_cost": 2,
@@ -846,6 +889,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 1,
           "path_cost": 1,
           "shortest_cost": 1,
@@ -854,6 +898,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 1,
           "path_cost": 2,
           "shortest_cost": 1,
@@ -862,6 +907,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 2,
           "path_cost": 1,
           "shortest_cost": 1,
@@ -943,6 +989,7 @@
       "segment_costs": [
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 1,
           "shortest_cost": 1,
@@ -951,6 +998,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 2,
           "shortest_cost": 2,
@@ -959,6 +1007,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 3,
           "shortest_cost": 2,
@@ -967,6 +1016,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 1,
           "path_cost": 1,
           "shortest_cost": 1,
@@ -975,6 +1025,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 1,
           "path_cost": 2,
           "shortest_cost": 1,
@@ -983,6 +1034,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 2,
           "path_cost": 1,
           "shortest_cost": 1,
@@ -1080,6 +1132,7 @@
       "segment_costs": [
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 1,
           "shortest_cost": 1,
@@ -1088,6 +1141,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 2,
           "shortest_cost": 2,
@@ -1096,6 +1150,7 @@
         },
         {
           "all_shortest_valid": false,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 3,
           "shortest_cost": 2,
@@ -1104,6 +1159,7 @@
         },
         {
           "all_shortest_valid": false,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 4,
           "shortest_cost": 2,
@@ -1112,6 +1168,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 1,
           "path_cost": 1,
           "shortest_cost": 1,
@@ -1120,6 +1177,7 @@
         },
         {
           "all_shortest_valid": false,
+          "crosses_parallel_links": false,
           "from_index": 1,
           "path_cost": 2,
           "shortest_cost": 2,
@@ -1128,6 +1186,7 @@
         },
         {
           "all_shortest_valid": false,
+          "crosses_parallel_links": false,
           "from_index": 1,
           "path_cost": 3,
           "shortest_cost": 2,
@@ -1136,6 +1195,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 2,
           "path_cost": 1,
           "shortest_cost": 1,
@@ -1144,6 +1204,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 2,
           "path_cost": 2,
           "shortest_cost": 2,
@@ -1152,6 +1213,7 @@
         },
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 3,
           "path_cost": 1,
           "shortest_cost": 1,
@@ -1201,6 +1263,7 @@
       "segment_costs": [
         {
           "all_shortest_valid": true,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 1,
           "shortest_cost": 1,
@@ -1250,6 +1313,7 @@
       "segment_costs": [
         {
           "all_shortest_valid": false,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 100,
           "shortest_cost": 15,
@@ -1299,6 +1363,7 @@
       "segment_costs": [
         {
           "all_shortest_valid": false,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 100,
           "shortest_cost": 15,
@@ -1348,6 +1413,7 @@
       "segment_costs": [
         {
           "all_shortest_valid": false,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 50,
           "shortest_cost": 50,
@@ -1397,6 +1463,7 @@
       "segment_costs": [
         {
           "all_shortest_valid": false,
+          "crosses_parallel_links": false,
           "from_index": 0,
           "path_cost": 100,
           "shortest_cost": 15,

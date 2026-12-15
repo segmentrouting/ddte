@@ -202,7 +202,7 @@ CI on PR #8: `lint, test, build`, `e2e (preflight)` and `changes` passed; `api (
 - `.github/workflows/golden-oracle.yml`: a job per dataset that re-runs the oracle from the hash-pinned requirements and fails on any diff. It runs on pull requests touching either dataset's inputs, on pushes to main, weekly and on demand.
 - `docs/briefs/v0.1.md`: rule 9 rewritten and rule 2 clarified (see decisions 2 and 4).
 
-`expected_carriers.json` in both datasets is **derived by me by hand**; no script writes it. Those are the files I most need you to read.
+`expected_carriers.json` in both datasets is **derived by me by hand**; no script writes it. Each entry names its request's `source` and `destination` (a test checks they match `requests.json`). For the rule 1 requests the source does not matter: a single uN in the algorithm is valid from anywhere in it. Those are the files I most need you to read.
 
 ### Country codes
 
@@ -223,9 +223,9 @@ Country codes are **user-added data on links** (a list per link), not data on ro
 | g07 | xrd01 to xrd18, include xrd15 | uN15, uN18 | rule 2 |
 | g08 | xrd01 to xrd18, avoid xrd03 | uN16, uN18 | rule 2 |
 | g09 | xrd03 to xrd04, lowest latency, only POL, UKR, ROM and FRA links (xrd04-xrd06 has no data, so it is excluded) | uN04 | operator attribute, missing data |
-| g10 | xrd03 to xrd04, Flex-Algo 130, avoid xrd06 | uA (link 3, protected), uN04 | rules 3 (hop off the shortest path), 5 |
-| g11 | the same path through a sovereignty constraint (only POL, UKR, ROM), compliance | uA (link 3, unprotected), uN04 | rules 3, 6, operator attribute |
-| g12 | xrd03 to xrd15, Flex-Algo 128, avoid xrd07, reservation | uA (link 5, protected), uN15 | rules 3 (exact across ECMP), 6 |
+| g10 | xrd03 to xrd04, Flex-Algo 130, avoid xrd06 | uA (link 3, protected) | rules 3 (hop off the shortest path), 5 |
+| g11 | the same path through a sovereignty constraint (only POL, UKR, ROM), compliance | uA (link 3, unprotected) | rules 3, 6, operator attribute |
+| g12 | xrd03 to xrd15, Flex-Algo 128, avoid xrd07, reservation | uA (link 5, protected) | rules 3 (exact across ECMP), 6 |
 | g13 | the path of g10 from a headend that declares uN only | `CAPABILITY_INSUFFICIENT` | rule 8 |
 | g14 | xrd01 to xrd18, Flex-Algo 129 | `NO_PATH` | no path |
 | g15 | xrd01 to xrd09, lowest latency | `NO_PATH` (the links into xrd09 have no delay) | missing delay is absent |
@@ -235,8 +235,8 @@ Country codes are **user-added data on links** (a list per link), not data on ro
 | ID | Request | Carrier (hand-derived) | Covers |
 | --- | --- | --- | --- |
 | p01 | xrd01 to xrd04, default | uN04 (the routers share the load across both links) | rules 1, 10 |
-| p02 | xrd01 to xrd05, no link may touch BEL | uA (xrd01 link 3, protected), uN05 | rule 3 (parallel links), 5, 6, operator attribute |
-| p03 | xrd01 to xrd05, reservation | uA (xrd01 link 2, protected), uN05 | rule 3 (parallel links, exact across ECMP), 6 |
+| p02 | xrd01 to xrd05, no link may touch BEL | uA (xrd01 link 3, protected) | rule 3 (parallel links), 5, 6, operator attribute |
+| p03 | xrd01 to xrd05, reservation | uA (xrd01 link 2, protected) | rule 3 (parallel links, exact across ECMP), 6 |
 
 ### Acceptance criteria (the 2d part of WP2)
 
@@ -245,7 +245,7 @@ Country codes are **user-added data on links** (a list per link), not data on ro
 | 12 to 15 golden requests | 15 on srv6-labs-22, plus 3 on the generated dataset; `TestGoldenFilesAgree` checks the counts |
 | Cover rules 1, 2, 8, each rule 3 trigger, rule 6, a link with no delay | See the tables. The coverage subtest fails if any of them loses its request, and if a request claims parallel links on a dataset that has none |
 | Paths from an independent oracle; the oracle in CI | `oracle.py`; `golden-oracle.yml`, one job per dataset. I checked that it catches a wrong oracle: treating a missing delay as zero changes its output |
-| Carriers hand-derived; a Go test checks each expands to the oracle's chosen path | `TestGoldenFilesAgree`. I checked that it catches wrong carriers: dropping a waypoint, the protected uA under compliance, a uN where exactness needs a uA, a wrong hop cost in the oracle file, a plain uN where an equal-cost parallel link breaks the constraint, the wrong parallel link, and an extra SID each fail |
+| Carriers hand-derived; a Go test checks each expands to the oracle's chosen path | `TestGoldenFilesAgree`. I checked that it catches wrong carriers: dropping a waypoint, the protected uA under compliance, a uN where exactness needs a uA, a wrong hop cost in the oracle file, a plain uN where an equal-cost parallel link breaks the constraint, the wrong parallel link, an extra SID (a uN after a final uA), and a wrong source in the carriers file each fail |
 | Python only in CI, Go tests need none | `golden_test.go` reads the committed files |
 
 CI on PR #9: `lint, test, build`, `e2e (preflight)`, `changes` and both `golden oracle` jobs (srv6-labs-22 and srv6-labs-7-node-parallel) passed on the hosted runner; `api (buf, generated code)` was skipped by the path filter because nothing under `api/` changed.
@@ -255,16 +255,16 @@ CI on PR #9: `lint, test, build`, `e2e (preflight)`, `changes` and both `golden 
 These all affect what is written in the carriers files. The three that mattered most were settled in your last two messages; I have noted how each was applied.
 
 1. **Rule 10 applies to whole paths.** Equal-cost paths are ordered by their node-key sequence, then their link keys; the first is the chosen one. The key text is WP3's, so I compare the components it is built from and compare link IDs as numbers (link 9 before link 10).
-2. **A carrier ends with the egress node's uN unless a service SID takes its place.** Your correction: a service SID need not follow the uN, because a node matches it by function. I rewrote brief rule 9 to say so. These requests carry no service SID, and a carrier that ended with a uA would leave an empty slot after it, so they end with the destination's uN. *Please confirm that last step.*
-3. **A carrier is the F3216 address**: the algorithm's 32-bit block, then one 16-bit slot per SID (a uN's node field, a uA's function field), the rest zero. g10 is `fc00:3:e004:4::`. The first slot is a uA when its link leaves the headend (rule 5).
-4. **A uN segment may cross equal-cost routes only if every one of them is acceptable.** You confirmed that a router forwards a uN it does not own over all its equal-cost shortest paths. So a segment reproduces the path only if the path is a shortest path between its ends and every equal-cost shortest path also satisfies the request's constraints, and, for an exact path, is the only one. I rewrote brief rule 2 to say this. It is a tightening of my first draft, which checked exactness only: without it, a constraint that excludes one of two parallel links would be broken by a plain uN. The oracle reports this as `all_shortest_valid`.
+2. **A carrier ends at the destination**: with the egress node's uN, or with a uA when the last hop is one. A node that executes the last uA decapsulates and forwards the inner packet out of that link (your answer), so no uN follows it. A service SID need not follow the uN either (your earlier correction). Brief rule 9 says both. This shortened five carriers (g10, g11, g12, p02, p03) to a single uA.
+3. **A carrier is the F3216 address**: the algorithm's 32-bit block, then one 16-bit slot per SID (a uN's node field, a uA's function field), the rest zero. g10 is `fc00:3:e004::`. The first slot is a uA when its link leaves the headend (rule 5).
+4. **A uN segment may cross equal-cost routes only if every one of them is acceptable.** A router that receives a packet for a uN it does not own looks up the longest matching prefix and forwards over all equal-cost paths, hashing flows across them. So a segment reproduces the path only if the path is a shortest path between its ends and every equal-cost shortest path also satisfies the request's constraints; routes of different cost are not ECMP, so a costlier one is never used. For an exact path the shortest path must also be the only one. Brief rule 2 says this. The oracle reports it as `all_shortest_valid`.
 5. **Rule 3's "not on a shortest path" test uses the algorithm's own metric**, which is the IGP metric for algorithm 0 even when the request optimises delay. A request may optimise a different metric only on algorithm 0; a Flex-Algo's topology is fixed by its definition.
 6. **In a delay-based Flex-Algo, a link without a delay is not in the topology.** All three Flex-Algos in srv6-labs-22 use metric type 1 (delay).
 7. **An element without an operator attribute fails a filter on it** (fail closed, agreed).
 8. **Rule 8 is exercised through the headend's declared uSID modes** (`Capabilities.usid_modes`). A depth overflow cannot be built here: with up to three avoided routers, no path needs more than six SIDs.
 9. **Destinations are routers, not prefixes**, and the headend is the request's source router. Resolving an address to a node is WP3's and WP6's.
 10. **The `cel` strings in `requests.json`** are for WP4, which will check its CEL evaluation against the structured `where` that the oracle uses. The oracle ignores them.
-11. **Parallel links with different metrics.** A hop over a parallel link needs a uA unless that link is the unique cheapest one and the path need not be exact. I read rule 3's first bullet through the same test as the others (does a uN guarantee this hop?) rather than as "always a uA", which would waste a SID when one link is plainly cheaper. The golden set has no case that tells the two readings apart, because both parallel links are equal-cost.
+11. **Parallel links and reservations** (your answer, applied in brief rule 3). Links of different cost are not ECMP, so a uN uses only the cheaper one; equal-cost links share load, which is fine unless a constraint prunes one. An explicit path request with a bandwidth reservation uses a uA for every hop over parallel links, because the reservation is on one link. I applied the reservation rule to every exact request (reservation or compliance). The oracle reports `crosses_parallel_links` per segment. **No golden request tells the cheaper-link case apart from the equal-cost one**, because both parallel links here have the same cost; a third request would need a third link or a different metric on the added link.
 
 ### Not covered
 
@@ -272,6 +272,5 @@ Rules 7 and 9 and the factored half-carrier form are not exercised.
 
 ### Open questions
 
-- Decision 2's last step: for a path with no service SID, do you want the carrier to end with the egress node's uN (as written), or may it end with a uA?
-- Decision 11: is the cost-based reading of rule 3's first bullet right?
+- Decision 11: should I add a golden request for a reservation on the cheaper of two parallel links of different cost? It needs a different metric on the added link in `srv6-labs-7-node-parallel`.
 - The srv6-labs-22 country assignment is invented (a country per router; your lists where the pair exists in the 7-node network). Replace it if you have a real one in mind.

@@ -282,6 +282,9 @@ def segment_table(native, constrained, path):
       shortest_path_count  how many link-level paths share that cost
       all_shortest_valid   whether every one of them satisfies the request's
                            constraints
+      crosses_parallel_links  whether any hop of the path between the two
+                           positions is over a pair of routers that have more
+                           than one link: a reservation sits on one link
     A uN for position j, used at position i, reproduces the path only if the
     two costs are equal and all_shortest_valid holds. It is also the only route
     if the count is 1, which a path that must be exact requires."""
@@ -295,7 +298,9 @@ def segment_table(native, constrained, path):
             out.append({"from_index": i, "to_index": j, "path_cost": own,
                         "shortest_cost": path_cost(shortest[0]),
                         "shortest_path_count": len(shortest),
-                        "all_shortest_valid": all(usable(constrained, p) for p in shortest)})
+                        "all_shortest_valid": all(usable(constrained, p) for p in shortest),
+                        "crosses_parallel_links": any(len(native[a][b]["links"]) > 1
+                                                      for a, b in zip(nodes[i:j], nodes[i + 1:j + 1]))})
     return out
 
 
