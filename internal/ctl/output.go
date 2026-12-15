@@ -4,6 +4,8 @@
 package ctl
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
@@ -23,13 +25,28 @@ func table(w io.Writer, header []string, rows [][]string) {
 	_ = tw.Flush()
 }
 
+// pretty renders a message as indented JSON. protojson varies its whitespace
+// on purpose between builds, so its output is compacted and indented again to
+// keep the CLI's output stable for scripts and tests.
+func pretty(m proto.Message, prefix string) (string, error) {
+	raw, err := protojson.Marshal(m)
+	if err != nil {
+		return "", err
+	}
+	var b bytes.Buffer
+	if err := json.Indent(&b, raw, prefix, "  "); err != nil {
+		return "", err
+	}
+	return b.String(), nil
+}
+
 // printOne writes one message as indented JSON.
 func printOne(w io.Writer, m proto.Message) error {
-	b, err := protojson.MarshalOptions{Multiline: true, Indent: "  "}.Marshal(m)
+	s, err := pretty(m, "")
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintln(w, string(b))
+	_, err = fmt.Fprintln(w, s)
 	return err
 }
 
@@ -42,11 +59,11 @@ func printList[M proto.Message](w io.Writer, msgs []M) error {
 	}
 	parts := make([]string, 0, len(msgs))
 	for _, m := range msgs {
-		b, err := protojson.MarshalOptions{Multiline: true, Indent: "  "}.Marshal(m)
+		s, err := pretty(m, "  ")
 		if err != nil {
 			return err
 		}
-		parts = append(parts, strings.ReplaceAll(string(b), "\n", "\n  "))
+		parts = append(parts, s)
 	}
 	_, err := fmt.Fprintf(w, "[\n  %s\n]\n", strings.Join(parts, ",\n  "))
 	return err
