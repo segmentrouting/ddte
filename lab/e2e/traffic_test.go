@@ -144,6 +144,23 @@ func runAgent(t *testing.T, agentAddr, routes string) (stop func()) {
 	}
 }
 
+// report logs what each watched router saw, for whoever reads a passing run:
+// the outer destinations of tunnelled echo requests, or a plain echo request.
+func report(t *testing.T, watched ...*capture) {
+	t.Helper()
+	for _, c := range watched {
+		outer, plain := c.seen()
+		switch {
+		case len(outer) > 0:
+			t.Logf("%s saw tunnelled echo requests to %s", c.node, strings.Join(outer, ", "))
+		case plain:
+			t.Logf("%s saw plain echo requests (not tunnelled)", c.node)
+		default:
+			t.Logf("%s saw no echo requests", c.node)
+		}
+	}
+}
+
 func agentLog(t *testing.T) string {
 	out, _ := inNode(t, "host-a", "cat", "/agent.log")
 	return out
@@ -200,6 +217,7 @@ func TestTrafficFollowsTheInstruction(t *testing.T) {
 		if _, plain := r3.seen(); plain {
 			t.Errorf("r3 saw the echo request on the natural path")
 		}
+		report(t, r2, r3, r4)
 	})
 
 	route := func(profile string) string {
@@ -208,8 +226,11 @@ func TestTrafficFollowsTheInstruction(t *testing.T) {
 	}
 	routeShown := func(t *testing.T, carrier string) {
 		t.Helper()
+		var route string
+		defer func() { t.Logf("host-a route: %s", route) }()
 		eventually(t, "the seg6 route on host-a", func() (bool, string) {
 			out, _ := inNode(t, "host-a", "ip", "-6", "route", "show", "proto", "201")
+			route = out
 			return strings.Contains(out, "seg6") && strings.Contains(out, carrier), out + "\n" + agentLog(t)
 		})
 	}
@@ -231,6 +252,7 @@ func TestTrafficFollowsTheInstruction(t *testing.T) {
 		if outer, plain := r2.seen(); len(outer) > 0 || plain {
 			t.Errorf("r2 saw the steered traffic: %v %v\n%s", outer, plain, r2.text())
 		}
+		report(t, r1, r2, r3, r4, r5)
 	})
 
 	t.Run(ProfileAvoidR2, func(t *testing.T) {
@@ -252,6 +274,7 @@ func TestTrafficFollowsTheInstruction(t *testing.T) {
 		if outer, plain := r2.seen(); len(outer) > 0 || plain {
 			t.Errorf("r2 saw the steered traffic: %v %v\n%s", outer, plain, r2.text())
 		}
+		report(t, r1, r2, r3, r4, r5)
 	})
 
 	// With the agent stopped, its routes are gone and traffic is natural again.
