@@ -1,0 +1,65 @@
+{
+  "attributes": [
+    {
+      "missing": "exclude",
+      "name": "sovereignty",
+      "scope": "node",
+      "type": "string"
+    }
+  ],
+  "values": {
+    "node": {
+      "xrd01": {
+        "sovereignty": "eu"
+      },
+      "xrd02": {
+        "sovereignty": "eu"
+      },
+      "xrd03": {
+        "sovereignty": "eu"
+      },
+      "xrd04": {
+        "sovereignty": "eu"
+      },
+      "xrd06": {
+        "sovereignty": "us"
+      },
+      "xrd07": {
+        "sovereignty": "eu"
+      },
+      "xrd08": {
+        "sovereignty": "eu"
+      },
+      "xrd09": {
+        "sovereignty": "eu"
+      },
+      "xrd15": {
+        "sovereignty": "eu"
+      },
+      "xrd16": {
+        "sovereignty": "eu"
+      },
+      "xrd17": {
+        "sovereignty": "us"
+      },
+      "xrd18": {
+        "sovereignty": "eu"
+      },
+      "xrd25": {
+        "sovereignty": "eu"
+      },
+      "xrd28": {
+        "sovereignty": "eu"
+      },
+      "xrd29": {
+        "sovereignty": "eu"
+      },
+      "xrd31": {
+        "sovereignty": "eu"
+      },
+      "xrd32": {
+        "sovereignty": "eu"
+      }
+    }
+  }
+}

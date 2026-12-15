@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DSDN Authors
+#
+# Re-runs the independent path oracle for the golden requests and fails if its
+# output differs from the committed lab/datasets/srv6-labs-22/golden/
+# expected_paths.json. The oracle is Python and networkx, shares no code with
+# DSDN, and reads the raw ArangoDB export. It runs when the dataset, the
+# requests or the oracle change, and weekly, so a change in networkx or Python
+# that alters its output is noticed even when nothing in the repository moved.
+# Go tests need no Python: they read the committed file.
+
+name: golden-oracle
+
+on:
+  pull_request:
+    paths:
+      - 'lab/datasets/srv6-labs-22/arango/**'
+      - 'lab/datasets/srv6-labs-22/golden/**'
+      - '.github/workflows/golden-oracle.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'lab/datasets/srv6-labs-22/arango/**'
+      - 'lab/datasets/srv6-labs-22/golden/**'
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  oracle:
+    name: golden oracle (networkx)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install the pinned oracle dependencies
+        working-directory: lab/datasets/srv6-labs-22/golden
+        run: |
+          python -m venv "$RUNNER_TEMP/oracle-venv"
+          "$RUNNER_TEMP/oracle-venv/bin/pip" install --require-hashes -r requirements.txt
+      - name: Run the oracle
+        working-directory: lab/datasets/srv6-labs-22/golden
+        run: >
+          "$RUNNER_TEMP/oracle-venv/bin/python" -I oracle.py
+          --export ../arango
+          --requests requests.json
+          --attributes operator_attributes.json
+          --out "$RUNNER_TEMP/expected_paths.json"
+      - name: Compare with the committed expected_paths.json
+        working-directory: lab/datasets/srv6-labs-22/golden
+        run: |
+          if ! diff -u expected_paths.json "$RUNNER_TEMP/expected_paths.json"; then
+            echo '::error::expected_paths.json is not what the oracle produces. If the change is intended, re-run oracle.py and have the maintainer review the diff.'
+            exit 1
+          fi

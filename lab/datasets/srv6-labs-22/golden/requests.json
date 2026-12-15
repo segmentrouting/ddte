@@ -1,0 +1,331 @@
+{
+  "requests": [
+    {
+      "id": "g01-default-igp",
+      "description": "Default IGP, algorithm 0: one shortest path.",
+      "source": "xrd01",
+      "destination": "xrd18",
+      "profile": {
+        "algorithm": 0
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 1"
+      ]
+    },
+    {
+      "id": "g02-default-igp-ecmp",
+      "description": "Default IGP with two equal-cost paths; the oracle picks one by rule 10, the carrier does not depend on it.",
+      "source": "xrd01",
+      "destination": "xrd09",
+      "profile": {
+        "algorithm": 0
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 1",
+        "rule 10"
+      ]
+    },
+    {
+      "id": "g03-flex-128",
+      "description": "Flex-Algo 128 (include-any 2, minimum delay), six routers apart.",
+      "source": "xrd18",
+      "destination": "xrd16",
+      "profile": {
+        "algorithm": 128
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 1"
+      ]
+    },
+    {
+      "id": "g04-flex-129",
+      "description": "Flex-Algo 129 (include-any 4, minimum delay).",
+      "source": "xrd09",
+      "destination": "xrd03",
+      "profile": {
+        "algorithm": 129
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 1"
+      ]
+    },
+    {
+      "id": "g05-flex-130",
+      "description": "Flex-Algo 130 (include-any 8, minimum delay).",
+      "source": "xrd09",
+      "destination": "xrd04",
+      "profile": {
+        "algorithm": 130
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 1"
+      ]
+    },
+    {
+      "id": "g06-lowest-latency",
+      "description": "Algorithm 0 optimised for delay: the delay-best path differs from the IGP-best one, so it is compressed to waypoints.",
+      "source": "xrd02",
+      "destination": "xrd16",
+      "profile": {
+        "algorithm": 0,
+        "metric": "delay"
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 2"
+      ]
+    },
+    {
+      "id": "g07-include-node",
+      "description": "Algorithm 0, path must pass through xrd15.",
+      "source": "xrd01",
+      "destination": "xrd18",
+      "profile": {
+        "algorithm": 0,
+        "include": [
+          "xrd15"
+        ]
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 2"
+      ]
+    },
+    {
+      "id": "g08-avoid-node",
+      "description": "Algorithm 0, path must avoid xrd03.",
+      "source": "xrd01",
+      "destination": "xrd18",
+      "profile": {
+        "algorithm": 0,
+        "avoid": [
+          "xrd03"
+        ]
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 2"
+      ]
+    },
+    {
+      "id": "g09-operator-attribute",
+      "description": "Algorithm 0 optimised for delay, constrained to routers whose operator attribute sovereignty is eu; xrd06 is not, so the delay-best path through it is excluded.",
+      "source": "xrd03",
+      "destination": "xrd04",
+      "profile": {
+        "algorithm": 0,
+        "metric": "delay",
+        "where": [
+          {
+            "scope": "node",
+            "attribute": "sovereignty",
+            "op": "eq",
+            "value": "eu",
+            "cel": "node.attributes.sovereignty == \"eu\""
+          }
+        ]
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "operator attribute"
+      ]
+    },
+    {
+      "id": "g10-uA-hop-off-shortest-path",
+      "description": "Flex-Algo 130 avoiding xrd06: the only path is the direct xrd03-xrd04 link, which is not on a shortest path between its ends (delay 100 against 15 through xrd06), so it needs a uA.",
+      "source": "xrd03",
+      "destination": "xrd04",
+      "profile": {
+        "algorithm": 130,
+        "avoid": [
+          "xrd06"
+        ]
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 3 (hop off the shortest path)",
+        "rule 5"
+      ]
+    },
+    {
+      "id": "g11-uA-unprotected",
+      "description": "The same path as g10, reached through an operator attribute (sovereignty eu excludes xrd06) with a compliance constraint: the uA must be the unprotected one.",
+      "source": "xrd03",
+      "destination": "xrd04",
+      "profile": {
+        "algorithm": 130,
+        "where": [
+          {
+            "scope": "node",
+            "attribute": "sovereignty",
+            "op": "eq",
+            "value": "eu",
+            "cel": "node.attributes.sovereignty == \"eu\""
+          }
+        ],
+        "exact": "compliance"
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 3 (hop off the shortest path)",
+        "rule 6",
+        "operator attribute"
+      ]
+    },
+    {
+      "id": "g12-uA-exact-across-ecmp",
+      "description": "Flex-Algo 128 with a reservation (exact path), avoiding xrd07: the direct xrd03-xrd15 link ties with the path through xrd07 (delay 50 each), so exactness needs a uA. Reservations use the protected uA.",
+      "source": "xrd03",
+      "destination": "xrd15",
+      "profile": {
+        "algorithm": 128,
+        "avoid": [
+          "xrd07"
+        ],
+        "exact": "reservation"
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 3 (exact across ECMP)",
+        "rule 6"
+      ]
+    },
+    {
+      "id": "g13-capability-insufficient",
+      "description": "The path of g10, from a headend that declares uN only: it cannot express a uA, so the request fails and is never shortened.",
+      "source": "xrd03",
+      "destination": "xrd04",
+      "profile": {
+        "algorithm": 130,
+        "avoid": [
+          "xrd06"
+        ]
+      },
+      "headend": {
+        "usid_modes": [
+          "UN"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 8"
+      ]
+    },
+    {
+      "id": "g14-no-path-affinity",
+      "description": "Flex-Algo 129 from xrd01 to xrd18: no link on any route has affinity bit 4, so there is no path.",
+      "source": "xrd01",
+      "destination": "xrd18",
+      "profile": {
+        "algorithm": 129
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "no path"
+      ]
+    },
+    {
+      "id": "g15-no-path-missing-delay",
+      "description": "Lowest latency to xrd09: the links into xrd09 have no delay, and a missing delay is absent, not zero, so they cannot be used. There is an IGP path, but not a delay-optimised one.",
+      "source": "xrd01",
+      "destination": "xrd09",
+      "profile": {
+        "algorithm": 0,
+        "metric": "delay"
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "missing delay is absent"
+      ]
+    }
+  ]
+}

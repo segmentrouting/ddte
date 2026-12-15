@@ -13,3 +13,4 @@ All notable changes to DSDN are recorded here. API changes are recorded in [api/
 - WP2a: the srv6-labs-22 dataset as GoBMP JSON Lines files with a manifest, `internal/dataset` (conversion, manifest and model counts), and the `arango2gobmp` converter.
 - WP2b: the replay collector `dsdn-replay`, which publishes the dataset to NATS JetStream on GoBMP's subjects with rate, loop, re-stamp and timed scenario events, and `internal/replay`.
 - WP2c: the dataset generator (`lab/generator`, `lab/tools/gendataset`), which builds a GoBMP dataset from a containerlab topology or a synthetic ring or grid plus a params file, and the generated `srv6-labs-7-node` dataset.
+- WP2d: the golden path requests for srv6-labs-22, the independent Python/networkx oracle and its CI job, the hand-derived carriers, and Go tests that check them against each other and the dataset.
