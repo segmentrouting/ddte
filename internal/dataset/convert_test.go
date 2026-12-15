@@ -73,3 +73,29 @@ func TestConvertCollection(t *testing.T) {
 		}
 	})
 }
+
+func TestSetStringField(t *testing.T) {
+	tests := []struct {
+		name, in, key, val, want, wantErr string
+	}{
+		{name: "replaces in place, order kept", in: `{"a":1,"timestamp":"old","b":[1, 2]}`, key: "timestamp", val: "new", want: `{"a":1,"timestamp":"new","b":[1,2]}`},
+		{name: "number text kept", in: `{"n":1.50,"action":"add"}`, key: "action", val: "del", want: `{"n":1.50,"action":"del"}`},
+		{name: "html characters not escaped", in: `{"k<":"a&b","action":"add"}`, key: "action", val: "x<y", want: `{"k<":"a&b","action":"x<y"}`},
+		{name: "missing field", in: `{"a":1}`, key: "action", val: "del", wantErr: "no \"action\" field"},
+		{name: "not an object", in: `[1]`, key: "a", val: "b", wantErr: "not a JSON object"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := SetStringField([]byte(tc.in), tc.key, tc.val)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("got %v, want %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil || string(got) != tc.want {
+				t.Fatalf("got %s, %v; want %s", got, err, tc.want)
+			}
+		})
+	}
+}
