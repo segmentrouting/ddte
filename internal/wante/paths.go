@@ -40,6 +40,11 @@ type planned struct {
 	Metrics    *commonpb.MetricSummary
 	Sequence   uint64
 	DestPrefix netip.Prefix
+	// Basis is what the path depends on, over every egress considered. Broad
+	// means it depends on everything: a basis could not be listed, or an egress
+	// failed in a way a removal could change.
+	Basis basis
+	Broad bool
 }
 
 // plan authorizes and computes one path. Order matters: nothing about the
@@ -87,7 +92,7 @@ func (s *Service) plan(ctx context.Context, sp pathSpec) (*planned, *apiError) {
 	case sp.Bandwidth != nil:
 		exact = encoders.ExactReservation
 	}
-	best, aerr := s.bestEgress(ctx, st, sp.Caps, src.Routers[0], target.Routers, prof, exact)
+	best, bs, broad, aerr := s.bestEgress(ctx, st, sp.Caps, src.Routers[0], target.Routers, prof, exact)
 	if aerr != nil {
 		return nil, aerr
 	}
@@ -95,7 +100,7 @@ func (s *Service) plan(ctx context.Context, sp pathSpec) (*planned, *apiError) {
 	if aerr != nil {
 		return nil, aerr
 	}
-	return &planned{Instr: instr, Metrics: metricsOf(best.Result), Sequence: best.Result.Sequence, DestPrefix: target.Prefix}, nil
+	return &planned{Instr: instr, Metrics: metricsOf(best.Result), Sequence: best.Result.Sequence, DestPrefix: target.Prefix, Basis: bs, Broad: broad}, nil
 }
 
 // literalPrefix is the destination as the endpoint wrote it, as a prefix.
@@ -147,39 +152,46 @@ func authorizeOutcome(resp *identitypb.AuthorizeResponse, err error) *apiError {
 // reached or encoded for is skipped while another works; if none works, a
 // capability failure is reported in preference to no path, because it says
 // what the endpoint can change.
-func (s *Service) bestEgress(ctx context.Context, st *registry, caps *commonpb.Capabilities, from string, egress []string, prof *profile, exact encoders.Exactness) (classResult, *apiError) {
+func (s *Service) bestEgress(ctx context.Context, st *registry, caps *commonpb.Capabilities, from string, egress []string, prof *profile, exact encoders.Exactness) (classResult, basis, bool, *apiError) {
 	routers := slices.Clone(egress)
 	slices.Sort(routers)
 	var best *classResult
+	bs, broad := basis{}, false
 	var capErr *encoders.CapabilityError
 	for _, to := range routers {
 		r := s.class(ctx, st, caps, from, to, prof, exact)
 		var ce *encoders.CapabilityError
 		switch {
 		case r.Err == nil:
+			if r.BasisOK {
+				bs.union(r.Basis)
+			} else {
+				broad = true
+			}
 			if best == nil || r.Result.Path.Cost < best.Result.Path.Cost {
 				best = &r
 			}
 		case errors.As(r.Err, &ce):
+			broad = true
 			if capErr == nil {
 				capErr = ce
 			}
 		case errors.Is(r.Err, compute.ErrNoPath), errors.Is(r.Err, encoders.ErrNoSID):
 		case errors.Is(r.Err, compute.ErrInvalid):
-			return classResult{}, invalid("the constraint profile cannot be computed")
+			return classResult{}, nil, false, invalid("the constraint profile cannot be computed")
 		case ctx.Err() != nil:
-			return classResult{}, &apiError{Code: codes.Canceled, Message: "request cancelled"}
+			return classResult{}, nil, false, &apiError{Code: codes.Canceled, Message: "request cancelled"}
 		default:
-			return classResult{}, &apiError{Code: codes.Internal, Message: "path computation failed"}
+			return classResult{}, nil, false, &apiError{Code: codes.Internal, Message: "path computation failed"}
 		}
 	}
 	switch {
 	case best != nil:
-		return *best, nil
+		return *best, bs, broad, nil
 	case capErr != nil:
-		return classResult{}, reasoned(commonpb.Reason_REASON_CAPABILITY_INSUFFICIENT, codes.FailedPrecondition, capErr.Reason).withDepth(capErr.RequiredSIDDepth)
+		return classResult{}, nil, false, reasoned(commonpb.Reason_REASON_CAPABILITY_INSUFFICIENT, codes.FailedPrecondition, capErr.Reason).withDepth(capErr.RequiredSIDDepth)
 	}
-	return classResult{}, noPath("no path satisfies the request")
+	return classResult{}, nil, false, noPath("no path satisfies the request")
 }
 
 func (e *apiError) withDepth(d uint32) *apiError {
@@ -198,6 +210,9 @@ func (s *Service) class(ctx context.Context, st *registry, caps *commonpb.Capabi
 		Source: from, Destination: to, Profile: prof.prepared, Exact: exact, Capabilities: caps,
 	})
 	e := classResult{Result: res, Err: err, Sequence: seq, At: now}
+	if err == nil {
+		e.Basis, e.BasisOK = basisOf(res)
+	}
 	if ctx.Err() == nil {
 		// Taken before the computation, so a change that lands during it makes
 		// the entry stale at once rather than wrong.

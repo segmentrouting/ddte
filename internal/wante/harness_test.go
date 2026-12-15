@@ -116,6 +116,11 @@ type env struct {
 	client endpointpb.EndpointServiceClient
 	id     *flaky
 	nextID int
+
+	cfg      Config
+	defs     []*operatorpb.AttributeDefinition
+	profiles []*operatorpb.ConstraintProfile
+	services map[string]netip.Prefix
 }
 
 type setup struct {
@@ -199,32 +204,38 @@ func newEnv(t *testing.T, s setup) *env {
 	})
 	fid := &flaky{IdentityServiceClient: identitypb.NewIdentityServiceClient(idConn)}
 
-	clock := newClock()
-	cfg := s.cfg
-	cfg.Now = clock.Now
-	services := map[string]netip.Prefix{}
+	e := &env{t: t, net: nt, clock: newClock(), id: fid, cfg: s.cfg, defs: defs, profiles: profiles, services: map[string]netip.Prefix{}}
 	for name, p := range s.services {
-		services[name] = netip.MustParsePrefix(p)
+		e.services[name] = netip.MustParsePrefix(p)
 	}
-	o := Options{Graph: nt.Graph, Services: services, Identity: fid, Config: cfg, Log: quiet}
-	svc, err := New(o)
+	e.boot()
+	return e
+}
+
+// boot starts an agent over the env's graph, registry and identity service. It
+// can be called again to restart the agent: the new one has no leases and no
+// sessions, as after a crash.
+func (e *env) boot() {
+	t := e.t
+	t.Helper()
+	cfg := e.cfg
+	cfg.Now = e.clock.Now
+	svc, err := New(Options{Graph: e.net.Graph, Services: e.services, Identity: e.id, Config: cfg, Log: quiet})
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &env{t: t, net: nt, svc: svc, clock: clock, id: fid}
 	svc.newID = func(prefix string) string {
 		e.nextID++
 		return fmt.Sprintf("%s%d", prefix, e.nextID)
 	}
-	if err := svc.SetRegistry(defs, profiles); err != nil {
+	if err := svc.SetRegistry(e.defs, e.profiles); err != nil {
 		t.Fatal(err)
 	}
 	svc.MarkReady()
-	auth := NewAuthenticator(fid, quiet)
+	auth := NewAuthenticator(e.id, quiet)
 	conn := serve(t, func(srv *grpc.Server) { endpointpb.RegisterEndpointServiceServer(srv, svc) },
 		grpc.UnaryInterceptor(auth.Unary), grpc.StreamInterceptor(auth.Stream))
-	e.client = endpointpb.NewEndpointServiceClient(conn)
-	return e
+	e.svc, e.client = svc, endpointpb.NewEndpointServiceClient(conn)
 }
 
 func withToken(ctx context.Context, token string) context.Context {

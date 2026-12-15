@@ -88,6 +88,12 @@ type Service struct {
 	mu       sync.Mutex
 	sessions map[string]*session
 	limits   map[string]*bucket // unary, by principal
+	// retry holds leases whose recheck could not complete.
+	retry map[string]struct{}
+
+	// pushMu serializes change processing; base is Run's context.
+	pushMu sync.Mutex
+	base   atomic.Value
 }
 
 // New returns a Service. Call SetRegistry before it serves, or every path
@@ -104,7 +110,7 @@ func New(o Options) (*Service, error) {
 		cfg: o.Config.withDefaults(), log: log, g: o.Graph, identity: o.Identity,
 		resolver: &Resolver{Graph: o.Graph, Services: o.Services},
 		leases:   newLeaseTable(), newID: randomID,
-		sessions: map[string]*session{}, limits: map[string]*bucket{},
+		sessions: map[string]*session{}, limits: map[string]*bucket{}, retry: map[string]struct{}{},
 	}
 	s.state.Store(&registry{profiles: map[string]*profile{}, classes: newClassCache(s.cfg.MaxClasses, s.cfg.ClassMaxAge)})
 	return s, nil
@@ -157,6 +163,7 @@ func (s *Service) notReady() error {
 
 // Run removes expired and abandoned leases until ctx ends.
 func (s *Service) Run(ctx context.Context) error {
+	s.base.Store(ctx)
 	t := time.NewTicker(s.cfg.SweepInterval)
 	defer t.Stop()
 	for {
@@ -165,6 +172,7 @@ func (s *Service) Run(ctx context.Context) error {
 			return ctx.Err()
 		case <-t.C:
 			s.Sweep()
+			s.Retry()
 		}
 	}
 }
@@ -179,13 +187,13 @@ func (s *Service) Sweep() int {
 
 // issue turns a planned path into a result with a new path ID and lease, and
 // records the lease.
-func (s *Service) issue(sp pathSpec, p *planned, sessionID string) (*commonpb.PathResult, *apiError) {
+func (s *Service) issue(sp pathSpec, p *planned, sessionID string, pending bool) (*commonpb.PathResult, *apiError) {
 	now := s.cfg.Now()
 	l := lease{
 		LeaseID: s.newID("lease-"), PathID: s.newID("path-"),
 		PrincipalID: sp.Principal.GetPrincipalId(), SessionID: sessionID,
 		Expires: now.Add(s.cfg.LeaseDuration),
-		Spec:    sp, Instr: p.Instr, Sequence: p.Sequence,
+		Spec:    sp, Instr: p.Instr, Sequence: p.Sequence, Basis: p.Basis, Broad: p.Broad, Pending: pending,
 	}
 	l.Spec.Dest = &commonpb.Destination{Target: &commonpb.Destination_Prefix{Prefix: p.DestPrefix.String()}}
 	if !s.leases.add(l, s.cfg.MaxLeasesPerPrincipal) {
@@ -235,7 +243,7 @@ func (s *Service) tryRequest(ctx context.Context, caller *identitypb.Principal, 
 	if aerr != nil {
 		return nil, aerr
 	}
-	return s.issue(sp, p, sessionID)
+	return s.issue(sp, p, sessionID, false)
 }
 
 // validatePathRequest checks a request at the boundary and picks its source.
@@ -379,9 +387,9 @@ func (s *Service) release(principal string, ids []string) *apiError {
 // identity service is down, the request was cancelled) is returned as an error
 // and never as a withdrawal: a path must not be pulled because the agent could
 // not ask.
-func (s *Service) recheck(ctx context.Context, l lease, sessionID string) (*endpointpb.PathUpdate, error) {
-	withdraw := func(r commonpb.Reason) (*endpointpb.PathUpdate, error) {
-		return &endpointpb.PathUpdate{PathId: l.PathID, Kind: endpointpb.UpdateKind_UPDATE_KIND_WITHDRAW, Reason: r}, nil
+func (s *Service) recheck(ctx context.Context, l lease, sessionID string) (*endpointpb.PathUpdate, *planned, error) {
+	withdraw := func(r commonpb.Reason) (*endpointpb.PathUpdate, *planned, error) {
+		return &endpointpb.PathUpdate{PathId: l.PathID, Kind: endpointpb.UpdateKind_UPDATE_KIND_WITHDRAW, Reason: r}, nil, nil
 	}
 	p, aerr := s.plan(ctx, l.Spec)
 	if aerr != nil {
@@ -392,23 +400,25 @@ func (s *Service) recheck(ctx context.Context, l lease, sessionID string) (*endp
 		case aerr.Reason != commonpb.Reason_REASON_UNSPECIFIED:
 			return withdraw(aerr.Reason)
 		}
-		return nil, aerr.status()
+		return nil, nil, aerr.status()
 	}
 	if sameInstructions(p.Instr, l.Instr) {
-		return nil, nil
+		return nil, p, nil
 	}
 	// An earlier recheck may already have issued this replacement.
 	if l.Replacement != "" {
 		if nl, ok := s.leases.byPathID(l.PrincipalID, l.Replacement); ok && sameInstructions(nl.Instr, p.Instr) {
-			return replace(l.PathID, s.result(nl, p)), nil
+			return replace(l.PathID, s.result(nl, p)), p, nil
 		}
+		// It is out of date too, and the endpoint never saw it.
+		s.leases.dropPending(l.PrincipalID, l.Replacement)
 	}
-	res, aerr := s.issue(l.Spec, p, sessionID)
+	res, aerr := s.issue(l.Spec, p, sessionID, true)
 	if aerr != nil {
-		return nil, aerr.status()
+		return nil, nil, aerr.status()
 	}
 	s.leases.setReplacement(l.PrincipalID, l.LeaseID, res.GetPathId())
-	return replace(l.PathID, res), nil
+	return replace(l.PathID, res), p, nil
 }
 
 func replace(oldPath string, res *commonpb.PathResult) *endpointpb.PathUpdate {
@@ -438,11 +448,12 @@ func (s *Service) replay(ctx context.Context, caller *identitypb.Principal, caps
 			SessionID: sessionID, Expires: now.Add(s.cfg.LeaseDuration),
 			Spec: sp, Instr: ip.GetInstructions(), Sequence: ip.GetTopologySequence(),
 		}
-		upd, err := s.recheck(ctx, l, sessionID)
+		upd, p, err := s.recheck(ctx, l, sessionID)
 		if err != nil {
 			return nil, unavailable("installed paths could not be checked; retry the replay")
 		}
 		if upd == nil {
+			l.Basis, l.Broad, l.Sequence = p.Basis, p.Broad, p.Sequence
 			if s.leases.reattach(l, s.cfg.MaxLeasesPerPrincipal) {
 				out.KeptPathIds = append(out.KeptPathIds, ip.GetPathId())
 				continue
@@ -459,7 +470,7 @@ func (s *Service) replay(ctx context.Context, caller *identitypb.Principal, caps
 // replaceFresh issues a new path for an installed path whose IDs cannot be kept.
 func (s *Service) replaceFresh(ctx context.Context, l lease, sessionID string) *endpointpb.PathUpdate {
 	if p, aerr := s.plan(ctx, l.Spec); aerr == nil {
-		if res, aerr := s.issue(l.Spec, p, sessionID); aerr == nil {
+		if res, aerr := s.issue(l.Spec, p, sessionID, true); aerr == nil {
 			return replace(l.PathID, res)
 		}
 	}
@@ -513,12 +524,14 @@ func (s *Service) pollUpdates(ctx context.Context, principal string, ids []strin
 		// skip it: policy, profiles and attribute freshness change without the
 		// topology moving, so every listed path is rechecked, and the class
 		// cache makes that cheap.
-		upd, err := s.recheck(ctx, l, l.SessionID)
+		upd, p, err := s.recheck(ctx, l, l.SessionID)
 		if err != nil {
 			return nil, unavailable("paths could not be checked; retry the poll")
 		}
 		if upd != nil {
 			out.Updates = append(out.Updates, upd)
+		} else {
+			s.leases.refresh(l.PrincipalID, l.LeaseID, p.Basis, p.Broad, p.Sequence)
 		}
 	}
 	return out, nil

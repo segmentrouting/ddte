@@ -31,6 +31,17 @@ type lease struct {
 	Instr []*commonpb.Instruction
 	// Sequence is the topology sequence the instructions were computed at.
 	Sequence uint64
+	// Basis is what the path depends on, so a topology change that touches none
+	// of it need not recompute the path; Broad means it depends on everything.
+	Basis basis
+	Broad bool
+	// Pending is a replacement the agent issued that the endpoint has not yet
+	// adopted. It becomes live when the endpoint renews it, and until then the
+	// path it replaces is the one that is checked.
+	Pending bool
+	// Pushed is the last update pushed for this path ("replace:<path>" or
+	// "withdraw"), so an unchanged situation is not pushed twice.
+	Pushed string
 }
 
 // leaseTable holds leases by lease ID and by path ID. All methods are safe for
@@ -137,6 +148,7 @@ func (t *leaseTable) renew(principal, leaseID string, now time.Time, d time.Dura
 		return lease{}, false
 	}
 	l.Expires = now.Add(d)
+	l.Pending = false
 	return *l, true
 }
 
@@ -191,4 +203,49 @@ func (t *leaseTable) setReplacement(principal, leaseID, pathID string) {
 	if l, ok := t.byID[leaseID]; ok && l.PrincipalID == principal {
 		l.Replacement = pathID
 	}
+}
+
+// refresh records what a recheck found for a lease whose path is unchanged: a
+// topology change can add an equal-cost branch without changing the encoding,
+// and the basis must follow it.
+func (t *leaseTable) refresh(principal, leaseID string, b basis, broad bool, seq uint64) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if l, ok := t.byID[leaseID]; ok && l.PrincipalID == principal {
+		l.Basis, l.Broad, l.Sequence = b, broad, seq
+	}
+}
+
+// setPushed records the last update pushed for a lease.
+func (t *leaseTable) setPushed(principal, leaseID, what string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if l, ok := t.byID[leaseID]; ok && l.PrincipalID == principal {
+		l.Pushed = what
+	}
+}
+
+// dropPending removes the replacement path pathID if it is still pending, so a
+// replacement the endpoint never saw does not outlive the one that supersedes it.
+func (t *leaseTable) dropPending(principal, pathID string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if id, ok := t.byPath[pathID]; ok {
+		if l := t.byID[id]; l != nil && l.PrincipalID == principal && l.Pending {
+			t.remove(l)
+		}
+	}
+}
+
+// matching returns copies of the leases keep selects.
+func (t *leaseTable) matching(keep func(*lease) bool) []lease {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []lease
+	for _, l := range t.byID {
+		if keep(l) {
+			out = append(out, *l)
+		}
+	}
+	return out
 }

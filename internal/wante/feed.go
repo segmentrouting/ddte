@@ -19,9 +19,11 @@ import (
 	"github.com/segmentrouting/dsdn/pkg/graph"
 )
 
-// igpLayers are the layers the agent computes over: path computation uses the
-// IGP only, and the destination index needs the IPv4 and IPv6 prefixes.
-var igpLayers = []topologypb.Layer{topologypb.Layer_LAYER_IGP_V4, topologypb.Layer_LAYER_IGP_V6}
+// feedLayers are the layers the agent follows. Path computation uses the IGP
+// only, but the destination index needs the advertised prefixes, and the
+// platform puts those in the composite layers alone; a composite layer holds
+// the IGP elements too. The graph ignores the BGP elements it also carries.
+var feedLayers = []topologypb.Layer{topologypb.Layer_LAYER_COMPOSITE_V4, topologypb.Layer_LAYER_COMPOSITE_V6}
 
 // Feed keeps a graph current from a TopologyService: one snapshot, then the
 // change stream from the snapshot's sequence plus one. If the stream says the
@@ -110,7 +112,7 @@ func wait(ctx context.Context, d time.Duration) bool {
 
 // snapshot loads a full snapshot into the graph.
 func (f *Feed) snapshot(ctx context.Context) error {
-	stream, err := f.Client.GetSnapshot(ctx, &topologypb.GetSnapshotRequest{Layers: igpLayers})
+	stream, err := f.Client.GetSnapshot(ctx, &topologypb.GetSnapshotRequest{Layers: feedLayers})
 	if err != nil {
 		return err
 	}
@@ -151,7 +153,7 @@ func (f *Feed) snapshot(ctx context.Context) error {
 func (f *Feed) watch(ctx context.Context) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	stream, err := f.Client.WatchChanges(ctx, &topologypb.WatchChangesRequest{FromSequence: f.Graph.Sequence() + 1, Layers: igpLayers})
+	stream, err := f.Client.WatchChanges(ctx, &topologypb.WatchChangesRequest{FromSequence: f.Graph.Sequence() + 1, Layers: feedLayers})
 	if err != nil {
 		return err
 	}
