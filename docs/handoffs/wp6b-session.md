@@ -52,4 +52,4 @@ All in `docs/open-questions.md` (eight new rows). The ones that need your view:
 
 ## CI results
 
-See the PR.
+All passed on PR #27: `lint, test, build`, `integration (postgres)`, `e2e (preflight)` and `changes`; `api (buf, generated code)` was skipped (no api paths changed).
