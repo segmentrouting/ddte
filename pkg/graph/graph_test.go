@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	topologypb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/topology/v1alpha1"
@@ -372,5 +373,47 @@ func TestDatasetTopologies(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestApplyDelta(t *testing.T) {
+	g := graph.New()
+	if err := g.Load(5, []*topologypb.Element{el(node("a")), el(node("b")), el(link("ab", "a", "b", 2, 10))}); err != nil {
+		t.Fatal(err)
+	}
+	up, del := topologypb.ChangeOp_CHANGE_OP_UPSERT, topologypb.ChangeOp_CHANGE_OP_DELETE
+	adv := &topologypb.PrefixAdvertisement{Key: "p@a", AdvertiserKey: "a", PrefixKey: "p"}
+
+	tests := []struct {
+		name                     string
+		changes                  []*topologypb.TopologyChange
+		added, modified, removed []string
+		prefixes, empty          bool
+		seq                      uint64
+	}{
+		{"an identical upsert changes nothing", []*topologypb.TopologyChange{change(6, up, link("ab", "a", "b", 2, 10))}, nil, nil, nil, false, true, 6},
+		{"a new link is added", []*topologypb.TopologyChange{change(7, up, link("bc", "b", "a", 3, 5))}, []string{"bc"}, nil, nil, false, false, 7},
+		{"a changed metric is modified", []*topologypb.TopologyChange{change(8, up, link("ab", "a", "b", 2, 11))}, nil, []string{"ab"}, nil, false, false, 8},
+		{"a delete removes", []*topologypb.TopologyChange{change(9, del, link("bc", "b", "a", 3, 5))}, nil, nil, []string{"bc"}, false, false, 9},
+		{"a delete of what is not held is nothing", []*topologypb.TopologyChange{change(10, del, node("nobody"))}, nil, nil, nil, false, true, 10},
+		{"a stale change is skipped", []*topologypb.TopologyChange{change(10, up, node("zz"))}, nil, nil, nil, false, true, 10},
+		{"a node is added", []*topologypb.TopologyChange{change(11, up, node("c"))}, []string{"c"}, nil, nil, false, false, 11},
+		{"a prefix advertisement is reported without a key", []*topologypb.TopologyChange{{Sequence: 12, Op: up, Element: &topologypb.Element{Kind: &topologypb.Element_PrefixAdvertisement{PrefixAdvertisement: adv}}}}, nil, nil, nil, true, false, 12},
+		{"one batch, several kinds", []*topologypb.TopologyChange{change(13, up, node("d")), change(14, up, link("ab", "a", "b", 2, 12)), change(15, del, node("d"))}, []string{"d"}, []string{"ab"}, []string{"d"}, false, false, 15},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			d, err := g.ApplyDelta(tc.changes...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			eq := func(got, want []string) bool { return strings.Join(got, ",") == strings.Join(want, ",") }
+			if !eq(d.Added, tc.added) || !eq(d.Modified, tc.modified) || !eq(d.Removed, tc.removed) || d.Prefixes != tc.prefixes || d.Empty() != tc.empty || d.Sequence != tc.seq {
+				t.Errorf("delta %+v", d)
+			}
+		})
+	}
+	if _, err := g.ApplyDelta(&topologypb.TopologyChange{Sequence: 99, Element: el(node("x"))}); err == nil {
+		t.Error("a change with no operation was accepted")
 	}
 }

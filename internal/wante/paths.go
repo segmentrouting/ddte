@@ -134,7 +134,7 @@ func authorizeOutcome(resp *identitypb.AuthorizeResponse, err error) *apiError {
 		if status.Code(err) == codes.InvalidArgument {
 			return invalid("the request was malformed")
 		}
-		return &apiError{Code: codes.Unavailable, Message: "authorization is unavailable"}
+		return unavailable("authorization is unavailable")
 	}
 	if !resp.GetAllowed() {
 		return outOfPolicy()

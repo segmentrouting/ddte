@@ -219,6 +219,7 @@ func newEnv(t *testing.T, s setup) *env {
 	if err := svc.SetRegistry(defs, profiles); err != nil {
 		t.Fatal(err)
 	}
+	svc.MarkReady()
 	auth := NewAuthenticator(fid, quiet)
 	conn := serve(t, func(srv *grpc.Server) { endpointpb.RegisterEndpointServiceServer(srv, svc) },
 		grpc.UnaryInterceptor(auth.Unary), grpc.StreamInterceptor(auth.Stream))

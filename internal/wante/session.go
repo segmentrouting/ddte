@@ -74,6 +74,9 @@ func (s *Service) Session(stream endpointpb.EndpointService_SessionServer) error
 	if err != nil {
 		return err
 	}
+	if err := s.notReady(); err != nil {
+		return err
+	}
 	first, err := stream.Recv()
 	if err != nil {
 		if errors.Is(err, io.EOF) {
@@ -188,10 +191,13 @@ func (s *Service) handle(ctx context.Context, sess *session, m *endpointpb.Sessi
 		}
 		sess.send(&endpointpb.SessionResponse{Payload: &endpointpb.SessionResponse_ReplayResult{ReplayResult: res}})
 	case *endpointpb.SessionRequest_PathRequest:
-		if !sess.limiter.allow(s.cfg.Now()) {
-			return status.Error(codes.ResourceExhausted, "too many requests")
+		var resp *endpointpb.PathResponse
+		if sess.limiter.allow(s.cfg.Now()) {
+			resp, _ = s.requestPath(ctx, sess.principal, sess.caps, sess.sources, p.PathRequest, sess.id)
+		} else {
+			// Refused before any work is done; the stream stays open.
+			resp = &endpointpb.PathResponse{RequestId: echoable(p.PathRequest.GetRequestId()), Outcome: &endpointpb.PathResponse_Error{Error: exhausted("too many requests").detail()}}
 		}
-		resp, _ := s.requestPath(ctx, sess.principal, sess.caps, sess.sources, p.PathRequest, sess.id)
 		sess.send(&endpointpb.SessionResponse{Payload: &endpointpb.SessionResponse_PathResponse{PathResponse: resp}})
 	case *endpointpb.SessionRequest_GroupRequest:
 		// Group coordination arrives with v1; the API says a v0.1 agent
@@ -269,4 +275,13 @@ func peerAddr(ctx context.Context) (string, bool) {
 		return "", false
 	}
 	return host, true
+}
+
+// echoable is a request ID to echo in a refusal made before the request was
+// validated: only one that would have passed.
+func echoable(id string) string {
+	if validName(id, maxIDLen) {
+		return id
+	}
+	return ""
 }

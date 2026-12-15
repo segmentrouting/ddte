@@ -10,11 +10,10 @@ import (
 	commonpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1"
 )
 
-// apiError is a failure the Endpoint API reports. A failure with a Reason
-// travels in the response body (PathResponse.error), as the API says; one
-// without (a malformed request, a quota) has only a gRPC code, and travels as
-// that status on the unary forms and as an ErrorDetail with an unspecified
-// reason on the stream.
+// apiError is a failure the Endpoint API reports. One with a Reason travels in
+// the response body (PathResponse.error), so the Session stream stays open;
+// one without (the agent is starting, the identity service is down) has only a
+// gRPC code, and ends a unary call with that status.
 type apiError struct {
 	Reason     commonpb.Reason
 	Code       codes.Code
@@ -28,10 +27,28 @@ func (e *apiError) detail() *commonpb.ErrorDetail {
 	return &commonpb.ErrorDetail{Reason: e.Reason, Message: e.Message, RequiredSidDepth: e.RequiredSD}
 }
 
-func (e *apiError) status() error { return status.Error(e.Code, e.Message) }
+// status is the error as a gRPC status, with the ErrorDetail attached when
+// there is a reason to report.
+func (e *apiError) status() error {
+	st := status.New(e.Code, e.Message)
+	if e.Reason != commonpb.Reason_REASON_UNSPECIFIED {
+		if withDetail, err := st.WithDetails(e.detail()); err == nil {
+			st = withDetail
+		}
+	}
+	return st.Err()
+}
 
 func invalid(msg string) *apiError {
-	return &apiError{Code: codes.InvalidArgument, Message: msg}
+	return reasoned(commonpb.Reason_REASON_INVALID_REQUEST, codes.InvalidArgument, msg)
+}
+
+func exhausted(msg string) *apiError {
+	return reasoned(commonpb.Reason_REASON_RESOURCE_EXHAUSTED, codes.ResourceExhausted, msg)
+}
+
+func unavailable(msg string) *apiError {
+	return &apiError{Code: codes.Unavailable, Message: msg}
 }
 
 func reasoned(r commonpb.Reason, c codes.Code, msg string) *apiError {

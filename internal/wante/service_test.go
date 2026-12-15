@@ -16,6 +16,7 @@ import (
 	commonpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1"
 	endpointpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/endpoint/v1alpha1"
 	operatorpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/operator/v1alpha1"
+	"github.com/segmentrouting/dsdn/internal/datasettest"
 )
 
 var bothModes = &commonpb.Capabilities{UsidModes: []commonpb.UsidMode{commonpb.UsidMode_USID_MODE_UN, commonpb.UsidMode_USID_MODE_UA}}
@@ -214,11 +215,11 @@ func TestPathRequests(t *testing.T) {
 		{"a group outside policy", hostToken, &endpointpb.PathRequest{RequestId: "r", Destination: toAddress(loopback(4)), Profile: &commonpb.ConstraintProfileRef{Name: "plain"}, Group: "db"}, commonpb.Reason_REASON_OUT_OF_POLICY, "x"},
 		{"a group inside policy", hostToken, &endpointpb.PathRequest{RequestId: "r", Destination: toAddress(loopback(4)), Profile: &commonpb.ConstraintProfileRef{Name: "plain"}, Group: "web"}, 0, ""},
 		{"a source the session did not declare", hostToken, undeclared, commonpb.Reason_REASON_OUT_OF_POLICY, "x"},
-		{"a profile policy allows but the registry lacks", hostToken, pathReq("r", toAddress(loopback(4)), "ghost"), 0, "unknown constraint profile"},
-		{"no destination", hostToken, pathReq("r", nil, "plain"), 0, "a destination is required"},
-		{"no profile", hostToken, pathReq("r", toAddress(loopback(4)), ""), 0, "a valid profile name is required"},
-		{"a garbage destination", hostToken, pathReq("r", toAddress("not-an-ip"), "plain"), 0, "invalid address: \"not-an-ip\""},
-		{"a request ID that is too long", hostToken, pathReq(string(long), toAddress(loopback(4)), "plain"), 0, "request_id is too long or not printable"},
+		{"a profile policy allows but the registry lacks", hostToken, pathReq("r", toAddress(loopback(4)), "ghost"), commonpb.Reason_REASON_INVALID_REQUEST, "unknown constraint profile"},
+		{"no destination", hostToken, pathReq("r", nil, "plain"), commonpb.Reason_REASON_INVALID_REQUEST, "a destination is required"},
+		{"no profile", hostToken, pathReq("r", toAddress(loopback(4)), ""), commonpb.Reason_REASON_INVALID_REQUEST, "a valid profile name is required"},
+		{"a garbage destination", hostToken, pathReq("r", toAddress("not-an-ip"), "plain"), commonpb.Reason_REASON_INVALID_REQUEST, "invalid address: \"not-an-ip\""},
+		{"a request ID that is too long", hostToken, pathReq(string(long), toAddress(loopback(4)), "plain"), commonpb.Reason_REASON_INVALID_REQUEST, "request_id is too long or not printable"},
 		{"an untrusted endpoint", tier3Token, pathReq("r", toAddress(loopback(4)), "plain"), commonpb.Reason_REASON_UNIMPLEMENTED, "x"},
 		{"a destination on the source's own router", hostToken, pathReq("r", toAddress(loopback(1)), "plain"), 0, ""},
 	}
@@ -397,11 +398,14 @@ func TestLeases(t *testing.T) {
 		if r.GetError() == nil || e.svc.leases.size() != 3 {
 			t.Errorf("a fourth path was issued: %v", r)
 		}
-		_, err := e.client.RequestPath(withToken(t.Context(), hostToken), &endpointpb.RequestPathRequest{
+		resp, err := e.client.RequestPath(withToken(t.Context(), hostToken), &endpointpb.RequestPathRequest{
 			Capabilities: bothModes, SourceAddresses: []string{loopback(1)}, Request: pathReq("u", toAddress(loopback(4)), "plain"),
 		})
-		if status.Code(err) != codes.ResourceExhausted {
-			t.Errorf("unary over quota: %v", err)
+		if err != nil || resp.GetResponse().GetError().GetReason() != commonpb.Reason_REASON_RESOURCE_EXHAUSTED {
+			t.Errorf("unary over quota: %v, %v", resp, err)
+		}
+		if got := r.GetError().GetReason(); got != commonpb.Reason_REASON_RESOURCE_EXHAUSTED {
+			t.Errorf("stream over quota: reason %v", got)
 		}
 	})
 }
@@ -709,16 +713,20 @@ func installedFor(t *testing.T, e *env, profile, dest string) *commonpb.PathResu
 
 func TestRateLimits(t *testing.T) {
 	e := newEnv(t, setup{dataset: "srv6-labs-22", profiles: plainProfiles(), cfg: Config{RequestsPerSecond: 1, Burst: 2}})
-	t.Run("a flooding session is closed", func(t *testing.T) {
+	t.Run("a flooding session is refused, not closed", func(t *testing.T) {
 		cl := e.open(t, hostToken, hello(1))
 		for i := range 2 {
 			if r := cl.ask(t, pathReq("r", toAddress(loopback(4)), "plain")); r.GetResult() == nil {
 				t.Fatalf("request %d: %v", i, r)
 			}
 		}
-		cl.send(&endpointpb.SessionRequest{Payload: &endpointpb.SessionRequest_PathRequest{PathRequest: pathReq("r", toAddress(loopback(4)), "plain")}})
-		if got := cl.recvErr(t); got != codes.ResourceExhausted {
-			t.Errorf("status %v", got)
+		r := cl.ask(t, pathReq("flood", toAddress(loopback(4)), "plain"))
+		if r.GetError().GetReason() != commonpb.Reason_REASON_RESOURCE_EXHAUSTED {
+			t.Errorf("outcome %v", r)
+		}
+		e.clock.Advance(2 * time.Second)
+		if r := cl.ask(t, pathReq("later", toAddress(loopback(4)), "plain")); r.GetResult() == nil {
+			t.Errorf("the stream did not recover: %v", r)
 		}
 	})
 	t.Run("the limit refills with time", func(t *testing.T) {
@@ -848,5 +856,60 @@ func TestInvalidProfilesAreLeftOut(t *testing.T) {
 func TestNewRequiresItsDependencies(t *testing.T) {
 	if _, err := New(Options{}); err == nil {
 		t.Error("New without a graph or identity client")
+	}
+}
+
+func TestNotReady(t *testing.T) {
+	e := newEnv(t, setup{dataset: "srv6-labs-22", profiles: plainProfiles()})
+	e.svc.ready.Store(false)
+	if _, err := e.client.RenewLeases(withToken(t.Context(), hostToken), &endpointpb.RenewLeasesRequest{}); status.Code(err) != codes.Unavailable {
+		t.Errorf("unary before ready: %v", err)
+	}
+	cl := e.dial(t, hostToken)
+	cl.send(&endpointpb.SessionRequest{Payload: &endpointpb.SessionRequest_Hello{Hello: hello(1)}})
+	if got := cl.recvErr(t); got != codes.Unavailable {
+		t.Errorf("stream before ready: %v", got)
+	}
+	e.svc.MarkReady()
+	if _, err := e.client.RenewLeases(withToken(t.Context(), hostToken), &endpointpb.RenewLeasesRequest{}); err != nil {
+		t.Errorf("after ready: %v", err)
+	}
+}
+
+func TestReplayKeepsAReservationPath(t *testing.T) {
+	// A reservation is encoded differently from natural routing (p06 takes a uA
+	// where p04, the same pair, takes a uN), so a replay that forgot the
+	// bandwidth would replace the path.
+	e := newEnv(t, setup{dataset: "srv6-labs-7-node-parallel"})
+	var reserved *datasettest.Scenario
+	for _, sc := range e.net.Scenarios(t) {
+		if sc.ID == "p06-reservation-cheaper-link" {
+			reserved = &sc
+		}
+	}
+	if reserved == nil {
+		t.Fatal("no reservation scenario")
+	}
+	h := &endpointpb.Hello{Capabilities: reserved.Capabilities(), SourceAddresses: []string{loopback(routerNumber(t, reserved.Source))}}
+	bw := uint64(1_000_000)
+	req := pathReq("r", toAddress(loopback(routerNumber(t, reserved.Dest))), reserved.ID)
+	req.BandwidthBps = &bw
+	first := e.open(t, hostToken, h)
+	res := first.ask(t, req).GetResult()
+	first.finish(t)
+
+	reconnect := func() *client {
+		cl := e.dial(t, hostToken)
+		cl.send(&endpointpb.SessionRequest{Payload: &endpointpb.SessionRequest_Hello{Hello: h}})
+		cl.recv(t)
+		return cl
+	}
+	p := installed(res)
+	if rr := reconnect().replay(t, p); len(rr.GetKeptPathIds()) != 0 {
+		t.Fatalf("without the bandwidth the path should differ, got %v", rr)
+	}
+	p.BandwidthBps = &bw
+	if rr := reconnect().replay(t, p); len(rr.GetKeptPathIds()) != 1 {
+		t.Errorf("with the bandwidth the path should be kept, got %v", rr)
 	}
 }

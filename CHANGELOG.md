@@ -6,6 +6,7 @@ All notable changes to DSDN are recorded here. API changes are recorded in [api/
 
 ### Added
 
+- WP6c part 1: the WAN TE agent's platform clients and binary. `dsdn-wan-te` (dev mode) reads the topology from `dsdn-platform` (a snapshot, then the change stream from the snapshot's sequence plus one; a new snapshot on `OUT_OF_RANGE`), polls the attribute registry and constraint profiles every 30 s, and answers `UNAVAILABLE` until it has both. The new `REASON_INVALID_REQUEST` and `REASON_RESOURCE_EXHAUSTED` are used, and a Replay echoes `bandwidth_bps`. `graph.ApplyDelta` reports what a batch of changes did.
 - WP6b: the WAN TE agent's session layer in `internal/wante`: the `EndpointService` server (the `Session` stream, `RequestPath`, `RenewLeases`, `ReleaseLeases`, `PollUpdates`), bearer-token authentication through the IdentityService, per-request authorization, the lease table, the path-class cache, replay, and the SRH writer. All 22 TE scenarios pass through the API.
 - The "golden" path requests are now called TE scenarios: the `golden/` directories became `scenarios/`, `golden-oracle.yml` became `scenario-oracle.yml` (job `scenario oracle (...)`), the tests were renamed to match, and `docs/te-scenarios.md` is the index. File contents are unchanged.
 - Monorepo skeleton (WP0): the main Go module with a `replace` to `./api`, stub binaries in `cmd/`, the `internal/` and `pkg/` trees, the Makefile targets `tools`, `generate`, `build`, `test`, `lint` and `e2e`, `.golangci.yml`, and a test that enforces the license header on every source file.

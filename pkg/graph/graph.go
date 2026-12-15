@@ -65,14 +65,41 @@ func (g *Graph) Load(seq uint64, elements []*topologypb.Element) error {
 	return nil
 }
 
+// Delta says what a batch of changes did to the graph, so a consumer can
+// recompute only what the batch could have touched.
+type Delta struct {
+	// Sequence is the graph's sequence after the batch.
+	Sequence uint64
+	// Added, Modified and Removed are the keys of the nodes and links the batch
+	// added, changed (an upsert whose content differs) and removed. An upsert
+	// of identical content, or a delete of an element the graph did not hold,
+	// is in none of them.
+	Added, Modified, Removed []string
+	// Prefixes is true if any prefix or advertisement changed. The graph does
+	// not tell which: destination resolution is what depends on them.
+	Prefixes bool
+}
+
+// Empty reports whether the batch changed nothing a computation can see.
+func (d Delta) Empty() bool {
+	return len(d.Added) == 0 && len(d.Modified) == 0 && len(d.Removed) == 0 && !d.Prefixes
+}
+
 // Apply applies changes in sequence order. A change at or below the graph's
 // sequence is skipped, so overlap with the snapshot is harmless; a change that
 // would go backwards inside the batch is an error. A delete of an element the
 // graph does not hold is not an error: the stream may carry deletes for
 // elements this graph ignores.
 func (g *Graph) Apply(changes ...*topologypb.TopologyChange) error {
+	_, err := g.ApplyDelta(changes...)
+	return err
+}
+
+// ApplyDelta is Apply, and also reports what the changes did.
+func (g *Graph) ApplyDelta(changes ...*topologypb.TopologyChange) (Delta, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	var d Delta
 	for _, c := range changes {
 		if c.GetSequence() <= g.seq {
 			continue
@@ -80,26 +107,38 @@ func (g *Graph) Apply(changes ...*topologypb.TopologyChange) error {
 		switch c.GetOp() {
 		case topologypb.ChangeOp_CHANGE_OP_UPSERT, topologypb.ChangeOp_CHANGE_OP_DELETE:
 		default:
-			return fmt.Errorf("change %d has no operation", c.GetSequence())
+			d.Sequence = g.seq
+			return d, fmt.Errorf("change %d has no operation", c.GetSequence())
 		}
 		del := c.GetOp() == topologypb.ChangeOp_CHANGE_OP_DELETE
 		switch k := c.GetElement().GetKind().(type) {
 		case *topologypb.Element_Node:
-			if del {
-				delete(g.nodes, k.Node.GetKey())
-			} else {
-				g.nodes[k.Node.GetKey()] = proto.Clone(k.Node).(*topologypb.Node)
-			}
+			note(&d, g.nodes, k.Node.GetKey(), k.Node, del)
 		case *topologypb.Element_Link:
-			if del {
-				delete(g.links, k.Link.GetKey())
-			} else {
-				g.links[k.Link.GetKey()] = proto.Clone(k.Link).(*topologypb.Link)
-			}
+			note(&d, g.links, k.Link.GetKey(), k.Link, del)
 		case *topologypb.Element_Prefix, *topologypb.Element_PrefixAdvertisement:
 			g.pfx.apply(c.GetElement(), del)
+			d.Prefixes = true
 		}
 		g.seq = c.GetSequence()
 	}
-	return nil
+	d.Sequence = g.seq
+	return d, nil
+}
+
+// note applies one node or link change to m and records it in d.
+func note[T proto.Message](d *Delta, m map[string]T, key string, v T, del bool) {
+	old, had := m[key]
+	switch {
+	case del && had:
+		delete(m, key)
+		d.Removed = append(d.Removed, key)
+	case del:
+	case !had:
+		m[key] = proto.Clone(v).(T)
+		d.Added = append(d.Added, key)
+	case !proto.Equal(old, v):
+		m[key] = proto.Clone(v).(T)
+		d.Modified = append(d.Modified, key)
+	}
 }
