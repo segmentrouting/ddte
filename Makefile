@@ -8,7 +8,7 @@ GOLANGCI_LINT_VERSION := v2.16.0
 
 export PATH := $(CURDIR)/bin:$(PATH)
 
-.PHONY: all tools generate build test test-integration test-netns lint e2e e2e-lab
+.PHONY: all tools generate build test test-integration test-netns lint e2e e2e-lab compose-smoke
 
 all: build
 
@@ -57,6 +57,11 @@ test-netns:
 # DSDN_TEST_* services as test-integration.
 e2e-lab:
 	lab/e2e/run.sh
+
+# compose-smoke builds the images and runs the compose stack's smoke test. It
+# needs Docker with compose and openssl.
+compose-smoke:
+	deploy/compose/smoke.sh
 
 # lint runs golangci-lint on both Go modules, then buf lint. The license header
 # check runs as part of `make test`.

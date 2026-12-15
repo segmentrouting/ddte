@@ -10,6 +10,8 @@ __pycache__/
 
 # Build output
 /bin/
+deploy/compose/policy.yaml
+deploy/compose/certs/
 /dist/
 
 # Local environment and maintainer notes
