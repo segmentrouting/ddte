@@ -27,6 +27,8 @@ All notable changes to the DSDN API are recorded here. `v1alpha1` packages may c
 
 - `operator.AttributeType.ATTRIBUTE_TYPE_STRING_LIST` and `common.AttributeValue.string_list_value` (`common.StringList`): a list-of-strings attribute, such as the countries a link traverses. The golden path set needs it. Additive; not breaking.
 
+- `operator.ConstraintProfile.exact`: the path must be enforced hop by hop (compliance exactness, SRv6 encoding rule 6). Needed so a profile can ask for it; the golden path g11 cannot be requested without it. Additive; not breaking.
+
 - `api/go.mod` (`github.com/segmentrouting/dsdn/api`), pinned protoc-gen-go and protoc-gen-go-grpc through `api/tools/tools.go`, local plugins in `buf.gen.yaml`, and the generated Go code in `api/gen/go/`. Not an API change.
 
 ### Changed (breaking)

@@ -638,8 +638,15 @@ type ConstraintProfile struct {
 	// Nodes the path must traverse, in order (topology Node keys). Avoiding a
 	// node is expressed with node_filter instead.
 	WaypointNodeKeys []string `protobuf:"bytes,8,rep,name=waypoint_node_keys,json=waypointNodeKeys,proto3" json:"waypoint_node_keys,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// If true, the path must be enforced hop by hop, as a compliance constraint
+	// such as sovereignty requires: a uN is used only where the path is the only
+	// shortest path between its ends, and a uA is the unprotected one, because a
+	// repair detour could break the constraint. A request with a bandwidth
+	// reservation is exact in the same way (with the protected uA) without this
+	// field.
+	Exact         bool `protobuf:"varint,9,opt,name=exact,proto3" json:"exact,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ConstraintProfile) Reset() {
@@ -726,6 +733,13 @@ func (x *ConstraintProfile) GetWaypointNodeKeys() []string {
 		return x.WaypointNodeKeys
 	}
 	return nil
+}
+
+func (x *ConstraintProfile) GetExact() bool {
+	if x != nil {
+		return x.Exact
+	}
+	return false
 }
 
 type CreateConstraintProfileRequest struct {
@@ -1109,7 +1123,7 @@ const file_dsdn_operator_v1alpha1_operator_proto_rawDesc = "" +
 	"\vassignments\x18\x01 \x03(\v2+.dsdn.operator.v1alpha1.AttributeAssignmentR\vassignments\"P\n" +
 	"\x1aSetAttributeValuesResponse\x12\x18\n" +
 	"\aapplied\x18\x01 \x01(\rR\aapplied\x12\x18\n" +
-	"\apending\x18\x02 \x01(\rR\apending\"\xb8\x02\n" +
+	"\apending\x18\x02 \x01(\rR\apending\"\xce\x02\n" +
 	"\x11ConstraintProfile\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1f\n" +
@@ -1120,7 +1134,8 @@ const file_dsdn_operator_v1alpha1_operator_proto_rawDesc = "" +
 	"\x04cost\x18\x05 \x01(\tR\x04cost\x12\x1b\n" +
 	"\tflex_algo\x18\x06 \x01(\rR\bflexAlgo\x12L\n" +
 	"\x11default_diversity\x18\a \x01(\x0e2\x1f.dsdn.common.v1alpha1.DiversityR\x10defaultDiversity\x12,\n" +
-	"\x12waypoint_node_keys\x18\b \x03(\tR\x10waypointNodeKeys\"e\n" +
+	"\x12waypoint_node_keys\x18\b \x03(\tR\x10waypointNodeKeys\x12\x14\n" +
+	"\x05exact\x18\t \x01(\bR\x05exact\"e\n" +
 	"\x1eCreateConstraintProfileRequest\x12C\n" +
 	"\aprofile\x18\x01 \x01(\v2).dsdn.operator.v1alpha1.ConstraintProfileR\aprofile\"\x82\x01\n" +
 	"\x1fCreateConstraintProfileResponse\x12C\n" +
