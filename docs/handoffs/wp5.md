@@ -1,6 +1,6 @@
 # WP5 handoff: identity and operator API, dev mode
 
-Branch `wp5-identity-operator`, one PR against `main`. No proto changed.
+Branch `wp5-identity-operator`, one PR against `main`. The two small api changes it needed landed first as PR #11 (`warnings`) and PR #12 (`pending`); this PR changes no proto.
 
 ## What was built
 
@@ -37,7 +37,7 @@ principals:
 | Criterion | Evidence |
 | --- | --- |
 | Static-token identity mapped to a tenant | `TestWP5Acceptance/static_token_maps_to_a_tenant` over real gRPC: the token resolves to tenant `acme`; a wrong token is `UNAUTHENTICATED` |
-| Register an attribute, set values, create a constraint profile | `TestWP5Acceptance/operator_registers_...`; the profile's CEL is checked against the registry, and a profile naming an unregistered attribute is `INVALID_ARGUMENT`. Detail tests are in `internal/operator` and `pkg/constraints` |
+| Register an attribute, set values, create a constraint profile | `TestWP5Acceptance/operator_registers_...`; the profile's CEL is checked against the registry, and a profile naming an unregistered attribute is `INVALID_ARGUMENT`; the response carries `pending=1, applied=0`. Detail tests are in `internal/operator` and `pkg/constraints` |
 | A request outside policy is denied with `OUT_OF_POLICY` | `TestWP5Acceptance/request_outside_policy...` (other profile, other destination: `allowed=false`, `REASON_OUT_OF_POLICY`); `TestAuthorize` covers every rule; an operator call by a non-operator is `PERMISSION_DENIED` carrying an `OUT_OF_POLICY` detail |
 
 Also covered: no token appears in any log (`TestDecisionsNeverLogCredentials`, and the log check in the acceptance test), loopback refusal and flag/env/file precedence (`TestParseConfig`).
@@ -46,11 +46,11 @@ Mutation checks I ran, each caught: removing the prefix-length check in `coversP
 
 ## Decisions the brief did not specify
 
-All are in `docs/open-questions.md` (rows dated 2026-12-14, WP5). The ones that need you:
+All are in `docs/open-questions.md` (rows dated 2026-12-14, WP5). Settled with you:
 
-1. `SetAttributeValuesResponse` has no `pending` count, though the recorded attribute decision says there is one. The proto wins, so `applied` counts every value stored. Adding `pending` is a small api PR.
-2. `CreateConstraintProfileResponse` has no place for warnings, so they are logged only.
-3. A principal with no `allowed_source_prefixes` is denied a session until WP6 can resolve the attachment node through the topology service.
+1. `SetAttributeValuesResponse.pending` was added in PR #12. With no topology, every value is held and counted as `pending`, and `applied` is 0 until WP3 can match element keys.
+2. `CreateConstraintProfileResponse.warnings` was added in PR #11, and the service returns the warnings (and logs them).
+3. A principal with no `allowed_source_prefixes` is denied a session until WP6 can resolve the attachment node through the topology service. You agreed deny is the right interim behavior.
 
 Smaller ones: the operator role lives in the policy file, not the `Principal` message; limits on names, batch size and expression length; attributes and profiles are global, not per tenant; the first list of CEL built-in fields is mine and WP4 reviews it.
 

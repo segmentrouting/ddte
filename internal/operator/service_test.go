@@ -130,7 +130,7 @@ func TestSetAttributeValues(t *testing.T) {
 			assign("link-1", "country_codes", strVal("BEL,FRA")),
 			assign("link-2", "country_codes", strVal("DEU")),
 		}})
-		if err != nil || resp.Applied != 2 {
+		if err != nil || resp.Pending != 2 || resp.Applied != 0 {
 			t.Fatalf("resp = %v, err = %v", resp, err)
 		}
 		v, ok := s.store.Value("link-1", "country_codes")
@@ -284,6 +284,24 @@ func TestConstraintProfiles(t *testing.T) {
 			wantCode(t, create(s, p), codes.InvalidArgument)
 		})
 	}
+
+	t.Run("returns a warning for a fail-open attribute read without has()", func(t *testing.T) {
+		s := newSvc(t)
+		carbon := countryAttr()
+		carbon.Name, carbon.Type = "carbon", operatorpb.AttributeType_ATTRIBUTE_TYPE_DOUBLE
+		carbon.FreshnessPolicy = operatorpb.FreshnessPolicy_FRESHNESS_POLICY_FAIL_OPEN
+		register(t, s, carbon)
+		r, err := s.CreateConstraintProfile(ctx, &operatorpb.CreateConstraintProfileRequest{Profile: &operatorpb.ConstraintProfile{
+			Name: "green", Cost: "link.attributes.carbon"}})
+		if err != nil || len(r.Warnings) != 1 || !strings.Contains(r.Warnings[0], "carbon") {
+			t.Fatalf("resp = %v, err = %v", r, err)
+		}
+		r, err = s.CreateConstraintProfile(ctx, &operatorpb.CreateConstraintProfileRequest{Profile: &operatorpb.ConstraintProfile{
+			Name: "green-guarded", Cost: "has(link.attributes.carbon) ? link.attributes.carbon : 0.0"}})
+		if err != nil || len(r.Warnings) != 0 {
+			t.Fatalf("resp = %v, err = %v", r, err)
+		}
+	})
 
 	t.Run("accepts flex-algo and waypoints", func(t *testing.T) {
 		s := newSvc(t)

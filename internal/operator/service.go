@@ -95,9 +95,10 @@ func (s *Service) ListAttributes(context.Context, *operatorpb.ListAttributesRequ
 }
 
 // SetAttributeValues stores values for registered attributes. The batch is
-// all or nothing. Element keys are not checked against the topology yet, so
-// a value for an element that does not exist is held until it appears; applied
-// counts every value stored.
+// all or nothing. Element keys are not checked against the topology until the
+// topology service exists (WP3), so every value is held and counted as
+// pending, and applied is 0. WP3 moves a value to applied when its element
+// appears.
 func (s *Service) SetAttributeValues(ctx context.Context, req *operatorpb.SetAttributeValuesRequest) (*operatorpb.SetAttributeValuesResponse, error) {
 	as := req.GetAssignments()
 	if len(as) > maxAssignments {
@@ -123,7 +124,7 @@ func (s *Service) SetAttributeValues(ctx context.Context, req *operatorpb.SetAtt
 	for k, v := range staged {
 		s.store.values[k] = v
 	}
-	return &operatorpb.SetAttributeValuesResponse{Applied: uint32(len(staged))}, nil
+	return &operatorpb.SetAttributeValuesResponse{Pending: uint32(len(staged))}, nil
 }
 
 // withProvenance fills what the operator left out: source, collection time
@@ -150,7 +151,7 @@ func (s *Service) withProvenance(v *commonpb.AttributeValue, def *operatorpb.Att
 }
 
 // CreateConstraintProfile type-checks the profile's CEL against the registry
-// and stores it. Warnings are logged: the response has no field for them.
+// and stores it. Warnings are returned in the response and also logged.
 func (s *Service) CreateConstraintProfile(_ context.Context, req *operatorpb.CreateConstraintProfileRequest) (*operatorpb.CreateConstraintProfileResponse, error) {
 	p := req.GetProfile()
 	if err := validateProfileShape(p); err != nil {
@@ -170,7 +171,7 @@ func (s *Service) CreateConstraintProfile(_ context.Context, req *operatorpb.Cre
 	}
 	s.store.profiles[p.GetName()] = proto.Clone(p).(*operatorpb.ConstraintProfile)
 	s.log.Info("constraint profile created", "profile", p.GetName())
-	return &operatorpb.CreateConstraintProfileResponse{Profile: p}, nil
+	return &operatorpb.CreateConstraintProfileResponse{Profile: p, Warnings: warns}, nil
 }
 
 // GetConstraintProfile returns one profile.

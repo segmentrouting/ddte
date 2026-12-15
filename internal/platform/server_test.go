@@ -125,7 +125,7 @@ func TestWP5Acceptance(t *testing.T) {
 		set, err := attrs.SetAttributeValues(ctx, &operatorpb.SetAttributeValuesRequest{Assignments: []*operatorpb.AttributeAssignment{{
 			ElementKey: "link-1", Attribute: "country_codes",
 			Value: &commonpb.AttributeValue{Value: &commonpb.AttributeValue_StringValue{StringValue: "BEL"}}}}})
-		if err != nil || set.Applied != 1 {
+		if err != nil || set.Pending != 1 || set.Applied != 0 {
 			t.Fatalf("set = %v, %v", set, err)
 		}
 		if _, err := profiles.CreateConstraintProfile(ctx, &operatorpb.CreateConstraintProfileRequest{Profile: &operatorpb.ConstraintProfile{
