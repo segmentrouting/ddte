@@ -46,4 +46,4 @@ In `docs/open-questions.md` (WP3 store rows). The ones that need you:
 
 ## CI results
 
-(filled in after the PR's CI run)
+All passed on PR #15: `lint, test, build`, `integration (postgres)` (the new job: every store test against `apache/age:release_PG18_1.7.0`), `api (buf, generated code)` (it runs because the Makefile changed), `e2e (preflight)` and `changes`.
