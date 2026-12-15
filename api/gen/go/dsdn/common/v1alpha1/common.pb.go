@@ -1536,6 +1536,52 @@ func (x *Provenance) GetConfidence() float32 {
 	return 0
 }
 
+// StringList is an ordered list of strings. Order carries no meaning for
+// constraint evaluation; duplicates are allowed.
+type StringList struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Values        []string               `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StringList) Reset() {
+	*x = StringList{}
+	mi := &file_dsdn_common_v1alpha1_common_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StringList) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StringList) ProtoMessage() {}
+
+func (x *StringList) ProtoReflect() protoreflect.Message {
+	mi := &file_dsdn_common_v1alpha1_common_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StringList.ProtoReflect.Descriptor instead.
+func (*StringList) Descriptor() ([]byte, []int) {
+	return file_dsdn_common_v1alpha1_common_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *StringList) GetValues() []string {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
 // AttributeValue is one typed value of a registered attribute.
 type AttributeValue struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1545,6 +1591,7 @@ type AttributeValue struct {
 	//	*AttributeValue_IntValue
 	//	*AttributeValue_DoubleValue
 	//	*AttributeValue_BoolValue
+	//	*AttributeValue_StringListValue
 	Value         isAttributeValue_Value `protobuf_oneof:"value"`
 	Provenance    *Provenance            `protobuf:"bytes,10,opt,name=provenance,proto3" json:"provenance,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1553,7 +1600,7 @@ type AttributeValue struct {
 
 func (x *AttributeValue) Reset() {
 	*x = AttributeValue{}
-	mi := &file_dsdn_common_v1alpha1_common_proto_msgTypes[16]
+	mi := &file_dsdn_common_v1alpha1_common_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1565,7 +1612,7 @@ func (x *AttributeValue) String() string {
 func (*AttributeValue) ProtoMessage() {}
 
 func (x *AttributeValue) ProtoReflect() protoreflect.Message {
-	mi := &file_dsdn_common_v1alpha1_common_proto_msgTypes[16]
+	mi := &file_dsdn_common_v1alpha1_common_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1578,7 +1625,7 @@ func (x *AttributeValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttributeValue.ProtoReflect.Descriptor instead.
 func (*AttributeValue) Descriptor() ([]byte, []int) {
-	return file_dsdn_common_v1alpha1_common_proto_rawDescGZIP(), []int{16}
+	return file_dsdn_common_v1alpha1_common_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *AttributeValue) GetValue() isAttributeValue_Value {
@@ -1624,6 +1671,15 @@ func (x *AttributeValue) GetBoolValue() bool {
 	return false
 }
 
+func (x *AttributeValue) GetStringListValue() *StringList {
+	if x != nil {
+		if x, ok := x.Value.(*AttributeValue_StringListValue); ok {
+			return x.StringListValue
+		}
+	}
+	return nil
+}
+
 func (x *AttributeValue) GetProvenance() *Provenance {
 	if x != nil {
 		return x.Provenance
@@ -1651,6 +1707,11 @@ type AttributeValue_BoolValue struct {
 	BoolValue bool `protobuf:"varint,4,opt,name=bool_value,json=boolValue,proto3,oneof"`
 }
 
+type AttributeValue_StringListValue struct {
+	// For ATTRIBUTE_TYPE_STRING_LIST.
+	StringListValue *StringList `protobuf:"bytes,5,opt,name=string_list_value,json=stringListValue,proto3,oneof"`
+}
+
 func (*AttributeValue_StringValue) isAttributeValue_Value() {}
 
 func (*AttributeValue_IntValue) isAttributeValue_Value() {}
@@ -1658,6 +1719,8 @@ func (*AttributeValue_IntValue) isAttributeValue_Value() {}
 func (*AttributeValue_DoubleValue) isAttributeValue_Value() {}
 
 func (*AttributeValue_BoolValue) isAttributeValue_Value() {}
+
+func (*AttributeValue_StringListValue) isAttributeValue_Value() {}
 
 var File_dsdn_common_v1alpha1_common_proto protoreflect.FileDescriptor
 
@@ -1762,13 +1825,17 @@ const file_dsdn_common_v1alpha1_common_proto_rawDesc = "" +
 	"\x03ttl\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\x03ttl\x12\x1e\n" +
 	"\n" +
 	"confidence\x18\x04 \x01(\x02R\n" +
-	"confidence\"\xe5\x01\n" +
+	"confidence\"$\n" +
+	"\n" +
+	"StringList\x12\x16\n" +
+	"\x06values\x18\x01 \x03(\tR\x06values\"\xb5\x02\n" +
 	"\x0eAttributeValue\x12#\n" +
 	"\fstring_value\x18\x01 \x01(\tH\x00R\vstringValue\x12\x1d\n" +
 	"\tint_value\x18\x02 \x01(\x03H\x00R\bintValue\x12#\n" +
 	"\fdouble_value\x18\x03 \x01(\x01H\x00R\vdoubleValue\x12\x1f\n" +
 	"\n" +
-	"bool_value\x18\x04 \x01(\bH\x00R\tboolValue\x12@\n" +
+	"bool_value\x18\x04 \x01(\bH\x00R\tboolValue\x12N\n" +
+	"\x11string_list_value\x18\x05 \x01(\v2 .dsdn.common.v1alpha1.StringListH\x00R\x0fstringListValue\x12@\n" +
 	"\n" +
 	"provenance\x18\n" +
 	" \x01(\v2 .dsdn.common.v1alpha1.ProvenanceR\n" +
@@ -1825,7 +1892,7 @@ func file_dsdn_common_v1alpha1_common_proto_rawDescGZIP() []byte {
 }
 
 var file_dsdn_common_v1alpha1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_dsdn_common_v1alpha1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_dsdn_common_v1alpha1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_dsdn_common_v1alpha1_common_proto_goTypes = []any{
 	(Diversity)(0),                // 0: dsdn.common.v1alpha1.Diversity
 	(EncapFlavor)(0),              // 1: dsdn.common.v1alpha1.EncapFlavor
@@ -1848,10 +1915,11 @@ var file_dsdn_common_v1alpha1_common_proto_goTypes = []any{
 	(*PathResult)(nil),            // 18: dsdn.common.v1alpha1.PathResult
 	(*ErrorDetail)(nil),           // 19: dsdn.common.v1alpha1.ErrorDetail
 	(*Provenance)(nil),            // 20: dsdn.common.v1alpha1.Provenance
-	(*AttributeValue)(nil),        // 21: dsdn.common.v1alpha1.AttributeValue
-	nil,                           // 22: dsdn.common.v1alpha1.FactoredInstructions.DestinationHalvesEntry
-	(*timestamppb.Timestamp)(nil), // 23: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),   // 24: google.protobuf.Duration
+	(*StringList)(nil),            // 21: dsdn.common.v1alpha1.StringList
+	(*AttributeValue)(nil),        // 22: dsdn.common.v1alpha1.AttributeValue
+	nil,                           // 23: dsdn.common.v1alpha1.FactoredInstructions.DestinationHalvesEntry
+	(*timestamppb.Timestamp)(nil), // 24: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),   // 25: google.protobuf.Duration
 }
 var file_dsdn_common_v1alpha1_common_proto_depIdxs = []int32{
 	1,  // 0: dsdn.common.v1alpha1.Capabilities.encap_flavors:type_name -> dsdn.common.v1alpha1.EncapFlavor
@@ -1864,9 +1932,9 @@ var file_dsdn_common_v1alpha1_common_proto_depIdxs = []int32{
 	10, // 7: dsdn.common.v1alpha1.Instruction.binding_sid:type_name -> dsdn.common.v1alpha1.BindingSidInstruction
 	1,  // 8: dsdn.common.v1alpha1.FactoredInstructions.encap_flavor:type_name -> dsdn.common.v1alpha1.EncapFlavor
 	12, // 9: dsdn.common.v1alpha1.FactoredInstructions.path_halves:type_name -> dsdn.common.v1alpha1.UsidSequence
-	22, // 10: dsdn.common.v1alpha1.FactoredInstructions.destination_halves:type_name -> dsdn.common.v1alpha1.FactoredInstructions.DestinationHalvesEntry
-	23, // 11: dsdn.common.v1alpha1.Lease.expires_at:type_name -> google.protobuf.Timestamp
-	24, // 12: dsdn.common.v1alpha1.Lease.renew_interval:type_name -> google.protobuf.Duration
+	23, // 10: dsdn.common.v1alpha1.FactoredInstructions.destination_halves:type_name -> dsdn.common.v1alpha1.FactoredInstructions.DestinationHalvesEntry
+	24, // 11: dsdn.common.v1alpha1.Lease.expires_at:type_name -> google.protobuf.Timestamp
+	25, // 12: dsdn.common.v1alpha1.Lease.renew_interval:type_name -> google.protobuf.Duration
 	14, // 13: dsdn.common.v1alpha1.PathResult.topology_version:type_name -> dsdn.common.v1alpha1.TopologyVersion
 	15, // 14: dsdn.common.v1alpha1.PathResult.lease:type_name -> dsdn.common.v1alpha1.Lease
 	11, // 15: dsdn.common.v1alpha1.PathResult.primary:type_name -> dsdn.common.v1alpha1.Instruction
@@ -1877,15 +1945,16 @@ var file_dsdn_common_v1alpha1_common_proto_depIdxs = []int32{
 	6,  // 20: dsdn.common.v1alpha1.PathResult.profile:type_name -> dsdn.common.v1alpha1.ConstraintProfileRef
 	17, // 21: dsdn.common.v1alpha1.PathResult.debug:type_name -> dsdn.common.v1alpha1.DebugInfo
 	4,  // 22: dsdn.common.v1alpha1.ErrorDetail.reason:type_name -> dsdn.common.v1alpha1.Reason
-	23, // 23: dsdn.common.v1alpha1.Provenance.collected_at:type_name -> google.protobuf.Timestamp
-	24, // 24: dsdn.common.v1alpha1.Provenance.ttl:type_name -> google.protobuf.Duration
-	20, // 25: dsdn.common.v1alpha1.AttributeValue.provenance:type_name -> dsdn.common.v1alpha1.Provenance
-	12, // 26: dsdn.common.v1alpha1.FactoredInstructions.DestinationHalvesEntry.value:type_name -> dsdn.common.v1alpha1.UsidSequence
-	27, // [27:27] is the sub-list for method output_type
-	27, // [27:27] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	24, // 23: dsdn.common.v1alpha1.Provenance.collected_at:type_name -> google.protobuf.Timestamp
+	25, // 24: dsdn.common.v1alpha1.Provenance.ttl:type_name -> google.protobuf.Duration
+	21, // 25: dsdn.common.v1alpha1.AttributeValue.string_list_value:type_name -> dsdn.common.v1alpha1.StringList
+	20, // 26: dsdn.common.v1alpha1.AttributeValue.provenance:type_name -> dsdn.common.v1alpha1.Provenance
+	12, // 27: dsdn.common.v1alpha1.FactoredInstructions.DestinationHalvesEntry.value:type_name -> dsdn.common.v1alpha1.UsidSequence
+	28, // [28:28] is the sub-list for method output_type
+	28, // [28:28] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_dsdn_common_v1alpha1_common_proto_init() }
@@ -1903,11 +1972,12 @@ func file_dsdn_common_v1alpha1_common_proto_init() {
 		(*Instruction_BindingSid)(nil),
 	}
 	file_dsdn_common_v1alpha1_common_proto_msgTypes[11].OneofWrappers = []any{}
-	file_dsdn_common_v1alpha1_common_proto_msgTypes[16].OneofWrappers = []any{
+	file_dsdn_common_v1alpha1_common_proto_msgTypes[17].OneofWrappers = []any{
 		(*AttributeValue_StringValue)(nil),
 		(*AttributeValue_IntValue)(nil),
 		(*AttributeValue_DoubleValue)(nil),
 		(*AttributeValue_BoolValue)(nil),
+		(*AttributeValue_StringListValue)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -1915,7 +1985,7 @@ func file_dsdn_common_v1alpha1_common_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dsdn_common_v1alpha1_common_proto_rawDesc), len(file_dsdn_common_v1alpha1_common_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   18,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

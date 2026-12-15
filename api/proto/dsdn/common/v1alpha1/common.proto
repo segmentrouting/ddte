@@ -271,6 +271,12 @@ message Provenance {
   float confidence = 4;
 }
 
+// StringList is an ordered list of strings. Order carries no meaning for
+// constraint evaluation; duplicates are allowed.
+message StringList {
+  repeated string values = 1;
+}
+
 // AttributeValue is one typed value of a registered attribute.
 message AttributeValue {
   oneof value {
@@ -278,6 +284,8 @@ message AttributeValue {
     int64 int_value = 2;
     double double_value = 3;
     bool bool_value = 4;
+    // For ATTRIBUTE_TYPE_STRING_LIST.
+    StringList string_list_value = 5;
   }
   Provenance provenance = 10;
 }
