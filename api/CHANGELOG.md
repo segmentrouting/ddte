@@ -22,6 +22,9 @@ All notable changes to the DSDN API are recorded here. `v1alpha1` packages may c
 
 - `operator.SetAttributeValuesResponse.pending`: values held for elements not yet in the topology; `applied` counts only values on elements that exist. Additive; not breaking.
 
+- `topology.BgpNode.attributes`: operator-assigned attribute values, so an attribute registered for BGP nodes has somewhere to live. Additive; not breaking.
+- `topology.WatchChangesRequest.from_sequence` is documented as inclusive (the first sequence wanted), resolving a contradiction with `GetSnapshot`, which says to apply changes from the snapshot's sequence + 1. A from_sequence the retained log no longer reaches, or beyond the latest, fails with `OUT_OF_RANGE`. Comment-only; no wire change.
+
 - `api/go.mod` (`github.com/segmentrouting/dsdn/api`), pinned protoc-gen-go and protoc-gen-go-grpc through `api/tools/tools.go`, local plugins in `buf.gen.yaml`, and the generated Go code in `api/gen/go/`. Not an API change.
 
 ### Changed (breaking)

@@ -44,7 +44,12 @@ type TopologyServiceClient interface {
 	// GetSnapshot streams the current state in chunks; the last chunk has
 	// last = true. Apply WatchChanges from the snapshot's sequence + 1.
 	GetSnapshot(ctx context.Context, in *GetSnapshotRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[GetSnapshotResponse], error)
-	// WatchChanges streams changes after from_sequence, in order.
+	// WatchChanges streams changes in order, starting at from_sequence, which is
+	// inclusive: a consumer holding a snapshot at sequence N asks for N + 1. If
+	// the retained change log no longer reaches from_sequence, the call fails
+	// with OUT_OF_RANGE and the consumer takes a new snapshot. A from_sequence
+	// beyond the service's latest sequence also fails with OUT_OF_RANGE: the
+	// consumer holds state from a different topology service.
 	WatchChanges(ctx context.Context, in *WatchChangesRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[WatchChangesResponse], error)
 }
 
@@ -104,7 +109,12 @@ type TopologyServiceServer interface {
 	// GetSnapshot streams the current state in chunks; the last chunk has
 	// last = true. Apply WatchChanges from the snapshot's sequence + 1.
 	GetSnapshot(*GetSnapshotRequest, grpc.ServerStreamingServer[GetSnapshotResponse]) error
-	// WatchChanges streams changes after from_sequence, in order.
+	// WatchChanges streams changes in order, starting at from_sequence, which is
+	// inclusive: a consumer holding a snapshot at sequence N asks for N + 1. If
+	// the retained change log no longer reaches from_sequence, the call fails
+	// with OUT_OF_RANGE and the consumer takes a new snapshot. A from_sequence
+	// beyond the service's latest sequence also fails with OUT_OF_RANGE: the
+	// consumer holds state from a different topology service.
 	WatchChanges(*WatchChangesRequest, grpc.ServerStreamingServer[WatchChangesResponse]) error
 	mustEmbedUnimplementedTopologyServiceServer()
 }
