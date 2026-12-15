@@ -102,7 +102,7 @@ events:
 
 I also ran the collector against a throwaway `nats:2.11 -js` container on loopback. The first run created the stream (`gobmp.>`) and stored 1,691 messages plus 2 scenario messages; a second run found the stream and published to it. That run found a bug the unit tests missed: `-restamp` swallowed the next argument because it was registered as a value flag. It is fixed, and `TestBareRestampFlagIsTrueAndDoesNotTakeTheNextArgument` covers it. There is no automated test of the real publisher in this PR, as agreed: WP3's integration test and the e2e lab cover it.
 
-CI on this PR: to be recorded.
+CI on PR #7: `lint, test, build`, `e2e (preflight)` and `changes` passed; `api (buf, generated code)` was skipped by the path filter because nothing under `api/` changed.
 
 ### Decisions the brief did not specify
 
