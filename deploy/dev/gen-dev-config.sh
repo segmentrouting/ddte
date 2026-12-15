@@ -106,6 +106,9 @@ ENV
 	echo "    allowed_destination_prefixes: [\"$dest\"]"
 	echo "    allowed_source_prefixes: [\"$src\"]"
 } >"$out/policy.yaml"
+# The containers run as another user than the one running this script, and the
+# policy holds only hashes, so it may be world-readable. .env stays private.
+chmod 644 "$out/policy.yaml"
 
 echo "wrote $out/.env and $out/policy.yaml for dataset $dataset"
 echo "operator token (for dsdnctl topology, attribute, profile): DSDN_OPS_TOKEN in .env"
