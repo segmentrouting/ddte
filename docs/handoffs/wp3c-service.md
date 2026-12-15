@@ -55,4 +55,4 @@ In `docs/open-questions.md` (WP3 service rows). The ones that need you:
 
 ## CI results
 
-(to be filled in when the PR's checks finish)
+All passed on PR #17: `lint, test, build`, `integration (postgres)` (now with NATS: the end-to-end test ran against real Postgres and NATS containers), `api (buf, generated code)` (runs because the Makefile and `ci.yml` changed), `e2e (preflight)` and `changes`.
