@@ -554,8 +554,13 @@ func (x *SetAttributeValuesRequest) GetAssignments() []*AttributeAssignment {
 }
 
 type SetAttributeValuesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Applied       uint32                 `protobuf:"varint,1,opt,name=applied,proto3" json:"applied,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Values stored against a topology element that exists.
+	Applied uint32 `protobuf:"varint,1,opt,name=applied,proto3" json:"applied,omitempty"`
+	// Values stored for an element key not yet in the topology. They are held
+	// and applied when the element appears. A key that never matches stays
+	// pending, which is how a mistyped key shows up.
+	Pending       uint32 `protobuf:"varint,2,opt,name=pending,proto3" json:"pending,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -593,6 +598,13 @@ func (*SetAttributeValuesResponse) Descriptor() ([]byte, []int) {
 func (x *SetAttributeValuesResponse) GetApplied() uint32 {
 	if x != nil {
 		return x.Applied
+	}
+	return 0
+}
+
+func (x *SetAttributeValuesResponse) GetPending() uint32 {
+	if x != nil {
+		return x.Pending
 	}
 	return 0
 }
@@ -1088,9 +1100,10 @@ const file_dsdn_operator_v1alpha1_operator_proto_rawDesc = "" +
 	"\tattribute\x18\x02 \x01(\tR\tattribute\x12:\n" +
 	"\x05value\x18\x03 \x01(\v2$.dsdn.common.v1alpha1.AttributeValueR\x05value\"j\n" +
 	"\x19SetAttributeValuesRequest\x12M\n" +
-	"\vassignments\x18\x01 \x03(\v2+.dsdn.operator.v1alpha1.AttributeAssignmentR\vassignments\"6\n" +
+	"\vassignments\x18\x01 \x03(\v2+.dsdn.operator.v1alpha1.AttributeAssignmentR\vassignments\"P\n" +
 	"\x1aSetAttributeValuesResponse\x12\x18\n" +
-	"\aapplied\x18\x01 \x01(\rR\aapplied\"\xb8\x02\n" +
+	"\aapplied\x18\x01 \x01(\rR\aapplied\x12\x18\n" +
+	"\apending\x18\x02 \x01(\rR\apending\"\xb8\x02\n" +
 	"\x11ConstraintProfile\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1f\n" +

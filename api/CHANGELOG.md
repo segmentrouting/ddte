@@ -20,6 +20,8 @@ All notable changes to the DSDN API are recorded here. `v1alpha1` packages may c
 
 - `operator.CreateConstraintProfileResponse.warnings`: advisory messages from creating a profile, such as a fail-open attribute used without `has()`. Additive; not breaking.
 
+- `operator.SetAttributeValuesResponse.pending`: values held for elements not yet in the topology; `applied` counts only values on elements that exist. Additive; not breaking.
+
 - `api/go.mod` (`github.com/segmentrouting/dsdn/api`), pinned protoc-gen-go and protoc-gen-go-grpc through `api/tools/tools.go`, local plugins in `buf.gen.yaml`, and the generated Go code in `api/gen/go/`. Not an API change.
 
 ### Changed (breaking)
