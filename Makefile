@@ -8,7 +8,7 @@ GOLANGCI_LINT_VERSION := v2.16.0
 
 export PATH := $(CURDIR)/bin:$(PATH)
 
-.PHONY: all tools generate build test lint e2e
+.PHONY: all tools generate build test test-integration lint e2e
 
 all: build
 
@@ -32,6 +32,13 @@ build:
 test:
 	go test -count=1 ./...
 	cd api && go test -count=1 ./...
+
+# test-integration runs the tests that need a real Postgres (the apache/age
+# image, as in CI). Set DSDN_TEST_POSTGRES_DSN to its connection string, for
+# example postgres://dsdn@127.0.0.1:15432/dsdn?sslmode=disable. Each test works
+# in its own schema and drops it afterwards.
+test-integration:
+	go test -count=1 -tags integration ./...
 
 # lint runs golangci-lint on both Go modules, then buf lint. The license header
 # check runs as part of `make test`.

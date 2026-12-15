@@ -52,6 +52,7 @@ type Normalizer struct {
 	deps    map[string][]string        // builder ID -> tokens it reads
 	rev     map[string]map[string]bool // token -> builder IDs reading it
 	dirty   map[string]bool
+	lastTS  time.Time // timestamp of the last message applied
 }
 
 type built struct {
@@ -137,7 +138,72 @@ func (n *Normalizer) Apply(m topology.Message) ([]topology.Change, error) {
 	if h.Timestamp != "" {
 		ts, _ = time.Parse(time.RFC3339Nano, h.Timestamp) // an unparsable time is left zero
 	}
+	n.lastTS = ts
 	return n.flush(ts), nil
+}
+
+// ApplyBatch applies the messages and returns the net change against the state
+// before the batch, with the observation time of the last message.
+func (n *Normalizer) ApplyBatch(msgs []topology.Message) ([]topology.Change, error) {
+	before := make(map[string]*built, len(n.emitted))
+	for id, b := range n.emitted {
+		before[id] = b // built values are replaced, never modified
+	}
+	var applyErr error
+	for i, m := range msgs {
+		if _, err := n.Apply(m); err != nil {
+			applyErr = fmt.Errorf("message %d: %w", i, err)
+			break
+		}
+	}
+	return n.netChange(before), applyErr
+}
+
+// netChange diffs the current derived state against an earlier one. Removals
+// come first, dependents before what they depend on, then creations and
+// updates in dependency order, so a consumer applying the list in order never
+// holds a link without its nodes.
+func (n *Normalizer) netChange(before map[string]*built) []topology.Change {
+	ids := map[string]bool{}
+	for id := range before {
+		ids[id] = true
+	}
+	for id := range n.emitted {
+		ids[id] = true
+	}
+	sorted := make([]string, 0, len(ids))
+	for id := range ids {
+		sorted = append(sorted, id)
+	}
+	sort.Slice(sorted, func(i, j int) bool {
+		if a, b := idOrder(sorted[i]), idOrder(sorted[j]); a != b {
+			return a < b
+		}
+		return sorted[i] < sorted[j]
+	})
+	var removals, writes []topology.Change
+	mk := func(op topologypb.ChangeOp, e *topologypb.Element) topology.Change {
+		return topology.Change{Op: op, Element: e, ObservedAt: n.lastTS, Source: Source}
+	}
+	for _, id := range sorted {
+		old, cur := before[id], n.emitted[id]
+		switch {
+		case old == nil && cur == nil:
+		case cur == nil:
+			removals = append(removals, mk(topologypb.ChangeOp_CHANGE_OP_DELETE, old.elem))
+		case old == nil:
+			writes = append(writes, mk(topologypb.ChangeOp_CHANGE_OP_UPSERT, cur.elem))
+		case old.key != cur.key:
+			removals = append(removals, mk(topologypb.ChangeOp_CHANGE_OP_DELETE, old.elem))
+			writes = append(writes, mk(topologypb.ChangeOp_CHANGE_OP_UPSERT, cur.elem))
+		case !proto.Equal(old.elem, cur.elem):
+			writes = append(writes, mk(topologypb.ChangeOp_CHANGE_OP_UPSERT, cur.elem))
+		}
+	}
+	for i, j := 0, len(removals)-1; i < j; i, j = i+1, j-1 {
+		removals[i], removals[j] = removals[j], removals[i]
+	}
+	return append(removals, writes...)
 }
 
 // apply decodes a payload into T and hands it to f. T must embed header.
