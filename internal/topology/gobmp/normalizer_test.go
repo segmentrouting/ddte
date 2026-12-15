@@ -303,6 +303,25 @@ func TestPrefixClassesAndReadvertisement(t *testing.T) {
 			t.Errorf("class of %s = %v, want %v", k, classes[k], c)
 		}
 	}
+	// A point-to-point subnet with a metric has it; a prefix without one has none.
+	for _, e := range n.Elements() {
+		if a := e.GetPrefixAdvertisement(); a != nil {
+			switch {
+			case strings.HasPrefix(a.PrefixKey, "10.1.1.0/31"):
+				if a.Metric == nil || *a.Metric != 10 {
+					t.Errorf("metric of 10.1.1.0/31 = %v, want 10", a.Metric)
+				}
+			case strings.HasPrefix(a.PrefixKey, "2001:db8::/64"):
+				if a.Metric != nil {
+					t.Errorf("metric of 2001:db8::/64 = %d, want unset", *a.Metric)
+				}
+			case strings.HasPrefix(a.PrefixKey, "fc00:0:1::/48"):
+				if a.Metric == nil || *a.Metric != 1 {
+					t.Errorf("metric of the locator = %v, want 1", a.Metric)
+				}
+			}
+		}
+	}
 	if len(classes) != 4 || adverts != 5 {
 		t.Fatalf("prefixes = %d, advertisements = %d, want 4 and 5", len(classes), adverts)
 	}

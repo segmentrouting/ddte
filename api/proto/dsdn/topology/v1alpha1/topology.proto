@@ -296,7 +296,8 @@ message PrefixAdvertisement {
   // An IGP Node key or a BgpNode key.
   string advertiser_key = 2;
   string prefix_key = 3;
-  uint32 metric = 4;
+  // Unset when the source reported no metric, which is not the same as zero.
+  optional uint32 metric = 4;
   repeated PrefixSid prefix_sids = 5;
   string source_router_id = 6;
   // Source-specific fields.

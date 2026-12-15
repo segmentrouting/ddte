@@ -84,14 +84,15 @@ func (n *Normalizer) buildAdvert(id string) (string, *topologypb.Element, []stri
 			ReAdvertised: r.Attrs.Flags.R, Protocol: protocolOf(r.ProtocolID),
 		}},
 	}
-	// An advertisement with no metric has metric 0 here, because the field is
-	// not optional in the API; only SRv6 locators and point-to-point subnets
-	// are seen without one.
+	// An advertisement with no reported metric has none, never zero. An SRv6
+	// locator carries its metric in the locator TLV.
 	switch {
 	case r.PrefixMetric != nil:
-		a.Metric = *r.PrefixMetric
+		m := *r.PrefixMetric
+		a.Metric = &m
 	case r.SRv6Locator != nil:
-		a.Metric = r.SRv6Locator.Metric
+		m := r.SRv6Locator.Metric
+		a.Metric = &m
 	}
 	for _, s := range r.Attrs.SIDs {
 		a.PrefixSids = append(a.PrefixSids, &topologypb.PrefixSid{Algorithm: s.Algo, SidIndex: s.SID})
