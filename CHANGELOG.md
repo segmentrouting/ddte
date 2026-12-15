@@ -4,6 +4,10 @@ All notable changes to DSDN are recorded here. API changes are recorded in [api/
 
 ## Unreleased
 
+### Changed
+
+- v0.1 scope: WP3b (gNMI topology feed) and the nightly XRd conformance job move to v1.0. The v0.1 live lab test is now manual with GoBMP.
+
 ### Added
 
 - `docs/quickstart.md`: how to stand up DSDN and a test topology three ways (Docker Compose, Helm on kind, the five-router Linux lab), with verified `dsdnctl` examples on the 22-node dataset, a note on live collection (untested), and troubleshooting.
