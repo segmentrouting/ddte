@@ -8,9 +8,9 @@ dataset: srv6-labs-7-node-parallel
 topics:
   l3vpn_v4: 0
   l3vpn_v6: 0
-  ls_link: 40
+  ls_link: 44
   ls_node: 7
-  ls_prefix: 75
+  ls_prefix: 79
   ls_srv6_sid: 21
   peer: 0
   unicast_prefix_v4: 0
@@ -18,8 +18,8 @@ topics:
 model:
   igp_routers: 7
   isis_links:
-    mt0: 20
-    mt2: 20
+    mt0: 22
+    mt2: 22
   isis_links_without_delay: 4
   epe_peering_links: 0
   srv6_sids_by_algorithm:

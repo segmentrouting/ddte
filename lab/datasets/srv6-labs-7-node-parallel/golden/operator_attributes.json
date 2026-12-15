@@ -1,5 +1,5 @@
 {
-  "_comment": "Operator-assigned data, not collected from the network. country_codes lists the countries a link traverses (ISO 3166-1 alpha-3), the same in both directions. The lists are from the maintainer's metadata for the 7-node lab, except the second xrd01-xrd05 link, which is invented: it also crosses BEL. xrd01 link 3 is the original link, link 2 the added one.",
+  "_comment": "Operator-assigned data, not collected from the network. country_codes lists the countries a link traverses (ISO 3166-1 alpha-3), the same in both directions. The lists are from the maintainer's metadata for the 7-node lab, except the two added links, which are invented: the second xrd01-xrd05 link also crosses BEL (xrd01 link 3 is the original, link 2 the added one), and the second xrd03-xrd04 link crosses SVK and HUN instead of UKR (xrd03 link 2 is the original, link 3 the added one, with a higher IGP metric).",
   "attributes": [
     {
       "name": "country_codes",
@@ -60,6 +60,14 @@
           "ROM"
         ]
       },
+      "xrd03:3": {
+        "country_codes": [
+          "POL",
+          "SVK",
+          "HUN",
+          "ROM"
+        ]
+      },
       "xrd04:1": {
         "country_codes": [
           "POL",
@@ -82,6 +90,14 @@
           "BEL",
           "DEU",
           "AUT",
+          "HUN",
+          "ROM"
+        ]
+      },
+      "xrd04:4": {
+        "country_codes": [
+          "POL",
+          "SVK",
           "HUN",
           "ROM"
         ]

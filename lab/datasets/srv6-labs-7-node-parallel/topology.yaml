@@ -8,6 +8,10 @@
 #   original link (Gi0-0-0-2) is then the one a constraint has to pin.
 #   The result is a dataset with parallel links, which srv6-labs-22 lacks.
 #
+#   A second pair: xrd03 and xrd04 get another link (Gi0-0-0-2 on xrd03,
+#   Gi0-0-0-3 on xrd04), appended at the end so existing link IDs do not change.
+#   params.yaml gives it a higher IGP metric, so the two links are not ECMP.
+#
 #      Topology
 #
 #     r2--r3--r4
@@ -87,3 +91,5 @@ topology:
     - endpoints: ["xrd05:Gi0-0-0-2", "xrd06:Gi0-0-0-2"]
 
     - endpoints: ["xrd06:Gi0-0-0-0", "xrd07:Gi0-0-0-2"]
+
+    - endpoints: ["xrd03:Gi0-0-0-2", "xrd04:Gi0-0-0-3"]

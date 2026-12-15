@@ -223,6 +223,240 @@
           "to_index": 1
         }
       ]
+    },
+    {
+      "algorithm": 0,
+      "chosen": {
+        "cost": 10,
+        "hops": [
+          {
+            "cost": 10,
+            "from": "xrd03",
+            "local_link_id": 2,
+            "remote_link_id": 1,
+            "to": "xrd04"
+          }
+        ],
+        "nodes": [
+          "xrd03",
+          "xrd04"
+        ]
+      },
+      "id": "p04-default-different-cost",
+      "metric": "igp",
+      "paths": [
+        {
+          "cost": 10,
+          "hops": [
+            {
+              "cost": 10,
+              "from": "xrd03",
+              "local_link_id": 2,
+              "remote_link_id": 1,
+              "to": "xrd04"
+            }
+          ],
+          "nodes": [
+            "xrd03",
+            "xrd04"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": true,
+          "from_index": 0,
+          "path_cost": 10,
+          "shortest_cost": 10,
+          "shortest_path_count": 1,
+          "to_index": 1
+        }
+      ]
+    },
+    {
+      "algorithm": 0,
+      "chosen": {
+        "cost": 15,
+        "hops": [
+          {
+            "cost": 15,
+            "from": "xrd03",
+            "local_link_id": 3,
+            "remote_link_id": 4,
+            "to": "xrd04"
+          }
+        ],
+        "nodes": [
+          "xrd03",
+          "xrd04"
+        ]
+      },
+      "id": "p05-costlier-link-forced",
+      "metric": "igp",
+      "paths": [
+        {
+          "cost": 15,
+          "hops": [
+            {
+              "cost": 15,
+              "from": "xrd03",
+              "local_link_id": 3,
+              "remote_link_id": 4,
+              "to": "xrd04"
+            }
+          ],
+          "nodes": [
+            "xrd03",
+            "xrd04"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": false,
+          "crosses_parallel_links": true,
+          "from_index": 0,
+          "path_cost": 15,
+          "shortest_cost": 10,
+          "shortest_path_count": 1,
+          "to_index": 1
+        }
+      ]
+    },
+    {
+      "algorithm": 0,
+      "chosen": {
+        "cost": 10,
+        "hops": [
+          {
+            "cost": 10,
+            "from": "xrd03",
+            "local_link_id": 2,
+            "remote_link_id": 1,
+            "to": "xrd04"
+          }
+        ],
+        "nodes": [
+          "xrd03",
+          "xrd04"
+        ]
+      },
+      "id": "p06-reservation-cheaper-link",
+      "metric": "igp",
+      "paths": [
+        {
+          "cost": 10,
+          "hops": [
+            {
+              "cost": 10,
+              "from": "xrd03",
+              "local_link_id": 2,
+              "remote_link_id": 1,
+              "to": "xrd04"
+            }
+          ],
+          "nodes": [
+            "xrd03",
+            "xrd04"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": true,
+          "from_index": 0,
+          "path_cost": 10,
+          "shortest_cost": 10,
+          "shortest_path_count": 1,
+          "to_index": 1
+        }
+      ]
+    },
+    {
+      "algorithm": 0,
+      "chosen": {
+        "cost": 25,
+        "hops": [
+          {
+            "cost": 10,
+            "from": "xrd02",
+            "local_link_id": 2,
+            "remote_link_id": 1,
+            "to": "xrd03"
+          },
+          {
+            "cost": 15,
+            "from": "xrd03",
+            "local_link_id": 3,
+            "remote_link_id": 4,
+            "to": "xrd04"
+          }
+        ],
+        "nodes": [
+          "xrd02",
+          "xrd03",
+          "xrd04"
+        ]
+      },
+      "id": "p07-uN-then-uA",
+      "metric": "igp",
+      "paths": [
+        {
+          "cost": 25,
+          "hops": [
+            {
+              "cost": 10,
+              "from": "xrd02",
+              "local_link_id": 2,
+              "remote_link_id": 1,
+              "to": "xrd03"
+            },
+            {
+              "cost": 15,
+              "from": "xrd03",
+              "local_link_id": 3,
+              "remote_link_id": 4,
+              "to": "xrd04"
+            }
+          ],
+          "nodes": [
+            "xrd02",
+            "xrd03",
+            "xrd04"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 10,
+          "shortest_cost": 10,
+          "shortest_path_count": 1,
+          "to_index": 1
+        },
+        {
+          "all_shortest_valid": false,
+          "crosses_parallel_links": true,
+          "from_index": 0,
+          "path_cost": 25,
+          "shortest_cost": 20,
+          "shortest_path_count": 1,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": false,
+          "crosses_parallel_links": true,
+          "from_index": 1,
+          "path_cost": 15,
+          "shortest_cost": 10,
+          "shortest_path_count": 1,
+          "to_index": 2
+        }
+      ]
     }
   ]
 }

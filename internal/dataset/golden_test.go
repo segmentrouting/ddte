@@ -31,7 +31,7 @@ var goldenSets = []struct {
 	hasParallels bool // whether the dataset has two links between one pair of routers
 }{
 	{"srv6-labs-22", 12, 15, false},
-	{"srv6-labs-7-node-parallel", 3, 15, true},
+	{"srv6-labs-7-node-parallel", 7, 15, true},
 }
 
 func goldenDir(set string) string { return "../../lab/datasets/" + set + "/golden" }

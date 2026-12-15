@@ -74,6 +74,111 @@
         "rule 3 (exact across ECMP)",
         "rule 6"
       ]
+    },
+    {
+      "id": "p04-default-different-cost",
+      "description": "xrd03 to xrd04 over two parallel links of different IGP metric (10 and 15). They are not equal-cost, so a uN takes only the cheaper one.",
+      "source": "xrd03",
+      "destination": "xrd04",
+      "profile": {
+        "algorithm": 0
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 1"
+      ]
+    },
+    {
+      "id": "p05-costlier-link-forced",
+      "description": "xrd03 to xrd04 with no link crossing UKR. The cheaper link does, so the path must use the costlier one, which no uN would pick: the carrier needs a uA.",
+      "source": "xrd03",
+      "destination": "xrd04",
+      "profile": {
+        "algorithm": 0,
+        "where": [
+          {
+            "scope": "link",
+            "attribute": "country_codes",
+            "op": "excludes",
+            "value": [
+              "UKR"
+            ],
+            "cel": "!link.attributes.country_codes.exists(c, c == \"UKR\")"
+          }
+        ]
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 3 (parallel links)",
+        "rule 5",
+        "rule 6",
+        "operator attribute"
+      ]
+    },
+    {
+      "id": "p06-reservation-cheaper-link",
+      "description": "A reservation from xrd03 to xrd04. The cheaper link is the unique shortest path, but the reservation is on one link, so a uA is used for the hop over parallel links.",
+      "source": "xrd03",
+      "destination": "xrd04",
+      "profile": {
+        "algorithm": 0,
+        "exact": "reservation"
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 3 (parallel links, reservation)",
+        "rule 6"
+      ]
+    },
+    {
+      "id": "p07-uN-then-uA",
+      "description": "xrd02 to xrd04 with no link crossing UKR: a uN to xrd03, then the uA of its costlier link to xrd04.",
+      "source": "xrd02",
+      "destination": "xrd04",
+      "profile": {
+        "algorithm": 0,
+        "where": [
+          {
+            "scope": "link",
+            "attribute": "country_codes",
+            "op": "excludes",
+            "value": [
+              "UKR"
+            ],
+            "cel": "!link.attributes.country_codes.exists(c, c == \"UKR\")"
+          }
+        ]
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 3 (parallel links)",
+        "rule 5",
+        "operator attribute"
+      ]
     }
   ]
 }

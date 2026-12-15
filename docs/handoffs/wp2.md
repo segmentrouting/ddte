@@ -230,19 +230,23 @@ Country codes are **user-added data on links** (a list per link), not data on ro
 | g14 | xrd01 to xrd18, Flex-Algo 129 | `NO_PATH` | no path |
 | g15 | xrd01 to xrd09, lowest latency | `NO_PATH` (the links into xrd09 have no delay) | missing delay is absent |
 
-**srv6-labs-7-node-parallel** (the two xrd01-xrd05 links have equal metric and delay; xrd01 link 2 is the added one, link 3 the original; the added one also crosses BEL)
+**srv6-labs-7-node-parallel** (two parallel pairs. xrd01-xrd05: equal metric and delay; xrd01 link 2 is the added one, link 3 the original; the added one also crosses BEL. xrd03-xrd04: IGP metric 10 on the original (xrd03 link 2, crossing UKR) and 15 on the added one (xrd03 link 3, crossing SVK and HUN), so they are not ECMP)
 
 | ID | Request | Carrier (hand-derived) | Covers |
 | --- | --- | --- | --- |
 | p01 | xrd01 to xrd04, default | uN04 (the routers share the load across both links) | rules 1, 10 |
 | p02 | xrd01 to xrd05, no link may touch BEL | uA (xrd01 link 3, protected) | rule 3 (parallel links), 5, 6, operator attribute |
 | p03 | xrd01 to xrd05, reservation | uA (xrd01 link 2, protected) | rule 3 (parallel links, exact across ECMP), 6 |
+| p04 | xrd03 to xrd04, default; the links differ in cost | uN04 (a uN never takes the costlier link) | rule 1 |
+| p05 | xrd03 to xrd04, no link may cross UKR, so only the costlier link is left | uA (xrd03 link 3, protected) | rule 3 (parallel links: the costlier link), 5, 6, operator attribute |
+| p06 | xrd03 to xrd04, reservation: the cheaper link is the unique shortest path, but the reservation is on one link | uA (xrd03 link 2, protected) | rule 3 (parallel links: reservation), 6 |
+| p07 | xrd02 to xrd04, no link may cross UKR | uN03, then uA (xrd03 link 3, protected): `fc00:0:3:e004::` | rule 3 (parallel links), 5, operator attribute |
 
 ### Acceptance criteria (the 2d part of WP2)
 
 | Criterion | Evidence |
 | --- | --- |
-| 12 to 15 golden requests | 15 on srv6-labs-22, plus 3 on the generated dataset; `TestGoldenFilesAgree` checks the counts |
+| 12 to 15 golden requests | 15 on srv6-labs-22, plus 7 on the generated dataset; `TestGoldenFilesAgree` checks the counts |
 | Cover rules 1, 2, 8, each rule 3 trigger, rule 6, a link with no delay | See the tables. The coverage subtest fails if any of them loses its request, and if a request claims parallel links on a dataset that has none |
 | Paths from an independent oracle; the oracle in CI | `oracle.py`; `golden-oracle.yml`, one job per dataset. I checked that it catches a wrong oracle: treating a missing delay as zero changes its output |
 | Carriers hand-derived; a Go test checks each expands to the oracle's chosen path | `TestGoldenFilesAgree`. I checked that it catches wrong carriers: dropping a waypoint, the protected uA under compliance, a uN where exactness needs a uA, a wrong hop cost in the oracle file, a plain uN where an equal-cost parallel link breaks the constraint, the wrong parallel link, an extra SID (a uN after a final uA), and a wrong source in the carriers file each fail |
@@ -264,7 +268,7 @@ These all affect what is written in the carriers files. The three that mattered 
 8. **Rule 8 is exercised through the headend's declared uSID modes** (`Capabilities.usid_modes`). A depth overflow cannot be built here: with up to three avoided routers, no path needs more than six SIDs.
 9. **Destinations are routers, not prefixes**, and the headend is the request's source router. Resolving an address to a node is WP3's and WP6's.
 10. **The `cel` strings in `requests.json`** are for WP4, which will check its CEL evaluation against the structured `where` that the oracle uses. The oracle ignores them.
-11. **Parallel links and reservations** (your answer, applied in brief rule 3). Links of different cost are not ECMP, so a uN uses only the cheaper one; equal-cost links share load, which is fine unless a constraint prunes one. An explicit path request with a bandwidth reservation uses a uA for every hop over parallel links, because the reservation is on one link. I applied the reservation rule to every exact request (reservation or compliance). The oracle reports `crosses_parallel_links` per segment. **No golden request tells the cheaper-link case apart from the equal-cost one**, because both parallel links here have the same cost; a third request would need a third link or a different metric on the added link.
+11. **Parallel links and reservations** (your answer, applied in brief rule 3). Links of different cost are not ECMP, so a uN uses only the cheaper one; equal-cost links share load, which is fine unless a constraint prunes one. An explicit path request with a bandwidth reservation uses a uA for every hop over parallel links, because the reservation is on one link. I applied the reservation rule to every exact request (reservation or compliance). The oracle reports `crosses_parallel_links` per segment. Your suggested second pair (xrd03-xrd04, metrics 10 and 15) gives the cases that separate these: p04 (a uN takes only the cheaper link), p05 (a constraint forces the costlier link: uA), p06 (a reservation on the cheaper link: uA although a uN would take it) and p07 (a uN, then the uA of the costlier link).
 
 ### Not covered
 
@@ -272,5 +276,4 @@ Rules 7 and 9 and the factored half-carrier form are not exercised.
 
 ### Open questions
 
-- Decision 11: should I add a golden request for a reservation on the cheaper of two parallel links of different cost? It needs a different metric on the added link in `srv6-labs-7-node-parallel`.
 - The srv6-labs-22 country assignment is invented (a country per router; your lists where the pair exists in the 7-node network). Replace it if you have a real one in mind.
