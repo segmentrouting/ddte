@@ -28,6 +28,8 @@ All notable changes to the DSDN API are recorded here. `v1alpha1` packages may c
 
 Presence semantics: measured and optional scalars become proto3 `optional`, so unset means unknown, never zero. The wire format is unchanged; `buf breaking` reports each as a cardinality change, and generated Go fields become pointers.
 
+- `topology.PrefixAdvertisement.metric` becomes `optional`: an advertisement with no reported metric has none, never zero. The wire format is unchanged; `buf breaking` reports a cardinality change and the generated Go field becomes a pointer.
+
 - `topology.Link`: `local_link_id`, `remote_link_id`, `te_metric`, `delay_us`, `delay_min_us`, `delay_max_us`, `delay_variation_us`, `max_bandwidth_bps`, `reservable_bandwidth_bps` and `admin_group` are now `optional`.
 - `topology.Node`: `max_sid_depth` is now `optional`.
 - `common.MetricSummary`: `te_metric` and `delay_us` are now `optional`; unset when any link on the path lacks the value.

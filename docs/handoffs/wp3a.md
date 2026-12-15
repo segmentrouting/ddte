@@ -52,7 +52,7 @@ Mutation checks I ran, each caught by a test: kbps not converted, absent delay t
 Recorded in `docs/open-questions.md` (rows dated 2026-12-14, WP3a). The ones to review:
 
 1. **Unicast and VPN prefixes are not handled yet.** `unicast_prefix_v4/v6` and `l3vpn_v4/v6` messages are ignored without error. BGP advertisements need peer-to-node resolution and best-path handling that nothing in v0.1 needs yet. I propose a small 3a2 change after 3c.
-2. **`PrefixAdvertisement.metric` is not optional in the API**, so an advertisement with no metric (locators and some point-to-point subnets) shows metric 0. That conflicts with "missing is absent, never zero". Proposal: make it `optional` in a small api PR.
+2. **`PrefixAdvertisement.metric` was not optional in the API**, so an advertisement with no metric showed 0, against "missing is absent, never zero". PR #14 makes it `optional` and the adapter leaves it unset when the source reports none.
 3. **ASLA sub-TLV numbers** (1088 admin group, 1092 TE metric, 1096 SRLG, 1115 min/max delay, 1173 extended admin group) are the BGP-LS TLV numbers. The dataset only carries 1088, 1115 and 1173, so TE metric and SRLG are checked against synthetic bytes only.
 4. Smaller: a link seen at both IS-IS levels is one Link (Level 2 wins); a delay value keeps only its 24 delay bits; GoBMP fields with no counterpart in the model (packet loss, residual bandwidth and so on) are not mapped; a peering link needs a node whose router ID matches the session's local BGP ID, otherwise it waits.
 

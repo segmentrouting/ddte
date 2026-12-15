@@ -1651,9 +1651,10 @@ type PrefixAdvertisement struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Key   string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
 	// An IGP Node key or a BgpNode key.
-	AdvertiserKey  string       `protobuf:"bytes,2,opt,name=advertiser_key,json=advertiserKey,proto3" json:"advertiser_key,omitempty"`
-	PrefixKey      string       `protobuf:"bytes,3,opt,name=prefix_key,json=prefixKey,proto3" json:"prefix_key,omitempty"`
-	Metric         uint32       `protobuf:"varint,4,opt,name=metric,proto3" json:"metric,omitempty"`
+	AdvertiserKey string `protobuf:"bytes,2,opt,name=advertiser_key,json=advertiserKey,proto3" json:"advertiser_key,omitempty"`
+	PrefixKey     string `protobuf:"bytes,3,opt,name=prefix_key,json=prefixKey,proto3" json:"prefix_key,omitempty"`
+	// Unset when the source reported no metric, which is not the same as zero.
+	Metric         *uint32      `protobuf:"varint,4,opt,name=metric,proto3,oneof" json:"metric,omitempty"`
 	PrefixSids     []*PrefixSid `protobuf:"bytes,5,rep,name=prefix_sids,json=prefixSids,proto3" json:"prefix_sids,omitempty"`
 	SourceRouterId string       `protobuf:"bytes,6,opt,name=source_router_id,json=sourceRouterId,proto3" json:"source_router_id,omitempty"`
 	// Source-specific fields.
@@ -1719,8 +1720,8 @@ func (x *PrefixAdvertisement) GetPrefixKey() string {
 }
 
 func (x *PrefixAdvertisement) GetMetric() uint32 {
-	if x != nil {
-		return x.Metric
+	if x != nil && x.Metric != nil {
+		return *x.Metric
 	}
 	return 0
 }
@@ -2375,20 +2376,21 @@ const file_dsdn_topology_v1alpha1_topology_proto_rawDesc = "" +
 	"\brib_view\x18\a \x01(\x0e2\x1f.dsdn.topology.v1alpha1.RibViewR\aribViewB\x13\n" +
 	"\x11_local_preferenceB\f\n" +
 	"\n" +
-	"_origin_as\"\xff\x02\n" +
+	"_origin_as\"\x8f\x03\n" +
 	"\x13PrefixAdvertisement\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12%\n" +
 	"\x0eadvertiser_key\x18\x02 \x01(\tR\radvertiserKey\x12\x1d\n" +
 	"\n" +
-	"prefix_key\x18\x03 \x01(\tR\tprefixKey\x12\x16\n" +
-	"\x06metric\x18\x04 \x01(\rR\x06metric\x12B\n" +
+	"prefix_key\x18\x03 \x01(\tR\tprefixKey\x12\x1b\n" +
+	"\x06metric\x18\x04 \x01(\rH\x01R\x06metric\x88\x01\x01\x12B\n" +
 	"\vprefix_sids\x18\x05 \x03(\v2!.dsdn.topology.v1alpha1.PrefixSidR\n" +
 	"prefixSids\x12(\n" +
 	"\x10source_router_id\x18\x06 \x01(\tR\x0esourceRouterId\x12?\n" +
 	"\x03igp\x18\n" +
 	" \x01(\v2+.dsdn.topology.v1alpha1.IgpPrefixAttributesH\x00R\x03igp\x12?\n" +
 	"\x03bgp\x18\v \x01(\v2+.dsdn.topology.v1alpha1.BgpPrefixAttributesH\x00R\x03bgpB\b\n" +
-	"\x06source\"\xde\x03\n" +
+	"\x06sourceB\t\n" +
+	"\a_metric\"\xde\x03\n" +
 	"\aElement\x125\n" +
 	"\x06layers\x18\x01 \x03(\x0e2\x1d.dsdn.topology.v1alpha1.LayerR\x06layers\x122\n" +
 	"\x04node\x18\n" +
