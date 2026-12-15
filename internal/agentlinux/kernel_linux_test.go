@@ -367,7 +367,10 @@ func TestTheKernelPutsTheSegmentsInPathOrder(t *testing.T) {
 		segLeft int
 	}{
 		{"H.Encaps puts every segment in the SRH", ModeEncap, []string{"fc00:0:9::", "fc00:0:5::", "fc00:0:3:4::"}, 2},
-		{"H.Encaps.Red leaves the first segment to the outer destination", ModeEncapRed, []string{"fc00:0:9::", "fc00:0:5::"}, 1},
+		// RFC 8986: the first segment is left out of the list but still counted
+		// in Segments Left, so a router that receives the packet finds it
+		// pointing at the next segment.
+		{"H.Encaps.Red leaves the first segment to the outer destination", ModeEncapRed, []string{"fc00:0:9::", "fc00:0:5::"}, 2},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
