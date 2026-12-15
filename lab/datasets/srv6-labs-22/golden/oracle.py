@@ -19,12 +19,19 @@ itself:
 The oracle never writes carriers. expected_carriers.json is derived by hand
 and approved by the maintainer.
 
-Usage: python -I oracle.py --export <arango dir> --requests requests.json \
-           --attributes operator_attributes.json --out expected_paths.json
+Parallel links are supported: a hop is a (from, to, link) triple, and equal-cost
+parallel links are equal-cost paths.
+
+Usage: python -I oracle.py --format arango|gobmp --export <dir> \
+           --requests requests.json --attributes operator_attributes.json \
+           --out expected_paths.json
+  --format arango  the raw ArangoDB export (one JSON array per collection)
+  --format gobmp   the GoBMP JSON Lines files of a generated dataset
 """
 
 import argparse
 import base64
+import itertools
 import json
 import struct
 import sys
@@ -39,9 +46,12 @@ IPV6_MT = 2
 METRIC_IGP, METRIC_DELAY = 0, 1  # Flex-Algo metric types
 
 
-def load(export, name):
-    with open(f"{export}/{name}.json", encoding="utf-8") as f:
-        return json.load(f)
+def load(export, fmt, name):
+    if fmt == "arango":
+        with open(f"{export}/{name}.json", encoding="utf-8") as f:
+            return json.load(f)
+    with open(f"{export}/gobmp.parsed.{name}.jsonl", encoding="utf-8") as f:
+        return [json.loads(line) for line in f if line.strip()]
 
 
 def affinity(link):
@@ -61,10 +71,10 @@ def affinity(link):
 class Network:
     """The merged IGP model the requests are computed against."""
 
-    def __init__(self, export):
+    def __init__(self, export, fmt):
         self.nodes = {}  # name -> {"key": (domain, igp id), "algorithms": set}
         flex = {}
-        for n in load(export, "ls_node"):
+        for n in load(export, fmt, "ls_node"):
             if n["protocol_id"] not in ISIS_PROTOCOLS:
                 continue
             node = self.nodes.setdefault(
@@ -79,10 +89,10 @@ class Network:
         by_id = {v["key"]: k for k, v in self.nodes.items()}
 
         self.links = {}  # (from, lid, to, rid) -> attributes
-        for lk in load(export, "ls_link"):
+        for lk in load(export, fmt, "ls_link"):
             if lk["protocol_id"] not in ISIS_PROTOCOLS:
                 continue
-            if lk.get("mt_id_tlv", {}).get("mt_id", 0) != IPV6_MT:
+            if (lk.get("mt_id_tlv") or {}).get("mt_id", 0) != IPV6_MT:
                 continue
             src = by_id[(lk["domain_id"], lk["igp_router_id"])]
             dst = by_id[(lk["domain_id"], lk["remote_igp_router_id"])]
@@ -93,13 +103,13 @@ class Network:
                 "delay": lk.get("unidir_link_delay"),  # None means absent
                 "affinity": affinity(lk),
             }
-        pairs = {(k[0], k[2]) for k in self.links}
-        assert len(pairs) == len(self.links), "parallel links are not supported by this oracle"
 
 
 def algorithm_graph(net, algo, metric):
-    """The topology a router computes for an algorithm, as a networkx graph.
-    metric is "igp" or "delay"; edge weight w is in that metric."""
+    """The topology a router computes for an algorithm, as a networkx DiGraph.
+    An edge joins two routers and holds every usable link between them in
+    "links" (each with its weight w in the given metric); the edge's own
+    weight w is the cheapest of them."""
     g = nx.DiGraph()
     if algo == 0:
         members = set(net.nodes)
@@ -120,7 +130,11 @@ def algorithm_graph(net, algo, metric):
             w = a["delay"]
         else:
             w = a["igp"]
-        g.add_edge(src, dst, w=w, lid=lid, rid=rid)
+        if not g.has_edge(src, dst):
+            g.add_edge(src, dst, links=[])
+        g[src][dst]["links"].append({"w": w, "lid": lid, "rid": rid})
+    for _, _, d in g.edges(data=True):
+        d["w"] = min(link["w"] for link in d["links"])
     return g
 
 
@@ -149,18 +163,25 @@ def passes(attrs, name, scope, flt):
     v = attrs.get(scope, {}).get(name, {}).get(flt["attribute"])
     if v is None:
         return False
+    want = flt["value"]
     ops = {
         "eq": lambda a, b: a == b, "ne": lambda a, b: a != b,
         "lt": lambda a, b: a < b, "le": lambda a, b: a <= b,
         "gt": lambda a, b: a > b, "ge": lambda a, b: a >= b,
+        # For list attributes such as a link's country codes:
+        "within": lambda a, b: all(x in b for x in a),   # every element is allowed
+        "excludes": lambda a, b: not any(x in b for x in a),  # no element is forbidden
     }
-    return ops[flt["op"]](v, flt["value"])
+    return ops[flt["op"]](v, want)
 
 
 def constrain(g, req, attrs):
     """Apply the request's constraints to a copy of the algorithm graph."""
     prof = req["profile"]
-    c = g.copy()
+    c = nx.DiGraph()
+    c.add_nodes_from(g.nodes)
+    for u, v, d in g.edges(data=True):
+        c.add_edge(u, v, links=[dict(x) for x in d["links"]])
     drop = set(prof.get("avoid", []))
     for flt in prof.get("where", []):
         if flt["scope"] == "node":
@@ -168,29 +189,49 @@ def constrain(g, req, attrs):
     drop -= {req["source"], req["destination"]}
     c.remove_nodes_from(drop)
     for flt in prof.get("where", []):
-        if flt["scope"] == "link":
-            for u, v, d in list(c.edges(data=True)):
-                if not passes(attrs, f"{u}:{d['lid']}", "link", flt):
-                    c.remove_edge(u, v)
+        if flt["scope"] != "link":
+            continue
+        for u, v, d in list(c.edges(data=True)):
+            d["links"] = [x for x in d["links"] if passes(attrs, f"{u}:{x['lid']}", "link", flt)]
+            if not d["links"]:
+                c.remove_edge(u, v)
+    for _, _, d in c.edges(data=True):
+        d["w"] = min(link["w"] for link in d["links"])
     return c
 
 
-def sort_key(net, g, path):
-    """Rule 10: lower node keys first, then lower link keys. Link keys compare
-    by their numeric link IDs, so 9 sorts before 10."""
-    nodes = [net.nodes[n]["key"] for n in path]
-    links = [(g[a][b]["lid"], g[a][b]["rid"]) for a, b in zip(path, path[1:])]
-    return (nodes, links)
+# A path is (nodes, links): the router names and, per hop, the link used.
+
+def expand(g, nodes):
+    """Every link-level path for a node path: equal-cost parallel links are
+    equal-cost paths."""
+    hops = []
+    for a, b in zip(nodes, nodes[1:]):
+        e = g[a][b]
+        hops.append([x for x in e["links"] if x["w"] == e["w"]])
+    return [(nodes, list(combo)) for combo in itertools.product(*hops)]
 
 
 def optimal_paths(g, src, dst):
     try:
-        return [p for p in nx.all_shortest_paths(g, src, dst, weight="w")]
+        node_paths = list(nx.all_shortest_paths(g, src, dst, weight="w"))
     except (nx.NetworkXNoPath, nx.NodeNotFound):
         return []
+    return [p for nodes in node_paths for p in expand(g, nodes)]
 
 
-def request_paths(net, g, req):
+def path_cost(path):
+    return sum(x["w"] for x in path[1])
+
+
+def sort_key(net, path):
+    """Rule 10: lower node keys first, then lower link keys. Link keys compare
+    by their numeric link IDs, so 9 sorts before 10."""
+    nodes, links = path
+    return ([net.nodes[n]["key"] for n in nodes], [(x["lid"], x["rid"]) for x in links])
+
+
+def request_paths(g, req):
     """All optimal simple paths for a request, including any required node."""
     src, dst = req["source"], req["destination"]
     must = req["profile"].get("include", [])
@@ -200,10 +241,11 @@ def request_paths(net, g, req):
     out, best = [], None
     for a in optimal_paths(g, src, must[0]):
         for b in optimal_paths(g, must[0], dst):
-            p = a + b[1:]
-            if len(set(p)) != len(p):
+            nodes = a[0] + b[0][1:]
+            if len(set(nodes)) != len(nodes):
                 continue  # not a simple path
-            cost = sum(g[x][y]["w"] for x, y in zip(p, p[1:]))
+            p = (nodes, a[1] + b[1])
+            cost = path_cost(p)
             if best is None or cost < best:
                 best, out = cost, []
             if cost == best:
@@ -211,30 +253,49 @@ def request_paths(net, g, req):
     return out
 
 
-def describe(g, path):
-    hops = []
-    for a, b in zip(path, path[1:]):
-        e = g[a][b]
-        hops.append({"from": a, "to": b, "local_link_id": e["lid"],
-                     "remote_link_id": e["rid"], "cost": e["w"]})
-    return {"nodes": path, "hops": hops, "cost": sum(h["cost"] for h in hops)}
+def describe(path):
+    nodes, links = path
+    hops = [{"from": a, "to": b, "local_link_id": x["lid"], "remote_link_id": x["rid"], "cost": x["w"]}
+            for (a, b), x in zip(zip(nodes, nodes[1:]), links)]
+    return {"nodes": nodes, "hops": hops, "cost": path_cost(path)}
 
 
-def segment_table(native, path):
+def link_weight(g, a, b, lid, rid):
+    for x in g[a][b]["links"]:
+        if (x["lid"], x["rid"]) == (lid, rid):
+            return x["w"]
+    return None
+
+
+def usable(g, path):
+    """Whether the request's constraints leave every hop of a native path usable."""
+    nodes, links = path
+    return all(g.has_edge(a, b) and link_weight(g, a, b, x["lid"], x["rid"]) is not None
+               for (a, b), x in zip(zip(nodes, nodes[1:]), links))
+
+
+def segment_table(native, constrained, path):
     """For every pair of positions i < j on the chosen path, in the algorithm's
-    own topology and metric (what the routers forward by): the cost of the
-    path between the two positions, the shortest cost between the two nodes,
-    and how many paths share that shortest cost. A uN for position j, used at
-    position i, reproduces the path only if the two costs are equal; it is the
-    only route only if the count is 1."""
+    own topology and metric (what the routers forward by):
+      path_cost            the cost of the path between the two positions
+      shortest_cost        the shortest cost between the two routers
+      shortest_path_count  how many link-level paths share that cost
+      all_shortest_valid   whether every one of them satisfies the request's
+                           constraints
+    A uN for position j, used at position i, reproduces the path only if the
+    two costs are equal and all_shortest_valid holds. It is also the only route
+    if the count is 1, which a path that must be exact requires."""
+    nodes, links = path
     out = []
-    for i in range(len(path)):
-        for j in range(i + 1, len(path)):
-            own = sum(native[x][y]["w"] for x, y in zip(path[i:j], path[i + 1:j + 1]))
-            shortest = optimal_paths(native, path[i], path[j])
-            best = sum(native[x][y]["w"] for x, y in zip(shortest[0], shortest[0][1:]))
+    for i in range(len(nodes)):
+        for j in range(i + 1, len(nodes)):
+            own = sum(link_weight(native, a, b, x["lid"], x["rid"])
+                      for (a, b), x in zip(zip(nodes[i:j], nodes[i + 1:j + 1]), links[i:j]))
+            shortest = optimal_paths(native, nodes[i], nodes[j])
             out.append({"from_index": i, "to_index": j, "path_cost": own,
-                        "shortest_cost": best, "shortest_path_count": len(shortest)})
+                        "shortest_cost": path_cost(shortest[0]),
+                        "shortest_path_count": len(shortest),
+                        "all_shortest_valid": all(usable(constrained, p) for p in shortest)})
     return out
 
 
@@ -243,26 +304,29 @@ def solve(net, req, attrs):
     metric = resolve_metric(net, prof)
     native = algorithm_graph(net, prof["algorithm"], native_metric(net, prof["algorithm"]))
     g = constrain(algorithm_graph(net, prof["algorithm"], metric), req, attrs)
-    paths = request_paths(net, g, req)
-    paths.sort(key=lambda p: sort_key(net, g, p))
+    # Whether a native link survives the constraints is judged on the
+    # constrained graph, whose weights may be in another metric.
+    paths = request_paths(g, req)
+    paths.sort(key=lambda p: sort_key(net, p))
     res = {"id": req["id"], "algorithm": prof["algorithm"], "metric": metric}
     if not paths:
         res["no_path"] = True
         return res
-    res["paths"] = [describe(g, p) for p in paths]
+    res["paths"] = [describe(p) for p in paths]
     res["chosen"] = res["paths"][0]  # the first, by rule 10
-    res["segment_costs"] = segment_table(native, paths[0])
+    res["segment_costs"] = segment_table(native, g, paths[0])
     return res
 
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--format", required=True, choices=["arango", "gobmp"])
     ap.add_argument("--export", required=True)
     ap.add_argument("--requests", required=True)
     ap.add_argument("--attributes", required=True)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
-    net = Network(a.export)
+    net = Network(a.export, a.format)
     with open(a.requests, encoding="utf-8") as f:
         reqs = json.load(f)["requests"]
     with open(a.attributes, encoding="utf-8") as f:

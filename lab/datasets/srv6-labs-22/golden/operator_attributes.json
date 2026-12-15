@@ -1,64 +1,328 @@
 {
+  "_comment": "Operator-assigned data, not collected from the network. country_codes lists the countries a link traverses, as ISO 3166-1 alpha-3 codes; the list is the same in both directions. Links between routers that also exist in srv6-labs-7-node use that network's lists. xrd04-xrd06 deliberately has no country data.",
   "attributes": [
     {
-      "missing": "exclude",
-      "name": "sovereignty",
-      "scope": "node",
-      "type": "string"
+      "name": "country_codes",
+      "scope": "link",
+      "type": "list<string>",
+      "missing": "exclude"
     }
   ],
   "values": {
-    "node": {
-      "xrd01": {
-        "sovereignty": "eu"
+    "link": {
+      "xrd01:4": {
+        "country_codes": [
+          "NLD",
+          "ROM"
+        ]
       },
-      "xrd02": {
-        "sovereignty": "eu"
+      "xrd01:5": {
+        "country_codes": [
+          "NLD",
+          "POL"
+        ]
       },
-      "xrd03": {
-        "sovereignty": "eu"
+      "xrd02:4": {
+        "country_codes": [
+          "DEU",
+          "ROM"
+        ]
       },
-      "xrd04": {
-        "sovereignty": "eu"
+      "xrd02:5": {
+        "country_codes": [
+          "DEU",
+          "POL"
+        ]
       },
-      "xrd06": {
-        "sovereignty": "us"
+      "xrd03:3": {
+        "country_codes": [
+          "POL",
+          "UKR",
+          "ROM"
+        ]
       },
-      "xrd07": {
-        "sovereignty": "eu"
+      "xrd03:4": {
+        "country_codes": [
+          "POL",
+          "ITA"
+        ]
       },
-      "xrd08": {
-        "sovereignty": "eu"
+      "xrd03:5": {
+        "country_codes": [
+          "POL",
+          "ESP"
+        ]
       },
-      "xrd09": {
-        "sovereignty": "eu"
+      "xrd03:6": {
+        "country_codes": [
+          "POL",
+          "DNK"
+        ]
       },
-      "xrd15": {
-        "sovereignty": "eu"
+      "xrd03:7": {
+        "country_codes": [
+          "POL",
+          "FRA"
+        ]
       },
-      "xrd16": {
-        "sovereignty": "eu"
+      "xrd03:8": {
+        "country_codes": [
+          "NLD",
+          "POL"
+        ]
       },
-      "xrd17": {
-        "sovereignty": "us"
+      "xrd03:9": {
+        "country_codes": [
+          "DEU",
+          "POL"
+        ]
       },
-      "xrd18": {
-        "sovereignty": "eu"
+      "xrd04:3": {
+        "country_codes": [
+          "POL",
+          "UKR",
+          "ROM"
+        ]
       },
-      "xrd25": {
-        "sovereignty": "eu"
+      "xrd04:4": {
+        "country_codes": [
+          "ROM",
+          "AUT"
+        ]
       },
-      "xrd28": {
-        "sovereignty": "eu"
+      "xrd04:5": {
+        "country_codes": [
+          "ROM",
+          "PRT"
+        ]
       },
-      "xrd29": {
-        "sovereignty": "eu"
+      "xrd04:7": {
+        "country_codes": [
+          "NLD",
+          "ROM"
+        ]
       },
-      "xrd31": {
-        "sovereignty": "eu"
+      "xrd04:8": {
+        "country_codes": [
+          "DEU",
+          "ROM"
+        ]
       },
-      "xrd32": {
-        "sovereignty": "eu"
+      "xrd06:4": {
+        "country_codes": [
+          "POL",
+          "FRA"
+        ]
+      },
+      "xrd07:3": {
+        "country_codes": [
+          "ITA",
+          "AUT"
+        ]
+      },
+      "xrd07:4": {
+        "country_codes": [
+          "POL",
+          "ITA"
+        ]
+      },
+      "xrd07:5": {
+        "country_codes": [
+          "ITA",
+          "ESP"
+        ]
+      },
+      "xrd07:6": {
+        "country_codes": [
+          "ITA",
+          "CHE"
+        ]
+      },
+      "xrd07:7": {
+        "country_codes": [
+          "ITA",
+          "GRC"
+        ]
+      },
+      "xrd08:3": {
+        "country_codes": [
+          "ITA",
+          "AUT"
+        ]
+      },
+      "xrd08:4": {
+        "country_codes": [
+          "AUT",
+          "CHE"
+        ]
+      },
+      "xrd08:5": {
+        "country_codes": [
+          "AUT",
+          "PRT"
+        ]
+      },
+      "xrd08:6": {
+        "country_codes": [
+          "ROM",
+          "AUT"
+        ]
+      },
+      "xrd09:4": {
+        "country_codes": [
+          "ITA",
+          "CHE"
+        ]
+      },
+      "xrd09:5": {
+        "country_codes": [
+          "AUT",
+          "CHE"
+        ]
+      },
+      "xrd15:3": {
+        "country_codes": [
+          "ESP",
+          "PRT"
+        ]
+      },
+      "xrd15:4": {
+        "country_codes": [
+          "ITA",
+          "ESP"
+        ]
+      },
+      "xrd15:5": {
+        "country_codes": [
+          "POL",
+          "ESP"
+        ]
+      },
+      "xrd15:6": {
+        "country_codes": [
+          "ESP",
+          "BEL"
+        ]
+      },
+      "xrd15:7": {
+        "country_codes": [
+          "ESP",
+          "DNK"
+        ]
+      },
+      "xrd15:8": {
+        "country_codes": [
+          "ESP",
+          "FIN"
+        ]
+      },
+      "xrd16:4": {
+        "country_codes": [
+          "ESP",
+          "PRT"
+        ]
+      },
+      "xrd16:5": {
+        "country_codes": [
+          "AUT",
+          "PRT"
+        ]
+      },
+      "xrd16:6": {
+        "country_codes": [
+          "ROM",
+          "PRT"
+        ]
+      },
+      "xrd16:7": {
+        "country_codes": [
+          "PRT",
+          "SWE"
+        ]
+      },
+      "xrd16:8": {
+        "country_codes": [
+          "PRT",
+          "CZE"
+        ]
+      },
+      "xrd17:3": {
+        "country_codes": [
+          "ESP",
+          "BEL"
+        ]
+      },
+      "xrd17:4": {
+        "country_codes": [
+          "BEL",
+          "NOR"
+        ]
+      },
+      "xrd18:4": {
+        "country_codes": [
+          "POL",
+          "DNK"
+        ]
+      },
+      "xrd18:5": {
+        "country_codes": [
+          "ESP",
+          "DNK"
+        ]
+      },
+      "xrd25:3": {
+        "country_codes": [
+          "ITA",
+          "GRC"
+        ]
+      },
+      "xrd28:3": {
+        "country_codes": [
+          "PRT",
+          "SWE"
+        ]
+      },
+      "xrd28:4": {
+        "country_codes": [
+          "SWE",
+          "NOR"
+        ]
+      },
+      "xrd29:3": {
+        "country_codes": [
+          "BEL",
+          "NOR"
+        ]
+      },
+      "xrd29:4": {
+        "country_codes": [
+          "SWE",
+          "NOR"
+        ]
+      },
+      "xrd31:4": {
+        "country_codes": [
+          "ESP",
+          "FIN"
+        ]
+      },
+      "xrd31:5": {
+        "country_codes": [
+          "FIN",
+          "CZE"
+        ]
+      },
+      "xrd32:4": {
+        "country_codes": [
+          "FIN",
+          "CZE"
+        ]
+      },
+      "xrd32:5": {
+        "country_codes": [
+          "PRT",
+          "CZE"
+        ]
       }
     }
   }

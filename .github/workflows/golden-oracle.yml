@@ -4,7 +4,8 @@
 # Re-runs the independent path oracle for the golden requests and fails if its
 # output differs from the committed lab/datasets/srv6-labs-22/golden/
 # expected_paths.json. The oracle is Python and networkx, shares no code with
-# DSDN, and reads the raw ArangoDB export. It runs when the dataset, the
+# DSDN. It reads the raw ArangoDB export for srv6-labs-22 and the generated
+# GoBMP files for srv6-labs-7-node-parallel. It runs when the dataset, the
 # requests or the oracle change, and weekly, so a change in networkx or Python
 # that alters its output is noticed even when nothing in the repository moved.
 # Go tests need no Python: they read the committed file.
@@ -16,12 +17,14 @@ on:
     paths:
       - 'lab/datasets/srv6-labs-22/arango/**'
       - 'lab/datasets/srv6-labs-22/golden/**'
+      - 'lab/datasets/srv6-labs-7-node-parallel/**'
       - '.github/workflows/golden-oracle.yml'
   push:
     branches: [main]
     paths:
       - 'lab/datasets/srv6-labs-22/arango/**'
       - 'lab/datasets/srv6-labs-22/golden/**'
+      - 'lab/datasets/srv6-labs-7-node-parallel/**'
   schedule:
     - cron: '17 5 * * 1'
   workflow_dispatch:
@@ -35,29 +38,40 @@ concurrency:
 
 jobs:
   oracle:
-    name: golden oracle (networkx)
+    name: golden oracle (${{ matrix.dataset }})
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - dataset: srv6-labs-22
+            format: arango
+            export: ../arango
+          - dataset: srv6-labs-7-node-parallel
+            format: gobmp
+            export: ../gobmp
+    defaults:
+      run:
+        working-directory: lab/datasets/${{ matrix.dataset }}/golden
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
       - name: Install the pinned oracle dependencies
-        working-directory: lab/datasets/srv6-labs-22/golden
         run: |
           python -m venv "$RUNNER_TEMP/oracle-venv"
-          "$RUNNER_TEMP/oracle-venv/bin/pip" install --require-hashes -r requirements.txt
+          "$RUNNER_TEMP/oracle-venv/bin/pip" install --require-hashes -r ../../srv6-labs-22/golden/requirements.txt
       - name: Run the oracle
-        working-directory: lab/datasets/srv6-labs-22/golden
         run: >
-          "$RUNNER_TEMP/oracle-venv/bin/python" -I oracle.py
-          --export ../arango
+          "$RUNNER_TEMP/oracle-venv/bin/python" -I ../../srv6-labs-22/golden/oracle.py
+          --format ${{ matrix.format }}
+          --export ${{ matrix.export }}
           --requests requests.json
           --attributes operator_attributes.json
           --out "$RUNNER_TEMP/expected_paths.json"
       - name: Compare with the committed expected_paths.json
-        working-directory: lab/datasets/srv6-labs-22/golden
         run: |
           if ! diff -u expected_paths.json "$RUNNER_TEMP/expected_paths.json"; then
             echo '::error::expected_paths.json is not what the oracle produces. If the change is intended, re-run oracle.py and have the maintainer review the diff.'

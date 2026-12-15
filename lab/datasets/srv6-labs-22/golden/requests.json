@@ -162,7 +162,7 @@
     },
     {
       "id": "g09-operator-attribute",
-      "description": "Algorithm 0 optimised for delay, constrained to routers whose operator attribute sovereignty is eu; xrd06 is not, so the delay-best path through it is excluded.",
+      "description": "Algorithm 0 optimised for delay, over links whose countries are all in POL, UKR, ROM and FRA. The link xrd04-xrd06 has no country data, so the filter excludes it (missing data fails closed) and the delay-best path through xrd06 is not available.",
       "source": "xrd03",
       "destination": "xrd04",
       "profile": {
@@ -170,11 +170,16 @@
         "metric": "delay",
         "where": [
           {
-            "scope": "node",
-            "attribute": "sovereignty",
-            "op": "eq",
-            "value": "eu",
-            "cel": "node.attributes.sovereignty == \"eu\""
+            "scope": "link",
+            "attribute": "country_codes",
+            "op": "within",
+            "value": [
+              "POL",
+              "UKR",
+              "ROM",
+              "FRA"
+            ],
+            "cel": "link.attributes.country_codes.all(c, c in [\"POL\", \"UKR\", \"ROM\", \"FRA\"])"
           }
         ]
       },
@@ -214,18 +219,22 @@
     },
     {
       "id": "g11-uA-unprotected",
-      "description": "The same path as g10, reached through an operator attribute (sovereignty eu excludes xrd06) with a compliance constraint: the uA must be the unprotected one.",
+      "description": "The path of g10, reached through a sovereignty constraint (every country on every link must be POL, UKR or ROM; the links through xrd06 touch FRA) with a compliance requirement: the uA must be the unprotected one.",
       "source": "xrd03",
       "destination": "xrd04",
       "profile": {
         "algorithm": 130,
         "where": [
           {
-            "scope": "node",
-            "attribute": "sovereignty",
-            "op": "eq",
-            "value": "eu",
-            "cel": "node.attributes.sovereignty == \"eu\""
+            "scope": "link",
+            "attribute": "country_codes",
+            "op": "within",
+            "value": [
+              "POL",
+              "UKR",
+              "ROM"
+            ],
+            "cel": "link.attributes.country_codes.all(c, c in [\"POL\", \"UKR\", \"ROM\"])"
           }
         ],
         "exact": "compliance"

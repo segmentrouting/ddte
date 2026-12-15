@@ -1,0 +1,89 @@
+#   The 7-node.yml launches a containerlab XRd topology where the XRd instances are connected
+#   via point-to-point links: https://containerlab.dev/manual/network/#point-to-point-links
+#
+#
+#   Changed from ../srv6-labs-7-node/topology.yaml: a second link between xrd01 and
+#   xrd05 (Gi0-0-0-3 on both), listed before the original one, so that it gets
+#   the lower local link ID on xrd01 and rule 10's tie-break prefers it. The
+#   original link (Gi0-0-0-2) is then the one a constraint has to pin.
+#   The result is a dataset with parallel links, which srv6-labs-22 lacks.
+#
+#      Topology
+#
+#     r2--r3--r4
+#    /  \   /   \
+#   r1    X     r7
+#    \   / \    /
+#     \_r5__r6_/
+
+name: xrd-7-node-parallel
+prefix: ""
+
+mgmt:
+  network: fixedips
+  ipv4-subnet: 172.20.5.0/24
+
+topology:
+  nodes:
+    xrd01:
+      kind: cisco_xrd
+      image: ios-xr/xrd-control-plane:25.4.2
+      mgmt-ipv4: 172.20.5.201
+      startup-config: 7-node-config/xrd01.cfg
+
+    xrd02:
+      kind: cisco_xrd
+      image: ios-xr/xrd-control-plane:25.4.2
+      mgmt-ipv4: 172.20.5.202
+      startup-config: 7-node-config/xrd02.cfg
+
+    xrd03:
+      kind: cisco_xrd
+      image: ios-xr/xrd-control-plane:25.4.2
+      mgmt-ipv4: 172.20.5.203
+      startup-config: 7-node-config/xrd03.cfg
+
+    xrd04:
+      kind: cisco_xrd
+      image: ios-xr/xrd-control-plane:25.4.2
+      mgmt-ipv4: 172.20.5.204
+      startup-config: 7-node-config/xrd04.cfg
+
+    xrd05:
+      kind: cisco_xrd
+      image: ios-xr/xrd-control-plane:25.4.2
+      mgmt-ipv4: 172.20.5.205
+      startup-config: 7-node-config/xrd05.cfg
+
+    xrd06:
+      kind: cisco_xrd
+      image: ios-xr/xrd-control-plane:25.4.2
+      mgmt-ipv4: 172.20.5.206
+      startup-config: 7-node-config/xrd06.cfg
+
+    xrd07:
+      kind: cisco_xrd
+      image: ios-xr/xrd-control-plane:25.4.2
+      mgmt-ipv4: 172.20.5.207
+      startup-config: 7-node-config/xrd07.cfg
+
+  links:
+    - endpoints: ["xrd01:Gi0-0-0-1", "xrd02:Gi0-0-0-0"]
+
+    - endpoints: ["xrd01:Gi0-0-0-3", "xrd05:Gi0-0-0-3"]
+
+    - endpoints: ["xrd01:Gi0-0-0-2", "xrd05:Gi0-0-0-0"]
+
+    - endpoints: ["xrd02:Gi0-0-0-1", "xrd03:Gi0-0-0-0"]
+
+    - endpoints: ["xrd02:Gi0-0-0-2", "xrd06:Gi0-0-0-1"]
+
+    - endpoints: ["xrd03:Gi0-0-0-1", "xrd04:Gi0-0-0-0"]
+
+    - endpoints: ["xrd04:Gi0-0-0-1", "xrd07:Gi0-0-0-1"]
+
+    - endpoints: ["xrd05:Gi0-0-0-1", "xrd04:Gi0-0-0-2"]
+
+    - endpoints: ["xrd05:Gi0-0-0-2", "xrd06:Gi0-0-0-2"]
+
+    - endpoints: ["xrd06:Gi0-0-0-0", "xrd07:Gi0-0-0-2"]

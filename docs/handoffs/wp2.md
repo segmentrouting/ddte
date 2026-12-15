@@ -192,20 +192,25 @@ CI on PR #8: `lint, test, build`, `e2e (preflight)` and `changes` passed; `api (
 
 ## 2d: golden table and Python oracle
 
-**Stop for your review.** Nothing in WP4 should depend on these files until you have approved the requests, `expected_carriers.json` and the decisions below.
+**Stop for your review.** Nothing in WP4 should depend on these files until you have approved the requests, the two `expected_carriers.json` files and the decisions below.
 
 ### What was built
 
-All in `lab/datasets/srv6-labs-22/golden/`; `golden/README.md` explains each file.
+- `lab/datasets/srv6-labs-22/golden/`: 15 requests, `operator_attributes.json`, the oracle `oracle.py`, its output `expected_paths.json`, the hand-derived `expected_carriers.json`, `requirements.txt` (networkx 3.6.1 with hashes; BSD-3-Clause, no required dependencies) and a README that explains each file.
+- `lab/datasets/srv6-labs-7-node-parallel/`: a generated dataset (your 7-node topology plus a second xrd01-xrd05 link) with its own `golden/` of three requests. It exists because srv6-labs-22 has no parallel links. The oracle reads either dataset: `--format arango` for the raw export, `--format gobmp` for generated files.
+- `internal/dataset/golden_test.go`: Go consistency tests over both datasets, no Python needed.
+- `.github/workflows/golden-oracle.yml`: a job per dataset that re-runs the oracle from the hash-pinned requirements and fails on any diff. It runs on pull requests touching either dataset's inputs, on pushes to main, weekly and on demand.
+- `docs/briefs/v0.1.md`: rule 9 rewritten and rule 2 clarified (see decisions 2 and 4).
 
-- `requests.json`: 15 requests. `operator_attributes.json`: one operator attribute (`sovereignty`, on every router).
-- `oracle.py`: the independent oracle (Python and networkx; it reads the raw ArangoDB export and shares nothing with DSDN). It writes `expected_paths.json`.
-- `expected_carriers.json`: the carriers, **derived by me by hand** from the oracle's paths, the SIDs in `gobmp/` and the brief's encoding rules. No script writes it. This is the file I most need you to read.
-- `requirements.txt`: networkx 3.6.1 with hashes (BSD-3-Clause, no required dependencies).
-- `internal/dataset/golden_test.go`: Go consistency tests, no Python needed.
-- `.github/workflows/golden-oracle.yml`: re-runs the oracle and fails on any diff. It runs on pull requests touching `arango/` or `golden/`, on pushes to main touching the same, weekly, and on demand. Python 3.13, a venv, `pip install --require-hashes`, then `python -I`.
+`expected_carriers.json` in both datasets is **derived by me by hand**; no script writes it. Those are the files I most need you to read.
 
-### The 15 requests
+### Country codes
+
+Country codes are **user-added data on links** (a list per link), not data on routers, as in your `add_meta_data.py`. I used its ISO alpha-3 codes and its lists for the 7-node links. For srv6-labs-22, which your script does not cover, I invented a country per router and a list per link (two codes, or your list where the same router pair exists in the 7-node network). Two filters work on them: `within` (every country must be in the allowed set: a sovereignty constraint) and `excludes` (no country may be in the forbidden set). A link with no country data fails both (fail closed). The xrd04-xrd06 link of srv6-labs-22 deliberately has none, to test that. Where your script gives two different lists for one link (02-06 in one direction, 06-02 in the other) I used the first.
+
+### The requests
+
+**srv6-labs-22**
 
 | ID | Request | Carrier (hand-derived) | Covers |
 | --- | --- | --- | --- |
@@ -217,46 +222,56 @@ All in `lab/datasets/srv6-labs-22/golden/`; `golden/README.md` explains each fil
 | g06 | xrd02 to xrd16, lowest latency | uN08, uN16 | rule 2 |
 | g07 | xrd01 to xrd18, include xrd15 | uN15, uN18 | rule 2 |
 | g08 | xrd01 to xrd18, avoid xrd03 | uN16, uN18 | rule 2 |
-| g09 | xrd03 to xrd04, lowest latency, sovereignty must be eu | uN04 | operator attribute |
+| g09 | xrd03 to xrd04, lowest latency, only POL, UKR, ROM and FRA links (xrd04-xrd06 has no data, so it is excluded) | uN04 | operator attribute, missing data |
 | g10 | xrd03 to xrd04, Flex-Algo 130, avoid xrd06 | uA (link 3, protected), uN04 | rules 3 (hop off the shortest path), 5 |
-| g11 | the same path through the sovereignty attribute, compliance | uA (link 3, unprotected), uN04 | rules 3, 6, operator attribute |
+| g11 | the same path through a sovereignty constraint (only POL, UKR, ROM), compliance | uA (link 3, unprotected), uN04 | rules 3, 6, operator attribute |
 | g12 | xrd03 to xrd15, Flex-Algo 128, avoid xrd07, reservation | uA (link 5, protected), uN15 | rules 3 (exact across ECMP), 6 |
 | g13 | the path of g10 from a headend that declares uN only | `CAPABILITY_INSUFFICIENT` | rule 8 |
-| g14 | xrd01 to xrd18, Flex-Algo 129 | `NO_PATH` (no link has affinity bit 4 on any route) | no path |
+| g14 | xrd01 to xrd18, Flex-Algo 129 | `NO_PATH` | no path |
 | g15 | xrd01 to xrd09, lowest latency | `NO_PATH` (the links into xrd09 have no delay) | missing delay is absent |
+
+**srv6-labs-7-node-parallel** (the two xrd01-xrd05 links have equal metric and delay; xrd01 link 2 is the added one, link 3 the original; the added one also crosses BEL)
+
+| ID | Request | Carrier (hand-derived) | Covers |
+| --- | --- | --- | --- |
+| p01 | xrd01 to xrd04, default | uN04 (the routers share the load across both links) | rules 1, 10 |
+| p02 | xrd01 to xrd05, no link may touch BEL | uA (xrd01 link 3, protected), uN05 | rule 3 (parallel links), 5, 6, operator attribute |
+| p03 | xrd01 to xrd05, reservation | uA (xrd01 link 2, protected), uN05 | rule 3 (parallel links, exact across ECMP), 6 |
 
 ### Acceptance criteria (the 2d part of WP2)
 
 | Criterion | Evidence |
 | --- | --- |
-| 12 to 15 golden requests | 15; `TestGoldenFilesAgree` checks the count |
-| Cover rules 1, 2, 8, each rule 3 trigger, rule 6, at least one link with no delay | See the table. **Rule 3's parallel-links trigger is not covered**: this dataset has no parallel links (below). The coverage subtest fails if any other rule loses its request |
-| Paths from an independent oracle; the oracle in CI | `oracle.py`; `golden-oracle.yml`. I checked that it catches a wrong oracle: treating a missing delay as zero changes the output |
-| Carriers hand-derived; a Go test checks each expands to the oracle's chosen path | `TestGoldenFilesAgree`. I checked that it catches wrong carriers: dropping a waypoint, using the protected uA under compliance, using a uN where exactness needs a uA, and a wrong hop cost in the oracle file each fail |
+| 12 to 15 golden requests | 15 on srv6-labs-22, plus 3 on the generated dataset; `TestGoldenFilesAgree` checks the counts |
+| Cover rules 1, 2, 8, each rule 3 trigger, rule 6, a link with no delay | See the tables. The coverage subtest fails if any of them loses its request, and if a request claims parallel links on a dataset that has none |
+| Paths from an independent oracle; the oracle in CI | `oracle.py`; `golden-oracle.yml`, one job per dataset. I checked that it catches a wrong oracle: treating a missing delay as zero changes its output |
+| Carriers hand-derived; a Go test checks each expands to the oracle's chosen path | `TestGoldenFilesAgree`. I checked that it catches wrong carriers: dropping a waypoint, the protected uA under compliance, a uN where exactness needs a uA, a wrong hop cost in the oracle file, a plain uN where an equal-cost parallel link breaks the constraint, the wrong parallel link, and an extra SID each fail |
 | Python only in CI, Go tests need none | `golden_test.go` reads the committed files |
 
-CI on PR #9: `lint, test, build`, `e2e (preflight)`, `changes` and the new `golden oracle (networkx)` job passed on the hosted runner (the oracle installed from the hash-pinned requirements and reproduced `expected_paths.json` exactly); `api (buf, generated code)` was skipped by the path filter because nothing under `api/` changed.
+CI on this PR: to be recorded.
 
-### Decisions the brief did not specify (please review)
+### Decisions the brief did not specify
 
-1. **Rule 10 applies to whole paths.** The rule says "among equal-cost choices, lower node key, then lower link key". The oracle orders equal-cost paths by their node-key sequence, then by their link keys, and the first is the chosen one. The key text is not defined yet (WP3), so I compare the components it is built from, and compare link IDs as numbers, so link 9 sorts before link 10.
-2. **Every carrier ends with the destination's uN**, including after a final uA. This follows rule 9 (service SIDs follow the egress uN). A uA for a link that leaves the headend is the first slot (rule 5).
-3. **A carrier is the F3216 address**: the algorithm's 32-bit block, then one 16-bit slot per SID (a uN's node field, a uA's function field), the rest zero. For example g10 is `fc00:3:e004:4::`.
-4. **Rule 2 allows equal-cost multipath inside a uN segment unless the path must be exact.** A segment reproduces the path if the path is a shortest path between its ends. If the request needs an exact path (`reservation` or `compliance`), the shortest path must also be the only one, which is rule 3's third bullet. This is why g02 is a single uN although it has two equal-cost paths.
-5. **Rule 3's second bullet is judged in the algorithm's own metric.** For algorithm 0 that is the IGP metric even when the request optimises delay. A request may optimise a different metric only on algorithm 0; a Flex-Algo's topology is fixed by its definition.
-6. **In a delay-based Flex-Algo, a link without a delay is not in the topology.** All three Flex-Algos in the dataset use metric type 1 (delay). This is the "missing is absent" rule applied to the algorithm itself.
-7. **An element without an operator attribute is excluded by a filter on it** (fail closed). Every router has the attribute here, so no request depends on it.
+These all affect what is written in the carriers files. The three that mattered most were settled in your last two messages; I have noted how each was applied.
+
+1. **Rule 10 applies to whole paths.** Equal-cost paths are ordered by their node-key sequence, then their link keys; the first is the chosen one. The key text is WP3's, so I compare the components it is built from and compare link IDs as numbers (link 9 before link 10).
+2. **A carrier ends with the egress node's uN unless a service SID takes its place.** Your correction: a service SID need not follow the uN, because a node matches it by function. I rewrote brief rule 9 to say so. These requests carry no service SID, and a carrier that ended with a uA would leave an empty slot after it, so they end with the destination's uN. *Please confirm that last step.*
+3. **A carrier is the F3216 address**: the algorithm's 32-bit block, then one 16-bit slot per SID (a uN's node field, a uA's function field), the rest zero. g10 is `fc00:3:e004:4::`. The first slot is a uA when its link leaves the headend (rule 5).
+4. **A uN segment may cross equal-cost routes only if every one of them is acceptable.** You confirmed that a router forwards a uN it does not own over all its equal-cost shortest paths. So a segment reproduces the path only if the path is a shortest path between its ends and every equal-cost shortest path also satisfies the request's constraints, and, for an exact path, is the only one. I rewrote brief rule 2 to say this. It is a tightening of my first draft, which checked exactness only: without it, a constraint that excludes one of two parallel links would be broken by a plain uN. The oracle reports this as `all_shortest_valid`.
+5. **Rule 3's "not on a shortest path" test uses the algorithm's own metric**, which is the IGP metric for algorithm 0 even when the request optimises delay. A request may optimise a different metric only on algorithm 0; a Flex-Algo's topology is fixed by its definition.
+6. **In a delay-based Flex-Algo, a link without a delay is not in the topology.** All three Flex-Algos in srv6-labs-22 use metric type 1 (delay).
+7. **An element without an operator attribute fails a filter on it** (fail closed, agreed).
 8. **Rule 8 is exercised through the headend's declared uSID modes** (`Capabilities.usid_modes`). A depth overflow cannot be built here: with up to three avoided routers, no path needs more than six SIDs.
-9. **Destinations are routers, not prefixes**, and the headend is the source router. The proto's resolution of an address to a node is WP3 and WP6's.
-10. **The `cel` strings in `requests.json`** are for WP4, which will check its CEL evaluation against the structured `where` the oracle uses. The oracle ignores them.
+9. **Destinations are routers, not prefixes**, and the headend is the request's source router. Resolving an address to a node is WP3's and WP6's.
+10. **The `cel` strings in `requests.json`** are for WP4, which will check its CEL evaluation against the structured `where` that the oracle uses. The oracle ignores them.
+11. **Parallel links with different metrics.** A hop over a parallel link needs a uA unless that link is the unique cheapest one and the path need not be exact. I read rule 3's first bullet through the same test as the others (does a uN guarantee this hop?) rather than as "always a uA", which would waste a SID when one link is plainly cheaper. The golden set has no case that tells the two readings apart, because both parallel links are equal-cost.
 
-### Gaps
+### Not covered
 
-- **Rule 3, parallel links, is not covered.** The brief says WP6's golden requests include each rule 3 bullet, but srv6-labs-22 has no two links between one pair of routers. I did not edit the recorded dataset. See the open questions.
-- Rules 7 and 9 and the factored half-carrier form are not exercised.
+Rules 7 and 9 and the factored half-carrier form are not exercised.
 
 ### Open questions
 
-- **Parallel links.** My suggestion: WP4 adds a small generated dataset with a parallel-link pair (the generator already supports it), with its own golden requests checked the same way (oracle plus hand-derived carriers). The alternative is to drop that bullet from the golden set and test it only with unit tests. Which do you prefer?
-- Are decisions 1 to 8 above right? Decisions 2, 3 and 4 shape every carrier in `expected_carriers.json`.
-- Is `sovereignty` (eu or us, with xrd06 and xrd17 as us) a good enough operator attribute for the golden set, or do you want a numeric link attribute too (for example carbon intensity)?
+- Decision 2's last step: for a path with no service SID, do you want the carrier to end with the egress node's uN (as written), or may it end with a uA?
+- Decision 11: is the cost-based reading of rule 3's first bullet right?
+- The srv6-labs-22 country assignment is invented (a country per router; your lists where the pair exists in the 7-node network). Replace it if you have a real one in mind.

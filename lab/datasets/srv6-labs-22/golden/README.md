@@ -5,8 +5,8 @@ Fifteen path requests with the paths and carriers a correct implementation retur
 | File | What it is | Who writes it |
 | --- | --- | --- |
 | `requests.json` | The requests: source, destination, a constraint profile (algorithm, optimisation metric, include and avoid nodes, operator-attribute filters, exactness) and the headend's declared capabilities. Each carries `covers`, the encoding rules it exercises | by hand |
-| `operator_attributes.json` | The operator attribute the requests use (`sovereignty` on every router) and its values | by hand |
-| `oracle.py` | An independent oracle (Python 3 and networkx) that reads the raw ArangoDB export and `requests.json` | by hand |
+| `operator_attributes.json` | The operator attribute the requests use: `country_codes`, a list of ISO 3166-1 alpha-3 codes per link (user-added data, not collected), and its values | by hand |
+| `oracle.py` | An independent oracle (Python 3 and networkx) that reads the raw ArangoDB export (or, with `--format gobmp`, a generated dataset's GoBMP files) and `requests.json`. The generated dataset `srv6-labs-7-node-parallel` uses this same script | by hand |
 | `expected_paths.json` | For each request, every optimal path and the one rule 10 chooses (the first listed), with the per-hop costs and the shortest-path costs between every pair of positions on the chosen path | **the oracle**; CI re-runs it and fails on any difference |
 | `expected_carriers.json` | The carrier each request must produce, or the expected error | **by hand, never by a script**; only the maintainer approves changes |
 | `requirements.txt` | networkx, pinned with hashes | by hand |
@@ -30,7 +30,7 @@ The carriers are derived by hand from the oracle's paths, the SIDs in `gobmp/` a
 ```sh
 python3 -m venv /tmp/oracle-venv
 /tmp/oracle-venv/bin/pip install --require-hashes -r requirements.txt
-/tmp/oracle-venv/bin/python -I oracle.py --export ../arango --requests requests.json \
+/tmp/oracle-venv/bin/python -I oracle.py --format arango --export ../arango --requests requests.json \
     --attributes operator_attributes.json --out expected_paths.json
 ```
 
@@ -41,12 +41,13 @@ Review the diff before committing a changed `expected_paths.json`.
 - **Source and destination are routers.** The destination's uN ends every carrier; service SIDs (rule 9) would follow it and are not part of these requests.
 - **`algorithm`** is 0 or a Flex-Algo. A Flex-Algo's topology comes from its definition: its member routers, the links whose affinity matches `include_any` (a bit mask), and its metric type. In this dataset all three minimise delay, so links without a delay are not in them.
 - **`metric`** (`igp`, `delay` or the algorithm's own) may differ from the algorithm's only for algorithm 0: the path is optimised for delay, but the routers still forward by IGP metric, so the carrier needs waypoints.
-- **`avoid`, `include`, `where`.** `where` filters routers by an operator attribute. An element without the attribute is excluded.
+- **`avoid`, `include`, `where`.** `where` filters nodes or links by an operator attribute. For a list such as `country_codes`, `within` keeps elements whose every value is in the given set and `excludes` keeps those with no value in it. An element without the attribute is excluded (fail closed).
 - **`exact`**: `reservation` (use the protected uA) or `compliance` (use the unprotected uA). Either requires every segment to be the only shortest path.
+- **A uN segment is safe** only if the path is a shortest path between its ends and every equal-cost shortest path also satisfies the request's constraints, because a router forwards a uN it does not own over all of them.
 - **`covers`** names the rules a request exercises. `golden_test.go` fails if a rule loses its coverage.
 
 ## Not covered
 
-- **Rule 3, parallel links.** srv6-labs-22 has no two links between the same pair of routers, so this trigger cannot be tested here.
+- **Rule 3, parallel links**, which srv6-labs-22 lacks: see `../../srv6-labs-7-node-parallel/golden/`.
 - **Rule 8 by SID depth.** No constraint set on this dataset needs more than six SIDs, so the depth limit cannot be reached. Rule 8 is covered through the headend's declared uSID modes instead.
 - Rules 7 and 9, and the factored half-carrier form.

@@ -1,0 +1,79 @@
+{
+  "requests": [
+    {
+      "id": "p01-default-parallel",
+      "description": "Algorithm 0 across two equal-cost parallel links between xrd01 and xrd05: the routers share the load, so one uN is enough. The oracle picks the link with the lower key (xrd01 link 2).",
+      "source": "xrd01",
+      "destination": "xrd04",
+      "profile": {
+        "algorithm": 0
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 1",
+        "rule 10"
+      ]
+    },
+    {
+      "id": "p02-avoid-country-parallel",
+      "description": "From xrd01 to xrd05, but no link may touch BEL. The added xrd01-xrd05 link does, so the path must use the original link, which has the higher key and is not the one the routers would be sure to pick. A uN would let them use either, so the carrier pins the original link with a uA.",
+      "source": "xrd01",
+      "destination": "xrd05",
+      "profile": {
+        "algorithm": 0,
+        "where": [
+          {
+            "scope": "link",
+            "attribute": "country_codes",
+            "op": "excludes",
+            "value": [
+              "BEL"
+            ],
+            "cel": "!link.attributes.country_codes.exists(c, c == \"BEL\")"
+          }
+        ]
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 3 (parallel links)",
+        "rule 5",
+        "rule 6",
+        "operator attribute"
+      ]
+    },
+    {
+      "id": "p03-exact-parallel",
+      "description": "A reservation from xrd01 to xrd05: the path must be exact, and two equal-cost parallel links make the shortest path not unique, so the carrier pins the link the oracle chose (xrd01 link 2) with a uA. Reservations use the protected uA.",
+      "source": "xrd01",
+      "destination": "xrd05",
+      "profile": {
+        "algorithm": 0,
+        "exact": "reservation"
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 3 (parallel links)",
+        "rule 3 (exact across ECMP)",
+        "rule 6"
+      ]
+    }
+  ]
+}

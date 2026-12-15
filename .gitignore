@@ -4,6 +4,10 @@
 .idea/
 .vscode/
 
+# Python bytecode (the golden oracle is a Python script)
+__pycache__/
+*.pyc
+
 # Build output
 /bin/
 /dist/

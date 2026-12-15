@@ -1,0 +1,223 @@
+{
+  "requests": [
+    {
+      "algorithm": 0,
+      "chosen": {
+        "cost": 20,
+        "hops": [
+          {
+            "cost": 10,
+            "from": "xrd01",
+            "local_link_id": 2,
+            "remote_link_id": 1,
+            "to": "xrd05"
+          },
+          {
+            "cost": 10,
+            "from": "xrd05",
+            "local_link_id": 3,
+            "remote_link_id": 3,
+            "to": "xrd04"
+          }
+        ],
+        "nodes": [
+          "xrd01",
+          "xrd05",
+          "xrd04"
+        ]
+      },
+      "id": "p01-default-parallel",
+      "metric": "igp",
+      "paths": [
+        {
+          "cost": 20,
+          "hops": [
+            {
+              "cost": 10,
+              "from": "xrd01",
+              "local_link_id": 2,
+              "remote_link_id": 1,
+              "to": "xrd05"
+            },
+            {
+              "cost": 10,
+              "from": "xrd05",
+              "local_link_id": 3,
+              "remote_link_id": 3,
+              "to": "xrd04"
+            }
+          ],
+          "nodes": [
+            "xrd01",
+            "xrd05",
+            "xrd04"
+          ]
+        },
+        {
+          "cost": 20,
+          "hops": [
+            {
+              "cost": 10,
+              "from": "xrd01",
+              "local_link_id": 3,
+              "remote_link_id": 2,
+              "to": "xrd05"
+            },
+            {
+              "cost": 10,
+              "from": "xrd05",
+              "local_link_id": 3,
+              "remote_link_id": 3,
+              "to": "xrd04"
+            }
+          ],
+          "nodes": [
+            "xrd01",
+            "xrd05",
+            "xrd04"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": true,
+          "from_index": 0,
+          "path_cost": 10,
+          "shortest_cost": 10,
+          "shortest_path_count": 2,
+          "to_index": 1
+        },
+        {
+          "all_shortest_valid": true,
+          "from_index": 0,
+          "path_cost": 20,
+          "shortest_cost": 20,
+          "shortest_path_count": 2,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "from_index": 1,
+          "path_cost": 10,
+          "shortest_cost": 10,
+          "shortest_path_count": 1,
+          "to_index": 2
+        }
+      ]
+    },
+    {
+      "algorithm": 0,
+      "chosen": {
+        "cost": 10,
+        "hops": [
+          {
+            "cost": 10,
+            "from": "xrd01",
+            "local_link_id": 3,
+            "remote_link_id": 2,
+            "to": "xrd05"
+          }
+        ],
+        "nodes": [
+          "xrd01",
+          "xrd05"
+        ]
+      },
+      "id": "p02-avoid-country-parallel",
+      "metric": "igp",
+      "paths": [
+        {
+          "cost": 10,
+          "hops": [
+            {
+              "cost": 10,
+              "from": "xrd01",
+              "local_link_id": 3,
+              "remote_link_id": 2,
+              "to": "xrd05"
+            }
+          ],
+          "nodes": [
+            "xrd01",
+            "xrd05"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": false,
+          "from_index": 0,
+          "path_cost": 10,
+          "shortest_cost": 10,
+          "shortest_path_count": 2,
+          "to_index": 1
+        }
+      ]
+    },
+    {
+      "algorithm": 0,
+      "chosen": {
+        "cost": 10,
+        "hops": [
+          {
+            "cost": 10,
+            "from": "xrd01",
+            "local_link_id": 2,
+            "remote_link_id": 1,
+            "to": "xrd05"
+          }
+        ],
+        "nodes": [
+          "xrd01",
+          "xrd05"
+        ]
+      },
+      "id": "p03-exact-parallel",
+      "metric": "igp",
+      "paths": [
+        {
+          "cost": 10,
+          "hops": [
+            {
+              "cost": 10,
+              "from": "xrd01",
+              "local_link_id": 2,
+              "remote_link_id": 1,
+              "to": "xrd05"
+            }
+          ],
+          "nodes": [
+            "xrd01",
+            "xrd05"
+          ]
+        },
+        {
+          "cost": 10,
+          "hops": [
+            {
+              "cost": 10,
+              "from": "xrd01",
+              "local_link_id": 3,
+              "remote_link_id": 2,
+              "to": "xrd05"
+            }
+          ],
+          "nodes": [
+            "xrd01",
+            "xrd05"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": true,
+          "from_index": 0,
+          "path_cost": 10,
+          "shortest_cost": 10,
+          "shortest_path_count": 2,
+          "to_index": 1
+        }
+      ]
+    }
+  ]
+}

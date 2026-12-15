@@ -22,7 +22,19 @@ import (
 // walks the oracle's chosen path and no other; it uses the fewest SIDs that
 // can do so; and the SIDs it names exist in the dataset.
 
-const goldenDir = "../../lab/datasets/srv6-labs-22/golden"
+// goldenSets are the datasets that carry golden requests, with the number of
+// requests each must have.
+var goldenSets = []struct {
+	name         string
+	minRequests  int
+	maxRequests  int
+	hasParallels bool // whether the dataset has two links between one pair of routers
+}{
+	{"srv6-labs-22", 12, 15, false},
+	{"srv6-labs-7-node-parallel", 3, 15, true},
+}
+
+func goldenDir(set string) string { return "../../lab/datasets/" + set + "/golden" }
 
 type goldenRequest struct {
 	ID          string `json:"id"`
@@ -58,6 +70,9 @@ type goldenSegment struct {
 	PathCost int `json:"path_cost"`
 	Shortest int `json:"shortest_cost"`
 	Count    int `json:"shortest_path_count"`
+	// AllValid is whether every shortest path between the two routers satisfies
+	// the request's constraints. A uN is only safe when it does.
+	AllValid bool `json:"all_shortest_valid"`
 }
 
 type goldenResult struct {
@@ -89,9 +104,9 @@ type goldenExpectation struct {
 	Carriers []goldenCarrier `json:"carriers"`
 }
 
-func readGolden[T any](t *testing.T, name, field string) []T {
+func readGolden[T any](t *testing.T, set, name, field string) []T {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(goldenDir, name))
+	b, err := os.ReadFile(filepath.Join(goldenDir(set), name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,9 +135,9 @@ type goldenLinkAttrs struct {
 	delay *int
 }
 
-func loadGoldenDataset(t *testing.T) goldenDataset {
+func loadGoldenDataset(t *testing.T, set string) goldenDataset {
 	t.Helper()
-	dir := "../../lab/datasets/srv6-labs-22/gobmp"
+	dir := "../../lab/datasets/" + set + "/gobmp"
 	d := goldenDataset{idByName: map[string]string{}, un: map[string]string{}, ua: map[string]string{}, links: map[string]goldenLinkAttrs{}}
 	nameByID := map[string]string{}
 	each := func(topic string, fn func(m map[string]json.RawMessage)) {
@@ -204,8 +219,12 @@ func loadGoldenDataset(t *testing.T) goldenDataset {
 	return d
 }
 
+// feasible reports whether a uN for the segment's far end reproduces the path:
+// the path must be a shortest path between its ends, every shortest path must
+// satisfy the request's constraints (the routers do not know them), and when
+// the path must be exact it must be the only one.
 func feasible(s goldenSegment, exact bool) bool {
-	return s.PathCost == s.Shortest && (!exact || s.Count == 1)
+	return s.PathCost == s.Shortest && s.AllValid && (!exact || s.Count == 1)
 }
 
 // fewestSIDs is the smallest number of SIDs that carries the path, under
@@ -242,70 +261,87 @@ func fewestSIDs(n int, segs map[[2]int]goldenSegment, exact, uaAllowed bool) int
 }
 
 func TestGoldenFilesAgree(t *testing.T) {
-	reqs := readGolden[goldenRequest](t, "requests.json", "requests")
-	results := readGolden[goldenResult](t, "expected_paths.json", "requests")
-	expect := readGolden[goldenExpectation](t, "expected_carriers.json", "requests")
-	if len(reqs) < 12 || len(reqs) > 15 {
-		t.Errorf("%d golden requests; the plan is 12 to 15", len(reqs))
-	}
-	if len(results) != len(reqs) || len(expect) != len(reqs) {
-		t.Fatalf("%d requests, %d oracle results, %d expectations", len(reqs), len(results), len(expect))
-	}
-	ds := loadGoldenDataset(t)
-
-	for i, req := range reqs {
-		res, exp := results[i], expect[i]
-		t.Run(req.ID, func(t *testing.T) {
-			if res.ID != req.ID || exp.ID != req.ID {
-				t.Fatalf("ids differ: request %s, oracle %s, carriers %s", req.ID, res.ID, exp.ID)
+	have := map[string]bool{}
+	for _, set := range goldenSets {
+		t.Run(set.name, func(t *testing.T) {
+			reqs := readGolden[goldenRequest](t, set.name, "requests.json", "requests")
+			results := readGolden[goldenResult](t, set.name, "expected_paths.json", "requests")
+			expect := readGolden[goldenExpectation](t, set.name, "expected_carriers.json", "requests")
+			if len(reqs) < set.minRequests || len(reqs) > set.maxRequests {
+				t.Errorf("%d golden requests; expected %d to %d", len(reqs), set.minRequests, set.maxRequests)
 			}
-			if res.NoPath {
-				if exp.Error != "NO_PATH" {
-					t.Fatalf("the oracle finds no path, so the expectation must be NO_PATH, got %q", exp.Error)
+			if len(results) != len(reqs) || len(expect) != len(reqs) {
+				t.Fatalf("%d requests, %d oracle results, %d expectations", len(reqs), len(results), len(expect))
+			}
+			ds := loadGoldenDataset(t, set.name)
+			if got := ds.hasParallelLinks(); got != set.hasParallels {
+				t.Fatalf("dataset has parallel links: %t, want %t", got, set.hasParallels)
+			}
+			for i, req := range reqs {
+				for _, c := range req.Covers {
+					if c == "rule 3 (parallel links)" && !set.hasParallels {
+						t.Errorf("%s claims to cover parallel links, which %s does not have", req.ID, set.name)
+					}
+					have[c] = true
 				}
-				return
+				t.Run(req.ID, func(t *testing.T) { checkRequest(t, ds, req, results[i], expect[i]) })
 			}
-			if exp.Error == "NO_PATH" {
-				t.Fatal("the oracle finds a path, but NO_PATH is expected")
-			}
-			checkOraclePaths(t, ds, res)
-			exact := req.Profile.Exact != ""
-			segs := map[[2]int]goldenSegment{}
-			for _, s := range res.Segments {
-				segs[[2]int{s.From, s.To}] = s
-			}
-			n := len(res.Chosen.Nodes)
-			if exp.Error != "" {
-				checkCapabilityError(t, req, exp, n, segs, exact)
-				return
-			}
-			if len(exp.Carriers) != 1 {
-				t.Fatalf("%d carriers; every golden path fits in one", len(exp.Carriers))
-			}
-			checkCarrier(t, ds, req, res, exp.Carriers[0], n, segs, exact)
 		})
 	}
 
 	t.Run("coverage", func(t *testing.T) {
-		have := map[string]bool{}
-		for _, r := range reqs {
-			for _, c := range r.Covers {
-				have[c] = true
-			}
-		}
-		for _, want := range []string{"rule 1", "rule 2", "rule 3 (hop off the shortest path)",
-			"rule 3 (exact across ECMP)", "rule 5", "rule 6", "rule 8", "rule 10",
-			"operator attribute", "missing delay is absent", "no path"} {
+		for _, want := range []string{"rule 1", "rule 2", "rule 3 (parallel links)",
+			"rule 3 (hop off the shortest path)", "rule 3 (exact across ECMP)", "rule 5", "rule 6",
+			"rule 8", "rule 10", "operator attribute", "missing delay is absent", "no path"} {
 			if !have[want] {
 				t.Errorf("no golden request covers %q", want)
 			}
 		}
-		// srv6-labs-22 has no parallel links, so rule 3's first bullet cannot be
-		// exercised on it. See the WP2 handoff.
-		if have["rule 3 (parallel links)"] {
-			t.Error("a request claims to cover parallel links, which this dataset has none of")
-		}
 	})
+}
+
+func (d goldenDataset) hasParallelLinks() bool {
+	seen := map[string]bool{}
+	for k := range d.links {
+		parts := strings.Split(k, "/")
+		pair := parts[0] + ">" + parts[2]
+		if seen[pair] {
+			return true
+		}
+		seen[pair] = true
+	}
+	return false
+}
+
+func checkRequest(t *testing.T, ds goldenDataset, req goldenRequest, res goldenResult, exp goldenExpectation) {
+	t.Helper()
+	if res.ID != req.ID || exp.ID != req.ID {
+		t.Fatalf("ids differ: request %s, oracle %s, carriers %s", req.ID, res.ID, exp.ID)
+	}
+	if res.NoPath {
+		if exp.Error != "NO_PATH" {
+			t.Fatalf("the oracle finds no path, so the expectation must be NO_PATH, got %q", exp.Error)
+		}
+		return
+	}
+	if exp.Error == "NO_PATH" {
+		t.Fatal("the oracle finds a path, but NO_PATH is expected")
+	}
+	checkOraclePaths(t, ds, res)
+	exact := req.Profile.Exact != ""
+	segs := map[[2]int]goldenSegment{}
+	for _, s := range res.Segments {
+		segs[[2]int{s.From, s.To}] = s
+	}
+	n := len(res.Chosen.Nodes)
+	if exp.Error != "" {
+		checkCapabilityError(t, req, exp, n, segs, exact)
+		return
+	}
+	if len(exp.Carriers) != 1 {
+		t.Fatalf("%d carriers; every golden path fits in one", len(exp.Carriers))
+	}
+	checkCarrier(t, ds, req, res, exp.Carriers[0], n, segs, exact)
 }
 
 // checkOraclePaths checks that every hop the oracle reports is a link in the
