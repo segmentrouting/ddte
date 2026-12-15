@@ -11,8 +11,7 @@ import (
 
 	topologypb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/topology/v1alpha1"
 	"github.com/segmentrouting/dsdn/internal/dataset"
-	"github.com/segmentrouting/dsdn/internal/topology"
-	"github.com/segmentrouting/dsdn/internal/topology/gobmp"
+	"github.com/segmentrouting/dsdn/internal/datasettest"
 	"github.com/segmentrouting/dsdn/pkg/graph"
 )
 
@@ -285,45 +284,13 @@ func TestOrdering(t *testing.T) {
 
 const ds = "srv6-labs-22"
 
-func dsPath(parts ...string) string {
-	return filepath.Join(append([]string{"..", "..", "lab", "datasets", ds}, parts...)...)
-}
-
-func loadGraph(t *testing.T) (*graph.Graph, map[string]string) {
-	t.Helper()
-	n := gobmp.New(nil)
-	var msgs []topology.Message
-	for _, tp := range dataset.Topics() {
-		err := dataset.EachMessage(dsPath("gobmp", dataset.FileName(tp.Name)), func(b []byte) error {
-			msgs = append(msgs, topology.Message{Topic: tp.Name, Payload: append([]byte(nil), b...)})
-			return nil
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := n.ApplyBatch(msgs); err != nil {
-		t.Fatal(err)
-	}
-	g := graph.New()
-	if err := g.Load(1, n.Elements()); err != nil {
-		t.Fatal(err)
-	}
-	names := map[string]string{}
-	for _, e := range n.Elements() {
-		if nd := e.GetNode(); nd != nil {
-			names[nd.Name] = nd.Key
-		}
-	}
-	return g, names
-}
-
 // TestDatasetTopologies checks the derived topologies against the manifest and
 // against the independent oracle: every hop the oracle reports must be an edge
 // of the topology the request is computed in, with the oracle's cost.
 func TestDatasetTopologies(t *testing.T) {
-	g, names := loadGraph(t)
-	m, err := dataset.LoadManifest(dsPath("manifest.yaml"))
+	net := datasettest.Load(t, ds)
+	g, names := net.Graph, net.NodeKey
+	m, err := dataset.LoadManifest(filepath.Join(net.Dir, "manifest.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -347,7 +314,7 @@ func TestDatasetTopologies(t *testing.T) {
 		}
 	}
 
-	raw, err := os.ReadFile(dsPath("golden", "expected_paths.json"))
+	raw, err := os.ReadFile(filepath.Join(net.Dir, "golden", "expected_paths.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
