@@ -22,7 +22,12 @@ service TopologyService {
   // GetSnapshot streams the current state in chunks; the last chunk has
   // last = true. Apply WatchChanges from the snapshot's sequence + 1.
   rpc GetSnapshot(GetSnapshotRequest) returns (stream GetSnapshotResponse);
-  // WatchChanges streams changes after from_sequence, in order.
+  // WatchChanges streams changes in order, starting at from_sequence, which is
+  // inclusive: a consumer holding a snapshot at sequence N asks for N + 1. If
+  // the retained change log no longer reaches from_sequence, the call fails
+  // with OUT_OF_RANGE and the consumer takes a new snapshot. A from_sequence
+  // beyond the service's latest sequence also fails with OUT_OF_RANGE: the
+  // consumer holds state from a different topology service.
   rpc WatchChanges(WatchChangesRequest) returns (stream WatchChangesResponse);
 }
 
@@ -101,6 +106,8 @@ message BgpNode {
   string key = 1;
   uint32 asn = 2;
   string router_id = 3;
+  // Operator-assigned attribute values, by attribute name.
+  map<string, dsdn.common.v1alpha1.AttributeValue> attributes = 20;
 }
 
 // PrefixClass classifies a prefix instead of dropping it at ingest. Consumers
@@ -351,6 +358,7 @@ message GetSnapshotResponse {
 }
 
 message WatchChangesRequest {
+  // The first sequence wanted, inclusive.
   uint64 from_sequence = 1;
   repeated Layer layers = 2;
 }

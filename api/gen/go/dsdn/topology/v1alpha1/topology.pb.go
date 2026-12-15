@@ -784,10 +784,12 @@ func (x *Node) GetAttributes() map[string]*v1alpha1.AttributeValue {
 
 // BgpNode is an external BGP speaker.
 type BgpNode struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
-	Asn           uint32                 `protobuf:"varint,2,opt,name=asn,proto3" json:"asn,omitempty"`
-	RouterId      string                 `protobuf:"bytes,3,opt,name=router_id,json=routerId,proto3" json:"router_id,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Key      string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Asn      uint32                 `protobuf:"varint,2,opt,name=asn,proto3" json:"asn,omitempty"`
+	RouterId string                 `protobuf:"bytes,3,opt,name=router_id,json=routerId,proto3" json:"router_id,omitempty"`
+	// Operator-assigned attribute values, by attribute name.
+	Attributes    map[string]*v1alpha1.AttributeValue `protobuf:"bytes,20,rep,name=attributes,proto3" json:"attributes,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -841,6 +843,13 @@ func (x *BgpNode) GetRouterId() string {
 		return x.RouterId
 	}
 	return ""
+}
+
+func (x *BgpNode) GetAttributes() map[string]*v1alpha1.AttributeValue {
+	if x != nil {
+		return x.Attributes
+	}
+	return nil
 }
 
 // Prefix is a reachable IPv4 or IPv6 prefix.
@@ -2121,9 +2130,10 @@ func (x *GetSnapshotResponse) GetLast() bool {
 }
 
 type WatchChangesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	FromSequence  uint64                 `protobuf:"varint,1,opt,name=from_sequence,json=fromSequence,proto3" json:"from_sequence,omitempty"`
-	Layers        []Layer                `protobuf:"varint,2,rep,packed,name=layers,proto3,enum=dsdn.topology.v1alpha1.Layer" json:"layers,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The first sequence wanted, inclusive.
+	FromSequence  uint64  `protobuf:"varint,1,opt,name=from_sequence,json=fromSequence,proto3" json:"from_sequence,omitempty"`
+	Layers        []Layer `protobuf:"varint,2,rep,packed,name=layers,proto3,enum=dsdn.topology.v1alpha1.Layer" json:"layers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2264,11 +2274,17 @@ const file_dsdn_topology_v1alpha1_topology_proto_rawDesc = "" +
 	"\x0fAttributesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12:\n" +
 	"\x05value\x18\x02 \x01(\v2$.dsdn.common.v1alpha1.AttributeValueR\x05value:\x028\x01B\x10\n" +
-	"\x0e_max_sid_depth\"J\n" +
+	"\x0e_max_sid_depth\"\x80\x02\n" +
 	"\aBgpNode\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x10\n" +
 	"\x03asn\x18\x02 \x01(\rR\x03asn\x12\x1b\n" +
-	"\trouter_id\x18\x03 \x01(\tR\brouterId\"\xc3\x01\n" +
+	"\trouter_id\x18\x03 \x01(\tR\brouterId\x12O\n" +
+	"\n" +
+	"attributes\x18\x14 \x03(\v2/.dsdn.topology.v1alpha1.BgpNode.AttributesEntryR\n" +
+	"attributes\x1ac\n" +
+	"\x0fAttributesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12:\n" +
+	"\x05value\x18\x02 \x01(\v2$.dsdn.common.v1alpha1.AttributeValueR\x05value:\x028\x01\"\xc3\x01\n" +
 	"\x06Prefix\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x16\n" +
 	"\x06prefix\x18\x02 \x01(\tR\x06prefix\x12\x16\n" +
@@ -2478,7 +2494,7 @@ func file_dsdn_topology_v1alpha1_topology_proto_rawDescGZIP() []byte {
 }
 
 var file_dsdn_topology_v1alpha1_topology_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_dsdn_topology_v1alpha1_topology_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_dsdn_topology_v1alpha1_topology_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_dsdn_topology_v1alpha1_topology_proto_goTypes = []any{
 	(Layer)(0),                        // 0: dsdn.topology.v1alpha1.Layer
 	(Protocol)(0),                     // 1: dsdn.topology.v1alpha1.Protocol
@@ -2506,58 +2522,61 @@ var file_dsdn_topology_v1alpha1_topology_proto_goTypes = []any{
 	(*WatchChangesRequest)(nil),       // 23: dsdn.topology.v1alpha1.WatchChangesRequest
 	(*WatchChangesResponse)(nil),      // 24: dsdn.topology.v1alpha1.WatchChangesResponse
 	nil,                               // 25: dsdn.topology.v1alpha1.Node.AttributesEntry
-	nil,                               // 26: dsdn.topology.v1alpha1.Link.AttributesEntry
-	nil,                               // 27: dsdn.topology.v1alpha1.BgpPeeringLink.AttributesEntry
-	(*v1alpha1.SidStructure)(nil),     // 28: dsdn.common.v1alpha1.SidStructure
-	(*timestamppb.Timestamp)(nil),     // 29: google.protobuf.Timestamp
-	(*v1alpha1.AttributeValue)(nil),   // 30: dsdn.common.v1alpha1.AttributeValue
+	nil,                               // 26: dsdn.topology.v1alpha1.BgpNode.AttributesEntry
+	nil,                               // 27: dsdn.topology.v1alpha1.Link.AttributesEntry
+	nil,                               // 28: dsdn.topology.v1alpha1.BgpPeeringLink.AttributesEntry
+	(*v1alpha1.SidStructure)(nil),     // 29: dsdn.common.v1alpha1.SidStructure
+	(*timestamppb.Timestamp)(nil),     // 30: google.protobuf.Timestamp
+	(*v1alpha1.AttributeValue)(nil),   // 31: dsdn.common.v1alpha1.AttributeValue
 }
 var file_dsdn_topology_v1alpha1_topology_proto_depIdxs = []int32{
-	28, // 0: dsdn.topology.v1alpha1.Srv6Sid.structure:type_name -> dsdn.common.v1alpha1.SidStructure
+	29, // 0: dsdn.topology.v1alpha1.Srv6Sid.structure:type_name -> dsdn.common.v1alpha1.SidStructure
 	1,  // 1: dsdn.topology.v1alpha1.Node.protocols:type_name -> dsdn.topology.v1alpha1.Protocol
 	7,  // 2: dsdn.topology.v1alpha1.Node.flex_algos:type_name -> dsdn.topology.v1alpha1.FlexAlgoDefinition
 	8,  // 3: dsdn.topology.v1alpha1.Node.node_sids:type_name -> dsdn.topology.v1alpha1.Srv6Sid
 	25, // 4: dsdn.topology.v1alpha1.Node.attributes:type_name -> dsdn.topology.v1alpha1.Node.AttributesEntry
-	2,  // 5: dsdn.topology.v1alpha1.Prefix.prefix_class:type_name -> dsdn.topology.v1alpha1.PrefixClass
-	3,  // 6: dsdn.topology.v1alpha1.LinkApplicationAttributes.applications:type_name -> dsdn.topology.v1alpha1.LinkApplication
-	1,  // 7: dsdn.topology.v1alpha1.Link.protocol:type_name -> dsdn.topology.v1alpha1.Protocol
-	8,  // 8: dsdn.topology.v1alpha1.Link.endx_sids:type_name -> dsdn.topology.v1alpha1.Srv6Sid
-	12, // 9: dsdn.topology.v1alpha1.Link.application_attributes:type_name -> dsdn.topology.v1alpha1.LinkApplicationAttributes
-	26, // 10: dsdn.topology.v1alpha1.Link.attributes:type_name -> dsdn.topology.v1alpha1.Link.AttributesEntry
-	8,  // 11: dsdn.topology.v1alpha1.BgpPeeringLink.peer_node_srv6_sid:type_name -> dsdn.topology.v1alpha1.Srv6Sid
-	4,  // 12: dsdn.topology.v1alpha1.BgpPeeringLink.sources:type_name -> dsdn.topology.v1alpha1.PeeringSource
-	27, // 13: dsdn.topology.v1alpha1.BgpPeeringLink.attributes:type_name -> dsdn.topology.v1alpha1.BgpPeeringLink.AttributesEntry
-	1,  // 14: dsdn.topology.v1alpha1.IgpPrefixAttributes.protocol:type_name -> dsdn.topology.v1alpha1.Protocol
-	5,  // 15: dsdn.topology.v1alpha1.BgpPrefixAttributes.rib_view:type_name -> dsdn.topology.v1alpha1.RibView
-	15, // 16: dsdn.topology.v1alpha1.PrefixAdvertisement.prefix_sids:type_name -> dsdn.topology.v1alpha1.PrefixSid
-	16, // 17: dsdn.topology.v1alpha1.PrefixAdvertisement.igp:type_name -> dsdn.topology.v1alpha1.IgpPrefixAttributes
-	17, // 18: dsdn.topology.v1alpha1.PrefixAdvertisement.bgp:type_name -> dsdn.topology.v1alpha1.BgpPrefixAttributes
-	0,  // 19: dsdn.topology.v1alpha1.Element.layers:type_name -> dsdn.topology.v1alpha1.Layer
-	9,  // 20: dsdn.topology.v1alpha1.Element.node:type_name -> dsdn.topology.v1alpha1.Node
-	10, // 21: dsdn.topology.v1alpha1.Element.bgp_node:type_name -> dsdn.topology.v1alpha1.BgpNode
-	11, // 22: dsdn.topology.v1alpha1.Element.prefix:type_name -> dsdn.topology.v1alpha1.Prefix
-	13, // 23: dsdn.topology.v1alpha1.Element.link:type_name -> dsdn.topology.v1alpha1.Link
-	14, // 24: dsdn.topology.v1alpha1.Element.bgp_peering_link:type_name -> dsdn.topology.v1alpha1.BgpPeeringLink
-	18, // 25: dsdn.topology.v1alpha1.Element.prefix_advertisement:type_name -> dsdn.topology.v1alpha1.PrefixAdvertisement
-	6,  // 26: dsdn.topology.v1alpha1.TopologyChange.op:type_name -> dsdn.topology.v1alpha1.ChangeOp
-	19, // 27: dsdn.topology.v1alpha1.TopologyChange.element:type_name -> dsdn.topology.v1alpha1.Element
-	29, // 28: dsdn.topology.v1alpha1.TopologyChange.observed_at:type_name -> google.protobuf.Timestamp
-	0,  // 29: dsdn.topology.v1alpha1.GetSnapshotRequest.layers:type_name -> dsdn.topology.v1alpha1.Layer
-	19, // 30: dsdn.topology.v1alpha1.GetSnapshotResponse.elements:type_name -> dsdn.topology.v1alpha1.Element
-	0,  // 31: dsdn.topology.v1alpha1.WatchChangesRequest.layers:type_name -> dsdn.topology.v1alpha1.Layer
-	20, // 32: dsdn.topology.v1alpha1.WatchChangesResponse.changes:type_name -> dsdn.topology.v1alpha1.TopologyChange
-	30, // 33: dsdn.topology.v1alpha1.Node.AttributesEntry.value:type_name -> dsdn.common.v1alpha1.AttributeValue
-	30, // 34: dsdn.topology.v1alpha1.Link.AttributesEntry.value:type_name -> dsdn.common.v1alpha1.AttributeValue
-	30, // 35: dsdn.topology.v1alpha1.BgpPeeringLink.AttributesEntry.value:type_name -> dsdn.common.v1alpha1.AttributeValue
-	21, // 36: dsdn.topology.v1alpha1.TopologyService.GetSnapshot:input_type -> dsdn.topology.v1alpha1.GetSnapshotRequest
-	23, // 37: dsdn.topology.v1alpha1.TopologyService.WatchChanges:input_type -> dsdn.topology.v1alpha1.WatchChangesRequest
-	22, // 38: dsdn.topology.v1alpha1.TopologyService.GetSnapshot:output_type -> dsdn.topology.v1alpha1.GetSnapshotResponse
-	24, // 39: dsdn.topology.v1alpha1.TopologyService.WatchChanges:output_type -> dsdn.topology.v1alpha1.WatchChangesResponse
-	38, // [38:40] is the sub-list for method output_type
-	36, // [36:38] is the sub-list for method input_type
-	36, // [36:36] is the sub-list for extension type_name
-	36, // [36:36] is the sub-list for extension extendee
-	0,  // [0:36] is the sub-list for field type_name
+	26, // 5: dsdn.topology.v1alpha1.BgpNode.attributes:type_name -> dsdn.topology.v1alpha1.BgpNode.AttributesEntry
+	2,  // 6: dsdn.topology.v1alpha1.Prefix.prefix_class:type_name -> dsdn.topology.v1alpha1.PrefixClass
+	3,  // 7: dsdn.topology.v1alpha1.LinkApplicationAttributes.applications:type_name -> dsdn.topology.v1alpha1.LinkApplication
+	1,  // 8: dsdn.topology.v1alpha1.Link.protocol:type_name -> dsdn.topology.v1alpha1.Protocol
+	8,  // 9: dsdn.topology.v1alpha1.Link.endx_sids:type_name -> dsdn.topology.v1alpha1.Srv6Sid
+	12, // 10: dsdn.topology.v1alpha1.Link.application_attributes:type_name -> dsdn.topology.v1alpha1.LinkApplicationAttributes
+	27, // 11: dsdn.topology.v1alpha1.Link.attributes:type_name -> dsdn.topology.v1alpha1.Link.AttributesEntry
+	8,  // 12: dsdn.topology.v1alpha1.BgpPeeringLink.peer_node_srv6_sid:type_name -> dsdn.topology.v1alpha1.Srv6Sid
+	4,  // 13: dsdn.topology.v1alpha1.BgpPeeringLink.sources:type_name -> dsdn.topology.v1alpha1.PeeringSource
+	28, // 14: dsdn.topology.v1alpha1.BgpPeeringLink.attributes:type_name -> dsdn.topology.v1alpha1.BgpPeeringLink.AttributesEntry
+	1,  // 15: dsdn.topology.v1alpha1.IgpPrefixAttributes.protocol:type_name -> dsdn.topology.v1alpha1.Protocol
+	5,  // 16: dsdn.topology.v1alpha1.BgpPrefixAttributes.rib_view:type_name -> dsdn.topology.v1alpha1.RibView
+	15, // 17: dsdn.topology.v1alpha1.PrefixAdvertisement.prefix_sids:type_name -> dsdn.topology.v1alpha1.PrefixSid
+	16, // 18: dsdn.topology.v1alpha1.PrefixAdvertisement.igp:type_name -> dsdn.topology.v1alpha1.IgpPrefixAttributes
+	17, // 19: dsdn.topology.v1alpha1.PrefixAdvertisement.bgp:type_name -> dsdn.topology.v1alpha1.BgpPrefixAttributes
+	0,  // 20: dsdn.topology.v1alpha1.Element.layers:type_name -> dsdn.topology.v1alpha1.Layer
+	9,  // 21: dsdn.topology.v1alpha1.Element.node:type_name -> dsdn.topology.v1alpha1.Node
+	10, // 22: dsdn.topology.v1alpha1.Element.bgp_node:type_name -> dsdn.topology.v1alpha1.BgpNode
+	11, // 23: dsdn.topology.v1alpha1.Element.prefix:type_name -> dsdn.topology.v1alpha1.Prefix
+	13, // 24: dsdn.topology.v1alpha1.Element.link:type_name -> dsdn.topology.v1alpha1.Link
+	14, // 25: dsdn.topology.v1alpha1.Element.bgp_peering_link:type_name -> dsdn.topology.v1alpha1.BgpPeeringLink
+	18, // 26: dsdn.topology.v1alpha1.Element.prefix_advertisement:type_name -> dsdn.topology.v1alpha1.PrefixAdvertisement
+	6,  // 27: dsdn.topology.v1alpha1.TopologyChange.op:type_name -> dsdn.topology.v1alpha1.ChangeOp
+	19, // 28: dsdn.topology.v1alpha1.TopologyChange.element:type_name -> dsdn.topology.v1alpha1.Element
+	30, // 29: dsdn.topology.v1alpha1.TopologyChange.observed_at:type_name -> google.protobuf.Timestamp
+	0,  // 30: dsdn.topology.v1alpha1.GetSnapshotRequest.layers:type_name -> dsdn.topology.v1alpha1.Layer
+	19, // 31: dsdn.topology.v1alpha1.GetSnapshotResponse.elements:type_name -> dsdn.topology.v1alpha1.Element
+	0,  // 32: dsdn.topology.v1alpha1.WatchChangesRequest.layers:type_name -> dsdn.topology.v1alpha1.Layer
+	20, // 33: dsdn.topology.v1alpha1.WatchChangesResponse.changes:type_name -> dsdn.topology.v1alpha1.TopologyChange
+	31, // 34: dsdn.topology.v1alpha1.Node.AttributesEntry.value:type_name -> dsdn.common.v1alpha1.AttributeValue
+	31, // 35: dsdn.topology.v1alpha1.BgpNode.AttributesEntry.value:type_name -> dsdn.common.v1alpha1.AttributeValue
+	31, // 36: dsdn.topology.v1alpha1.Link.AttributesEntry.value:type_name -> dsdn.common.v1alpha1.AttributeValue
+	31, // 37: dsdn.topology.v1alpha1.BgpPeeringLink.AttributesEntry.value:type_name -> dsdn.common.v1alpha1.AttributeValue
+	21, // 38: dsdn.topology.v1alpha1.TopologyService.GetSnapshot:input_type -> dsdn.topology.v1alpha1.GetSnapshotRequest
+	23, // 39: dsdn.topology.v1alpha1.TopologyService.WatchChanges:input_type -> dsdn.topology.v1alpha1.WatchChangesRequest
+	22, // 40: dsdn.topology.v1alpha1.TopologyService.GetSnapshot:output_type -> dsdn.topology.v1alpha1.GetSnapshotResponse
+	24, // 41: dsdn.topology.v1alpha1.TopologyService.WatchChanges:output_type -> dsdn.topology.v1alpha1.WatchChangesResponse
+	40, // [40:42] is the sub-list for method output_type
+	38, // [38:40] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_dsdn_topology_v1alpha1_topology_proto_init() }
@@ -2591,7 +2610,7 @@ func file_dsdn_topology_v1alpha1_topology_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dsdn_topology_v1alpha1_topology_proto_rawDesc), len(file_dsdn_topology_v1alpha1_topology_proto_rawDesc)),
 			NumEnums:      7,
-			NumMessages:   21,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
