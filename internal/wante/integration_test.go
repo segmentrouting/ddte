@@ -174,6 +174,12 @@ func linkLines(t *testing.T, nt *datasettest.Net, a, b string) [][]byte {
 // withdrawn through the collector and only the session that depends on it is
 // told.
 func TestAgentAgainstThePlatform(t *testing.T) {
+	for _, set := range []string{integration, "srv6-labs-7-node-parallel"} {
+		t.Run(set, func(t *testing.T) { agentAgainstThePlatform(t, set) })
+	}
+}
+
+func agentAgainstThePlatform(t *testing.T, set string) {
 	for _, env := range []string{pgEnv, natsEnv} {
 		if os.Getenv(env) == "" {
 			t.Fatalf("set %s to run the agent integration test", env)
@@ -183,7 +189,7 @@ func TestAgentAgainstThePlatform(t *testing.T) {
 	defer cancel()
 	resetBus(t)
 
-	nt := datasettest.Load(t, integration)
+	nt := datasettest.Load(t, set)
 	defs := nt.LoadScenarioAttributes(t)
 	scenarios := nt.Scenarios(t)
 	var profiles []*operatorpb.ConstraintProfile
@@ -210,7 +216,7 @@ func TestAgentAgainstThePlatform(t *testing.T) {
 	if err := os.WriteFile(policyPath, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	schema := fmt.Sprintf("t_wante_%d", os.Getpid())
+	schema := fmt.Sprintf("t_wante_%d_%d", os.Getpid(), len(set))
 	t.Cleanup(func() { dropSchema(t, schema) })
 
 	// The collector side: publish the dataset the way GoBMP would.
@@ -333,6 +339,9 @@ func TestAgentAgainstThePlatform(t *testing.T) {
 		})
 	}
 
+	if set != integration {
+		return
+	}
 	t.Run("a withdrawn link is pushed to the affected session only", func(t *testing.T) {
 		var g10 datasettest.Scenario
 		for _, sc := range scenarios {

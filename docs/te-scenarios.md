@@ -77,7 +77,7 @@ Some pairs of routers here are joined by two links, with different countries or 
 2. `internal/dataset/scenarios_test.go` checks that the hand-derived carriers are consistent with the data: every SID exists, a carrier packs to its address, a uN segment really is a shortest path, a uA is used only where needed, and the SID list is the shortest that works.
 3. `pkg/compute.TestScenarios` runs every request through DSDN's own library (constraint engine, solver and encoder) and compares with both. All 22 pass.
 4. `internal/wante.TestScenariosThroughAPI` sends every request through the Endpoint API, as a session request and as a unary one, against a real gRPC server, and compares the carriers. All 22 pass, both ways. In the nightly XRd lab they will go through real routers.
-5. `internal/wante.TestAgentAgainstThePlatform` (the `integration (postgres)` CI job) runs the srv6-labs-22 requests through the agent against the real platform: the replay collector publishes the dataset to NATS, the platform stores it in Postgres, and the agent follows its topology feed and registry. It then withdraws a link through the collector and checks that only the session that depends on it is told.
+5. `internal/wante.TestAgentAgainstThePlatform` (the `integration (postgres)` CI job) runs the requests of both datasets through the agent against the real platform: the replay collector publishes the dataset to NATS, the platform stores it in Postgres, and the agent follows its topology feed and registry. It then withdraws a link through the collector and checks that only the session that depends on it is told.
 
 Changes to `expected_carriers.json` need the maintainer's approval, because it is the definition of "correct".
 
