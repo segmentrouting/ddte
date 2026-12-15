@@ -200,3 +200,16 @@ func TestNegativeRateIsRejected(t *testing.T) {
 		t.Fatal("expected an error")
 	}
 }
+
+// A generated dataset replays like a recorded one: every topic file exists,
+// including the empty ones.
+func TestGeneratedDatasetReplays(t *testing.T) {
+	bus, clock := newFakes()
+	o := Options{Dir: "../../lab/datasets/srv6-labs-7-node/gobmp", Loops: 1}
+	if err := New(bus, clock, o).Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(bus.got) != 135 {
+		t.Fatalf("published %d messages, want 135", len(bus.got))
+	}
+}
