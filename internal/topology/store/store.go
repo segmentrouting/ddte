@@ -202,7 +202,7 @@ func kindAndKey(e *topologypb.Element) (kind, key string, err error) {
 }
 
 // attributable lists the kinds whose message has an operator attributes map.
-var attributable = []string{kindNode, kindLink, kindPeering}
+var attributable = []string{kindNode, kindBgpNode, kindLink, kindPeering}
 
 var marshal = proto.MarshalOptions{Deterministic: true}
 

@@ -67,31 +67,43 @@ func (s *Store) Snapshot(ctx context.Context, layers []topologypb.Layer, chunkSi
 // restricted to the given layers (all if none). first is inclusive: a
 // consumer that holds a snapshot at sequence N asks for first = N + 1.
 //
+// It also returns next, the sequence to ask for after this batch. With a layer
+// filter the returned changes can skip sequences, so a consumer must continue
+// from next, not from the last change it saw: when fewer than limit changes
+// matched, every sequence up to the latest has been looked at.
+//
 // It returns ErrTooOld if the retention window has removed first, and ErrAhead
 // if first is beyond the next sequence the store will assign.
-func (s *Store) Changes(ctx context.Context, first uint64, layers []topologypb.Layer, limit int) ([]*topologypb.TopologyChange, error) {
+func (s *Store) Changes(ctx context.Context, first uint64, layers []topologypb.Layer, limit int) (changes []*topologypb.TopologyChange, next uint64, err error) {
 	if limit <= 0 {
-		return nil, fmt.Errorf("limit must be positive")
+		return nil, 0, fmt.Errorf("limit must be positive")
 	}
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }() // read-only; nothing to commit
 	var seq, oldest int64
 	if err := tx.QueryRow(ctx, `SELECT sequence, oldest_retained FROM topology_meta`).Scan(&seq, &oldest); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if first == 0 {
 		first = 1
 	}
 	switch {
 	case int64(first) < oldest:
-		return nil, ErrTooOld
+		return nil, 0, ErrTooOld
 	case int64(first) > seq+1:
-		return nil, ErrAhead
+		return nil, 0, ErrAhead
 	}
-	return queryChanges(ctx, tx, `sequence >= $1 AND ($2::smallint[] = '{}' OR layers && $2::smallint[])`, limit, int64(first), layerInts(layers))
+	changes, err = queryChanges(ctx, tx, `sequence >= $1 AND ($2::smallint[] = '{}' OR layers && $2::smallint[])`, limit, int64(first), layerInts(layers))
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(changes) == limit {
+		return changes, changes[len(changes)-1].Sequence + 1, nil
+	}
+	return changes, uint64(seq) + 1, nil
 }
 
 type querier interface {

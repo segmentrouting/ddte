@@ -49,6 +49,11 @@ type Adapter interface {
 	// only part-way through a replay. If a message is rejected, the messages
 	// before it stay applied and their net change is returned with the error.
 	ApplyBatch([]Message) ([]Change, error)
+	// Begin and End bracket a batch too large to hold in memory: messages
+	// applied between them with Apply have their changes discarded, and End
+	// returns the net change since Begin.
+	Begin()
+	End() []Change
 	// Elements returns the current normalized state, ordered by element
 	// kind then key.
 	Elements() []*topologypb.Element

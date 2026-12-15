@@ -245,20 +245,24 @@ func TestChangesAreInclusiveFilteredAndBounded(t *testing.T) {
 	ctx := context.Background()
 	s := open(t)
 	apply(t, s, up(nodeElem("0_a")), up(linkElem("l1")), up(nodeElem("0_b")))
-	ch, err := s.Changes(ctx, 2, nil, 10)
-	if err != nil || len(ch) != 2 || ch[0].Sequence != 2 || ch[1].Sequence != 3 {
-		t.Fatalf("from 2 = %v, %v", ch, err)
+	ch, next, err := s.Changes(ctx, 2, nil, 10)
+	if err != nil || len(ch) != 2 || ch[0].Sequence != 2 || ch[1].Sequence != 3 || next != 4 {
+		t.Fatalf("from 2 = %v, next %d, %v", ch, next, err)
 	}
-	if ch, err = s.Changes(ctx, 0, nil, 2); err != nil || len(ch) != 2 || ch[0].Sequence != 1 {
-		t.Fatalf("from 0, limit 2 = %v, %v", ch, err)
+	if ch, next, err = s.Changes(ctx, 0, nil, 2); err != nil || len(ch) != 2 || ch[0].Sequence != 1 || next != 3 {
+		t.Fatalf("from 0, limit 2 = %v, next %d, %v", ch, next, err)
 	}
-	if ch, err = s.Changes(ctx, 1, []topologypb.Layer{topologypb.Layer_LAYER_IGP_V4}, 10); err != nil || len(ch) != 1 || ch[0].Sequence != 2 {
-		t.Fatalf("layer-filtered = %v, %v", ch, err)
+	// A layer filter skips sequences; next still moves past everything looked at.
+	if ch, next, err = s.Changes(ctx, 1, []topologypb.Layer{topologypb.Layer_LAYER_IGP_V4}, 10); err != nil || len(ch) != 1 || ch[0].Sequence != 2 || next != 4 {
+		t.Fatalf("layer-filtered = %v, next %d, %v", ch, next, err)
 	}
-	if ch, err = s.Changes(ctx, 4, nil, 10); err != nil || len(ch) != 0 {
-		t.Fatalf("caught up = %v, %v", ch, err)
+	if ch, next, err = s.Changes(ctx, 3, []topologypb.Layer{topologypb.Layer_LAYER_IGP_V4}, 10); err != nil || len(ch) != 0 || next != 4 {
+		t.Fatalf("filtered, nothing matching = %v, next %d, %v", ch, next, err)
 	}
-	if _, err = s.Changes(ctx, 5, nil, 10); !errors.Is(err, ErrAhead) {
+	if ch, next, err = s.Changes(ctx, 4, nil, 10); err != nil || len(ch) != 0 || next != 4 {
+		t.Fatalf("caught up = %v, next %d, %v", ch, next, err)
+	}
+	if _, _, err = s.Changes(ctx, 5, nil, 10); !errors.Is(err, ErrAhead) {
 		t.Fatalf("from 5 = %v, want ErrAhead", err)
 	}
 }
@@ -292,10 +296,10 @@ func TestOutboxResumesAndPruneKeepsUnpublished(t *testing.T) {
 	if err != nil || removed != 2 {
 		t.Fatalf("pruned %d, %v; want 2 (sequences 1 and 2 are published)", removed, err)
 	}
-	if _, err := s.Changes(ctx, 1, nil, 10); !errors.Is(err, ErrTooOld) {
+	if _, _, err := s.Changes(ctx, 1, nil, 10); !errors.Is(err, ErrTooOld) {
 		t.Fatalf("pruned sequence = %v, want ErrTooOld", err)
 	}
-	if ch, err := s.Changes(ctx, 3, nil, 10); err != nil || len(ch) != 1 {
+	if ch, _, err := s.Changes(ctx, 3, nil, 10); err != nil || len(ch) != 1 {
 		t.Fatalf("retained change = %v, %v", ch, err)
 	}
 	// With everything published the log can be emptied, and sequences go on.
@@ -305,7 +309,7 @@ func TestOutboxResumesAndPruneKeepsUnpublished(t *testing.T) {
 	if removed, err = s.Prune(ctx, epoch.Add(24*time.Hour)); err != nil || removed != 1 {
 		t.Fatalf("second prune = %d, %v", removed, err)
 	}
-	if ch, err := s.Changes(ctx, 4, nil, 10); err != nil || len(ch) != 0 {
+	if ch, _, err := s.Changes(ctx, 4, nil, 10); err != nil || len(ch) != 0 {
 		t.Fatalf("empty log from next sequence = %v, %v", ch, err)
 	}
 	if ch := apply(t, s, up(nodeElem("0_d"))); ch[0].Sequence != 4 {
@@ -362,11 +366,12 @@ func TestOperatorValuesPendingThenApplied(t *testing.T) {
 	if len(ch) != 1 || ch[0].Element.GetNode().Attributes["country"].GetStringValue() != "NLD" {
 		t.Fatalf("after re-adding = %v", ch)
 	}
-	// An element kind with no attributes map reports the value as pending.
+	// A BGP node takes attributes too.
 	bgp := &topologypb.Element{Layers: []topologypb.Layer{topologypb.Layer_LAYER_COMPOSITE_V4}, Kind: &topologypb.Element_BgpNode{BgpNode: &topologypb.BgpNode{Key: "100_x", Asn: 100}}}
 	apply(t, s, up(bgp))
-	if a, p, _ = set(Assignment{"100_x", "country", str("USA")}); a != 0 || p != 1 {
-		t.Fatalf("BGP node: applied %d pending %d; it has no attributes map, so pending", a, p)
+	a, p, ch = set(Assignment{"100_x", "country", str("USA")})
+	if a != 1 || p != 0 || len(ch) != 1 || ch[0].Element.GetBgpNode().Attributes["country"].GetStringValue() != "USA" {
+		t.Fatalf("BGP node: applied %d pending %d changes %v", a, p, ch)
 	}
 }
 
@@ -476,7 +481,7 @@ func TestMatchesManifestReplaysAndRestarts(t *testing.T) {
 		t.Fatalf("restart changed the state: sequence %d -> %d", seq, seq2)
 	}
 	// Every change is in the log, in order, with no gap.
-	all, err := s.Changes(ctx, 1, nil, int(seq)+10)
+	all, _, err := s.Changes(ctx, 1, nil, int(seq)+10)
 	if err != nil || uint64(len(all)) != seq {
 		t.Fatalf("log has %d changes (%v), want %d", len(all), err, seq)
 	}

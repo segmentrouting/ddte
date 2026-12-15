@@ -21,6 +21,21 @@ import (
 	operatorpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/operator/v1alpha1"
 )
 
+// Assignment is one attribute value for one topology element.
+type Assignment struct {
+	ElementKey string
+	Attribute  string
+	Value      *commonpb.AttributeValue
+}
+
+// ValueSink stores validated attribute values. It reports how many landed on
+// an element that exists (applied) and how many are held for one that does
+// not (pending). The topology service is the real sink; the in-memory Store is
+// the default and holds everything as pending, because it knows no elements.
+type ValueSink interface {
+	SetValues(ctx context.Context, as []Assignment) (applied, pending uint32, err error)
+}
+
 // Service implements AttributeService and ConstraintProfileService. Who may
 // call it is decided by the identity interceptor, not here.
 type Service struct {
@@ -28,6 +43,7 @@ type Service struct {
 	operatorpb.UnimplementedConstraintProfileServiceServer
 
 	store *Store
+	sink  ValueSink
 	log   *slog.Logger
 	now   func() time.Time
 	// env is rebuilt from the registry whenever an attribute is registered.
@@ -35,9 +51,12 @@ type Service struct {
 }
 
 // NewService returns a Service over store. now is injected so tests need no
-// wall clock.
-func NewService(store *Store, log *slog.Logger, now func() time.Time) (*Service, error) {
-	s := &Service{store: store, log: log, now: now}
+// wall clock. A nil sink keeps values in the Store, all pending.
+func NewService(store *Store, log *slog.Logger, now func() time.Time, sink ValueSink) (*Service, error) {
+	if sink == nil {
+		sink = store
+	}
+	s := &Service{store: store, sink: sink, log: log, now: now}
 	store.mu.RLock()
 	defer store.mu.RUnlock()
 	return s, s.rebuildEnvLocked()
@@ -108,9 +127,26 @@ func (s *Service) SetAttributeValues(ctx context.Context, req *operatorpb.SetAtt
 	if c, ok := identity.CallerFromContext(ctx); ok {
 		source = "operator:" + c.Principal.GetPrincipalId()
 	}
-	s.store.mu.Lock()
-	defer s.store.mu.Unlock()
-	staged := make(map[valueKey]*commonpb.AttributeValue, len(as))
+	staged, err := s.validateAssignments(as, source)
+	if err != nil {
+		return nil, err
+	}
+	applied, pending, err := s.sink.SetValues(ctx, staged) // not under the registry lock: a sink may take its own
+	if err != nil {
+		s.log.Error("store attribute values", "error", err)
+		return nil, status.Error(codes.Internal, "could not store the values")
+	}
+	return &operatorpb.SetAttributeValuesResponse{Applied: applied, Pending: pending}, nil
+}
+
+// validateAssignments checks every assignment against the registry and returns
+// the ones to store, the last for an element and attribute winning. The
+// registry is read-locked only while checking.
+func (s *Service) validateAssignments(as []*operatorpb.AttributeAssignment, source string) ([]Assignment, error) {
+	s.store.mu.RLock()
+	defer s.store.mu.RUnlock()
+	staged := make([]Assignment, 0, len(as))
+	seen := map[valueKey]int{}
 	for i, a := range as {
 		def, ok := s.store.attrs[a.GetAttribute()]
 		if !ok {
@@ -119,12 +155,16 @@ func (s *Service) SetAttributeValues(ctx context.Context, req *operatorpb.SetAtt
 		if err := validateAssignment(a, def); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "assignment %d: %s", i, status.Convert(err).Message())
 		}
-		staged[valueKey{a.GetElementKey(), a.GetAttribute()}] = s.withProvenance(a.GetValue(), def, source)
+		asg := Assignment{ElementKey: a.GetElementKey(), Attribute: a.GetAttribute(), Value: s.withProvenance(a.GetValue(), def, source)}
+		k := valueKey{a.GetElementKey(), a.GetAttribute()}
+		if at, dup := seen[k]; dup {
+			staged[at] = asg
+			continue
+		}
+		seen[k] = len(staged)
+		staged = append(staged, asg)
 	}
-	for k, v := range staged {
-		s.store.values[k] = v
-	}
-	return &operatorpb.SetAttributeValuesResponse{Pending: uint32(len(staged))}, nil
+	return staged, nil
 }
 
 // withProvenance fills what the operator left out: source, collection time

@@ -7,6 +7,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 )
 
 func env(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
@@ -45,6 +46,14 @@ func TestParseConfig(t *testing.T) {
 		{name: "localhost is loopback", args: []string{"-dev", "-policy-file", "p", "-listen", "localhost:8443"},
 			want: Config{Listen: "localhost:8443", Dev: true, PolicyFile: "p"}},
 		{name: "unknown config file key", args: []string{"-config", "c.yaml"}, file: "dev: true\nbogus: 1\n", wantErr: "bogus"},
+		{name: "topology from the environment, retention in a file",
+			args: []string{"-dev", "-policy-file", "p", "-config", "c.yaml"}, file: "change-log-retention: 6h\nnats-url: nats://127.0.0.1:4222\n",
+			env:  map[string]string{"DSDN_PLATFORM_POSTGRES_DSN": "postgres://u@127.0.0.1/db"},
+			want: Config{Listen: "127.0.0.1:8443", Dev: true, PolicyFile: "p", PostgresDSN: "postgres://u@127.0.0.1/db", NATSURL: "nats://127.0.0.1:4222", ChangeLogRetention: 6 * time.Hour}},
+		{name: "nats without postgres", args: []string{"-dev", "-policy-file", "p", "-nats-url", "nats://127.0.0.1:4222"}, wantErr: "needs postgres-dsn"},
+		{name: "plaintext nats off loopback", args: []string{"-dev", "-policy-file", "p", "-postgres-dsn", "x", "-nats-url", "nats://nats.example.net:4222"}, wantErr: "no TLS"},
+		{name: "bad retention", args: []string{"-dev", "-policy-file", "p", "-change-log-retention", "soon"}, wantErr: "invalid"},
+		{name: "zero retention", args: []string{"-dev", "-policy-file", "p", "-change-log-retention", "0s"}, wantErr: "positive"},
 		{name: "bad bool", args: []string{"-dev=maybe"}, wantErr: "invalid"},
 	}
 	for _, tc := range tests {
@@ -59,8 +68,15 @@ func TestParseConfig(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got != tc.want {
-				t.Fatalf("got %+v, want %+v", got, tc.want)
+			want := tc.want
+			if want.NATSStream == "" {
+				want.NATSStream = "goBMP"
+			}
+			if want.ChangeLogRetention == 0 {
+				want.ChangeLogRetention = 24 * time.Hour
+			}
+			if got != want {
+				t.Fatalf("got %+v, want %+v", got, want)
 			}
 		})
 	}

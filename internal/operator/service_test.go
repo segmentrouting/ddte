@@ -24,7 +24,7 @@ var fixedNow = time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
 
 func newSvc(t *testing.T) *Service {
 	t.Helper()
-	s, err := NewService(NewStore(), slog.New(slog.NewTextHandler(io.Discard, nil)), func() time.Time { return fixedNow })
+	s, err := NewService(NewStore(), slog.New(slog.NewTextHandler(io.Discard, nil)), func() time.Time { return fixedNow }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,6 +140,21 @@ func TestSetAttributeValues(t *testing.T) {
 		p := v.Provenance
 		if p.Source != "operator" || !p.CollectedAt.AsTime().Equal(fixedNow) || p.Ttl.AsDuration() != 24*time.Hour || p.Confidence != 1 {
 			t.Fatalf("provenance = %v", p)
+		}
+	})
+
+	t.Run("the last assignment for an element and attribute wins and counts once", func(t *testing.T) {
+		s := newSvc(t)
+		register(t, s, countryAttr())
+		resp, err := s.SetAttributeValues(context.Background(), &operatorpb.SetAttributeValuesRequest{Assignments: []*operatorpb.AttributeAssignment{
+			assign("link-1", "country_codes", strVal("BEL")),
+			assign("link-1", "country_codes", strVal("FRA")),
+		}})
+		if err != nil || resp.Pending != 1 || resp.Applied != 0 {
+			t.Fatalf("resp = %v, err = %v", resp, err)
+		}
+		if v, _ := s.store.Value("link-1", "country_codes"); v.GetStringValue() != "FRA" {
+			t.Fatalf("value = %v, want FRA", v)
 		}
 	})
 

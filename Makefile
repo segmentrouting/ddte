@@ -33,10 +33,14 @@ test:
 	go test -count=1 ./...
 	cd api && go test -count=1 ./...
 
-# test-integration runs the tests that need a real Postgres (the apache/age
-# image, as in CI). Set DSDN_TEST_POSTGRES_DSN to its connection string, for
-# example postgres://dsdn@127.0.0.1:15432/dsdn?sslmode=disable. Each test works
-# in its own schema and drops it afterwards.
+# test-integration runs the tests that need real services: a Postgres (the
+# apache/age image, as in CI) and a NATS server with JetStream. Set
+# DSDN_TEST_POSTGRES_DSN, for example
+# postgres://dsdn@127.0.0.1:15432/dsdn?sslmode=disable, and DSDN_TEST_NATS_URL,
+# for example nats://127.0.0.1:14222 (docker run -p 127.0.0.1:14222:4222
+# nats:2.11 -js). Each test works in its own schema and drops it afterwards;
+# the platform test also deletes and recreates the goBMP and DSDN_TOPOLOGY
+# streams, so point it only at a throwaway NATS.
 test-integration:
 	go test -count=1 -tags integration ./...
 
