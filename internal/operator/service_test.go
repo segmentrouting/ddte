@@ -158,6 +158,35 @@ func TestSetAttributeValues(t *testing.T) {
 		}
 	})
 
+	t.Run("a list attribute takes a list and nothing else", func(t *testing.T) {
+		s := newSvc(t)
+		def := countryAttr()
+		def.Name, def.Type = "countries", operatorpb.AttributeType_ATTRIBUTE_TYPE_STRING_LIST
+		register(t, s, def)
+		list := func(v ...string) *commonpb.AttributeValue {
+			return &commonpb.AttributeValue{Value: &commonpb.AttributeValue_StringListValue{StringListValue: &commonpb.StringList{Values: v}}}
+		}
+		set := func(v *commonpb.AttributeValue) error {
+			_, err := s.SetAttributeValues(context.Background(), &operatorpb.SetAttributeValuesRequest{Assignments: []*operatorpb.AttributeAssignment{assign("l", "countries", v)}})
+			return err
+		}
+		if err := set(list("FRA", "BEL")); err != nil {
+			t.Fatal(err)
+		}
+		if err := set(list()); err != nil {
+			t.Fatalf("an empty list is a value: %v", err)
+		}
+		wantCode(t, set(strVal("FRA")), codes.InvalidArgument)
+		big := make([]string, maxListItems+1)
+		wantCode(t, set(list(big...)), codes.InvalidArgument)
+		wantCode(t, set(list(strings.Repeat("x", maxStringValue+1))), codes.InvalidArgument)
+		// And a list value for a string attribute is refused.
+		register(t, s, &operatorpb.AttributeDefinition{Name: "zone", Type: operatorpb.AttributeType_ATTRIBUTE_TYPE_STRING,
+			AppliesTo: def.AppliesTo, FreshnessPolicy: def.FreshnessPolicy})
+		_, err := s.SetAttributeValues(context.Background(), &operatorpb.SetAttributeValuesRequest{Assignments: []*operatorpb.AttributeAssignment{assign("l", "zone", list("FRA"))}})
+		wantCode(t, err, codes.InvalidArgument)
+	})
+
 	t.Run("keeps provenance the operator supplied", func(t *testing.T) {
 		s := newSvc(t)
 		register(t, s, countryAttr())

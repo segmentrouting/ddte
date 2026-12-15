@@ -56,27 +56,44 @@ func isNumeric(t *types.Type) bool {
 	return t.IsExactType(types.IntType) || t.IsExactType(types.UintType) || t.IsExactType(types.DoubleType)
 }
 
-// failOpenWarnings finds reads of fail-open attributes that no has() guards.
-func (e *Env) failOpenWarnings(field string, root ast.Expr) []string {
-	read, guarded := map[string]bool{}, map[string]bool{}
+// builtinPrefix marks a built-in field among the names attrRefs returns.
+const builtinPrefix = "builtin."
+
+// attrRefs finds the attributes an expression reads, and those it tests with
+// has().
+func attrRefs(root ast.Expr) (read, guarded map[string]bool) {
+	read, guarded = map[string]bool{}, map[string]bool{}
 	ast.PostOrderVisit(root, ast.NewExprVisitor(func(x ast.Expr) {
 		if x.Kind() != ast.SelectKind {
 			return
 		}
 		sel := x.AsSelect()
 		op := sel.Operand()
-		if op.Kind() != ast.SelectKind || op.AsSelect().FieldName() != "attributes" || !e.failOpen[sel.FieldName()] {
+		name := ""
+		switch {
+		case op.Kind() == ast.SelectKind && op.AsSelect().FieldName() == "attributes":
+			name = sel.FieldName()
+		case op.Kind() == ast.IdentKind && (op.AsIdent() == "node" || op.AsIdent() == "link"):
+			// A built-in field, which may be unreported (optional).
+			name = builtinPrefix + sel.FieldName()
+		default:
 			return
 		}
 		if sel.IsTestOnly() {
-			guarded[sel.FieldName()] = true
+			guarded[name] = true
 		} else {
-			read[sel.FieldName()] = true
+			read[name] = true
 		}
 	}))
+	return read, guarded
+}
+
+// failOpenWarnings finds reads of fail-open attributes that no has() guards.
+func (e *Env) failOpenWarnings(field string, root ast.Expr) []string {
+	read, guarded := attrRefs(root)
 	var out []string
 	for name := range read {
-		if !guarded[name] {
+		if e.failOpen[name] && !guarded[name] {
 			out = append(out, fmt.Sprintf("%s: reads fail-open attribute %q without has(); a missing or stale value excludes the element", field, name))
 		}
 	}
