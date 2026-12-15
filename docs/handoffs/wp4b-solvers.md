@@ -23,4 +23,4 @@ Mutation checks, all caught: no rule 10 sort, link order lexical instead of nume
 
 ## CI results
 
-(to be filled in)
+All passed on PR #20: `lint, test, build`, `integration (postgres)`, `e2e (preflight)` and `changes`; `api (buf, generated code)` was skipped (no api paths changed).
