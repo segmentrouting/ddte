@@ -248,7 +248,7 @@ Country codes are **user-added data on links** (a list per link), not data on ro
 | Carriers hand-derived; a Go test checks each expands to the oracle's chosen path | `TestGoldenFilesAgree`. I checked that it catches wrong carriers: dropping a waypoint, the protected uA under compliance, a uN where exactness needs a uA, a wrong hop cost in the oracle file, a plain uN where an equal-cost parallel link breaks the constraint, the wrong parallel link, and an extra SID each fail |
 | Python only in CI, Go tests need none | `golden_test.go` reads the committed files |
 
-CI on this PR: to be recorded.
+CI on PR #9: `lint, test, build`, `e2e (preflight)`, `changes` and both `golden oracle` jobs (srv6-labs-22 and srv6-labs-7-node-parallel) passed on the hosted runner; `api (buf, generated code)` was skipped by the path filter because nothing under `api/` changed.
 
 ### Decisions the brief did not specify
 
