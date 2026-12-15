@@ -53,6 +53,8 @@ type Normalizer struct {
 	rev     map[string]map[string]bool // token -> builder IDs reading it
 	dirty   map[string]bool
 	lastTS  time.Time // timestamp of the last message applied
+
+	batchBase map[string]*built // state at Begin, nil outside a batch
 }
 
 type built struct {
@@ -142,13 +144,27 @@ func (n *Normalizer) Apply(m topology.Message) ([]topology.Change, error) {
 	return n.flush(ts), nil
 }
 
+// Begin starts a batch: the state to report net changes against is the state
+// now. Apply may be called any number of times before End; the changes it
+// returns in between are not part of the net result.
+func (n *Normalizer) Begin() {
+	n.batchBase = make(map[string]*built, len(n.emitted))
+	for id, b := range n.emitted {
+		n.batchBase[id] = b // built values are replaced, never modified
+	}
+}
+
+// End returns the net change since Begin and ends the batch.
+func (n *Normalizer) End() []topology.Change {
+	base := n.batchBase
+	n.batchBase = nil
+	return n.netChange(base)
+}
+
 // ApplyBatch applies the messages and returns the net change against the state
 // before the batch, with the observation time of the last message.
 func (n *Normalizer) ApplyBatch(msgs []topology.Message) ([]topology.Change, error) {
-	before := make(map[string]*built, len(n.emitted))
-	for id, b := range n.emitted {
-		before[id] = b // built values are replaced, never modified
-	}
+	n.Begin()
 	var applyErr error
 	for i, m := range msgs {
 		if _, err := n.Apply(m); err != nil {
@@ -156,7 +172,7 @@ func (n *Normalizer) ApplyBatch(msgs []topology.Message) ([]topology.Change, err
 			break
 		}
 	}
-	return n.netChange(before), applyErr
+	return n.End(), applyErr
 }
 
 // netChange diffs the current derived state against an earlier one. Removals

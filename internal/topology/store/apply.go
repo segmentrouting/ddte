@@ -178,6 +178,8 @@ func setAttributes(e *topologypb.Element, vals map[string]*commonpb.AttributeVal
 	switch k := e.GetKind().(type) {
 	case *topologypb.Element_Node:
 		k.Node.Attributes = vals
+	case *topologypb.Element_BgpNode:
+		k.BgpNode.Attributes = vals
 	case *topologypb.Element_Link:
 		k.Link.Attributes = vals
 	case *topologypb.Element_BgpPeeringLink:

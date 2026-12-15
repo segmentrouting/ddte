@@ -10,10 +10,12 @@ import (
 	"io"
 	"net"
 	"strconv"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
 	"github.com/segmentrouting/dsdn/internal/config"
+	"github.com/segmentrouting/dsdn/internal/natsconn"
 )
 
 // Config is dsdn-platform's configuration. Each key can come from a flag, an
@@ -30,11 +32,31 @@ type Config struct {
 	// AllowNonLoopback lets dev mode listen beyond loopback. Static tokens
 	// cross the network in clear text, so this is for lab use only.
 	AllowNonLoopback bool `yaml:"allow-non-loopback"`
+
+	// PostgresDSN turns the topology service on: the graph store lives there.
+	// It can hold a password, so prefer the environment variable
+	// (DSDN_PLATFORM_POSTGRES_DSN) to the flag, which shows in process lists.
+	// It is never logged.
+	PostgresDSN string `yaml:"postgres-dsn"`
+	// PostgresSchema keeps the topology tables in their own schema.
+	PostgresSchema string `yaml:"postgres-schema"`
+	// NATSURL is the bus. With it, the platform ingests the GoBMP feed and
+	// publishes topology changes; without it, it serves what the store holds.
+	NATSURL string `yaml:"nats-url"`
+	// NATSStream is the JetStream stream GoBMP publishes to.
+	NATSStream string `yaml:"nats-stream"`
+	// TLSCA, TLSCert and TLSKey secure the NATS connection (mTLS with a cert).
+	TLSCA   string `yaml:"tls-ca"`
+	TLSCert string `yaml:"tls-cert"`
+	TLSKey  string `yaml:"tls-key"`
+	// ChangeLogRetention is how long the topology change log is kept. A
+	// consumer asking for an older sequence must take a new snapshot.
+	ChangeLogRetention time.Duration `yaml:"change-log-retention"`
 }
 
 // ParseConfig builds a Config from arguments, environment and an optional file.
 func ParseConfig(args []string, getenv func(string) string, readFile func(string) ([]byte, error), usageOut io.Writer) (Config, error) {
-	cfg := Config{Listen: "127.0.0.1:8443"}
+	cfg := Config{Listen: "127.0.0.1:8443", NATSStream: "goBMP", ChangeLogRetention: 24 * time.Hour}
 	boolSet := func(p *bool) func(string) error {
 		return func(v string) (err error) { *p, err = strconv.ParseBool(v); return err }
 	}
@@ -44,6 +66,20 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 		{Name: "policy-file", Usage: "dev-mode policy file (YAML)", Set: func(v string) error { cfg.PolicyFile = v; return nil }},
 		{Name: "allow-non-loopback", Usage: "let dev mode listen on a non-loopback address", Boolean: true, Set: boolSet(&cfg.AllowNonLoopback)},
 	}
+	str := func(p *string) func(string) error { return func(v string) error { *p = v; return nil } }
+	keys = append(keys,
+		config.Key{Name: "postgres-dsn", Usage: "Postgres connection string; turns the topology service on (prefer the environment variable)", Set: str(&cfg.PostgresDSN)},
+		config.Key{Name: "postgres-schema", Usage: "Postgres schema for the topology tables", Set: str(&cfg.PostgresSchema)},
+		config.Key{Name: "nats-url", Usage: "NATS URL; ingests the GoBMP feed and publishes topology changes", Set: str(&cfg.NATSURL)},
+		config.Key{Name: "nats-stream", Usage: "JetStream stream GoBMP publishes to", Set: str(&cfg.NATSStream)},
+		config.Key{Name: "tls-ca", Usage: "CA certificate file for the NATS server", Set: str(&cfg.TLSCA)},
+		config.Key{Name: "tls-cert", Usage: "NATS client certificate file", Set: str(&cfg.TLSCert)},
+		config.Key{Name: "tls-key", Usage: "NATS client private key file", Set: str(&cfg.TLSKey)},
+		config.Key{Name: "change-log-retention", Usage: "how long to keep the topology change log, for example 24h", Set: func(v string) (err error) {
+			cfg.ChangeLogRetention, err = time.ParseDuration(v)
+			return err
+		}},
+	)
 	err := config.Load("dsdn-platform", "DSDN_PLATFORM_", keys, args, getenv, readFile, func(d *yaml.Decoder) error {
 		d.KnownFields(true)
 		return d.Decode(&cfg)
@@ -54,6 +90,11 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 	return cfg, cfg.Validate()
 }
 
+// NATS returns the bus connection settings.
+func (c Config) NATS() natsconn.Settings {
+	return natsconn.Settings{URL: c.NATSURL, CA: c.TLSCA, Cert: c.TLSCert, Key: c.TLSKey}
+}
+
 // Validate rejects settings that cannot work or that would expose static
 // tokens by accident.
 func (c Config) Validate() error {
@@ -62,6 +103,17 @@ func (c Config) Validate() error {
 	}
 	if c.PolicyFile == "" {
 		return errors.New("dev mode needs -policy-file")
+	}
+	if c.NATSURL != "" {
+		if c.PostgresDSN == "" {
+			return errors.New("nats-url needs postgres-dsn: the topology service stores what it ingests")
+		}
+		if err := c.NATS().Validate(); err != nil {
+			return err
+		}
+	}
+	if c.ChangeLogRetention <= 0 {
+		return errors.New("change-log-retention must be positive")
 	}
 	host, _, err := net.SplitHostPort(c.Listen)
 	if err != nil {

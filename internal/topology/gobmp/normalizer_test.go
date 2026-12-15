@@ -422,3 +422,16 @@ func TestBatchOfADatasetEqualsItsFinalState(t *testing.T) {
 		t.Fatal("batch state differs from message-by-message state")
 	}
 }
+
+func TestBeginEndNetChange(t *testing.T) {
+	n := New(nil)
+	apply1(t, n, node("0000.0000.0001", 2, `,"name":"before"`))
+	n.Begin()
+	apply1(t, n, node("0000.0000.0001", 2, `,"name":"mid"`))
+	apply1(t, n, node("0000.0000.0002", 2, ""))
+	apply1(t, n, node("0000.0000.0001", 2, `,"name":"before"`)) // back to where it started
+	ch := n.End()
+	if ops(ch) != "UPS:node" || ch[0].Element.GetNode().IgpRouterId != "0000.0000.0002" {
+		t.Fatalf("net change = %q", ops(ch))
+	}
+}

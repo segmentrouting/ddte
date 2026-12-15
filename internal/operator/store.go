@@ -4,6 +4,7 @@
 package operator
 
 import (
+	"context"
 	"sort"
 	"sync"
 
@@ -32,6 +33,17 @@ func NewStore() *Store {
 		profiles: map[string]*operatorpb.ConstraintProfile{},
 		values:   map[valueKey]*commonpb.AttributeValue{},
 	}
+}
+
+// SetValues implements ValueSink in memory. The Store knows no topology
+// elements, so every value is pending.
+func (s *Store) SetValues(_ context.Context, as []Assignment) (applied, pending uint32, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, a := range as {
+		s.values[valueKey{a.ElementKey, a.Attribute}] = a.Value
+	}
+	return 0, uint32(len(as)), nil
 }
 
 // Value returns the operator-assigned value of an attribute on an element.

@@ -107,11 +107,24 @@ jobs:
           --health-retries 20
     env:
       DSDN_TEST_POSTGRES_DSN: postgres://dsdn@127.0.0.1:5432/dsdn?sslmode=disable
+      DSDN_TEST_NATS_URL: nats://127.0.0.1:4222
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      # A service container cannot take the -js flag, so start NATS by hand.
+      # No credentials: it is a throwaway server for this job only.
+      - name: Start NATS with JetStream
+        run: |
+          docker run -d --name nats -p 127.0.0.1:4222:4222 nats:2.11 -js
+          for i in $(seq 1 30); do
+            (echo > /dev/tcp/127.0.0.1/4222) 2>/dev/null && exit 0
+            sleep 1
+          done
+          echo "NATS did not start" >&2
+          docker logs nats
+          exit 1
       - run: make test-integration
 
   api:

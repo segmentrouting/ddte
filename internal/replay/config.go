@@ -7,19 +7,17 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
-	"crypto/x509"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
-	"net"
-	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/segmentrouting/dsdn/internal/natsconn"
 )
 
 // Config is the replay collector's configuration. Each key can come from a
@@ -134,63 +132,24 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 	return cfg, cfg.Validate()
 }
 
+func (c Config) nats() natsconn.Settings {
+	return natsconn.Settings{URL: c.NATSURL, CA: c.TLSCA, Cert: c.TLSCert, Key: c.TLSKey}
+}
+
 // Validate rejects settings that cannot work, or that would send traffic
 // unprotected off the machine.
 func (c Config) Validate() error {
 	if c.Rate < 0 || c.Loops < 0 {
 		return errors.New("rate and loops must not be negative")
 	}
-	if (c.TLSCert == "") != (c.TLSKey == "") {
-		return errors.New("tls-cert and tls-key must be set together")
-	}
-	u, err := url.Parse(c.NATSURL)
-	if err != nil {
-		return fmt.Errorf("nats-url: %w", err)
-	}
-	if !c.UsesTLS() && !isLoopback(u.Hostname()) {
-		return fmt.Errorf("nats-url %q is not loopback and no TLS is configured; set tls-ca (and tls-cert, tls-key for mTLS)", c.NATSURL)
-	}
-	return nil
+	return c.nats().Validate()
 }
 
 // UsesTLS reports whether the connection will be secured.
-func (c Config) UsesTLS() bool {
-	return c.TLSCA != "" || c.TLSCert != "" || strings.HasPrefix(c.NATSURL, "tls://")
-}
-
-func isLoopback(host string) bool {
-	if host == "localhost" {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
-}
+func (c Config) UsesTLS() bool { return c.nats().UsesTLS() }
 
 // TLSConfig builds the client TLS configuration, or nil for plaintext.
-func (c Config) TLSConfig() (*tls.Config, error) {
-	if !c.UsesTLS() {
-		return nil, nil
-	}
-	t := &tls.Config{MinVersion: tls.VersionTLS12}
-	if c.TLSCA != "" {
-		pem, err := os.ReadFile(c.TLSCA)
-		if err != nil {
-			return nil, err
-		}
-		t.RootCAs = x509.NewCertPool()
-		if !t.RootCAs.AppendCertsFromPEM(pem) {
-			return nil, fmt.Errorf("%s holds no certificate", c.TLSCA)
-		}
-	}
-	if c.TLSCert != "" {
-		pair, err := tls.LoadX509KeyPair(c.TLSCert, c.TLSKey)
-		if err != nil {
-			return nil, err
-		}
-		t.Certificates = []tls.Certificate{pair}
-	}
-	return t, nil
-}
+func (c Config) TLSConfig() (*tls.Config, error) { return c.nats().TLSConfig() }
 
 // SystemClock is the real clock.
 type SystemClock struct{}
