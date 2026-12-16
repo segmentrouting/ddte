@@ -58,7 +58,7 @@ jobs:
           else
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
-          if grep -Eq '^api/|^Makefile$|^\.github/workflows/ci\.yml$' <<<"$files"; then
+          if grep -Eq '^api/|^third_party/|^Makefile$|^\.github/workflows/ci\.yml$' <<<"$files"; then
             echo "api=true" >> "$GITHUB_OUTPUT"
           else
             echo "api=false" >> "$GITHUB_OUTPUT"
@@ -147,7 +147,9 @@ jobs:
       - name: Generated code is up to date
         run: |
           make generate
-          git diff --exit-code -- api/gen
+          git diff --exit-code -- api/gen third_party
+      - name: Vendored Service Layer protos match the pinned commit
+        run: make vendor-check
       - name: buf breaking against the base branch
         env:
           EVENT: ${{ github.event_name }}

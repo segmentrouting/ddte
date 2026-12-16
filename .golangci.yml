@@ -20,6 +20,8 @@ linters:
     paths:
       # Generated protobuf and gRPC code. Matches from the root and from api/.
       - (^|/)gen/go/
+      # Cisco's vendored protos and their generated code.
+      - ^third_party/
 
 formatters:
   enable:
@@ -28,3 +30,4 @@ formatters:
   exclusions:
     paths:
       - (^|/)gen/go/
+      - ^third_party/

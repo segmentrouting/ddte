@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DSDN Authors
+
+# Not linted: the protos are Cisco's, kept unmodified (see README.md).
+version: v2
+modules:
+  - path: proto
