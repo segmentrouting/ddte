@@ -45,7 +45,7 @@ Every router `N` in the 22 and 7 node datasets has the loopback `fc00:0:N::1`. A
 Test topologies are based on *`srv6-labs`* XRd reference [topologies](https://github.com/segmentrouting/srv6-labs/tree/main/2-use-case-topologies/xrd)
 
 ## 1. Docker Compose 
-The Docker Compose scenario launches DSDN with a synthetic BGP-LS topology dataset based on the 22-node srv6-lab instance
+The Docker Compose scenario launches DSDN with a recorded BGP-LS topology dataset exported from the 22-node srv6-labs instance (17 IS-IS routers plus external BGP speakers). Only the 5-node lab in section 3 uses a generated, synthetic dataset.
 
 **Requires:**
 Docker with compose, openssl, make, and Go 1.27.5 or newer (check `go version`). 
@@ -110,13 +110,23 @@ Real links: xrd01-xrd03, xrd01-xrd04, xrd03-xrd04, xrd03-xrd15, xrd03-xrd18, xrd
 
 ### Look at the topology
 
-The operator token reads and changes the platform; the host token asks for paths.
+`gen-dev-config.sh` made two tokens, which are two different identities. `dsdnctl` always acts as whoever `DSDN_CTL_TOKEN` names:
+
+| Token (in `deploy/compose/.env`) | Identity | What it can do |
+| --- | --- | --- |
+| `DSDN_OPS_TOKEN` | operator | Read the topology, register attributes, create and delete constraint profiles. |
+| `DSDN_HOST_TOKEN` | a host endpoint | Ask for paths, but only with the profiles the policy allows for it. The operator APIs (topology, attributes, profiles) refuse it. |
+
+The platform keeps only the tokens' hashes (in `policy.yaml`), so a leaked policy file is not a leaked token. In this guide you use the operator token to look around and set up profiles, then the host token to ask for paths, as a real host would.
 
 ```sh
 export DSDN_CTL_TOKEN=$(sed -n 's/^DSDN_OPS_TOKEN=//p' deploy/compose/.env)
 
 bin/dsdnctl topology show
 ```
+
+Optional: to type `dsdnctl` instead of `bin/dsdnctl`, run `export PATH="$PWD/bin:$PATH"` (this shell only) or `sudo install bin/dsdnctl /usr/local/bin/`. The examples below keep the `bin/` prefix.
+
 ```
 Topology sequence 1342        (your number will differ)
 
@@ -129,11 +139,11 @@ prefix advertisements   117
 prefixes                103
 ```
 
-`topology show nodes`, `links` and `prefixes` list the elements, and `-o json` gives the full detail for scripts. A link with no measured delay shows `-`, never `0us`: DSDN treats a missing value as missing.
+Here `nodes` are the link-state (IS-IS) routers, 17 in this recording, and `bgp nodes` are the external BGP speakers seen in the BGP peering data. `topology show nodes`, `links` and `prefixes` list the elements, and `-o json` gives the full detail for scripts. A link with no measured delay shows `-`, never `0us`: DSDN treats a missing value as missing.
 
 ### Create constraint profiles
 
-Create the three profiles from the table above (the policy allows exactly these names):
+`gen-dev-config.sh` did not create any profiles. It wrote the policy, which is only an allow-list of profile *names* the host may use. The profiles themselves, the actual conditions, don't exist until you create them, and that is what the commands below do. (Think of the policy as a guest list and the profile as the thing being asked for.) Create the three profiles from the table above, using exactly the names the policy allows:
 
 ```sh
 bin/dsdnctl profile create plain
@@ -144,7 +154,7 @@ bin/dsdnctl profile list
 
 ### Ask for paths
 
-Switch to the host token. DSDN computes the answer against the topology; `dsdnctl` prints it and programs nothing.
+Switch to the host token. DSDN computes the answer against the topology; `dsdnctl` prints it and programs nothing. This is the other token, the host token from the table above, so you are now acting as a host rather than as the operator.
 
 ```sh
 export DSDN_CTL_TOKEN=$(sed -n 's/^DSDN_HOST_TOKEN=//p' deploy/compose/.env)
@@ -172,9 +182,9 @@ bin/dsdnctl path request fc00:0:16::1 --profile flex-128 --source fc00:0:18::1
 #   Outer destination: fc00:1:16::
 ```
 
-Read the carrier like this: `fc00:0:16:18::` is a 32-bit block (`fc00:0`, algorithm 0), then two 16-bit slots: go to router 16 by its shortest path, then to router 18. `fc00:1:16::` is the same idea in algorithm 128's block (`fc00:1`). `docs/te-scenarios.md` walks through every case and why.
+Read the carrier like this: `fc00:0:16:18::` is a 32-bit block (`fc00:0`, algorithm 0), then two 16-bit slots: go to router 16 by its shortest path, then to router 18. `fc00:1:16::` is the same idea in algorithm 128's block (`fc00:1`). `docs/te-scenarios.md` walks through the currently supported use cases.
 
-These three are TE scenarios g01, g08 and g03. The test suite checks all of them in CI against the same dataset.
+These three are the TE scenarios called default-igp, avoid-node and flex-128 in `docs/te-scenarios.md`. The test suite checks all of them in CI against the same dataset.
 
 ### The 7-node dataset
 
@@ -184,17 +194,17 @@ deploy/dev/gen-dev-config.sh --force --dataset srv6-labs-7-node
 docker compose -f deploy/compose/compose.yaml up -d
 ```
 
-Router names are `xrd01` to `xrd07` and the loopbacks are `fc00:0:N::1`, so for example, after `bin/dsdnctl profile create plain` (with the operator token), `bin/dsdnctl path request fc00:0:4::1 --profile plain --source fc00:0:1::1` works with the host token. The default policy allows the profiles `plain`, `low-delay` and `avoid-r2`; pass `--profiles` to choose others. This dataset has Flex-Algo 128 and 129 only.
+Router names are `xrd01` to `xrd07` and the loopbacks are `fc00:0:N::1`, so for example, after `bin/dsdnctl profile create plain` (with the operator token), `bin/dsdnctl path request fc00:0:4::1 --profile plain --source fc00:0:1::1` works with the host token. The default policy allows the profiles `plain`, `low-delay` and `avoid-r2`; pass `--profiles` to choose others. This dataset has Flex-Algo 128 and 129 only. Use the operator token for `profile create` and the host token for `path request`, as in the sections above.
 
 ### Inside the network, and clean up
 
-`dsdnctl` also runs as a container on the compose network:
+`dsdnctl` also runs as a container on the compose network, which is useful when you have no Go toolchain or built binary on the host, or want to reach the platform and the agent by their service names. The container acts as the operator (it is given `DSDN_OPS_TOKEN`) and is how the smoke test runs:
 
 ```sh
 docker compose -f deploy/compose/compose.yaml run --rm ctl profile list
 ```
 
-Replay the dataset again with `docker compose -f deploy/compose/compose.yaml run --rm replay` (replaying twice changes nothing). To stop and delete everything, including the stored topology: `docker compose -f deploy/compose/compose.yaml down -v`. The generated `.env`, `policy.yaml` and `certs/` in `deploy/compose/` are ignored by git.
+Replay the dataset again with `docker compose -f deploy/compose/compose.yaml run --rm replay` (it publishes the same recorded messages again, and the platform ends up with the same topology, so replaying twice changes nothing). To stop and delete everything, including the stored topology: `docker compose -f deploy/compose/compose.yaml down -v`. The generated `.env`, `policy.yaml` and `certs/` in `deploy/compose/` are ignored by git.
 
 More in `deploy/compose/README.md`.
 
