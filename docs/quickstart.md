@@ -47,11 +47,15 @@ Test topologies are based on *`srv6-labs`* XRd reference [topologies](https://gi
 ## 1. Docker Compose 
 The Docker Compose scenario launches DSDN with a synthetic BGP-LS topology dataset based on the 22-node srv6-lab instance
 
-You need Docker with compose, openssl, make, and Go 1.27.5 or newer (to build `dsdnctl`; check `go version`). Ubuntu's `golang` package is too old: install Go from go.dev/dl and put `/usr/local/go/bin` on your `PATH`. The first `make build` downloads Go modules from `proxy.golang.org`, so the host needs internet access (or a `GOPROXY` that works for you).
+**Requires:**
+Docker with compose, openssl, make, and Go 1.27.5 or newer (check `go version`). 
 
+Download and install Go [from here](https://go.dev/doc/install) and put `/usr/local/go/bin` on your `PATH`. The first `make build` downloads Go modules from `proxy.golang.org`, so the host needs internet access (or a `GOPROXY` that works for you).
+
+Clone the DSDN repo and build the `dsdnctl` CLI and other binaries
 ```sh
 git clone https://github.com/segmentrouting/dsdn && cd dsdn
-make build                                     # builds bin/dsdnctl and the other binaries
+make build                                     
 ```
 
 Configure DSDN deployment with synthetic topology data and path selection profiles
@@ -64,7 +68,9 @@ Deploy DSDN
 docker compose -f deploy/compose/compose.yaml up --build -d
 ```
 
-The first build takes a few minutes. When it is up, `docker compose -f deploy/compose/compose.yaml ps -a` shows nats, postgres, platform and wan-te running and replay exited with status 0. The platform restarts a few times at first, until the replay has created the bus stream; that is normal.
+The first build takes a few minutes. When it is up, `docker compose -f deploy/compose/compose.yaml ps -a` shows nats, postgres, platform and wan-te running and the replay container exited with status 0. The platform restarts a few times at first, until the replay has created the bus stream; that is normal.
+
+**Replay** is a one-shot container that publishes the recorded BGP-LS dataset onto the NATS bus, standing in for a live collector such as GoBMP, and then exits. The platform builds its topology from what it publishes.
 
 ### What the three profiles mean
 
@@ -74,7 +80,7 @@ A **constraint profile** is a named intent: the conditions a path must meet. A h
 | --- | --- | --- |
 | `plain` | No conditions. Use the routers' own shortest path ("natural routing"). | no options |
 | `avoid-xrd03` | Any path except through router `xrd03`. | `--node-filter '!(node.name in ["xrd03"])'` |
-| `flex-128` | Use Flex-Algo 128, the routers' own low-delay plane (a topology the routers compute themselves over links tagged with a colour). | `--flex-algo 128` |
+| `flex-128` | Use Flex-Algo 128, the routers' own low-delay plane (a topology the routers compute themselves over links tagged with a color). | `--flex-algo 128` |
 
 The names are just labels; you could call the second one `no-03`. Setting them up takes two steps, and both are needed:
 
@@ -85,7 +91,7 @@ To change the list later, run `gen-dev-config.sh --force` with the new names and
 
 ### The part of the topology these examples use
 
-The recording has 17 routers and 108 links (as `topology show` counts them). These examples touch only six routers. This is a partial map, drawn from the dataset; every link shown has IGP metric 1:
+The recording has 17 ISIS routers and 108 links (as `topology show` counts them). These examples touch only six routers. This is a partial map, drawn from the dataset; every link shown has IGP metric 1:
 
 ```
           xrd01 ------------ xrd03 ------------ xrd18
