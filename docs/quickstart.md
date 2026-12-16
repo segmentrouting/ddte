@@ -25,9 +25,9 @@ DSDN v0.1 is dev mode only: static tokens and plaintext gRPC between components.
 
 | You want | Go to | Needs |
 | --- | --- | --- |
-| The platform and WAN TE agent on one machine, with the 7 or 22 node dataset | [Docker Compose](#1-docker-compose) | Docker with compose, openssl, Go |
+| The platform and WAN TE agent on one machine, with a synthetic 7 or 22 node dataset | [Docker Compose](#1-docker-compose) | Docker with compose, openssl, Go |
 | The same on Kubernetes | [Helm](#2-kubernetes-with-helm) | Docker, kind, kubectl, helm |
-| A real seg6 route and packets on the wire | [The 5-node lab](#3-real-traffic-the-5-node-lab) | A Linux machine, kernel 6.6 or later, containerlab |
+| Linux containers with seg6 routes and packets on the wire | [The 5-node lab](#3-real-traffic-the-5-node-lab) | A Linux machine, kernel 6.6 or later, containerlab |
 
 Docker Desktop on macOS runs sections 1 and 2 but not section 3: its Linux kernel has no seg6 support. Use a Linux machine or VM for section 3.
 
@@ -42,31 +42,37 @@ Docker Desktop on macOS runs sections 1 and 2 but not section 3: its Linux kerne
 
 Every router `N` in the 22 and 7 node datasets has the loopback `fc00:0:N::1`. A path request names an address; DSDN finds the router that advertises it.
 
-## 1. Docker Compose
+Test topologies are based on *`srv6-labs`* XRd reference [topologies](https://github.com/segmentrouting/srv6-labs/tree/main/2-use-case-topologies/xrd)
+
+## 1. Docker Compose 
+The Docker Compose scenario launches DSDN with a synthetic BGP-LS topology dataset based on the 22-node srv6-lab instance
 
 You need Docker with compose, openssl, make, and Go 1.27.5 or newer (to build `dsdnctl`; check `go version`). Ubuntu's `golang` package is too old: install Go from go.dev/dl and put `/usr/local/go/bin` on your `PATH`. The first `make build` downloads Go modules from `proxy.golang.org`, so the host needs internet access (or a `GOPROXY` that works for you).
 
 ```sh
 git clone https://github.com/segmentrouting/dsdn && cd dsdn
 make build                                     # builds bin/dsdnctl and the other binaries
+```
 
-# Tokens, the policy file and the NATS certificates. Nothing secret is committed.
+Configure DSDN deployment with synthetic topology data and path selection profiles
+```sh
 deploy/dev/gen-dev-config.sh --dataset srv6-labs-22 --profiles plain,avoid-xrd03,flex-128
+```
 
+Deploy DSDN
+```sh
 docker compose -f deploy/compose/compose.yaml up --build -d
 ```
 
 The first build takes a few minutes. When it is up, `docker compose -f deploy/compose/compose.yaml ps -a` shows nats, postgres, platform and wan-te running and replay exited with status 0. The platform restarts a few times at first, until the replay has created the bus stream; that is normal.
 
-**Nothing in this stack is a running router.** The replay container publishes a recording of BGP-LS from the srv6-labs lab (17 Cisco XRd routers) onto the bus, and DSDN builds its topology from that. The names `xrd01` to `xrd18` come from the recording, so they appear in every `dsdnctl` output. No `xrd` containers exist on your machine, and no packets flow. DSDN is computing paths over a recorded network. The only real routers and traffic are in section 3, which uses Linux containers named `r1` to `r5`.
-
 ### What the three profiles mean
 
-A **constraint profile** is a named wish about how a path should be built. A host asks for a path by profile name, and DSDN computes the answer against the topology. This guide uses three:
+A **constraint profile** is a named intent: the conditions a path must meet. A host or PE asks for a path by profile name, and DSDN computes the answer against the topology. This short exercise uses three:
 
 | Profile | What it asks for | How it is defined |
 | --- | --- | --- |
-| `plain` | No wish. Use the routers' own shortest path ("natural routing"). | no options |
+| `plain` | No conditions. Use the routers' own shortest path ("natural routing"). | no options |
 | `avoid-xrd03` | Any path except through router `xrd03`. | `--node-filter '!(node.name in ["xrd03"])'` |
 | `flex-128` | Use Flex-Algo 128, the routers' own low-delay plane (a topology the routers compute themselves over links tagged with a colour). | `--flex-algo 128` |
 
