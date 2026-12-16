@@ -45,7 +45,7 @@ Every router `N` in the 22 and 7 node datasets has the loopback `fc00:0:N::1`. A
 Test topologies are based on *`srv6-labs`* XRd reference [topologies](https://github.com/segmentrouting/srv6-labs/tree/main/2-use-case-topologies/xrd)
 
 ## 1. Docker Compose 
-The Docker Compose scenario launches DSDN with a recorded BGP-LS topology dataset exported from the 22-node srv6-labs instance (17 IS-IS routers plus external BGP speakers). Only the 5-node lab in section 3 uses a generated, synthetic dataset.
+The Docker Compose scenario launches DSDN with a recorded BGP-LS topology dataset exported from the 22-node srv6-labs instance (17 IS-IS routers plus external BGP speakers). The 5-node lab in section 3 uses a generated, synthetic dataset.
 
 **Requires:**
 Docker with compose, openssl, make, and Go 1.27.5 or newer (check `go version`). 
@@ -82,7 +82,7 @@ A **constraint profile** is a named intent: the conditions a path must meet. A h
 | `avoid-xrd03` | Any path except through router `xrd03`. | `--node-filter '!(node.name in ["xrd03"])'` |
 | `flex-128` | Use Flex-Algo 128, the routers' own low-delay plane (a topology the routers compute themselves over links tagged with a color). | `--flex-algo 128` |
 
-The names are just labels; you could call the second one `no-03`. Setting them up takes two steps, and both are needed:
+The names are just labels; you could call the second one `no-03`. Setting them up is a two step process:
 
 1. **The policy** decides which profile names the host identity may use. `--profiles plain,avoid-xrd03,flex-128` on `gen-dev-config.sh` writes that list. A request for a name not on the list fails with `OUT_OF_POLICY`. The script's default list is `plain,low-delay,avoid-r2`, which fits the 5-node Linux lab, not this dataset.
 2. **The profile itself** is created with `dsdnctl profile create` (see "Create constraint profiles" below). A name that is in the policy but was never created has nothing to apply.
@@ -109,12 +109,13 @@ Real links: xrd01-xrd03, xrd01-xrd04, xrd03-xrd04, xrd03-xrd15, xrd03-xrd18, xrd
 - **flex-128, xrd18 to xrd16:** Flex-Algo 128 is a separate routing plane the routers already compute. DSDN just names it: one SID, in the 128 block.
 
 ### Look at the topology
+//Bruce: why do we have this heading? Are we telling the reader they must look at the topology?
 
 `gen-dev-config.sh` made two tokens, which are two different identities. `dsdnctl` always acts as whoever `DSDN_CTL_TOKEN` names:
 
 | Token (in `deploy/compose/.env`) | Identity | What it can do |
 | --- | --- | --- |
-| `DSDN_OPS_TOKEN` | operator | Read the topology, register attributes, create and delete constraint profiles. |
+| `DSDN_OPS_TOKEN` | operator / admin | Read the topology, register attributes, create and delete constraint profiles. |
 | `DSDN_HOST_TOKEN` | a host endpoint | Ask for paths, but only with the profiles the policy allows for it. The operator APIs (topology, attributes, profiles) refuse it. |
 
 The platform keeps only the tokens' hashes (in `policy.yaml`), so a leaked policy file is not a leaked token. In this guide you use the operator token to look around and set up profiles, then the host token to ask for paths, as a real host would.
@@ -139,7 +140,7 @@ prefix advertisements   117
 prefixes                103
 ```
 
-Here `nodes` are the link-state (IS-IS) routers, 17 in this recording, and `bgp nodes` are the external BGP speakers seen in the BGP peering data. `topology show nodes`, `links` and `prefixes` list the elements, and `-o json` gives the full detail for scripts. A link with no measured delay shows `-`, never `0us`: DSDN treats a missing value as missing.
+Here `nodes` are the link-state (IS-IS) routers, and `bgp nodes` are the external BGP speakers seen in the BGP peering data. `topology show nodes`, `links` and `prefixes` list the elements, and `-o json` gives the full detail for scripts. A link with no measured delay shows `-`, never `0us`: DSDN treats a missing value as missing.
 
 ### Create constraint profiles
 
@@ -210,7 +211,8 @@ More in `deploy/compose/README.md`.
 
 ## 2. Kubernetes with Helm
 
-You need Docker, kubectl, helm, and a cluster. These steps use kind, a local cluster in Docker.
+**Requires:**
+Docker, kubectl, helm, and a k8s cluster. These steps use kind, a local cluster in Docker.
 
 ```sh
 git clone https://github.com/segmentrouting/dsdn && cd dsdn
