@@ -16,13 +16,14 @@ Most sub-projects consume the topology service's snapshot and change stream (WP3
 
 ## Scheduled for v1.0
 
-Sub-project 1 (IS-IS LSDB and BGP-LS over gNMI, which includes WP3b of the v0.1 brief) and sub-project 6 (the nightly XRd conformance job and its live comparison) are moved out of v0.1 and into v1.0. v0.1's live lab test is manual and uses GoBMP only.
+Sub-project 1a (the Service Layer BGP-LS feed, which is WP3b of the v0.1 brief), sub-project 1b (IS-IS LSDB over gNMI) and sub-project 6 (the nightly XRd conformance job and its live comparison) are moved out of v0.1 and into v1.0. v0.1's live lab test is manual and uses GoBMP only.
 
 ## Summary
 
 | # | Sub-project | Location | Depends on | Can start |
 | --- | --- | --- | --- | --- |
-| 1 | IS-IS LSDB over gNMI | `internal/topology/`, `cmd/dsdn-replay/`, `lab/`, `docs/notes/` | WP3 | Capture and mapping note now; adapter after WP3 |
+| 1a | Service Layer BGP-LS feed (WP3b, v1.0) | `third_party/`, `cmd/dsdn-collector-slapi/`, `internal/topology/`, `cmd/dsdn-replay/`, `lab/` | WP3 | Vendoring and capture now; collector and adapter after WP3 |
+| 1b | IS-IS LSDB over gNMI (networks without BGP-LS) | `internal/topology/`, `cmd/dsdn-replay/`, `lab/`, `docs/notes/` | WP3 | Capture and mapping note now; adapter after WP3 |
 | 2 | GUI | `dsdn-gui` (separate repository) | WP3 | Design now, against replayed datasets |
 | 3 | Python SDK | `dsdn-sdk-python` (separate repository) | Protos | Now |
 | 4 | Telemetry and measured attributes | `deploy/`, `internal/enrich/` | WP5 | After WP5 |
@@ -41,7 +42,15 @@ Sub-project 1 (IS-IS LSDB and BGP-LS over gNMI, which includes WP3b of the v0.1 
 
 ## Sub-projects
 
-### 1. IS-IS LSDB over gNMI
+### 1a. Service Layer BGP-LS feed (WP3b, v1.0)
+
+**Scope.** The IOS XR topology feed: a collector subscribes to the Service Layer API's `SLBgplsTopo.SLBgplsTopoNotifStream` and publishes the messages, with the Start and End markers, to NATS JetStream; an SL-API adapter in the topology service normalizes them into the same model and keys as the GoBMP adapter. It replaces the earlier plan of BGP-LS over gNMI, because the IOS XR operational YANG path returns raw NLRI bytes. GoBMP remains the source for BGP unicast and peers. The work package is defined in `docs/briefs/v0.1.md` (WP3b).
+
+**Depends on.** WP3, and the vendored protos in `third_party/cisco-service-layer/`. A capture of the 22-node lab and the mapping note can come first.
+
+**Acceptance criteria.** The vendored protos match their pinned upstream commit, checked in CI. `docs/notes/slapi-bgpls-mapping.md` sets out the mapping from a capture, including bandwidth (4-byte float, bytes per second, to bps), IGP metric of 1 to 3 bytes, raw flag bit fields, extended admin group bit 0 as the least significant bit, and the delay anomalous flag kept. On Start and End the topology service marks and sweeps per source, and unchanged data applies as no-ops. The replay collector has a Service Layer capture mode. GoBMP replay and Service Layer replay of srv6-labs-22 produce identical graph state, apart from fields only one source carries, which the note lists. Service Layer types appear only in the collector and the adapter.
+
+### 1b. IS-IS LSDB over gNMI (networks without BGP-LS)
 
 **Scope.** A second, independent topology source: the routers' own IS-IS link-state database, streamed with gnmic to NATS JetStream and normalized by a new adapter in the topology service, beside the GoBMP adapter. It works where BGP-LS is not deployed, including FRR/Linux labs. Subscriptions go to one or two Level 1-2 routers per Level 1 area, which together hold every level's database; in srv6-labs-22 that is xrd15 and xrd16. The YANG model is OpenConfig where it covers SRv6 locators and uN SIDs, End.X sub-TLVs with the B flag, Flex-Algo definitions, application-specific link attributes and node MSD; otherwise the IOS XR native IS-IS operational model.
 
@@ -91,7 +100,17 @@ Sub-project 1 (IS-IS LSDB and BGP-LS over gNMI, which includes WP3b of the v0.1 
 
 ### 7. Southbound push
 
-**Scope.** The operator-push half of the HLD: a programmer plugin that installs SR policies with explicit segment lists and binding SIDs on IOS XR headends through the Service Layer API, applies desired state idempotently and reports the state actually programmed. PCEP and gNMI configuration are possible later targets.
+**Scope.** The operator-push half of the HLD: a programmer plugin that installs SR policies with explicit segment lists and binding SIDs on IOS XR headends through the Service Layer API, applies desired state idempotently and reports the state actually programmed. PCEP and gNMI configuration are possible later targets. `sl_srte_policy.proto` shapes the design:
+
+- Explicit candidate paths are built from the encoder's SID list, with the behavior and SID structure given per SID, because IOS XR packs uSIDs itself.
+- Colors are allocated by DSDN, with a mapping from path class to color. Steering traffic into a policy stays in router or BGP configuration.
+- Binding SIDs are dynamic only for now. The allocated value is learned from the SR policy data in the BGP-LS stream.
+- Each headend has one owning programmer, because the router allows one session per client ID.
+- The `operation_id` keeps increasing across failover, for example derived from the store's sequence.
+- The programmer chooses PRESERVE or DELETE persistence per policy and handles the Start and End of replay.
+- An optional lower-preference dynamic candidate path acts as a fallback if DSDN is unreachable.
+
+The programmer may import `third_party/cisco-service-layer/`; its types do not leave the plugin.
 
 **Depends on.** WP4, and the push API, which starts as a proposal and an `api/` change.
 
