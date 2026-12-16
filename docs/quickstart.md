@@ -16,7 +16,7 @@ DSDN v0.1 is dev mode only: static tokens and plaintext gRPC between components.
                                Postgres             └── hosts ask for a path, get an instruction
 ```
 
-- **Replay** (`dsdn-replay`) publishes a recorded or generated BGP-LS dataset to NATS, the way GoBMP would from live routers. The platform builds the same graph either way.
+- **Replay** (`dsdn-replay`) publishes a recorded or generated BGP-LS dataset to NATS, the way a gRPC collector or GoBMP would from live routers. The platform builds the same graph either way.
 - **Platform** (`dsdn-platform`) turns those messages into a topology graph in Postgres and serves it, the identity policy and the operator API (attributes, constraint profiles).
 - **WAN TE agent** (`dsdn-wan-te`) follows the platform's topology and answers path requests from endpoints with an SRv6 instruction.
 - **Endpoints** ask for paths. `dsdnctl path request` asks as a one-off; the Linux agent (`dsdn-agent-linux`) asks and programs the route on a real host.
@@ -44,7 +44,7 @@ Every router `N` in the 22 and 7 node datasets has the loopback `fc00:0:N::1`. A
 
 ## 1. Docker Compose
 
-You need Docker with compose, openssl, and Go (to build `dsdnctl`).
+You need Docker with compose, openssl, make, and Go 1.27.5 or newer (to build `dsdnctl`; check `go version`). Ubuntu's `golang` package is too old: install Go from go.dev/dl and put `/usr/local/go/bin` on your `PATH`. The first `make build` downloads Go modules from `proxy.golang.org`, so the host needs internet access (or a `GOPROXY` that works for you).
 
 ```sh
 git clone https://github.com/segmentrouting/dsdn && cd dsdn
@@ -244,7 +244,7 @@ sudo containerlab destroy -t lab/e2e/topology.yaml --cleanup
 
 The datasets were recorded from, or generated to match, srv6-labs XRd topologies. To feed DSDN from live routers instead of replay, use goBMP (BMP from your routers) or gnmic and the gNMI adapter. Neither is tested with DSDN yet:
 
-- goBMP is available as an optional, untested service (`--profile live` in compose, `gobmp.enabled` in the chart). The stack's NATS requires TLS and goBMP's documentation shows no NATS TLS option, so it cannot connect without the lab-only override (`nats.allowPlainClients` in the chart, `allow_non_tls` in `deploy/compose/nats.conf`).
+- goBMP is available as an optional, untested service (`--profile live` in compose, `gobmp.enabled` in the chart). The stack's NATS requires TLS and goBMP's documentation shows no NATS TLS option, so it cannot connect without a lab-only plain listener. The chart has one (`nats.allowPlainClients`); the compose file does not yet.
 - The gNMI topology adapter (WP3b) is not built; it waits for a gnmic capture of the lab.
 - The XRd images and startup configurations are not redistributable and are not in this repository. `lab/datasets/srv6-labs-7-node/topology.yaml` is the containerlab topology the 7-node dataset was generated from.
 
