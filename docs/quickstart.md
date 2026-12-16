@@ -58,7 +58,43 @@ docker compose -f deploy/compose/compose.yaml up --build -d
 
 The first build takes a few minutes. When it is up, `docker compose -f deploy/compose/compose.yaml ps -a` shows nats, postgres, platform and wan-te running and replay exited with status 0. The platform restarts a few times at first, until the replay has created the bus stream; that is normal.
 
-**The `--profiles` option matters.** The policy lets the host identity use only the constraint profiles listed there. A request for any other profile fails with `OUT_OF_POLICY`. To add one later, run `gen-dev-config.sh --force` with the new list and `docker compose ... up -d --force-recreate platform`.
+**Nothing in this stack is a running router.** The replay container publishes a recording of BGP-LS from the srv6-labs lab (17 Cisco XRd routers) onto the bus, and DSDN builds its topology from that. The names `xrd01` to `xrd18` come from the recording, so they appear in every `dsdnctl` output. No `xrd` containers exist on your machine, and no packets flow. DSDN is computing paths over a recorded network. The only real routers and traffic are in section 3, which uses Linux containers named `r1` to `r5`.
+
+### What the three profiles mean
+
+A **constraint profile** is a named wish about how a path should be built. A host asks for a path by profile name, and DSDN computes the answer against the topology. This guide uses three:
+
+| Profile | What it asks for | How it is defined |
+| --- | --- | --- |
+| `plain` | No wish. Use the routers' own shortest path ("natural routing"). | no options |
+| `avoid-xrd03` | Any path except through router `xrd03`. | `--node-filter '!(node.name in ["xrd03"])'` |
+| `flex-128` | Use Flex-Algo 128, the routers' own low-delay plane (a topology the routers compute themselves over links tagged with a colour). | `--flex-algo 128` |
+
+The names are just labels; you could call the second one `no-03`. Setting them up takes two steps, and both are needed:
+
+1. **The policy** decides which profile names the host identity may use. `--profiles plain,avoid-xrd03,flex-128` on `gen-dev-config.sh` writes that list. A request for a name not on the list fails with `OUT_OF_POLICY`. The script's default list is `plain,low-delay,avoid-r2`, which fits the 5-node Linux lab, not this dataset.
+2. **The profile itself** is created with `dsdnctl profile create` (see "Create constraint profiles" below). A name that is in the policy but was never created has nothing to apply.
+
+To change the list later, run `gen-dev-config.sh --force` with the new names and `docker compose ... up -d --force-recreate platform`.
+
+### The part of the topology these examples use
+
+The recording has 17 routers and 108 links (as `topology show` counts them). These examples touch only six routers. This is a partial map, drawn from the dataset; every link shown has IGP metric 1:
+
+```
+          xrd01 ------------ xrd03 ------------ xrd18
+            |               /     \               |
+            |              /       \              |
+          xrd04 ----------+         +----------- xrd15
+            |                                     |
+            +------------- xrd16 -----------------+
+```
+
+Real links: xrd01-xrd03, xrd01-xrd04, xrd03-xrd04, xrd03-xrd15, xrd03-xrd18, xrd04-xrd16, xrd15-xrd16, xrd15-xrd18. The full list is in `topology show links`.
+
+- **plain, xrd01 to xrd18:** the shortest path is `xrd01 > xrd03 > xrd18` (2 hops). The routers already take it, so DSDN answers with one SID: "go to xrd18".
+- **avoid-xrd03, xrd01 to xrd18:** that path is no longer allowed. The best path left is `xrd01 > xrd04 > xrd16 > xrd15 > xrd18`. The routers' own shortest path would still go through xrd03, so DSDN adds a waypoint: "go to xrd16 (by the shortest path), then to xrd18". That is two SIDs in one carrier.
+- **flex-128, xrd18 to xrd16:** Flex-Algo 128 is a separate routing plane the routers already compute. DSDN just names it: one SID, in the 128 block.
 
 ### Look at the topology
 
@@ -85,7 +121,7 @@ prefixes                103
 
 ### Create constraint profiles
 
-A constraint profile is a named intent. Create three (the policy above allows exactly these names):
+Create the three profiles from the table above (the policy allows exactly these names):
 
 ```sh
 bin/dsdnctl profile create plain
