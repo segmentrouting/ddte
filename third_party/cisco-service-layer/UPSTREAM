@@ -1,0 +1,4 @@
+repository=https://github.com/Cisco-Service-Layer/service-layer-objmodel
+commit=49ab790cd7937026a090e3065c929b161079e3b0
+path=grpc/protos
+copied=2026-12-15

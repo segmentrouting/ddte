@@ -26,6 +26,7 @@ If something you need is not specified in any of them, stop and ask, or record i
 | `cmd/<binary>/` | One directory, binary and container image per component: `dsdn-platform`, `dsdn-replay`, `dsdn-wan-te`, `dsdn-agent-linux`, `dsdnctl` |
 | `internal/` | Private implementation, one package tree per component |
 | `pkg/` | Public Go packages other projects may import: graph, constraints, solvers, encoders |
+| `third_party/` | Vendored third-party protos, unmodified, with generated Go code. Today only `cisco-service-layer/` (permission in `NOTICE`); see its README for who may import it |
 | `deploy/` | Container builds and Helm charts |
 | `lab/` | Datasets, the dataset generator, containerlab topologies, end-to-end and conformance tests |
 | `docs/` | HLD, briefs, design proposals (`proposals/`), handoffs (`handoffs/`), open questions, images |
@@ -38,7 +39,7 @@ The main Go module is `github.com/segmentrouting/dsdn`. It consumes the `api` mo
 - Every source file starts with `// SPDX-License-Identifier: Apache-2.0` and the project copyright line.
 - Allowed dependency licenses: Apache-2.0, MIT, BSD-2/3-Clause, ISC, MPL-2.0. Ask before adding anything else (GPL, LGPL, AGPL, or unusual licenses).
 - Never add source-available or non-OSI dependencies (BSL/BUSL, SSPL, Elastic License, Commons Clause). This excludes, among others, ArangoDB 3.12+, Redpanda and Memgraph.
-- Do not copy vendor material into the repository. The one exception is the Cisco Service Layer protobuf files, which are used with permission recorded in `NOTICE`, vendored unmodified in `third_party/cisco-service-layer/` when WP3b starts.
+- Do not copy vendor material into the repository. The one exception is the Cisco Service Layer protobuf files, which are used with permission recorded in `NOTICE`, vendored unmodified in `third_party/cisco-service-layer/`.
 
 **Confidential material**
 - Never paste, quote or summarize documents marked confidential, internal or under NDA into code, comments, commits, issues or prompts. If you are given one, stop and say so.
