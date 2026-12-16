@@ -38,7 +38,7 @@ The main Go module is `github.com/segmentrouting/dsdn`. It consumes the `api` mo
 - Every source file starts with `// SPDX-License-Identifier: Apache-2.0` and the project copyright line.
 - Allowed dependency licenses: Apache-2.0, MIT, BSD-2/3-Clause, ISC, MPL-2.0. Ask before adding anything else (GPL, LGPL, AGPL, or unusual licenses).
 - Never add source-available or non-OSI dependencies (BSL/BUSL, SSPL, Elastic License, Commons Clause). This excludes, among others, ArangoDB 3.12+, Redpanda and Memgraph.
-- Do not copy vendor material into the repository. Cisco Service Layer protobuf files, when added, are used with permission recorded in `NOTICE`.
+- Do not copy vendor material into the repository. The one exception is the Cisco Service Layer protobuf files, which are used with permission recorded in `NOTICE`, vendored unmodified in `third_party/cisco-service-layer/` when WP3b starts.
 
 **Confidential material**
 - Never paste, quote or summarize documents marked confidential, internal or under NDA into code, comments, commits, issues or prompts. If you are given one, stop and say so.
@@ -60,6 +60,7 @@ The main Go module is `github.com/segmentrouting/dsdn`. It consumes the `api` mo
 - Solvers, constraint evaluation and encoders are in-process Go interfaces. Collectors, enrichers, southbound programmers, identity-provider adapters and global optimizers are out-of-process gRPC plugins.
 - WAN TE follows natural routing first: explicit paths only when a constraint requires them. MRC never pins flows to paths.
 - Encoders respect the endpoint's declared maximum SID depth and return `CAPABILITY_INSUFFICIENT` rather than truncate.
+- Service Layer types stay at the edge. Only a collector, an adapter or a southbound programmer that talks to IOS XR may import `third_party/cisco-service-layer/`. They never appear in `api/`, `pkg/` or the normalized topology model; adapters convert them at the boundary.
 - Reuse ideas from Jalapeno and syd where the HLD says to, not their code structure.
 
 ## Tech stack
