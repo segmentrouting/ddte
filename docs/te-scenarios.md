@@ -29,7 +29,7 @@ The scenario set is a list of path requests with the exact answer a correct DSDN
 
 | Case | Scenario | Answer | Why |
 | --- | --- | --- | --- |
-| **g01** default-igp | xrd01 to xrd18, no special wishes | one uN: xrd18 (`fc00:0:18::`) | Natural routing: the routers' own shortest path (xrd01, xrd03, xrd18) is the path, so one SID is enough. This is the common case. |
+| **g01** default-igp | xrd01 to xrd18, no special requirements | one uN: xrd18 (`fc00:0:18::`) | Natural routing: the routers' own shortest path (xrd01, xrd03, xrd18) is the path, so one SID is enough. This is the common case. |
 | **g02** default-igp-ecmp | xrd01 to xrd09, two equal-cost routes | one uN: xrd09 | Either route is fine, and the routers share load. The oracle names one path by a fixed tie-break (rule 10) so tests are repeatable, but the answer does not depend on it. |
 | **g03** flex-128 | xrd18 to xrd16 in Flex-Algo 128 | one uN in the 128 block (`fc00:1:16::`) | Asking for a Flex-Algo is a broad intent ("the colour-2, low-delay plane"). The routers already compute it, so DSDN sends one uN and does nothing explicit. This is "natural routing first". |
 | **g04** flex-129 | xrd09 to xrd03 in Flex-Algo 129 | one uN (`fc00:2:3::`) | Same, colour 4. |
