@@ -30,7 +30,7 @@ Where questions and decisions go:
 | Path | Contents |
 | --- | --- |
 | `api/` | Protobuf schemas, buf configuration and generated Go code; a separate Go module (`github.com/segmentrouting/dsdn/api`) |
-| `cmd/<binary>/` | One directory, binary and container image per component: `dsdn-platform`, `dsdn-replay`, `dsdn-wan-te`, `dsdn-agent-linux`, `dsdnctl` |
+| `cmd/<binary>/` | One directory, binary and container image per component: `dsdn-platform`, `dsdn-replay`, `dsdn-collector-slapi`, `dsdn-wan-te`, `dsdn-agent-linux`, `dsdnctl` |
 | `internal/` | Private implementation, one package tree per component |
 | `pkg/` | Public Go packages other projects may import: graph, constraints, solvers, encoders |
 | `third_party/` | Vendored third-party protos, unmodified, with generated Go code. Today only `cisco-service-layer/` (permission in `NOTICE`); see its README for who may import it |
