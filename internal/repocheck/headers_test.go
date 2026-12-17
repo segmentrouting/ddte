@@ -20,11 +20,13 @@ const (
 )
 
 // skipDirs are directories whose contents are not DSDN source: version control,
-// build output and recorded datasets.
+// build output, recorded datasets and vendored third-party files.
 var skipDirs = map[string]bool{
 	".git":     true,
 	"bin":      true,
 	"datasets": true,
+	// Vendored Cisco protos and their generated code keep Cisco's headers.
+	"third_party": true,
 }
 
 // needsHeader reports whether a file with this base name must carry the

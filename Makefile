@@ -8,7 +8,7 @@ GOLANGCI_LINT_VERSION := v2.16.0
 
 export PATH := $(CURDIR)/bin:$(PATH)
 
-.PHONY: all tools generate build test test-integration test-netns lint e2e e2e-lab compose-smoke helm-smoke
+.PHONY: all tools generate vendor-check build test test-integration test-netns lint e2e e2e-lab compose-smoke helm-smoke
 
 all: build
 
@@ -22,6 +22,12 @@ tools:
 # go run, so nothing needs installing besides buf and Go.
 generate:
 	cd api && rm -rf gen/go && buf generate
+	cd third_party/cisco-service-layer && rm -rf gen/go && buf generate
+
+# vendor-check confirms the vendored Service Layer protos match their pinned
+# upstream commit. It clones upstream, so it needs the network.
+vendor-check:
+	third_party/cisco-service-layer/verify.sh --upstream
 
 # build builds every binary in cmd/ into ./bin.
 build:

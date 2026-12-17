@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DSDN Authors
+
+# The upstream go_package names a module that is not importable, so managed mode
+# replaces it with a path inside this repository. The plugins are the ones pinned
+# in api/go.mod, run from there, so nothing new is added to the main module.
+version: v2
+managed:
+  enabled: true
+  override:
+    - file_option: go_package
+      value: github.com/segmentrouting/dsdn/third_party/cisco-service-layer/gen/go;service_layer
+plugins:
+  - local: [go, -C, ../../api, run, google.golang.org/protobuf/cmd/protoc-gen-go]
+    out: gen/go
+    opt: paths=source_relative
+  - local: [go, -C, ../../api, run, google.golang.org/grpc/cmd/protoc-gen-go-grpc]
+    out: gen/go
+    opt: paths=source_relative
