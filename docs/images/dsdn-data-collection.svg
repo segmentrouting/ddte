@@ -1,0 +1,223 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 900" width="1280" height="900" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" xmlns:c2pa="http://c2pa.org/manifest">
+  <title>DSDN data collection: central collection and direct mode</title>
+  <!-- DSDN diagram kit v1: classes and colors are documented in docs/images/README.md -->
+  <style>
+    .bg { fill: #FFFFFF; }
+    .title { font-size: 22px; font-weight: 700; fill: #0D2040; }
+    .subtitle { font-size: 13px; fill: #65748B; }
+    .boundary { fill: #F0FAFE; stroke: #0D2040; stroke-width: 1.5; }
+    .boundary-label { font-size: 16px; font-weight: 700; fill: #0D2040; }
+    .service { fill: #0173A6; }
+    .agent { fill: #0D2040; }
+    .collector-topo { fill: #4B82DA; }
+    .collector-tele { fill: #93E4FE; stroke: #06B6F0; stroke-width: 1; }
+    .bus { fill: #3D4656; }
+    .store-body { fill: #0B5C8B; }
+    .store-top { fill: #0088B4; }
+    .rr { fill: #65748B; }
+    .cloud-edge { fill: #DBE5F6; stroke: #A5C1ED; stroke-width: 3; }
+    .cloud-fill { fill: #DBE5F6; }
+    .router { fill: #A9B2C3; stroke: #65748B; stroke-width: 1.2; }
+    .router-hl { fill: #A9B2C3; stroke: #0D2040; stroke-width: 2; }
+    .net-link { stroke: #8A94A2; stroke-width: 1.4; }
+    .label-on-dark { font-size: 14px; font-weight: 700; fill: #FFFFFF; }
+    .sub-on-dark { font-size: 11px; fill: #DCF6FD; }
+    .label-on-light { font-size: 13px; font-weight: 700; fill: #0D2040; }
+    .group-label { font-size: 12px; fill: #3D4656; paint-order: stroke; stroke: #F0FAFE; stroke-width: 5; stroke-linejoin: round; }
+    .net-label { font-size: 11px; fill: #3D4656; }
+    .edge-label { font-size: 12px; fill: #3D4656; paint-order: stroke; stroke: #FFFFFF; stroke-width: 4; stroke-linejoin: round; }
+    .edge-label-strong { font-size: 12px; font-weight: 700; fill: #0B5C8B; paint-order: stroke; stroke: #FFFFFF; stroke-width: 4; stroke-linejoin: round; }
+    .e-central { stroke: #0D2040; stroke-width: 1.8; fill: none; }
+    .e-direct { stroke: #06B6F0; stroke-width: 3; fill: none; }
+    .e-platform { stroke: #0173A6; stroke-width: 2; fill: none; }
+    .e-telemetry { stroke: #8A94A2; stroke-width: 1.8; stroke-dasharray: 7 5; fill: none; }
+    .e-internal { stroke: #65748B; stroke-width: 1.4; fill: none; }
+    .legend-box { fill: #FFFFFF; stroke: #D4D9E1; stroke-width: 1; }
+    .legend-title { font-size: 13px; font-weight: 700; fill: #0D2040; }
+    .legend-text { font-size: 12px; fill: #3D4656; }
+  </style>
+  <defs>
+    <marker id="a-central" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0D2040"/></marker>
+    <marker id="a-direct" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#06B6F0"/></marker>
+    <marker id="a-platform" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0173A6"/></marker>
+    <marker id="a-telemetry" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8A94A2"/></marker>
+    <marker id="a-internal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#65748B"/></marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1280" height="900"/>
+  <text class="title" x="40" y="46">DSDN data collection</text>
+  <text class="subtitle" x="40" y="68">Central collection for every deployment; direct mode optional per agent</text>
+
+  <!-- ============ Platform ============ -->
+  <rect class="boundary" x="300" y="92" width="680" height="308" rx="14"/>
+  <text class="boundary-label" x="320" y="118">DSDN platform</text>
+
+  <!-- Row 1: stores and services -->
+  <g>
+    <rect class="store-body" x="330" y="142" width="90" height="56"/>
+    <ellipse class="store-body" cx="375" cy="198" rx="45" ry="10"/>
+    <ellipse class="store-top" cx="375" cy="142" rx="45" ry="10"/>
+    <text class="label-on-dark" x="375" y="182" text-anchor="middle">Postgres</text>
+  </g>
+  <g>
+    <rect class="service" x="450" y="134" width="200" height="62" rx="8"/>
+    <text class="label-on-dark" x="550" y="160" text-anchor="middle">Topology service</text>
+    <text class="sub-on-dark" x="550" y="178" text-anchor="middle">normalize · store · serve</text>
+  </g>
+  <g>
+    <rect class="service" x="670" y="134" width="170" height="62" rx="8"/>
+    <text class="label-on-dark" x="755" y="160" text-anchor="middle">Identity &amp; policy</text>
+    <text class="sub-on-dark" x="755" y="178" text-anchor="middle">operator API · attributes</text>
+  </g>
+  <g>
+    <rect class="store-body" x="866" y="142" width="84" height="56"/>
+    <ellipse class="store-body" cx="908" cy="198" rx="42" ry="10"/>
+    <ellipse class="store-top" cx="908" cy="142" rx="42" ry="10"/>
+    <text class="label-on-dark" x="908" y="182" text-anchor="middle">TSDB</text>
+  </g>
+
+  <!-- Row 2: bus -->
+  <rect class="bus" x="320" y="238" width="640" height="34" rx="6"/>
+  <text class="label-on-dark" x="640" y="260" text-anchor="middle">NATS JetStream</text>
+
+  <!-- Row 3: collectors -->
+  <g>
+    <rect class="collector-topo" x="320" y="306" width="92" height="40" rx="20"/>
+    <text class="label-on-dark" x="366" y="331" text-anchor="middle" font-size="13">GoBMP</text>
+    <rect class="collector-topo" x="422" y="306" width="112" height="40" rx="20"/>
+    <text class="label-on-dark" x="478" y="331" text-anchor="middle" font-size="13">SL-API</text>
+    <rect class="collector-topo" x="544" y="306" width="112" height="40" rx="20"/>
+    <text class="label-on-dark" x="600" y="331" text-anchor="middle" font-size="13">IS-IS LSDB</text>
+  </g>
+  <g>
+    <rect class="collector-tele" x="760" y="306" width="92" height="40" rx="20"/>
+    <text class="label-on-light" x="806" y="331" text-anchor="middle">Telegraf</text>
+    <rect class="collector-tele" x="862" y="306" width="92" height="40" rx="20"/>
+    <text class="label-on-light" x="908" y="331" text-anchor="middle">gnmic</text>
+  </g>
+
+  <!-- Internal flows -->
+  <g class="e-internal" marker-end="url(#a-internal)">
+    <line x1="366" y1="306" x2="366" y2="276"/>
+    <line x1="478" y1="306" x2="478" y2="276"/>
+    <line x1="600" y1="306" x2="600" y2="276"/>
+    <line x1="806" y1="306" x2="806" y2="276"/>
+    <line x1="908" y1="306" x2="908" y2="276"/>
+    <line x1="550" y1="238" x2="550" y2="200"/>
+    <line x1="908" y1="238" x2="908" y2="212"/>
+    <line x1="670" y1="165" x2="654" y2="165"/>
+  </g>
+  <line class="e-internal" x1="424" y1="165" x2="446" y2="165" marker-start="url(#a-internal)" marker-end="url(#a-internal)"/>
+
+  <!-- ============ Network ============ -->
+  <g>
+    <circle class="cloud-edge" cx="640" cy="690" r="110"/>
+    <circle class="cloud-edge" cx="525" cy="700" r="85"/>
+    <circle class="cloud-edge" cx="755" cy="700" r="85"/>
+    <circle class="cloud-edge" cx="585" cy="625" r="70"/>
+    <circle class="cloud-edge" cx="700" cy="620" r="72"/>
+    <ellipse class="cloud-edge" cx="640" cy="760" rx="215" ry="58"/>
+    <circle class="cloud-fill" cx="640" cy="690" r="108.5"/>
+    <circle class="cloud-fill" cx="525" cy="700" r="83.5"/>
+    <circle class="cloud-fill" cx="755" cy="700" r="83.5"/>
+    <circle class="cloud-fill" cx="585" cy="625" r="68.5"/>
+    <circle class="cloud-fill" cx="700" cy="620" r="70.5"/>
+    <ellipse class="cloud-fill" cx="640" cy="760" rx="213.5" ry="56.5"/>
+  </g>
+  <g class="net-link">
+    <line x1="560" y1="640" x2="690" y2="600"/>
+    <line x1="560" y1="640" x2="500" y2="720"/>
+    <line x1="560" y1="640" x2="650" y2="710"/>
+    <line x1="690" y1="600" x2="790" y2="680"/>
+    <line x1="690" y1="600" x2="650" y2="710"/>
+    <line x1="790" y1="680" x2="760" y2="770"/>
+    <line x1="650" y1="710" x2="760" y2="770"/>
+    <line x1="650" y1="710" x2="600" y2="775"/>
+    <line x1="500" y1="720" x2="600" y2="775"/>
+    <line x1="600" y1="775" x2="760" y2="770"/>
+  </g>
+  <g>
+    <circle class="router" cx="560" cy="640" r="12"/>
+    <circle class="router-hl" cx="690" cy="600" r="12"/>
+    <circle class="router" cx="790" cy="680" r="12"/>
+    <circle class="router" cx="650" cy="710" r="12"/>
+    <circle class="router" cx="500" cy="720" r="12"/>
+    <circle class="router" cx="600" cy="775" r="12"/>
+    <circle class="router" cx="760" cy="770" r="12"/>
+    <text class="net-label" x="708" y="596">Level 1-2</text>
+    <text class="net-label" x="640" y="835" text-anchor="middle">SRv6 network (IS-IS, BGP-LS producers)</text>
+  </g>
+
+  <!-- Route reflectors -->
+  <g>
+    <circle class="rr" cx="330" cy="610" r="24"/>
+    <text class="label-on-dark" x="330" y="615" text-anchor="middle" font-size="13">RR</text>
+    <circle class="rr" cx="330" cy="790" r="24"/>
+    <text class="label-on-dark" x="330" y="795" text-anchor="middle" font-size="13">RR</text>
+  </g>
+
+  <!-- ============ Agents ============ -->
+  <g>
+    <rect class="agent" x="40" y="664" width="190" height="66" rx="8"/>
+    <text class="label-on-dark" x="135" y="692" text-anchor="middle">WAN TE agent</text>
+    <text class="sub-on-dark" x="135" y="711" text-anchor="middle">direct mode</text>
+  </g>
+  <g>
+    <rect class="agent" x="1050" y="520" width="190" height="66" rx="8"/>
+    <text class="label-on-dark" x="1145" y="548" text-anchor="middle">WAN TE agent</text>
+    <text class="sub-on-dark" x="1145" y="567" text-anchor="middle">platform feed</text>
+  </g>
+
+  <!-- ============ Flows ============ -->
+  <!-- Network to route reflectors -->
+  <path class="e-central" d="M 470 655 L 358 618" marker-end="url(#a-central)"/>
+  <path class="e-central" d="M 440 768 L 358 784" marker-end="url(#a-central)"/>
+  <text class="edge-label" x="372" y="660">BGP-LS</text>
+  <text class="edge-label" x="372" y="764">BGP-LS</text>
+
+  <!-- Central topology feeds -->
+  <path class="e-central" d="M 322 587 C 300 500, 340 420, 360 352" marker-end="url(#a-central)"/>
+  <path class="e-central" d="M 342 588 C 380 500, 440 420, 470 352" marker-end="url(#a-central)"/>
+  <text class="edge-label" x="252" y="470">BMP</text>
+  <text class="edge-label" x="418" y="470">SL-API</text>
+  <path class="e-central" d="M 686 588 C 660 500, 620 420, 604 352" marker-end="url(#a-central)"/>
+  <text class="edge-label" x="652" y="470">IS-IS LSDB (gNMI)</text>
+
+  <!-- Telemetry -->
+  <path class="e-telemetry" d="M 792 668 C 820 560, 810 440, 806 352" marker-end="url(#a-telemetry)"/>
+  <path class="e-telemetry" d="M 800 670 C 860 560, 900 440, 906 352" marker-end="url(#a-telemetry)"/>
+  <text class="edge-label" x="842" y="470">gNMI telemetry</text>
+
+  <!-- Direct mode -->
+  <path class="e-direct" d="M 306 620 C 270 640, 250 660, 236 678" marker-end="url(#a-direct)"/>
+  <path class="e-direct" d="M 306 782 C 270 760, 250 740, 236 720" marker-end="url(#a-direct)"/>
+  <text class="edge-label-strong" x="40" y="762">BGP-LS straight from two RRs</text>
+  <text class="edge-label" x="40" y="780">SL-API (IOS XR) or BGP-LS peering</text>
+
+  <!-- Platform to agents -->
+  <path class="e-platform" d="M 300 300 C 190 340, 130 480, 132 658" marker-end="url(#a-platform)"/>
+  <text class="edge-label" x="150" y="566">operator attributes</text>
+  <path class="e-platform" d="M 980 260 C 1080 280, 1140 380, 1145 514" marker-end="url(#a-platform)"/>
+  <text class="edge-label" x="1155" y="404">snapshot + changes,</text>
+  <text class="edge-label" x="1155" y="420">operator attributes</text>
+
+  <!-- Group labels drawn after flows so their halo sits on top -->
+  <text class="group-label" x="488" y="372" text-anchor="middle">Topology collectors</text>
+  <text class="group-label" x="857" y="372" text-anchor="middle">Telemetry collectors</text>
+
+  <!-- ============ Legend ============ -->
+  <g>
+    <rect class="legend-box" x="960" y="660" width="290" height="190" rx="8"/>
+    <text class="legend-title" x="980" y="686">Flows</text>
+    <line class="e-central" x1="980" y1="710" x2="1030" y2="710" marker-end="url(#a-central)"/>
+    <text class="legend-text" x="1042" y="714">Topology to the platform</text>
+    <line class="e-direct" x1="980" y1="738" x2="1030" y2="738" marker-end="url(#a-direct)"/>
+    <text class="legend-text" x="1042" y="742">Topology to an agent (direct)</text>
+    <line class="e-platform" x1="980" y1="766" x2="1030" y2="766" marker-end="url(#a-platform)"/>
+    <text class="legend-text" x="1042" y="770">Platform to agent</text>
+    <line class="e-telemetry" x1="980" y1="794" x2="1030" y2="794" marker-end="url(#a-telemetry)"/>
+    <text class="legend-text" x="1042" y="798">Telemetry</text>
+    <line class="e-internal" x1="980" y1="822" x2="1030" y2="822" marker-end="url(#a-internal)"/>
+    <text class="legend-text" x="1042" y="826">Inside the platform</text>
+  </g>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo3NWU3YTUxMy00ZTI0LTQ2YWQtOWMzNi1iNzEyMTZmYzQzYTkAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaKzri4Fnha73bmrz/enwHYYAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo5NmVlNTg4Mi00MDcyLTQ2OWQtYjZkYi03ZGIyMDViZTkxYTRscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoB8VLyQyy0MqOpP87Q1ClKQAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggTiXTfeq0QNSOexYgeXgO0cepc0MCAmqhkn5QH3M4Y9WkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaG63uOG03qQjqQtERIEOOwIAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIGGbtyQllwgwL7/whQN7WfTQNQcdhkcSBZ348KORJ1zzZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GTI7Zmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjc1ZTdhNTEzLTRlMjQtNDZhZC05YzM2LWI3MTIxNmZjNDNhOS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjAzYjAwMjQ1LWYzMDUtNDJkYy1iNzUyLTllZGYyOWU3OGZmM3JjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCBOJdN96rRA1I57FiB5eA7Rx6lzQwICaqGSflAfczhj1aJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggY54LFopflmcDt9PETt/pCvpCwAKXAZFfUQUN27l6kJ2iY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgghpVog9ZItZf0XnWNvQkna007j10q7z2aXlwThshbScx0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQKoQ6uVcxK44h4rMJsTLnwAYCMOY9VqYCSV8tsd8ZZ0uPStVTu+zDyVKUS57bRGwTotUKORrG32fW42YckXAguQ=</c2pa:manifest></metadata></svg>

@@ -57,7 +57,7 @@ DSDN is layered: collectors feed a shared platform, apps compute on top of it, a
 
 ![dsdn-architecture](./images/dsdn-architecture.png)
 
-Requests flow down from endpoints through the gateways to regional app agents. Topology flows up from the network through collectors and the bus. Southbound programmers apply what apps decide and report back what is actually programmed.
+Requests flow down from endpoints through the gateways to regional app agents. Topology flows up from the network through collectors and the bus, and, for agents in direct mode, straight from the network to the agent (see Data collection). Southbound programmers apply what apps decide and report back what is actually programmed.
 
 ## Topology and data model
 
@@ -71,7 +71,7 @@ The network is modeled as many graphs, not one. A graph store holds every layer 
 
 **Provenance and freshness.** Each attribute value records its source, collection time, TTL and confidence. The registry sets a freshness policy per attribute: stale compliance attributes (sovereignty, secure path) fail closed, and stale optimization attributes (carbon, cost) fail open. Enrichers that pull from external APIs or MCP servers are untrusted inputs, tagged with their provenance.
 
-**Versioning.** Every change carries a monotonic sequence number per topology, and snapshots are tagged with the sequence they include. Agents that apply the same snapshot and changes hold the same graph, and every response is stamped with the topology version it was computed against.
+**Versioning.** Every change carries a monotonic sequence number per topology, and snapshots are tagged with the sequence they include. Agents that apply the same snapshot and changes hold the same graph, and every response is stamped with the topology version it was computed against. An agent in direct mode keeps its own sequence, so its versions also carry a topology epoch that changes when the agent restarts or switches feed; element keys are the same everywhere, because they come from protocol identifiers, so anything shared between agents, such as reservations, is keyed by element, never by sequence.
 
 **Persistent topology view.** The analytics app keeps a view that adds new elements immediately and removes failed elements only after a hold-down period. What-if analysis and capacity planning use it, so a transient failure does not erase part of the network from planning.
 
@@ -79,14 +79,25 @@ The network is modeled as many graphs, not one. A graph store holds every layer 
 
 ## Data collection and the message bus
 
-The first topology feed, and the only one in v0.1, is GoBMP, which collects BGP and BGP-LS over BMP. For IOS XR, the second BGP-LS feed is the Service Layer API's `SLBgplsTopo.SLBgplsTopoNotifStream` subscription (`sl_bgpls_topology.proto`), which streams BGP-LS topology as decoded protobuf messages (v1). The IOS XR operational YANG (sysdb) path for BGP-LS returns raw NLRI bytes and is not used. The Service Layer API does not stream BGP unicast or peers, so GoBMP remains the source for those. Every feed publishes on a NATS JetStream bus.
+The first topology feed, and the only one in v0.1, is GoBMP, which collects BGP and BGP-LS over BMP. For IOS XR, the second BGP-LS feed is the Service Layer API's `SLBgplsTopo.SLBgplsTopoNotifStream` subscription (`sl_bgpls_topology.proto`), which streams BGP-LS topology as decoded protobuf messages (v1). The IOS XR operational YANG (sysdb) path for BGP-LS returns raw NLRI bytes and is not used. The Service Layer API does not stream BGP unicast or peers, so GoBMP remains the source for those. Every central feed publishes on a NATS JetStream bus.
+
+**Central collection and direct mode.** DSDN collects topology in two ways, and both produce the same normalized model with the same keys.
+
+- **Central collection, always.** Collectors publish to the bus; the topology service normalizes, stores and serves snapshots and changes. It is the multi-vendor baseline of every deployment, and the only way for sources that cannot fan out to many receivers: BMP sends to one collector, and full BGP tables and IGP database feeds are too heavy to repeat per agent. It is also where operator attributes and telemetry merge with topology, and the record the GUI, analytics and the reservation ledger use.
+- **Direct mode, optional per agent.** An app agent takes BGP-LS topology straight from two or more routers (route reflectors, SR-PCEs or other BGP-LS speakers), normalizes it in process with the same adapter code the topology service uses, and builds its in-memory graph from it. Operator attributes still come from the platform's attribute stream. An agent in direct mode keeps fresh topology when the platform, bus or database is unavailable, and sees changes one hop from the network, following the fate-sharing argument of Google's decentralized SDN work (see Prior art). It can fall back to the platform feed when every direct source is down.
+
+Direct mode has two feeds: the IOS XR Service Layer subscription first, and standard BGP-LS peering (RFC 9552) for any vendor next. Nothing in DSDN depends on a single vendor's interface. Each component that holds topology from several sources tracks which elements each source has sent: an element exists while at least one source holds it, a source's Start and End markers (or a BGP session's establishment and end-of-RIB) mark and sweep that source's elements, and a lost source keeps its elements for a hold-down. Direct mode gives agents read-only, TLS-protected connections to routers, and each direct agent is one more topology subscriber on each router, so routers' limits cap how many agents use it. The design is in `docs/proposals/topology-feeds.md`.
+
+![DSDN data collection: central collection and direct mode](./images/dsdn-data-collection.svg)
 
 **Collectors.** A collector runs out of process and speaks one source protocol. GoBMP publishes BMP-derived JSON and gnmic publishes gNMI updates. A collector DSDN writes itself, `cmd/dsdn-collector-slapi`, subscribes to the Service Layer BGP-LS stream and publishes its messages, with the stream's Start and End markers, to the bus. The topology service normalizes each source into the platform's schemas in a per-source adapter, and every adapter produces the same model with the same keys, so the graph does not depend on which feed supplied it. On a Service Layer stream's Start and End, the topology service marks and sweeps per source: whatever that source did not re-send is removed, and unchanged data applies as no-ops. DSDN contains no gNMI client code; gnmic does the subscribing for gNMI sources. Each vendor needs its own mapping from its native model to DSDN's: IOS-XR is implemented first, and the repository documents how to add Arista, Juniper and others. Telemetry follows the same pattern: Telegraf publishes in its own formats, a small normalizer republishes the signals apps act on (utilization, delay) as DSDN protobuf, and raw metrics flow to the bulk store.
 
 | Source | Protocol | Stage | Notes |
 | --- | --- | --- | --- |
 | BGP (all AFI/SAFI) and BGP-LS | BMP via GoBMP | v0.1 | Reuses Jalapeno's mapping of AFI/SAFI data into the graph. The source for BGP unicast and peers in every release |
-| BGP-LS topology (IOS XR) | Service Layer API, `SLBgplsTopo.SLBgplsTopoNotifStream` | v1 (WP3b) | `cmd/dsdn-collector-slapi` publishes to NATS; an SL-API adapter in the topology service normalizes it. Replaces BGP-LS over gNMI. Other vendors: adapter guide |
+| BGP-LS topology (IOS XR) | Service Layer API, `SLBgplsTopo.SLBgplsTopoNotifStream` | v1 (WP3b) | Central: `cmd/dsdn-collector-slapi` publishes to NATS and an SL-API adapter in the topology service normalizes it. Direct: agents subscribe themselves and embed the same adapter. Replaces BGP-LS over gNMI |
+| BGP-LS topology (any vendor) | BGP-LS peering, [RFC 9552](https://www.rfc-editor.org/rfc/rfc9552) | Roadmap | Direct mode for multi-vendor networks: a receive-only BGP-LS session from each agent to two or more route reflectors |
+| IGP topology (networks without BGP-LS) | IS-IS link-state database over gNMI, through gnmic | Roadmap | Central only; subscribes to one or two Level 1-2 routers per area |
 | Link and interface telemetry | gNMI streaming | v1 | Utilization, errors, measured delay; reference collector is Telegraf (gNMI input, NATS JetStream output), with gnmic as a gNMI-specific alternative |
 | Traffic demand | IPFIX; vendor demand counters where available | v1 | Vendor counters are optional inputs |
 | Path verification | SRv6 Path Tracing | v1 | Correlated by path ID |
@@ -125,7 +136,7 @@ Six platform services sit between collection and the apps. All of their durable 
 
 Each use case is an app: a fleet of stateless, regional agents running its own engine on a shared contract and a shared computation library. Apps live in their own repositories and release on their own cadence.
 
-**App contract.** An app consumes topology snapshots and changes through the platform SDK; calls the identity, reservation, group and allocation services; exposes its services through the API gateways using the shared common types; and emits OpenTelemetry. It never reads another app's state directly.
+**App contract.** An app consumes topology snapshots and changes through the platform SDK, or, in direct mode, from the network through embedded adapters, with operator attributes from the platform; calls the identity, reservation, group and allocation services; exposes its services through the API gateways using the shared common types; and emits OpenTelemetry. It never reads another app's state directly.
 
 **Agents.** An agent holds client sessions and computes, close to its clients, in the style of a BGP route reflector. Each client is configured with an ordered list of agents (primary, then backups). Agents cache results per path class, so many endpoints with the same attachment point, destination and constraint profile share one computation. Session handling and computation can be split into separate tiers later if measurements call for it.
 
@@ -263,6 +274,8 @@ No DSDN component synchronizes computation state with a peer. Agents recover fro
 | Session loss with both sides alive | Handled as the two cases above; the data plane keeps the last programmed state throughout |
 | Platform database | Postgres replication with automatic failover; agents reconnect and refresh, which re-requests anything lost in the replication window; after total storage loss, refreshes rebuild the ledger with priority arbitration |
 | Bus | JetStream clustering; agents reload from a snapshot if they miss changes |
+| Platform, bus or database unavailable | Agents in direct mode keep current topology from the routers and keep computing; operator attributes age out by their TTLs; agents on the platform feed keep their last graph and answer from it until the feed returns |
+| Direct topology source lost | The source's elements are held for a hold-down; the other sources keep the graph current; with every source lost past the hold-down, the agent falls back to the platform feed |
 | Prolonged control-plane outage | Endpoint state timeout: fall back to natural routing, or fail closed for profiles that require it |
 
 **Scaling dimensions**
@@ -336,6 +349,7 @@ DSDN's design draws on public standards and open-source projects. Each pattern b
 | Pattern in DSDN | Public reference |
 | --- | --- |
 | Pull model over a central topology and API; multi-graph modeling of BGP and BGP-LS data | [Jalapeno](https://github.com/cisco-open/jalapeno), [GoBMP](https://github.com/sbezverk/gobmp) |
+| Decentralized control with fate sharing between control and data planes; agents that take topology directly from the network | Krentsel et al., [A Decentralized SDN Architecture for the WAN](https://research.google/pubs/a-decentralized-sdn-architecture-for-the-wan), ACM SIGCOMM 2024 |
 | Topology collection | BGP-LS, [RFC 9552](https://www.rfc-editor.org/rfc/rfc9552); SRv6 extensions, [RFC 9514](https://www.rfc-editor.org/rfc/rfc9514) |
 | Client state replay on reconnect | PCEP state synchronization, [RFC 8231](https://www.rfc-editor.org/rfc/rfc8231) and [RFC 8232](https://www.rfc-editor.org/rfc/rfc8232) |
 | Groups of related paths computed together | PCEP association groups, [RFC 8697](https://www.rfc-editor.org/rfc/rfc8697); diversity, [RFC 8800](https://www.rfc-editor.org/rfc/rfc8800) |
@@ -352,6 +366,8 @@ The other open items shape later components.
 
 - [x] **Service Layer API license.** Can Cisco relicense the Service Layer protobuf files, or grant written permission, so DSDN can redistribute generated code under Apache 2.0? Blocks the IOS-XR programmer and possibly the IOS-XR topology collector.
 - [ ] **Service Layer BGP-LS coverage.** Confirm from a capture of the 22-node lab that `SLBgplsTopoNotifStream` carries what DSDN's model needs (nodes, links with delay and bandwidth, SRv6 locators and SIDs, Flex-Algo definitions, SR policy data), and which of GoBMP's fields it lacks. The capture is stored under `lab/datasets/srv6-labs-22/` and the findings go in `docs/notes/slapi-bgpls-mapping.md`.
+- [ ] **Router subscription limits.** How many concurrent topology subscriptions (Service Layer `SLBgplsTopoNotifStream`, BGP-LS sessions) can a route reflector or SR-PCE serve? This caps how many agents use direct mode, and decides whether deployments point direct agents at dedicated BGP-LS speakers.
+- [ ] **Source priority and hold-down.** When two topology sources disagree about an element, which wins by default, and how long is a lost source's data held? Proposed in `docs/proposals/topology-feeds.md`.
 - [ ] **Allocation plan format.** How are DC fabric plans and WAN plans expressed, and how do they share the tenant identifier space?
 - [ ] **MRC placement.** Does the MRC app take placement from the scheduler (Slurm, Kubernetes) and allocate only carrier sets and slices, or also solve slice packing? The answer affects only the allocation service's MRC interface, so it is deferred to the v2 design and does not block the platform or WAN TE.
 - [ ] **Flow-scoped requests.** Identities can be as fine as a single flow. How do flow-scoped requests aggregate into path classes and leases?
