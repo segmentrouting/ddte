@@ -24,6 +24,7 @@ Sub-project 1a (the Service Layer BGP-LS feed, which is WP3b of the v0.1 brief),
 | --- | --- | --- | --- | --- |
 | 1a | Service Layer BGP-LS feed (WP3b, v1.0) | `third_party/`, `cmd/dsdn-collector-slapi/`, `internal/topology/`, `cmd/dsdn-replay/`, `lab/` | WP3 | Vendoring and capture now; collector and adapter after WP3 |
 | 1b | IS-IS LSDB over gNMI (networks without BGP-LS) | `internal/topology/`, `cmd/dsdn-replay/`, `lab/`, `docs/notes/` | WP3 | Capture and mapping note now; adapter after WP3 |
+| 1c | Direct mode and the standard BGP-LS peering feed | `internal/topology/`, `internal/wante/`, `api/` | 1a, the topology-feeds proposal | After 1a; peering evaluation now |
 | 2 | GUI | `dsdn-gui` (separate repository) | WP3 | Design now, against replayed datasets |
 | 3 | Python SDK | `dsdn-sdk-python` (separate repository) | Protos | Now |
 | 4 | Telemetry and measured attributes | `deploy/`, `internal/enrich/` | WP5 | After WP5 |
@@ -57,6 +58,14 @@ Sub-project 1a (the Service Layer BGP-LS feed, which is WP3b of the v0.1 brief),
 **Depends on.** WP3 (topology model and store). The capture and the mapping note can be done first.
 
 **Acceptance criteria.** A gnmic capture with one link flap is committed under `lab/datasets/srv6-labs-22/gnmi/`. `docs/notes/isis-lsdb-mapping.md` sets out the mapping in the style of the Jalapeno note, including which gnmic output format carries deletes. The adapter builds links only from IS neighbor entries both ends report, handles LAN pseudonodes, merges the same LSP from several subscriptions by sequence number, and treats purges and expiry as deletes. A configured domain ID per IS-IS instance gives Node keys identical to the BGP-LS feed. Replaying the LSDB capture and the GoBMP dataset of srv6-labs-22 produces the same graph, element for element, apart from fields only one source carries, which the note lists. DSDN contains no gNMI client code.
+
+### 1c. Direct mode and the standard BGP-LS peering feed
+
+**Scope.** Agents that take topology straight from the network, as `docs/proposals/topology-feeds.md` describes: adapters as embeddable libraries, shared source tracking with mark and sweep, the agent's feed interface with platform fallback, the attribute stream and topology epochs (API changes), the Service Layer direct feed for IOS XR, and a receive-only BGP-LS peering feed (RFC 9552) for any vendor. For the peering feed, evaluate embedding GoBGP against a minimal BGP session whose updates GoBMP's BGP-LS parser decodes for the existing GoBMP adapter, starting with coverage of the SRv6 and Flex-Algo attributes.
+
+**Depends on.** Sub-project 1a (the Service Layer adapter) and the maintainer's approval of the topology-feeds proposal. The API changes are reviewed before the code that uses them. The peering evaluation can start now.
+
+**Acceptance criteria.** The topology service and an agent in direct mode, fed the same capture, hold identical graphs including operator attributes. With two direct sources, losing one changes nothing; a link missing from one source's new snapshot is removed only if the other source also lacks it. With the platform stopped, a direct agent keeps answering and follows a link flap; operator attributes age out by their TTLs. With every direct source down past the hold-down, the agent switches to the platform feed and back. A `PollUpdates` request with another agent's epoch recomputes every listed path. The BGP-LS peering feed passes the same tests against a route reflector in containerlab, and its graph matches the GoBMP replay of the same lab apart from fields the note lists. Service Layer types appear only in the adapters, the collector and the direct feed.
 
 ### 2. GUI
 
