@@ -7,9 +7,9 @@ Status: draft for the maintainer's review. Scope: how topology reaches the platf
 DSDN collects topology in two ways, which produce the same normalized model with the same keys:
 
 - **Central collection, always.** Collectors publish to the bus, and the topology service normalizes, stores and serves snapshots and changes. This is the multi-vendor baseline every deployment has.
-- **Direct mode, optional per agent.** An app agent takes BGP-LS topology straight from the network (two or more route reflectors, or another BGP-LS speaker), normalizes it in process with the same adapter code the topology service uses, and builds its in-memory graph from that. Operator attributes still come from the platform.
+- **Direct mode, optional per agent.** An app agent takes topology straight from the network (in v1.0, BGP-LS from two or more route reflectors or SR-PCEs), normalizes it in process with the same adapter code the topology service uses, and builds its in-memory graph from that. Operator attributes still come from the platform.
 
-Direct mode has two feeds: the IOS XR Service Layer subscription (`SLBgplsTopo.SLBgplsTopoNotifStream`) first, and standard BGP-LS peering for any vendor next. Nothing in DSDN depends on IOS XR.
+In v1.0, WAN TE runs in direct mode on IOS XR through the Service Layer subscription (`SLBgplsTopo.SLBgplsTopoNotifStream`). Later versions add direct feeds for other vendors, starting with the IS-IS link-state database over gNMI through gnmic. DSDN does not build its own BGP-LS speaker. Central collection stays multi-vendor, so nothing in DSDN depends on IOS XR.
 
 ## Why both
 
@@ -44,12 +44,13 @@ An agent in direct mode is ready to answer requests after the first End marker f
 
 ### 4. Direct feeds
 
-- **Service Layer (IOS XR), v1.** The agent opens `SLBgplsTopoNotifStream` to each configured router, using the same client code as `cmd/dsdn-collector-slapi`, and passes the messages to the embedded Service Layer adapter. Start and End markers drive mark and sweep per router.
-- **Standard BGP-LS peering (any vendor), roadmap.** The agent runs a receive-only BGP-LS session (RFC 9552) with each configured router. Two implementations to evaluate: embedding GoBGP (Apache 2.0), or a minimal session (open, keepalive, update) whose updates are decoded by GoBMP's BGP-LS parser and passed to the existing GoBMP adapter. The second reuses the most code; the evaluation checks coverage of the SRv6 and Flex-Algo attributes first. BGP has no Start and End markers: a session establishment is a Start, and the end-of-RIB marker is the End.
+- **Service Layer (IOS XR), v1.0.** The agent opens `SLBgplsTopoNotifStream` to each configured router, using the same client code as `cmd/dsdn-collector-slapi`, and passes the messages to the embedded Service Layer adapter. Start and End markers drive mark and sweep per router.
+- **IS-IS link-state database over gNMI (any vendor), roadmap.** A gnmic instance beside the agent subscribes to one or two Level 1-2 routers per area and hands updates to the agent, which normalizes them with the same IS-IS adapter as the central feed (roadmap sub-project 1b). DSDN still contains no gNMI client code. The subscription's start is a Start, and its initial sync is the End.
+- **Not planned: a BGP-LS speaker in the agent.** Receiving BGP-LS over BGP peering would mean embedding a BGP stack in every agent, and open-source stacks may not cover the full set of SRv6 and Flex-Algo attributes. Direct mode uses the routers' streaming interfaces instead.
 
 ### 5. Topology versions in direct mode
 
-Each agent in direct mode has its own sequence of changes. Element keys are identical across agents because they come from protocol identifiers, but sequence numbers are not comparable. Every topology version an agent reports therefore carries a topology epoch: an identifier that changes when the agent restarts or switches feed (API change 2). A `PollUpdates` request whose epoch does not match the answering agent's recomputes every listed path, as it already must after a policy change. Reservations (v1) are keyed by link key, never by sequence, so they work across agents in either mode.
+Each agent in direct mode has its own sequence of changes. Element keys are identical across agents because they come from protocol identifiers, but sequence numbers are not comparable. Every topology version an agent reports therefore carries a topology epoch: an identifier that changes when the agent restarts or switches feed (API change 2). A `PollUpdates` request whose epoch does not match the answering agent's recomputes every listed path, as it already must after a policy change. Reservations (v1.0) are keyed by link key, never by sequence, so they work across agents in either mode.
 
 ### 6. Security
 
@@ -71,7 +72,7 @@ Per source: session state, time since the last End marker, messages and elements
 ## HLD changes
 
 - Architecture overview: topology also flows straight from the network to agents in direct mode.
-- Data collection: a "Central collection and direct mode" section with the data collection diagram (`docs/images/dsdn-data-collection.svg`); the Service Layer row gains direct mode; rows for standard BGP-LS peering and the IS-IS LSDB feed.
+- Data collection: a "Central collection and direct mode" section with the data collection diagram (`docs/images/dsdn-data-collection.svg`); separate tables for central topology collection, app topology collection (direct mode) and other data collection; the IS-IS LSDB feed in both topology tables.
 - Apps: the app contract allows direct mode.
 - Topology and data model, versioning: topology epochs.
 - High availability: platform unavailable while agents are in direct mode.
@@ -82,11 +83,11 @@ Per source: session state, time since the last End marker, messages and elements
 
 | Step | What | Stage |
 | --- | --- | --- |
-| 1 | Adapters as libraries; shared source tracking with mark and sweep; topology service uses it | v1, with WP3b part 3 |
-| 2 | Agent feed interface; platform feed refactored onto it | v1 |
-| 3 | API changes 1 and 2 | v1, reviewed before step 4 |
-| 4 | Service Layer direct feed, with platform fallback | v1 |
-| 5 | Standard BGP-LS peering feed | Roadmap sub-project 1c |
+| 1 | Adapters as libraries; shared source tracking with mark and sweep; topology service uses it | v1.0, with WP3b part 3 |
+| 2 | Agent feed interface; platform feed refactored onto it | v1.0 |
+| 3 | API changes 1 and 2 | v1.0, reviewed before step 4 |
+| 4 | Service Layer direct feed, with platform fallback | v1.0 |
+| 5 | IS-IS LSDB direct feed through gnmic beside the agent | Roadmap sub-project 1c, after 1b |
 
 ## Acceptance criteria
 

@@ -5,8 +5,8 @@ Diagrams in DSDN's documents are hand-written SVG files in this directory, built
 | File | What it shows |
 | --- | --- |
 | `dsdn-diagram-kit.svg` | The kit: palette, components and flows, with the class name for each |
+| `dsdn-architecture.svg` | The architecture overview: a central platform and distributed app agents (HLD, Architecture overview) |
 | `dsdn-data-collection.svg` | Central collection and direct mode (HLD, Data collection) |
-| `dsdn-architecture.png` | The original architecture overview; to be redrawn with the kit |
 
 ## Making a new diagram
 
@@ -44,6 +44,7 @@ Supporting tints: `#93E4FE` (telemetry collector fill), `#0088B4` (store top), `
 | --- | --- | --- |
 | Boundary (cluster, site, domain) | Rounded rectangle, radius 14, label top left | `.boundary` |
 | Platform service | Rounded rectangle, radius 8, white label, optional sub-label | `.service` |
+| API gateway | Rounded rectangle, pale cyan with a blue outline, navy label | `.gateway` |
 | App agent | Rounded rectangle, radius 8, white label, mode as sub-label | `.agent` |
 | Topology collector | Pill, white label | `.collector-topo` |
 | Telemetry collector | Pill, navy label | `.collector-tele` |
