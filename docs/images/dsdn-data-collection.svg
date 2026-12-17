@@ -192,7 +192,7 @@
   <path class="e-direct" d="M 306 620 C 270 640, 250 660, 236 678" marker-end="url(#a-direct)"/>
   <path class="e-direct" d="M 306 782 C 270 760, 250 740, 236 720" marker-end="url(#a-direct)"/>
   <text class="edge-label-strong" x="40" y="762">BGP-LS straight from two RRs</text>
-  <text class="edge-label" x="40" y="780">SL-API (IOS XR) or BGP-LS peering</text>
+  <text class="edge-label" x="40" y="780">SL-API (IOS XR); other vendors later</text>
 
   <!-- Platform to agents -->
   <path class="e-platform" d="M 300 300 C 190 340, 130 480, 132 658" marker-end="url(#a-platform)"/>

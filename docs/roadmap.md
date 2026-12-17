@@ -24,7 +24,7 @@ Sub-project 1a (the Service Layer BGP-LS feed, which is WP3b of the v0.1 brief),
 | --- | --- | --- | --- | --- |
 | 1a | Service Layer BGP-LS feed (WP3b, v1.0) | `third_party/`, `cmd/dsdn-collector-slapi/`, `internal/topology/`, `cmd/dsdn-replay/`, `lab/` | WP3 | Vendoring and capture now; collector and adapter after WP3 |
 | 1b | IS-IS LSDB over gNMI (networks without BGP-LS) | `internal/topology/`, `cmd/dsdn-replay/`, `lab/`, `docs/notes/` | WP3 | Capture and mapping note now; adapter after WP3 |
-| 1c | Direct mode and the standard BGP-LS peering feed | `internal/topology/`, `internal/wante/`, `api/` | 1a, the topology-feeds proposal | After 1a; peering evaluation now |
+| 1c | Direct mode for app agents | `internal/topology/`, `internal/wante/`, `api/` | 1a, the topology-feeds proposal; 1b for the IS-IS direct feed | After 1a |
 | 2 | GUI | `dsdn-gui` (separate repository) | WP3 | Design now, against replayed datasets |
 | 3 | Python SDK | `dsdn-sdk-python` (separate repository) | Protos | Now |
 | 4 | Telemetry and measured attributes | `deploy/`, `internal/enrich/` | WP5 | After WP5 |
@@ -39,7 +39,7 @@ Sub-project 1a (the Service Layer BGP-LS feed, which is WP3b of the v0.1 brief),
 | 13 | Deployment and observability | `deploy/` | WP0 images | Now, in small pieces |
 | 14 | Documentation site | `docs/site/` | Protos, HLD | Now |
 | 15 | Inter-domain topology and egress steering | `internal/topology/`, `pkg/graph/`, `internal/wante/`, `lab/` | WP3, WP4, sub-project 4 for measured egress | Proposal and lab now; code after WP4 |
-| 16 | Later apps and platform services | `cmd/dsdn-mrc/`, `cmd/dsdn-platform/` | v1 platform | Later, likely the core team |
+| 16 | Later apps and platform services | `cmd/dsdn-mrc/`, `cmd/dsdn-platform/`, `internal/analytics/` | v1.0 platform | Later, likely the core team |
 
 ## Sub-projects
 
@@ -59,13 +59,13 @@ Sub-project 1a (the Service Layer BGP-LS feed, which is WP3b of the v0.1 brief),
 
 **Acceptance criteria.** A gnmic capture with one link flap is committed under `lab/datasets/srv6-labs-22/gnmi/`. `docs/notes/isis-lsdb-mapping.md` sets out the mapping in the style of the Jalapeno note, including which gnmic output format carries deletes. The adapter builds links only from IS neighbor entries both ends report, handles LAN pseudonodes, merges the same LSP from several subscriptions by sequence number, and treats purges and expiry as deletes. A configured domain ID per IS-IS instance gives Node keys identical to the BGP-LS feed. Replaying the LSDB capture and the GoBMP dataset of srv6-labs-22 produces the same graph, element for element, apart from fields only one source carries, which the note lists. DSDN contains no gNMI client code.
 
-### 1c. Direct mode and the standard BGP-LS peering feed
+### 1c. Direct mode for app agents
 
-**Scope.** Agents that take topology straight from the network, as `docs/proposals/topology-feeds.md` describes: adapters as embeddable libraries, shared source tracking with mark and sweep, the agent's feed interface with platform fallback, the attribute stream and topology epochs (API changes), the Service Layer direct feed for IOS XR, and a receive-only BGP-LS peering feed (RFC 9552) for any vendor. For the peering feed, evaluate embedding GoBGP against a minimal BGP session whose updates GoBMP's BGP-LS parser decodes for the existing GoBMP adapter, starting with coverage of the SRv6 and Flex-Algo attributes.
+**Scope.** Agents that take topology straight from the network, as `docs/proposals/topology-feeds.md` describes: adapters as embeddable libraries, shared source tracking with mark and sweep, the agent's feed interface with platform fallback, the attribute stream and topology epochs (API changes), the Service Layer direct feed for IOS XR (v1.0), and later an IS-IS link-state database direct feed for other vendors, with gnmic beside the agent and the IS-IS adapter from sub-project 1b. DSDN does not build its own BGP-LS speaker.
 
-**Depends on.** Sub-project 1a (the Service Layer adapter) and the maintainer's approval of the topology-feeds proposal. The API changes are reviewed before the code that uses them. The peering evaluation can start now.
+**Depends on.** Sub-project 1a (the Service Layer adapter) and the maintainer's approval of the topology-feeds proposal. The API changes are reviewed before the code that uses them. The IS-IS direct feed also depends on sub-project 1b.
 
-**Acceptance criteria.** The topology service and an agent in direct mode, fed the same capture, hold identical graphs including operator attributes. With two direct sources, losing one changes nothing; a link missing from one source's new snapshot is removed only if the other source also lacks it. With the platform stopped, a direct agent keeps answering and follows a link flap; operator attributes age out by their TTLs. With every direct source down past the hold-down, the agent switches to the platform feed and back. A `PollUpdates` request with another agent's epoch recomputes every listed path. The BGP-LS peering feed passes the same tests against a route reflector in containerlab, and its graph matches the GoBMP replay of the same lab apart from fields the note lists. Service Layer types appear only in the adapters, the collector and the direct feed.
+**Acceptance criteria.** The topology service and an agent in direct mode, fed the same capture, hold identical graphs including operator attributes. With two direct sources, losing one changes nothing; a link missing from one source's new snapshot is removed only if the other source also lacks it. With the platform stopped, a direct agent keeps answering and follows a link flap; operator attributes age out by their TTLs. With every direct source down past the hold-down, the agent switches to the platform feed and back. A `PollUpdates` request with another agent's epoch recomputes every listed path. The IS-IS direct feed passes the same tests in containerlab, and its graph matches the central IS-IS feed of the same lab. Service Layer types appear only in the adapters, the collector and the direct feed.
 
 ### 2. GUI
 
@@ -112,7 +112,8 @@ Sub-project 1a (the Service Layer BGP-LS feed, which is WP3b of the v0.1 brief),
 **Scope.** The operator-push half of the HLD: a programmer plugin that installs SR policies with explicit segment lists and binding SIDs on IOS XR headends through the Service Layer API, applies desired state idempotently and reports the state actually programmed. PCEP and gNMI configuration are possible later targets. `sl_srte_policy.proto` shapes the design:
 
 - Explicit candidate paths are built from the encoder's SID list, with the behavior and SID structure given per SID, because IOS XR packs uSIDs itself.
-- Colors are allocated by DSDN, with a mapping from path class to color. Steering traffic into a policy stays in router or BGP configuration.
+- Colors come from operator configuration, a mapping from path class to color; DSDN does not allocate them. Steering traffic into a policy stays in router or BGP configuration.
+- On-demand policies (ODN): DSDN sees a colored BGP route at a headend through BMP and pushes the policy for it. Provisional until the maintainer confirms the trigger (HLD open questions).
 - Binding SIDs are dynamic only for now. The allocated value is learned from the SR policy data in the BGP-LS stream.
 - Each headend has one owning programmer, because the router allows one session per client ID.
 - The `operation_id` keeps increasing across failover, for example derived from the store's sequence.
@@ -135,7 +136,7 @@ The programmer may import `third_party/cisco-service-layer/`; its types do not l
 
 ### 9. Data-plane agents
 
-**Scope.** Endpoint agents beyond the Linux reference: Cilium SRv6 or eBPF programs through cilium/ebpf, a Kubernetes DaemonSet, and later SONiC or SmartNIC agents. Each declares its real capabilities and programs only what it can.
+**Scope.** Endpoint agents beyond the Linux reference, starting in v1.1: Cilium SRv6 or eBPF programs through cilium/ebpf, a Kubernetes DaemonSet, and later SONiC or SmartNIC agents. Each declares its real capabilities and programs only what it can.
 
 **Depends on.** WP7 as the reference implementation, and the conformance suite (sub-project 10) once it exists.
 
@@ -143,7 +144,7 @@ The programmer may import `third_party/cisco-service-layer/`; its types do not l
 
 ### 10. Agent conformance suite
 
-**Scope.** A black-box test suite that any endpoint implementation can run against a DSDN deployment: capabilities, replay, requests, leases, renewal, release, make-before-break replacement and withdrawal, and behavior across server restarts.
+**Scope.** A black-box test suite, scheduled for v1.1, that any endpoint implementation can run against a DSDN deployment: capabilities, replay, requests, leases, renewal, release, make-before-break replacement and withdrawal, and behavior across server restarts.
 
 **Depends on.** WP6.
 
@@ -159,7 +160,7 @@ The programmer may import `third_party/cisco-service-layer/`; its types do not l
 
 ### 12. Identity and security
 
-**Scope.** Production identity for v1: mTLS between components with SPIFFE identities, OIDC for the operator API, the Envoy API gateway configuration, and tests that prove tenant isolation.
+**Scope.** Production identity for v1.0: mTLS between components with SPIFFE identities, OIDC for the operator API, the Envoy API gateway configuration, and tests that prove tenant isolation.
 
 **Depends on.** WP5.
 
@@ -207,8 +208,8 @@ The programmer may import `third_party/cisco-service-layer/`; its types do not l
 
 ### 16. Later apps and platform services
 
-**Scope.** Work the HLD places in v1 and v2: the reservation ledger, group coordinator and allocation service; read-only MCP access; and the MRC app.
+**Scope.** Work the HLD places in v1.0, v1.1 and v2: the reservation ledger and group coordinator (v1.0); read-only MCP access and the analytics app, with the persistent topology view and what-if analysis (v1.1, or later if those releases are already large); the allocation service for data-center fabrics and the MRC app, with its central service and per-NIC agents (v2). DSDN allocates nothing in the WAN in v1.
 
-**Depends on.** The v1 platform. These are likely to stay with the core team; contributors can help with proposals, tests and labs.
+**Depends on.** The v1.0 platform. These are likely to stay with the core team; contributors can help with proposals, tests and labs.
 
-**Acceptance criteria.** Defined per service in the v1 and v2 briefs.
+**Acceptance criteria.** Defined per service in the v1.0, v1.1 and v2 briefs.
