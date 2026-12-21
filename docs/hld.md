@@ -1,6 +1,6 @@
 # DDTE high-level design
 
-Dec 12, 2026 · @Bruce McDougall · Draft 0.1
+Dec 21, 2026 · @Bruce McDougall · Draft 0.2
 
 This is the project-level design: purpose, OPEN and DDTE, principles, phasing and architecture. Each component has its own design document (see Design documents).
 
