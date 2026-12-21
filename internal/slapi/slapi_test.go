@@ -461,7 +461,7 @@ func TestConfigCredentials(t *testing.T) {
 	parse := func(env map[string]string, args ...string) (Config, error) {
 		return ParseConfig(args, func(k string) string { return env[k] }, nil, io.Discard)
 	}
-	both := map[string]string{"DSDN_SLAPI_USERNAME": "u", "DSDN_SLAPI_PASSWORD": "p"}
+	both := map[string]string{"DSDN_SLAPI_USERNAME": "lab-user", "DSDN_SLAPI_PASSWORD": "s3cret-value"}
 	cases := []struct {
 		name string
 		env  map[string]string
