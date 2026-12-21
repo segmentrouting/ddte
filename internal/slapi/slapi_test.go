@@ -17,6 +17,7 @@ import (
 
 	"github.com/nats-io/nats.go"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/test/bufconn"
 	"google.golang.org/protobuf/proto"
 
@@ -378,10 +379,12 @@ type fakeServer struct {
 	sl.UnimplementedSLBgplsTopoServer
 	script []*sl.SLBgplsTopoNotifMsg
 	gotReq *sl.SLBgplsTopoNotifReqMsg
+	gotMD  metadata.MD
 }
 
 func (f *fakeServer) SLBgplsTopoNotifStream(req *sl.SLBgplsTopoNotifReqMsg, s sl.SLBgplsTopo_SLBgplsTopoNotifStreamServer) error {
 	f.gotReq = req
+	f.gotMD, _ = metadata.FromIncomingContext(s.Context())
 	for _, m := range f.script {
 		if err := s.Send(m); err != nil {
 			return err
@@ -422,6 +425,68 @@ func TestGRPCSubscriber(t *testing.T) {
 	}
 	if len(srvImpl.gotReq.GetMatch()) != 0 {
 		t.Errorf("request has match filters %v; the collector asks for everything", srvImpl.gotReq.GetMatch())
+	}
+}
+
+func TestGRPCSubscriberCredentials(t *testing.T) {
+	srvImpl := &fakeServer{script: []*sl.SLBgplsTopoNotifMsg{startMsg()}}
+	lis := bufconn.Listen(1 << 20)
+	srv := grpc.NewServer()
+	sl.RegisterSLBgplsTopoServer(srv, srvImpl)
+	go func() { _ = srv.Serve(lis) }()
+	defer srv.Stop()
+
+	sub := GRPCSubscriber{Addr: "passthrough:///bufnet", Username: "lab", Password: "pw", Dial: []grpc.DialOption{
+		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return lis.DialContext(ctx) }),
+	}}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	st, err := sub.Subscribe(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Recv(); err != nil {
+		t.Fatal(err)
+	}
+	_ = st.Close()
+	if got := srvImpl.gotMD.Get("username"); len(got) != 1 || got[0] != "lab" {
+		t.Errorf("username metadata = %v", got)
+	}
+	if got := srvImpl.gotMD.Get("password"); len(got) != 1 || got[0] != "pw" {
+		t.Errorf("password metadata = %v", got)
+	}
+}
+
+func TestConfigCredentials(t *testing.T) {
+	parse := func(env map[string]string, args ...string) (Config, error) {
+		return ParseConfig(args, func(k string) string { return env[k] }, nil, io.Discard)
+	}
+	both := map[string]string{"DSDN_SLAPI_USERNAME": "u", "DSDN_SLAPI_PASSWORD": "p"}
+	cases := []struct {
+		name string
+		env  map[string]string
+		args []string
+		want string
+	}{
+		{"credentials over TLS with skip-verify", both, []string{"-routers", "r1=10.0.0.1:57777", "-sl-tls-skip-verify", "-capture", "c"}, ""},
+		{"username alone", map[string]string{"DSDN_SLAPI_USERNAME": "u"}, []string{"-routers", "r1=10.0.0.1:1", "-capture", "c"}, "together"},
+		{"credentials over plaintext off loopback", both, []string{"-routers", "r1=10.0.0.1:1", "-sl-insecure", "-allow-non-loopback", "-capture", "c"}, "never sent over plaintext"},
+		{"credentials over plaintext on loopback", both, []string{"-routers", "r1=127.0.0.1:1", "-sl-insecure", "-capture", "c"}, ""},
+		{"skip-verify with plaintext", nil, []string{"-routers", "r1=127.0.0.1:1", "-sl-insecure", "-sl-tls-skip-verify", "-capture", "c"}, "conflicts"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, err := parse(tc.env, tc.args...)
+			switch {
+			case tc.want == "" && err != nil:
+				t.Errorf("unexpected error: %v", err)
+			case tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)):
+				t.Errorf("error = %v, want one containing %q", err, tc.want)
+			}
+			if err != nil && (strings.Contains(err.Error(), cfg.SLPassword) && cfg.SLPassword != "") {
+				t.Errorf("error leaks the password: %v", err)
+			}
+		})
 	}
 }
 

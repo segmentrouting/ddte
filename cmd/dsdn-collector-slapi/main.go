@@ -51,6 +51,9 @@ func run(ctx context.Context, log *slog.Logger) error {
 	if slTLS == nil {
 		log.Warn("connections to the routers are plaintext; this is for labs only")
 	}
+	if cfg.SLSkipVerify {
+		log.Warn("router certificates are not verified (-sl-tls-skip-verify); this is for labs only")
+	}
 
 	var sinks []slapi.Sink
 	if cfg.NATSURL != "" {
@@ -92,7 +95,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 	for _, r := range routers {
 		c := &slapi.Collector{
 			Router: r.Name,
-			Sub:    slapi.GRPCSubscriber{Addr: r.Addr, TLS: slTLS},
+			Sub:    slapi.GRPCSubscriber{Addr: r.Addr, TLS: slTLS, Username: cfg.SLUsername, Password: cfg.SLPassword},
 			Sinks:  sinks,
 			Log:    log,
 			Now:    time.Now,

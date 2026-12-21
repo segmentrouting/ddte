@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
 
 	sl "github.com/segmentrouting/dsdn/third_party/cisco-service-layer/gen/go"
 )
@@ -33,6 +34,10 @@ type Subscriber interface {
 type GRPCSubscriber struct {
 	Addr string
 	TLS  *tls.Config
+	// Username and Password, when set, are sent as the "username" and
+	// "password" call metadata that IOS XR's gRPC servers check. They are never
+	// logged or included in errors.
+	Username, Password string
 	// Dial, if set, replaces the default dialer; tests use it to reach an
 	// in-memory server.
 	Dial []grpc.DialOption
@@ -51,6 +56,9 @@ func (g GRPCSubscriber) Subscribe(ctx context.Context) (Stream, error) {
 		return nil, fmt.Errorf("connecting to %s: %w", g.Addr, err)
 	}
 	ctx, cancel := context.WithCancel(ctx)
+	if g.Username != "" {
+		ctx = metadata.AppendToOutgoingContext(ctx, "username", g.Username, "password", g.Password)
+	}
 	st, err := sl.NewSLBgplsTopoClient(conn).SLBgplsTopoNotifStream(ctx, &sl.SLBgplsTopoNotifReqMsg{})
 	if err != nil {
 		cancel()

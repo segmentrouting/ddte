@@ -42,6 +42,15 @@ type Config struct {
 	SLTLSCA   string `yaml:"sl-tls-ca"`
 	SLTLSCert string `yaml:"sl-tls-cert"`
 	SLTLSKey  string `yaml:"sl-tls-key"`
+	// SLSkipVerify accepts any certificate from the routers, for labs whose
+	// routers present self-signed ones. The connection is still encrypted.
+	SLSkipVerify bool `yaml:"sl-tls-skip-verify"`
+	// SLUsername and SLPassword authenticate to the routers. They come only
+	// from the environment (DSDN_SLAPI_USERNAME, DSDN_SLAPI_PASSWORD), never
+	// from flags or the config file, so they stay out of process listings and
+	// files.
+	SLUsername string `yaml:"-"`
+	SLPassword string `yaml:"-"`
 	// SLInsecure uses plaintext to the routers. For labs only.
 	SLInsecure bool `yaml:"sl-insecure"`
 	// AllowNonLoopback lets SLInsecure reach a router that is not on loopback.
@@ -70,6 +79,7 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 		{Name: "sl-tls-ca", Usage: "CA certificate file for the routers' Service Layer servers", Set: str(&cfg.SLTLSCA)},
 		{Name: "sl-tls-cert", Usage: "client certificate file for the routers", Set: str(&cfg.SLTLSCert)},
 		{Name: "sl-tls-key", Usage: "client private key file for the routers", Set: str(&cfg.SLTLSKey)},
+		{Name: "sl-tls-skip-verify", Usage: "accept any router certificate, for self-signed lab routers", Boolean: true, Set: boolean(&cfg.SLSkipVerify)},
 		{Name: "sl-insecure", Usage: "plaintext to the routers (lab only)", Boolean: true, Set: boolean(&cfg.SLInsecure)},
 		{Name: "allow-non-loopback", Usage: "let -sl-insecure reach routers that are not on loopback", Boolean: true, Set: boolean(&cfg.AllowNonLoopback)},
 		{Name: "capture", Usage: "file that receives every record as JSON lines", Set: str(&cfg.Capture)},
@@ -85,6 +95,8 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 	if err != nil {
 		return cfg, err
 	}
+	cfg.SLUsername = getenv("DSDN_SLAPI_USERNAME")
+	cfg.SLPassword = getenv("DSDN_SLAPI_PASSWORD")
 	return cfg, cfg.Validate()
 }
 
@@ -142,6 +154,12 @@ func (c Config) Validate() error {
 	if (c.SLTLSCert == "") != (c.SLTLSKey == "") {
 		return errors.New("sl-tls-cert and sl-tls-key must be set together")
 	}
+	if (c.SLUsername == "") != (c.SLPassword == "") {
+		return errors.New("DSDN_SLAPI_USERNAME and DSDN_SLAPI_PASSWORD must be set together")
+	}
+	if c.SLSkipVerify && (c.SLInsecure || c.SLTLSCA != "") {
+		return errors.New("sl-tls-skip-verify conflicts with sl-insecure and sl-tls-ca")
+	}
 	if c.SLInsecure {
 		if c.SLTLSCA != "" || c.SLTLSCert != "" {
 			return errors.New("sl-insecure conflicts with the sl-tls settings")
@@ -150,6 +168,9 @@ func (c Config) Validate() error {
 			host, _, _ := net.SplitHostPort(r.Addr)
 			if !c.AllowNonLoopback && !config.IsLoopback(host) {
 				return fmt.Errorf("router %s (%s) is not loopback; -sl-insecure needs -allow-non-loopback for it", r.Name, r.Addr)
+			}
+			if c.SLUsername != "" && !config.IsLoopback(host) {
+				return fmt.Errorf("router %s (%s): credentials are never sent over plaintext off loopback", r.Name, r.Addr)
 			}
 		}
 	}
@@ -161,6 +182,9 @@ func (c Config) Validate() error {
 func (c Config) SLTLSConfig() (*tls.Config, error) {
 	if c.SLInsecure {
 		return nil, nil
+	}
+	if c.SLSkipVerify {
+		return &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true}, nil //nolint:gosec // lab-only, opted into by flag and warned about at startup
 	}
 	return natsconn.Settings{URL: "tls://routers", CA: c.SLTLSCA, Cert: c.SLTLSCert, Key: c.SLTLSKey}.TLSConfig()
 }
