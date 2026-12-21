@@ -17,7 +17,7 @@ The files in `proto/` are unmodified and keep their Cisco headers. The upstream 
 
 ## Who may import it
 
-Service Layer types stay at the edge. Only a collector, an adapter or a southbound programmer that talks to IOS XR may import this package. It must not appear in `api/`, `pkg/` or the normalized topology model; adapters convert at the boundary. Today only `internal/slapi` and `cmd/dsdn-collector-slapi` (the WP3b collector) import it; the topology adapter will follow.
+Service Layer types stay at the edge. Only a collector, an adapter, a direct-mode feed or a southbound programmer that talks to IOS XR may import this package. It must not appear in `api/`, `pkg/` or the normalized topology model; adapters convert at the boundary. Today only `internal/slapi` and `cmd/dsdn-collector-slapi` (the WP3b collector) import it; the topology adapter will follow.
 
 ## Checking the files
 
