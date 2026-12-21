@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package wante
 
@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	commonpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1"
+	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 )
 
 // lease is one installed path and the lease that keeps it. It carries what is

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package solvers
 
@@ -10,7 +10,7 @@ import (
 	"math"
 	"sort"
 
-	"github.com/segmentrouting/dsdn/pkg/graph"
+	"github.com/segmentrouting/ddte/pkg/graph"
 )
 
 // ErrNoPath means no path exists in the topology.

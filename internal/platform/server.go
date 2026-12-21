@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package platform
 
@@ -12,12 +12,12 @@ import (
 
 	"google.golang.org/grpc"
 
-	identitypb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/identity/v1alpha1"
-	operatorpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/operator/v1alpha1"
-	topologypb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/topology/v1alpha1"
-	"github.com/segmentrouting/dsdn/internal/identity"
-	"github.com/segmentrouting/dsdn/internal/operator"
-	"github.com/segmentrouting/dsdn/internal/runner"
+	identitypb "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
+	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/identity"
+	"github.com/segmentrouting/ddte/internal/operator"
+	"github.com/segmentrouting/ddte/internal/runner"
 )
 
 // Run listens on cfg.Listen and serves until ctx is cancelled.
@@ -59,10 +59,10 @@ func Serve(ctx context.Context, lis net.Listener, cfg Config, log *slog.Logger) 
 		return err
 	}
 	ic := identity.NewInterceptor(policy, identity.InterceptorOptions{
-		Public: []string{"/dsdn.identity.v1alpha1.IdentityService/"},
+		Public: []string{"/ddte.identity.v1alpha1.IdentityService/"},
 		// The topology API is internal: an endpoint must never see the graph.
 		// In dev mode only an operator-role token may read it.
-		OperatorOnly: []string{"/dsdn.operator.v1alpha1.", "/dsdn.topology.v1alpha1."},
+		OperatorOnly: []string{"/ddte.operator.v1alpha1.", "/ddte.topology.v1alpha1."},
 	}, log)
 	srv := grpc.NewServer(grpc.ChainUnaryInterceptor(ic.Unary), grpc.ChainStreamInterceptor(ic.Stream))
 	identitypb.RegisterIdentityServiceServer(srv, identity.NewService(policy, log))

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package wante
 
 import (
-	"github.com/segmentrouting/dsdn/pkg/compute"
-	"github.com/segmentrouting/dsdn/pkg/solvers"
+	"github.com/segmentrouting/ddte/pkg/compute"
+	"github.com/segmentrouting/ddte/pkg/solvers"
 )
 
 // basis is the set of topology elements (router and link keys) a computed path

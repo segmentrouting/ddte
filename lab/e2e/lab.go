@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 // Package e2e holds what the end-to-end lab test and the checks on the lab's
 // files share: the lab's addresses, the constraint profiles the test registers
 // and the carriers it expects to see on the wire. The expected carriers are
 // worked out by hand from lab/e2e/topology.yaml and params.yaml (see the
-// comments on each) and checked against DSDN's own computation in a unit test,
+// comments on each) and checked against DDTE's own computation in a unit test,
 // so the traffic test and the library cannot quietly drift apart.
 package e2e
 
 import (
-	operatorpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/operator/v1alpha1"
+	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
 )
 
 // The lab's hosts and the destination the test sends to.

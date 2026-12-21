@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package replay
 
@@ -17,11 +17,11 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/segmentrouting/dsdn/internal/natsconn"
+	"github.com/segmentrouting/ddte/internal/natsconn"
 )
 
 // Config is the replay collector's configuration. Each key can come from a
-// flag, an environment variable (DSDN_REPLAY_<KEY>, dashes as underscores) or
+// flag, an environment variable (DDTE_REPLAY_<KEY>, dashes as underscores) or
 // the config file, in that order of precedence.
 type Config struct {
 	NATSURL  string  `yaml:"nats-url"`
@@ -68,7 +68,7 @@ var keys = []struct {
 	{"tls-key", "client private key file", str(func(c *Config) *string { return &c.TLSKey }), false},
 }
 
-const envPrefix = "DSDN_REPLAY_"
+const envPrefix = "DDTE_REPLAY_"
 
 func envName(key string) string {
 	return envPrefix + strings.ToUpper(strings.ReplaceAll(key, "-", "_"))
@@ -81,7 +81,7 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 	cfg := Config{NATSURL: "nats://127.0.0.1:4222", Dataset: "lab/datasets/srv6-labs-22/gobmp", Loops: 1}
 
 	fromFlags := map[string]string{}
-	fs := flag.NewFlagSet("dsdn-replay", flag.ContinueOnError)
+	fs := flag.NewFlagSet("ddte-replay", flag.ContinueOnError)
 	fs.SetOutput(usageOut)
 	fs.Func("config", "config file (YAML)", func(v string) error { fromFlags["config"] = v; return nil })
 	for _, k := range keys {

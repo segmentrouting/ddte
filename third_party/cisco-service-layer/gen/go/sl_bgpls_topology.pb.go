@@ -10219,7 +10219,7 @@ const file_sl_bgpls_topology_proto_rawDesc = "" +
 	"4SL_BGPLS_TOPO_SRV6_BGP_PEER_NODE_SID_FLAG_PERSISTENT\x10 2t\n" +
 	"\vSLBgplsTopo\x12e\n" +
 	"\x16SLBgplsTopoNotifStream\x12%.service_layer.SLBgplsTopoNotifReqMsg\x1a\".service_layer.SLBgplsTopoNotifMsg0\x01B\xce\x01\n" +
-	"\x11com.service_layerB\x14SlBgplsTopologyProtoP\x01ZSgithub.com/segmentrouting/dsdn/third_party/cisco-service-layer/gen/go;service_layer\xa2\x02\x03SXX\xaa\x02\fServiceLayer\xca\x02\fServiceLayer\xe2\x02\x18ServiceLayer\\GPBMetadata\xea\x02\fServiceLayerb\x06proto3"
+	"\x11com.service_layerB\x14SlBgplsTopologyProtoP\x01ZSgithub.com/segmentrouting/ddte/third_party/cisco-service-layer/gen/go;service_layer\xa2\x02\x03SXX\xaa\x02\fServiceLayer\xca\x02\fServiceLayer\xe2\x02\x18ServiceLayer\\GPBMetadata\xea\x02\fServiceLayerb\x06proto3"
 
 var (
 	file_sl_bgpls_topology_proto_rawDescOnce sync.Once

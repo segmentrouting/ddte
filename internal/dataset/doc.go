@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 // Package dataset reads and writes recorded BGP-LS datasets: one JSON Lines
 // file of GoBMP messages per topic, plus a manifest of the counts a correct

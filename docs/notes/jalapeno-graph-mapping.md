@@ -1,8 +1,8 @@
-# Jalapeno graph mapping: rules for the DSDN topology service
+# Jalapeno graph mapping: rules for the DDTE topology service
 
 Status: reference note for WP3 (topology service) and WP2 (dataset manifest). Ideas, not code.
 
-This note records how Jalapeno's `igp-graph` and `ip-graph` processors turn GoBMP messages into ArangoDB graphs, checked against the `srv6-labs-22` export, and what DSDN keeps, changes or drops. DSDN's model is defined in `dsdn/topology/v1alpha1` and the brief's "Topology data model" section; where this note and the brief disagree, the brief wins until it is updated.
+This note records how Jalapeno's `igp-graph` and `ip-graph` processors turn GoBMP messages into ArangoDB graphs, checked against the `srv6-labs-22` export, and what DDTE keeps, changes or drops. DDTE's model is defined in `ddte/topology/v1alpha1` and the brief's "Topology data model" section; where this note and the brief disagree, the brief wins until it is updated.
 
 Jalapeno is Apache 2.0. We reuse its rules and lessons, not its code or structure.
 
@@ -12,7 +12,7 @@ Jalapeno is Apache 2.0. We reuse its rules and lessons, not its code or structur
 - **ip-graph** reads `peer` and `unicast_prefix_v4/v6`, copies the IGP graphs into `ipv4_graph` and `ipv6_graph` (initial bulk copy, then a reconciliation loop every 10 seconds), and adds `bgp_node`, `bgp_prefix_v4/v6` and their edges.
 - `l3vpn_v4/v6_prefix` are stored by GoBMP but not used in any graph.
 
-DSDN does the same work in one writer (the topology service) and one transaction per batch, so there is no copy or reconciliation step: the composite IPv4 and IPv6 layers are views over one store, not copies.
+DDTE does the same work in one writer (the topology service) and one transaction per batch, so there is no copy or reconciliation step: the composite IPv4 and IPv6 layers are views over one store, not copies.
 
 ## Nodes
 
@@ -24,7 +24,7 @@ DSDN does the same work in one writer (the topology service) and one transaction
 4. Level merge: when two `ls_node` records share `igp_router_id` and `domain_id`, the Level 1 record is deleted and the Level 2 record is relabelled "ISIS Level 1-2". In the dataset, xrd15 and xrd16 go from 4 records to 2, giving 17 nodes.
 5. Loopbacks (IPv4 /32, IPv6 /128) are stored on the node as a `prefixes` array rather than as prefix vertices.
 
-**DSDN rules**
+**DDTE rules**
 
 - Node key is `domain_id` + `igp_router_id`, with no protocol or area in it, so L1 and L2 records fold into one Node by construction instead of by deleting a document. The Node records both levels and both areas.
 - Fields are merged, not taken from one record. In the dataset the Level 1 records of xrd15 and xrd16 have no `router_id`; the Level 2 records do. The merged Node keeps the union, and a conflicting value for the same field is logged and the Level 2 value wins.
@@ -42,14 +42,14 @@ DSDN does the same work in one writer (the topology service) and one transaction
 4. Metrics, SIDs and delay fields are copied from the link. Missing numeric fields become 0.
 5. Edges whose endpoints no longer exist are removed by a cleanup pass.
 
-**DSDN rules**
+**DDTE rules**
 
 - Link key is `domain_id` + MT + local node + local link ID or IP + remote node + remote link ID or IP (brief). Endpoint resolution is a lookup of the Node key, so the L1-to-L2 fallback disappears.
 - Missing is not zero. A link without `unidir_link_delay` has no delay, and the computation library excludes it from delay-based computations unless the constraint profile sets a default. The same applies to TE metric, bandwidth and affinity. In the dataset 20 of the 108 IS-IS links have no delay; a zero there would make them the most attractive links in any delay-optimized path.
 - Units are normalized at ingest: `max_link_bw_kbps` becomes bits per second; delays stay in microseconds.
 - Affinity and application-specific attributes come from `app_spec_link_attr` (RFC 9294 style sub-TLVs), not only from the legacy admin-group field. Flex-Algo include-any constraints use the Flex-Algo application bit.
 - uA SIDs (behavior 57) are stored per link, per algorithm, with their flags. In the dataset every link has two per algorithm: one with the B flag set (eligible for local protection) and one without. The encoding rules in the brief decide which one a path uses.
-- A link whose remote node is unknown is held in a pending state, not deleted, and becomes usable when the node arrives. Jalapeno's cleanup pass covers the same problem after the fact; DSDN handles it at write time because GoBMP does not guarantee node-before-link order.
+- A link whose remote node is unknown is held in a pending state, not deleted, and becomes usable when the node arrives. Jalapeno's cleanup pass covers the same problem after the fact; DDTE handles it at write time because GoBMP does not guarantee node-before-link order.
 
 ## Prefixes
 
@@ -61,7 +61,7 @@ DSDN does the same work in one writer (the topology service) and one transaction
 4. Everything else becomes a prefix vertex with edges in both directions to each advertising node.
 5. Duplicate advertisements of the same prefix in the same domain: the re-advertised copy (R flag set, or Level 2 leaking a Level 1 prefix) is dropped when the original exists.
 
-**DSDN rules**
+**DDTE rules**
 
 - Store every `ls_prefix` as a Prefix plus one advertisement per (node, prefix), and classify instead of dropping. The classification is a field: `loopback`, `srv6_locator`, `point_to_point`, `other`. Consumers filter by class.
 - Reason: the skipped classes are useful. Locators let the computation library check that a uN SID is routable in its algorithm; point-to-point subnets let the identity service map a source address to its first-hop node (the Q4 decision) when an endpoint sits on a routed link.
@@ -78,7 +78,7 @@ DSDN does the same work in one writer (the topology service) and one transaction
 4. One edge per `peer` message, from local to remote speaker. The reverse edge exists only if the other side also reports through BMP. In the dataset all six IGP-to-external edges point outward only.
 5. ip-graph ignores the BGP-LS EPE links (`ls_link` with `protocol_id` 7) and uses `peer` messages only.
 
-**DSDN rules**
+**DDTE rules**
 
 - BGP node key is ASN + BGP router ID (brief). Same exclusion: an ASN that belongs to the IGP domain never produces a BGP node.
 - BGP peering links come from two sources, merged on (local IP, remote IP): EPE links from BGP-LS, which carry the peer SIDs, and `peer` messages, which carry session state. An EPE link without a session record is usable for computation; a session without EPE data is stored but cannot be used for egress steering, since there is no SID to steer with.
@@ -98,7 +98,7 @@ DSDN does the same work in one writer (the topology service) and one transaction
 5. If `origin_as` is missing it is taken from the last AS in `as_path`.
 6. A withdrawal removes only the advertising peer's edge; the vertex goes when no peer advertises it.
 
-**DSDN rules**
+**DDTE rules**
 
 - Keep every advertisement, keyed by prefix + advertising node + peer (and RD for VPN prefixes). Best-path selection is a computation-time choice, not an ingest filter: egress choice, disjoint exits and policy-driven egress all need the losing paths.
 - Keep the external host-route filter, as a classification rather than a drop, and record why.
@@ -125,7 +125,7 @@ WP3 cross-checks against Jalapeno's derived collections only where the rules agr
 
 ## Lessons worth keeping
 
-- Keys derived from protocol identifiers, never from arrival order. Jalapeno's keys are GoBMP's; DSDN's drop protocol and area so that one router is one Node.
+- Keys derived from protocol identifiers, never from arrival order. Jalapeno's keys are GoBMP's; DDTE's drop protocol and area so that one router is one Node.
 - One writer per store. Several of Jalapeno's fix notes (BGP node fixes, iBGP session fix, IGP sync architecture) trace back to two processors writing related collections at different times.
 - Out-of-order arrival is normal. Hold dangling references instead of deleting them.
 - Do not lose information at ingest. Most of Jalapeno's filters (locators, point-to-point, best path, re-advertisements) are correct for drawing a map but remove data that a path computation or policy check needs later.

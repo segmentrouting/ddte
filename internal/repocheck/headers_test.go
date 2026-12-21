@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package repocheck
 
@@ -13,13 +13,13 @@ import (
 
 const (
 	spdxLine      = "SPDX-License-Identifier: Apache-2.0"
-	copyrightLine = "Copyright 2026 The DSDN Authors"
+	copyrightLine = "Copyright 2026 The DDTE Authors"
 	// headerLines is how many leading lines may hold the header, so a shebang
 	// or a build constraint can come first.
 	headerLines = 3
 )
 
-// skipDirs are directories whose contents are not DSDN source: version control,
+// skipDirs are directories whose contents are not DDTE source: version control,
 // build output, recorded datasets and vendored third-party files.
 var skipDirs = map[string]bool{
 	".git":     true,

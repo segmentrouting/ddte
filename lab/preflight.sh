@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 The DSDN Authors
+# Copyright 2026 The DDTE Authors
 #
-# preflight.sh checks that this machine can run the DSDN end-to-end lab: a
+# preflight.sh checks that this machine can run the DDTE end-to-end lab: a
 # Linux kernel that forwards uSID (End and End.X with the NEXT-C-SID flavor)
 # and an iproute2 that can program it. It installs one End and one End.X
 # next-csid route in a throwaway network namespace and fails with a clear
@@ -71,4 +71,4 @@ probe() {
 probe "End (uN)" "fc00:0:1::/48" End
 probe "End.X (uA)" "fc00:0:1:e001::/64" End.X nh6 2001:db8::1
 
-echo "preflight: PASS: this machine can run the DSDN lab"
+echo "preflight: PASS: this machine can run the DDTE lab"

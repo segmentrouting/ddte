@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package wante
 
@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	commonpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1"
-	endpointpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/endpoint/v1alpha1"
-	operatorpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/operator/v1alpha1"
-	topologypb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/topology/v1alpha1"
-	"github.com/segmentrouting/dsdn/internal/datasettest"
-	"github.com/segmentrouting/dsdn/pkg/graph"
+	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
+	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
+	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/datasettest"
+	"github.com/segmentrouting/ddte/pkg/graph"
 )
 
 // linkBetween returns the keys of the links between two routers, both directions.

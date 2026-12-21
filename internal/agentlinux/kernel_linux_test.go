@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 //go:build linux && integration
 
@@ -23,14 +23,14 @@ import (
 
 // These tests program real seg6 routes, so they need root (CAP_NET_ADMIN) and
 // run in a network namespace of their own. CI runs them under sudo; set
-// DSDN_TEST_NETNS=1 to make a missing privilege a failure rather than a skip.
+// DDTE_TEST_NETNS=1 to make a missing privilege a failure rather than a skip.
 func needRoot(t *testing.T) {
 	t.Helper()
 	if os.Geteuid() == 0 {
 		return
 	}
-	if os.Getenv("DSDN_TEST_NETNS") != "" {
-		t.Fatal("DSDN_TEST_NETNS is set but the test is not running as root")
+	if os.Getenv("DDTE_TEST_NETNS") != "" {
+		t.Fatal("DDTE_TEST_NETNS is set but the test is not running as root")
 	}
 	t.Skip("needs root to create a network namespace")
 }
@@ -74,7 +74,7 @@ func newNS(t *testing.T) (netns.NsHandle, *netlink.Handle) {
 	probe := NewKernelIn(h, 250)
 	err := probe.Replace(KernelRoute{Prefix: netip.MustParsePrefix("2001:db8:fe::/48"), Table: 254, Interface: "sr0", Mode: ModeEncap, Segments: addrs("fc00::1")})
 	if errors.Is(err, syscall.EOPNOTSUPP) {
-		if os.Getenv("DSDN_TEST_NETNS") != "" {
+		if os.Getenv("DDTE_TEST_NETNS") != "" {
 			t.Fatalf("this kernel has no seg6 encapsulation: %v", err)
 		}
 		t.Skipf("this kernel has no seg6 encapsulation: %v", err)

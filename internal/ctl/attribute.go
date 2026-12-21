@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package ctl
 
@@ -13,8 +13,8 @@ import (
 
 	"google.golang.org/protobuf/types/known/durationpb"
 
-	commonpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1"
-	operatorpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/operator/v1alpha1"
+	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
+	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
 )
 
 var attrTypes = map[string]operatorpb.AttributeType{
@@ -137,7 +137,7 @@ func runAttribute(ctx context.Context, args []string, o Options) error {
 			}
 		}
 		if def == nil {
-			return fmt.Errorf("attribute %q is not registered; see dsdnctl attribute list", pos[1])
+			return fmt.Errorf("attribute %q is not registered; see ddtectl attribute list", pos[1])
 		}
 		val, err := parseValue(def.GetType(), pos[2])
 		if err != nil {
@@ -154,7 +154,7 @@ func runAttribute(ctx context.Context, args []string, o Options) error {
 		}
 		_, _ = fmt.Fprintf(o.Out, "%d applied, %d pending\n", r.GetApplied(), r.GetPending())
 		if r.GetPending() > 0 {
-			_, _ = fmt.Fprintln(o.Err, "pending: no element has that key yet. A mistyped key stays pending; check it against dsdnctl topology show.")
+			_, _ = fmt.Fprintln(o.Err, "pending: no element has that key yet. A mistyped key stays pending; check it against ddtectl topology show.")
 		}
 	}
 	return nil

@@ -1,10 +1,10 @@
 # AGENTS.md
 
-Instructions for AI coding agents, and for the humans who work alongside them, in the DSDN repository. Also follow `AGENTS-AUGMENT.md` for execution, delegation and verification rules. A subdirectory may have its own `AGENTS.md` with rules for that directory; it adds to this file and never overrides it.
+Instructions for AI coding agents, and for the humans who work alongside them, in the DDTE repository. Also follow `AGENTS-AUGMENT.md` for execution, delegation and verification rules. A subdirectory may have its own `AGENTS.md` with rules for that directory; it adds to this file and never overrides it.
 
-## What DSDN is
+## What DDTE is
 
-DSDN is an open-source SDN control system. Endpoints (headends, hosts, pods, CPEs, gateways, applications) request SRv6 instructions over a gRPC API; DSDN computes them against a live, multi-layer model of the network, and the endpoint programs its own forwarding. Operators can also push policies to headends. Each use case is an **app** (WAN TE first, MRC later) built on a shared **platform** (collection, topology, identity and policy, reservations, groups, allocation).
+DDTE is an open-source SDN control system. Endpoints (headends, hosts, pods, CPEs, gateways, applications) request SRv6 instructions over a gRPC API; DDTE computes them against a live, multi-layer model of the network, and the endpoint programs its own forwarding. Operators can also push policies to headends. Each use case is an **app** (WAN TE first, MRC later) built on a shared **platform** (collection, topology, identity and policy, reservations, groups, allocation).
 
 ## Sources of truth
 
@@ -29,8 +29,8 @@ Where questions and decisions go:
 
 | Path | Contents |
 | --- | --- |
-| `api/` | Protobuf schemas, buf configuration and generated Go code; a separate Go module (`github.com/segmentrouting/dsdn/api`) |
-| `cmd/<binary>/` | One directory, binary and container image per component: `dsdn-platform`, `dsdn-replay`, `dsdn-collector-slapi`, `dsdn-wan-te`, `dsdn-agent-linux`, `dsdnctl` |
+| `api/` | Protobuf schemas, buf configuration and generated Go code; a separate Go module (`github.com/segmentrouting/ddte/api`) |
+| `cmd/<binary>/` | One directory, binary and container image per component: `ddte-platform`, `ddte-replay`, `ddte-collector-slapi`, `ddte-wan-te`, `ddte-agent-linux`, `ddtectl` |
 | `internal/` | Private implementation, one package tree per component |
 | `pkg/` | Public Go packages other projects may import: graph, constraints, solvers, encoders |
 | `third_party/` | Vendored third-party protos, unmodified, with generated Go code. Today only `cisco-service-layer/` (permission in `NOTICE`); see its README for who may import it |
@@ -38,7 +38,7 @@ Where questions and decisions go:
 | `lab/` | Datasets, the dataset generator, containerlab topologies, end-to-end and conformance tests |
 | `docs/` | HLD, briefs, design proposals (`proposals/`), handoffs (`handoffs/`), open questions, images |
 
-The main Go module is `github.com/segmentrouting/dsdn`. It consumes the `api` module through a `replace` directive pointing at `./api`.
+The main Go module is `github.com/segmentrouting/ddte`. It consumes the `api` module through a `replace` directive pointing at `./api`.
 
 ## Non-negotiables
 

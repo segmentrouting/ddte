@@ -1,21 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 The DSDN Authors
+# Copyright 2026 The DDTE Authors
 #
-# One Dockerfile for every DSDN binary. Build from the repository root:
+# One Dockerfile for every DDTE binary. Build from the repository root:
 #
-#   docker build -f deploy/docker/Dockerfile --build-arg CMD=dsdn-platform -t dsdn-platform .
-#   docker build -f deploy/docker/Dockerfile --build-arg CMD=dsdn-replay --target replay -t dsdn-replay .
+#   docker build -f deploy/docker/Dockerfile --build-arg CMD=ddte-platform -t ddte-platform .
+#   docker build -f deploy/docker/Dockerfile --build-arg CMD=ddte-replay --target replay -t ddte-replay .
 #
 # The image holds one static binary on a distroless base and runs as a
 # non-root user. The replay target also carries the datasets under /datasets.
-# dsdn-agent-linux is a host agent that needs CAP_NET_ADMIN on the host's own
+# ddte-agent-linux is a host agent that needs CAP_NET_ADMIN on the host's own
 # network namespace; it is built the same way but is not part of the compose or
 # Helm stacks.
 
 FROM golang:1.27 AS build
 ARG CMD
 WORKDIR /src
-# The main module replaces github.com/segmentrouting/dsdn/api with ./api, so
+# The main module replaces github.com/segmentrouting/ddte/api with ./api, so
 # both go.mod files are needed before the dependencies can be fetched.
 COPY go.mod go.sum ./
 COPY api/go.mod api/go.sum ./api/

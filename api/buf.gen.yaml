@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 The DSDN Authors
+# Copyright 2026 The DDTE Authors
 
 version: v2
 managed:
   enabled: true
   override:
     - file_option: go_package_prefix
-      value: github.com/segmentrouting/dsdn/api/gen/go
+      value: github.com/segmentrouting/ddte/api/gen/go
 # Local plugins, run with go run so their versions are the ones pinned in
 # api/go.mod through api/tools/tools.go. No remote plugins, no network.
 plugins:

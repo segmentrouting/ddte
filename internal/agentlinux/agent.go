@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package agentlinux
 
@@ -17,9 +17,9 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	commonpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1"
-	endpointpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/endpoint/v1alpha1"
-	"github.com/segmentrouting/dsdn/internal/devauth"
+	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
+	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/devauth"
 )
 
 // Options build an Agent. Only Config, Routes and Kernel are required; the

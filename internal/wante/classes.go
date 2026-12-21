@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package wante
 
@@ -9,10 +9,10 @@ import (
 	"sync"
 	"time"
 
-	commonpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1"
-	"github.com/segmentrouting/dsdn/pkg/compute"
-	"github.com/segmentrouting/dsdn/pkg/encoders"
-	"github.com/segmentrouting/dsdn/pkg/graph"
+	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
+	"github.com/segmentrouting/ddte/pkg/compute"
+	"github.com/segmentrouting/ddte/pkg/encoders"
+	"github.com/segmentrouting/ddte/pkg/graph"
 )
 
 // classKey names a path class: endpoints with the same key get the same

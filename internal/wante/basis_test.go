@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package wante
 
@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/segmentrouting/dsdn/internal/datasettest"
-	"github.com/segmentrouting/dsdn/pkg/compute"
-	"github.com/segmentrouting/dsdn/pkg/constraints"
-	"github.com/segmentrouting/dsdn/pkg/solvers"
+	"github.com/segmentrouting/ddte/internal/datasettest"
+	"github.com/segmentrouting/ddte/pkg/compute"
+	"github.com/segmentrouting/ddte/pkg/constraints"
+	"github.com/segmentrouting/ddte/pkg/solvers"
 )
 
 // TestBasisCoversWhatTheAnswerDependsOn computes every TE scenario that has a

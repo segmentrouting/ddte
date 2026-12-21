@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 // Package gobmp is the topology adapter for GoBMP messages (BGP-LS, BMP peer
 // and, later, unicast and VPN prefixes). It applies the rules in

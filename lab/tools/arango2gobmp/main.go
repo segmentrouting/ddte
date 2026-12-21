@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 // Command arango2gobmp converts a Jalapeno ArangoDB export into GoBMP-format
 // JSON Lines files, one per topic. It strips only the ArangoDB document
@@ -14,7 +14,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/segmentrouting/dsdn/internal/dataset"
+	"github.com/segmentrouting/ddte/internal/dataset"
 )
 
 func main() {

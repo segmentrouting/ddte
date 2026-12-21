@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package platform
 
@@ -12,12 +12,12 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 
-	"github.com/segmentrouting/dsdn/internal/dataset"
-	"github.com/segmentrouting/dsdn/internal/operator"
-	"github.com/segmentrouting/dsdn/internal/topology/gobmp"
-	"github.com/segmentrouting/dsdn/internal/topology/ingest"
-	"github.com/segmentrouting/dsdn/internal/topology/service"
-	"github.com/segmentrouting/dsdn/internal/topology/store"
+	"github.com/segmentrouting/ddte/internal/dataset"
+	"github.com/segmentrouting/ddte/internal/operator"
+	"github.com/segmentrouting/ddte/internal/topology/gobmp"
+	"github.com/segmentrouting/ddte/internal/topology/ingest"
+	"github.com/segmentrouting/ddte/internal/topology/service"
+	"github.com/segmentrouting/ddte/internal/topology/store"
 )
 
 // topologyParts is the topology service and the loops that feed and drain it.
@@ -57,7 +57,7 @@ func buildTopology(ctx context.Context, cfg Config, log *slog.Logger) (*topology
 	if tlsCfg == nil {
 		log.Warn("NATS connection is plaintext; this is for loopback development only")
 	}
-	opts := []nats.Option{nats.Name("dsdn-platform"), nats.Timeout(10 * time.Second)}
+	opts := []nats.Option{nats.Name("ddte-platform"), nats.Timeout(10 * time.Second)}
 	if tlsCfg != nil {
 		opts = append(opts, nats.Secure(tlsCfg))
 	}

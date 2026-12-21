@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DDTE Authors
+#
+# Values for the DDTE v0.1 chart. Dev mode only: static tokens and plaintext
+# gRPC between DDTE components. The chart makes its own tokens, database
+# password and NATS certificates (kept across upgrades), so this file holds no
+# secrets and none should be added to it.
+
+# The images. Build them with deploy/docker/Dockerfile (see the README) and make
+# them available to the cluster: push them to a registry and set the names, or
+# load them into a local cluster (kind load docker-image).
+images:
+  platform: ddte/platform:dev
+  wanTe: ddte/wan-te:dev
+  replay: ddte/replay:dev
+  pullPolicy: IfNotPresent
+  nats: nats:2.11-alpine
+  postgres: apache/age:release_PG18_1.7.0
+  gobmp: ghcr.io/sbezverk/gobmp:latest
+
+# The dataset the replay job publishes: srv6-labs-5-node, srv6-labs-7-node,
+# srv6-labs-7-node-parallel or srv6-labs-22.
+dataset: srv6-labs-7-node
+
+# The host principal: the identity a path request uses. Its token is in the
+# <release>-tokens secret (see NOTES.txt).
+policy:
+  host:
+    sourcePrefixes: ["fc00::/16"]
+    destinationPrefixes: ["fc00::/16"]
+    profiles: [plain, low-delay, avoid-r2]
+
+platform:
+  # One replica. The platform is a single process in v0.1; running two against
+  # one database and one bus stream has not been tested.
+  replicas: 1
+
+wanTe:
+  # WAN TE agents are stateless and rebuild from the topology feed, so they can
+  # run more than one.
+  replicas: 1
+  registryPoll: 2s
+
+nats:
+  # Lab only. Lets a client without a certificate connect, which goBMP needs
+  # until its NATS TLS settings are known. The DDTE components still use mutual
+  # TLS.
+  allowPlainClients: false
+
+# goBMP, the live BGP-LS collector. UNTESTED with DDTE. Use it instead of the
+# replay job: set dataset-replay off with replay.enabled=false.
+gobmp:
+  enabled: false
+  # A NodePort so routers outside the cluster can reach its BMP port.
+  nodePort: 30500
+
+replay:
+  enabled: true
+
+persistence:
+  # Off: data lives as long as the pod. On: a volume per StatefulSet.
+  enabled: false
+  storageClass: ""
+  natsSize: 1Gi
+  postgresSize: 2Gi
+
+resources: {}

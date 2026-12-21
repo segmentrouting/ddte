@@ -1,0 +1,299 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The DDTE Authors
+//
+// Common types shared by every DDTE API surface.
+// v1alpha1: breaking changes are allowed and must be noted in the changelog.
+
+syntax = "proto3";
+
+package ddte.common.v1alpha1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+// --- Destinations and constraints -------------------------------------------
+
+// Destination names where traffic should go. Endpoints never name graph
+// vertices; the server resolves the destination against the topology.
+message Destination {
+  oneof target {
+    // An IPv4 or IPv6 host address.
+    string address = 1;
+    // An IPv4 or IPv6 prefix in CIDR notation.
+    string prefix = 2;
+    // A service name the server resolves, for example an LLM endpoint or a
+    // DNS name routed through a SASE gateway.
+    string service_name = 3;
+  }
+}
+
+// ConstraintProfileRef names an operator-defined constraint profile.
+message ConstraintProfileRef {
+  string name = 1;
+}
+
+// Diversity is the disjointness required between, or achieved by, paths.
+enum Diversity {
+  DIVERSITY_UNSPECIFIED = 0;
+  DIVERSITY_NONE = 1;
+  DIVERSITY_LINK = 2;
+  DIVERSITY_NODE = 3;
+  DIVERSITY_SRLG = 4;
+  DIVERSITY_SRLG_NODE = 5;
+}
+
+// --- Endpoint capabilities ---------------------------------------------------
+
+// EncapFlavor is the SRv6 headend behavior used to apply an instruction.
+enum EncapFlavor {
+  ENCAP_FLAVOR_UNSPECIFIED = 0;
+  // H.Encaps: outer IPv6 header plus SRH.
+  ENCAP_FLAVOR_H_ENCAPS = 1;
+  // H.Encaps.Red: reduced encapsulation; no SRH when one carrier suffices.
+  ENCAP_FLAVOR_H_ENCAPS_RED = 2;
+  ENCAP_FLAVOR_H_ENCAPS_L2 = 3;
+  ENCAP_FLAVOR_H_ENCAPS_L2_RED = 4;
+}
+
+// UsidMode is how an encoder may express a path in uSIDs.
+enum UsidMode {
+  USID_MODE_UNSPECIFIED = 0;
+  // Node uSIDs (uN): each switch forwards by its routing table between nodes.
+  USID_MODE_UN = 1;
+  // Adjacency uSIDs (uA): an exact hop-by-hop path.
+  USID_MODE_UA = 2;
+  // Full 128-bit SIDs, no compression.
+  USID_MODE_CLASSIC = 3;
+}
+
+// ProgrammingTarget is what installs instructions on the endpoint.
+enum ProgrammingTarget {
+  PROGRAMMING_TARGET_UNSPECIFIED = 0;
+  PROGRAMMING_TARGET_LINUX_SEG6 = 1;
+  PROGRAMMING_TARGET_EBPF = 2;
+  PROGRAMMING_TARGET_IOSXR = 3;
+  PROGRAMMING_TARGET_SMARTNIC = 4;
+  PROGRAMMING_TARGET_OTHER = 15;
+}
+
+// SidStructure describes the bit layout of an SRv6 SID (RFC 9352 style).
+// F3216 is locator_block_length 32, locator_node_length 16.
+message SidStructure {
+  uint32 locator_block_length = 1;
+  uint32 locator_node_length = 2;
+  uint32 function_length = 3;
+  uint32 argument_length = 4;
+}
+
+// Capabilities are declared once per session; requests never repeat them.
+message Capabilities {
+  // Maximum number of SIDs the endpoint can push in an SRH.
+  // 0 means no SRH: only a single carrier in the outer destination address.
+  uint32 max_sid_depth = 1;
+  repeated EncapFlavor encap_flavors = 2;
+  repeated UsidMode usid_modes = 3;
+  // uSID format the endpoint can build, for example F3216.
+  SidStructure usid_format = 4;
+  ProgrammingTarget programming_target = 5;
+  // True if the endpoint can run path probes.
+  bool probes_supported = 6;
+  // True if the endpoint can join factored path and destination halves.
+  bool factored_supported = 7;
+}
+
+// --- Instructions ------------------------------------------------------------
+
+// Srv6Instruction is ready to program: the endpoint applies it without
+// re-encoding.
+message Srv6Instruction {
+  EncapFlavor encap_flavor = 1;
+  // IPv6 destination address of the outer header (the first carrier).
+  string outer_destination = 2;
+  // Ordered carriers (uSID containers) or SIDs. The first equals
+  // outer_destination. More than one requires an SRH.
+  repeated string segments = 3;
+  // RFC 8754 SRH bytes, present only when segments has more than one entry.
+  bytes srh = 4;
+  // Relative weight within an instruction set; 0 means equal weighting.
+  uint32 weight = 5;
+}
+
+// BindingSidInstruction steers traffic to a binding SID on a PE or gateway,
+// where an SR policy that DDTE programs takes over. The path behind the
+// binding SID is never exposed to the endpoint.
+message BindingSidInstruction {
+  EncapFlavor encap_flavor = 1;
+  string binding_sid = 2;
+}
+
+// Instruction is one forwarding instruction in any supported transport.
+message Instruction {
+  oneof kind {
+    Srv6Instruction srv6 = 1;
+    BindingSidInstruction binding_sid = 2;
+  }
+}
+
+// UsidSequence is an ordered list of 16-bit uSIDs (values 0x0001-0xFFFF).
+message UsidSequence {
+  repeated uint32 usids = 1;
+  uint32 weight = 2;
+}
+
+// FactoredInstructions lets an endpoint store path halves and destination
+// halves separately and join them at send time: 1,024 destinations and 256
+// paths need 1,280 entries instead of 262,144.
+//
+// Join rule: carrier = usid_block | path half | destination half, with the
+// remaining slots set to zero. A join that exceeds one carrier is invalid.
+message FactoredInstructions {
+  // uSID block in CIDR notation, for example "fc00:0::/32".
+  string usid_block = 1;
+  EncapFlavor encap_flavor = 2;
+  repeated UsidSequence path_halves = 3;
+  // Keyed by destination address.
+  map<string, UsidSequence> destination_halves = 4;
+}
+
+// --- Results -------------------------------------------------------------------
+
+// TopologyVersion identifies the topology state a result was computed against.
+message TopologyVersion {
+  uint64 sequence = 1;
+}
+
+// Lease bounds how long an instruction stays valid without renewal.
+message Lease {
+  string lease_id = 1;
+  google.protobuf.Timestamp expires_at = 2;
+  // Renew at roughly this interval; clients add jitter.
+  google.protobuf.Duration renew_interval = 3;
+}
+
+// MetricSummary describes a path's quality. te_metric and delay_us are unset
+// when any link on the path has no such value, since a partial sum would
+// understate the path.
+message MetricSummary {
+  uint32 igp_metric = 1;
+  optional uint32 te_metric = 2;
+  optional uint32 delay_us = 3;
+  uint32 hop_count = 4;
+}
+
+// DebugInfo is populated only when the server runs in debug mode.
+message DebugInfo {
+  string topology_id = 1;
+  repeated string vertex_ids = 2;
+  repeated string edge_ids = 3;
+}
+
+// PathResult is the answer to a path request.
+message PathResult {
+  string path_id = 1;
+  TopologyVersion topology_version = 2;
+  Lease lease = 3;
+  // One instruction, or a weighted set (for example an MRC carrier set).
+  repeated Instruction primary = 4;
+  // Precomputed disjoint backup, when requested and available.
+  repeated Instruction backup = 5;
+  // Present when the endpoint supports and requested the factored form.
+  FactoredInstructions factored = 6;
+  MetricSummary metrics = 7;
+  Diversity achieved_diversity = 8;
+  // The destination the path applies to, as a resolved prefix in CIDR
+  // notation (a service name or host address is resolved server-side). The
+  // endpoint installs its route for this prefix.
+  string destination_prefix = 9;
+  // The constraint profile the path was computed under, so an agent can
+  // recompute it after a Replay.
+  ConstraintProfileRef profile = 10;
+  // The endpoint source address the path was computed for; matters when an
+  // endpoint declares several.
+  string source_address = 11;
+  DebugInfo debug = 15;
+}
+
+// --- Errors --------------------------------------------------------------------
+
+// Reason explains a denial, a withdrawal or a failure.
+enum Reason {
+  REASON_UNSPECIFIED = 0;
+  REASON_OUT_OF_POLICY = 1;
+  REASON_CAPABILITY_INSUFFICIENT = 2;
+  REASON_NO_PATH = 3;
+  REASON_RESERVATION_FAILED = 4;
+  REASON_PREEMPTED = 5;
+  REASON_DRAINING = 6;
+  REASON_LEASE_EXPIRED = 7;
+  REASON_TOPOLOGY_CHANGED = 8;
+  // The agent does not implement the request. v0.1 agents answer a group
+  // request with this.
+  REASON_UNIMPLEMENTED = 9;
+  // The request is malformed or names something that does not exist, such as
+  // an unknown constraint profile.
+  REASON_INVALID_REQUEST = 10;
+  // A quota or rate limit was reached: too many paths held, or too many
+  // requests. Not about bandwidth; that is REASON_RESERVATION_FAILED.
+  REASON_RESOURCE_EXHAUSTED = 11;
+}
+
+// ErrorDetail is carried in gRPC status details and in response messages.
+//
+// Where an error travels depends on the call. In the Session stream, a
+// per-request failure is an ErrorDetail inside PathResponse or GroupResponse
+// and the stream stays open; only a failure of the stream itself ends it with
+// a gRPC status. A unary call fails with a gRPC status whose details carry the
+// ErrorDetail. The status code for each reason is:
+//
+//   REASON_OUT_OF_POLICY           PERMISSION_DENIED
+//   REASON_CAPABILITY_INSUFFICIENT FAILED_PRECONDITION
+//   REASON_NO_PATH                 NOT_FOUND
+//   REASON_RESERVATION_FAILED      RESOURCE_EXHAUSTED
+//   REASON_PREEMPTED               ABORTED
+//   REASON_DRAINING                UNAVAILABLE
+//   REASON_LEASE_EXPIRED           NOT_FOUND
+//   REASON_TOPOLOGY_CHANGED        ABORTED
+//   REASON_UNIMPLEMENTED           UNIMPLEMENTED
+//   REASON_INVALID_REQUEST         INVALID_ARGUMENT
+//   REASON_RESOURCE_EXHAUSTED      RESOURCE_EXHAUSTED
+//
+// A credential that does not resolve is plain UNAUTHENTICATED with no
+// ErrorDetail. A malformed request or a reached limit carries a reason too,
+// so that on the Session stream it is a per-request ErrorDetail and the
+// stream stays open.
+message ErrorDetail {
+  Reason reason = 1;
+  string message = 2;
+  // For REASON_CAPABILITY_INSUFFICIENT: the SID depth the path needs.
+  uint32 required_sid_depth = 3;
+}
+
+// --- Attributes ----------------------------------------------------------------
+
+// Provenance records where an attribute value came from and how fresh it is.
+message Provenance {
+  string source = 1;
+  google.protobuf.Timestamp collected_at = 2;
+  google.protobuf.Duration ttl = 3;
+  // 0.0 to 1.0.
+  float confidence = 4;
+}
+
+// StringList is an ordered list of strings. Order carries no meaning for
+// constraint evaluation; duplicates are allowed.
+message StringList {
+  repeated string values = 1;
+}
+
+// AttributeValue is one typed value of a registered attribute.
+message AttributeValue {
+  oneof value {
+    string string_value = 1;
+    int64 int_value = 2;
+    double double_value = 3;
+    bool bool_value = 4;
+    // For ATTRIBUTE_TYPE_STRING_LIST.
+    StringList string_list_value = 5;
+  }
+  Provenance provenance = 10;
+}

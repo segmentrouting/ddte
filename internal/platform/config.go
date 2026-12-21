@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
-// Package platform assembles the dsdn-platform services and serves them.
+// Package platform assembles the ddte-platform services and serves them.
 package platform
 
 import (
@@ -14,12 +14,12 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/segmentrouting/dsdn/internal/config"
-	"github.com/segmentrouting/dsdn/internal/natsconn"
+	"github.com/segmentrouting/ddte/internal/config"
+	"github.com/segmentrouting/ddte/internal/natsconn"
 )
 
-// Config is dsdn-platform's configuration. Each key can come from a flag, an
-// environment variable (DSDN_PLATFORM_<KEY>) or the config file, in that order
+// Config is ddte-platform's configuration. Each key can come from a flag, an
+// environment variable (DDTE_PLATFORM_<KEY>) or the config file, in that order
 // of precedence.
 type Config struct {
 	// Listen is the gRPC listen address.
@@ -35,7 +35,7 @@ type Config struct {
 
 	// PostgresDSN turns the topology service on: the graph store lives there.
 	// It can hold a password, so prefer the environment variable
-	// (DSDN_PLATFORM_POSTGRES_DSN) to the flag, which shows in process lists.
+	// (DDTE_PLATFORM_POSTGRES_DSN) to the flag, which shows in process lists.
 	// It is never logged.
 	PostgresDSN string `yaml:"postgres-dsn"`
 	// PostgresSchema keeps the topology tables in their own schema.
@@ -80,7 +80,7 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 			return err
 		}},
 	)
-	err := config.Load("dsdn-platform", "DSDN_PLATFORM_", keys, args, getenv, readFile, func(d *yaml.Decoder) error {
+	err := config.Load("ddte-platform", "DDTE_PLATFORM_", keys, args, getenv, readFile, func(d *yaml.Decoder) error {
 		d.KnownFields(true)
 		return d.Decode(&cfg)
 	}, usageOut)

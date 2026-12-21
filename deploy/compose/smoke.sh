@@ -1,9 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 The DSDN Authors
+# Copyright 2026 The DDTE Authors
 #
 # Brings the compose stack up with the 5-node dataset, asks it for the two paths
-# the lab test uses through dsdnctl, checks the carriers, and tears it down.
+# the lab test uses through ddtectl, checks the carriers, and tears it down.
 # Needs Docker with compose and openssl. Run from anywhere:
 #   deploy/compose/smoke.sh
 
@@ -33,7 +33,7 @@ trap cleanup EXIT
 $compose up --build -d
 
 ctl() { $compose run --rm -T ctl "$@"; }
-hostctl() { $compose run --rm -T -e DSDN_CTL_TOKEN="$(sed -n 's/^DSDN_HOST_TOKEN=//p' .env)" ctl "$@"; }
+hostctl() { $compose run --rm -T -e DDTE_CTL_TOKEN="$(sed -n 's/^DDTE_HOST_TOKEN=//p' .env)" ctl "$@"; }
 
 echo "== waiting for the platform to hold the dataset"
 i=0

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 // Package natsconn holds the NATS connection settings shared by every
 // component that talks to the bus: the replay collector and the platform.

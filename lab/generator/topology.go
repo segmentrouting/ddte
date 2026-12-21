@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 // Package generator builds a GoBMP-format dataset, as the replay collector
 // publishes it, from a network description: a containerlab topology file or a
@@ -28,7 +28,7 @@ type Topology struct {
 	Name  string
 	Nodes []string // routers, sorted
 	Links []Link   // router to router, in the order the topology file lists them
-	// Hosts are the nodes labelled dsdn.role: host. A host is not part of the
+	// Hosts are the nodes labelled ddte.role: host. A host is not part of the
 	// IGP: it hangs off one router by one link, and the router advertises the
 	// host's network as a stub prefix.
 	Hosts []HostLink
@@ -36,7 +36,7 @@ type Topology struct {
 
 // RoleLabel is the node label that marks a host. Every other node is a router.
 const (
-	RoleLabel = "dsdn.role"
+	RoleLabel = "ddte.role"
 	RoleHost  = "host"
 )
 
@@ -53,7 +53,7 @@ type Link struct {
 // LoadContainerlab reads a containerlab topology file. Only links of the form
 // `endpoints: ["node:if", "node:if"]` between declared nodes are supported;
 // anything else is an error, because silently dropping a link would produce a
-// dataset for a different network. A node labelled `dsdn.role: host` is a
+// dataset for a different network. A node labelled `ddte.role: host` is a
 // host: it is not a router, and its single link is recorded in Hosts.
 func LoadContainerlab(path string) (*Topology, error) {
 	b, err := os.ReadFile(path)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package gobmp
 
@@ -13,9 +13,9 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	topologypb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/topology/v1alpha1"
-	"github.com/segmentrouting/dsdn/internal/dataset"
-	"github.com/segmentrouting/dsdn/internal/topology"
+	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/dataset"
+	"github.com/segmentrouting/ddte/internal/topology"
 )
 
 var datasets = []string{"srv6-labs-22", "srv6-labs-7-node", "srv6-labs-7-node-parallel"}

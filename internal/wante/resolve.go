@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package wante
 
@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"net/netip"
 
-	commonpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1"
-	"github.com/segmentrouting/dsdn/pkg/graph"
+	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
+	"github.com/segmentrouting/ddte/pkg/graph"
 )
 
 // Resolution errors. The session layer maps them to API statuses: ErrInvalid to

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package wante
 
@@ -19,23 +19,23 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"gopkg.in/yaml.v3"
 
-	endpointpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/endpoint/v1alpha1"
-	identitypb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/identity/v1alpha1"
-	operatorpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/operator/v1alpha1"
-	topologypb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/topology/v1alpha1"
-	"github.com/segmentrouting/dsdn/internal/config"
-	"github.com/segmentrouting/dsdn/internal/devauth"
-	"github.com/segmentrouting/dsdn/internal/runner"
-	"github.com/segmentrouting/dsdn/pkg/graph"
+	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
+	identitypb "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
+	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/config"
+	"github.com/segmentrouting/ddte/internal/devauth"
+	"github.com/segmentrouting/ddte/internal/runner"
+	"github.com/segmentrouting/ddte/pkg/graph"
 )
 
 // TokenEnv is the environment variable that holds the agent's credential for
 // the platform. It is read from the environment only: a flag shows in process
 // lists and a file is easy to commit.
-const TokenEnv = "DSDN_WAN_TE_PLATFORM_TOKEN"
+const TokenEnv = "DDTE_WAN_TE_PLATFORM_TOKEN"
 
-// AgentConfig is dsdn-wan-te's configuration. Each key can come from a flag, an
-// environment variable (DSDN_WAN_TE_<KEY>) or the config file, in that order of
+// AgentConfig is ddte-wan-te's configuration. Each key can come from a flag, an
+// environment variable (DDTE_WAN_TE_<KEY>) or the config file, in that order of
 // precedence.
 type AgentConfig struct {
 	// Listen is the endpoint-facing gRPC listen address.
@@ -46,7 +46,7 @@ type AgentConfig struct {
 	// AllowNonLoopback lets dev mode listen beyond loopback. Static tokens
 	// cross the network in clear text, so this is for lab use only.
 	AllowNonLoopback bool `yaml:"allow-non-loopback"`
-	// Platform is the address of dsdn-platform.
+	// Platform is the address of ddte-platform.
 	Platform string `yaml:"platform"`
 	// PlatformToken is read from TokenEnv, never from a flag or a file.
 	PlatformToken string `yaml:"-"`
@@ -82,7 +82,7 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 		{Name: "listen", Usage: "endpoint-facing gRPC listen address", Set: str(&cfg.Listen)},
 		{Name: "dev", Usage: "dev mode: plaintext gRPC and a static token toward the platform", Boolean: true, Set: boolean(&cfg.Dev)},
 		{Name: "allow-non-loopback", Usage: "let dev mode listen on a non-loopback address", Boolean: true, Set: boolean(&cfg.AllowNonLoopback)},
-		{Name: "platform", Usage: "dsdn-platform address", Set: str(&cfg.Platform)},
+		{Name: "platform", Usage: "ddte-platform address", Set: str(&cfg.Platform)},
 		{Name: "services-file", Usage: "service name to prefix map (YAML)", Set: str(&cfg.ServicesFile)},
 		{Name: "registry-poll", Usage: "how often to read the attribute registry and constraint profiles, for example 30s", Set: dur(&cfg.RegistryPoll)},
 		{Name: "lease-duration", Usage: "how long a lease lasts without renewal (default 60s)", Set: dur(&cfg.LeaseDuration)},
@@ -93,7 +93,7 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 		{Name: "burst", Usage: "per-session request burst (default 100)", Set: num(&cfg.Burst)},
 		{Name: "max-leases-per-principal", Usage: "paths one principal may hold (default 10000)", Set: num(&cfg.MaxLeasesPerPrincipal)},
 	}
-	err := config.Load("dsdn-wan-te", "DSDN_WAN_TE_", keys, args, getenv, readFile, func(d *yaml.Decoder) error {
+	err := config.Load("ddte-wan-te", "DDTE_WAN_TE_", keys, args, getenv, readFile, func(d *yaml.Decoder) error {
 		d.KnownFields(true)
 		return d.Decode(&cfg)
 	}, usageOut)

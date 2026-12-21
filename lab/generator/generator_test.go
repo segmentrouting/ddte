@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package generator
 
@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/segmentrouting/dsdn/internal/dataset"
+	"github.com/segmentrouting/ddte/internal/dataset"
 )
 
 const sevenNode = "../datasets/srv6-labs-7-node"

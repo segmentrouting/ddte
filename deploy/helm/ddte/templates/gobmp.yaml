@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DDTE Authors
+{{- if .Values.gobmp.enabled }}
+{{- $n := include "ddte.name" . }}
+# UNTESTED with DDTE. goBMP publishes to the NATS bus without a client
+# certificate, so set nats.allowPlainClients=true to let it in (lab only).
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $n }}-gobmp
+  labels: {{- include "ddte.labels" . | nindent 4 }}
+spec:
+  type: NodePort
+  selector: {{- include "ddte.selector" (dict "root" . "name" "gobmp") | nindent 4 }}
+  ports:
+    - {name: bmp, port: 5000, nodePort: {{ .Values.gobmp.nodePort }}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $n }}-gobmp
+  labels: {{- include "ddte.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {{- include "ddte.selector" (dict "root" . "name" "gobmp") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "ddte.selector" (dict "root" . "name" "gobmp") | nindent 8 }}
+    spec:
+      containers:
+        - name: gobmp
+          image: {{ .Values.images.gobmp }}
+          args:
+            - --source-port=5000
+            - --nats-server=nats://{{ $n }}-nats:4222
+          ports:
+            - {name: bmp, containerPort: 5000}
+{{- end }}

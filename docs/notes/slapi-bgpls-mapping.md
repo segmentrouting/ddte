@@ -1,8 +1,8 @@
-# Service Layer BGP-LS topology: mapping to the DSDN model
+# Service Layer BGP-LS topology: mapping to the DDTE model
 
 Status: written from one lab capture, for review. It is the input to the SL-API adapter (WP3b part 3). Where the capture does not show something, the text says so.
 
-The source is `lab/datasets/srv6-labs-22/slapi/capture.jsonl`, taken on 2026-12-21 from the route reflector xrd25 with `dsdn-collector-slapi`. The comparisons below are against the GoBMP recording in `lab/datasets/srv6-labs-22/gobmp/`, which the GoBMP adapter already maps (`internal/topology/gobmp`). Element keys come from `internal/topology/keys.go` and must come out the same from both adapters.
+The source is `lab/datasets/srv6-labs-22/slapi/capture.jsonl`, taken on 2026-12-21 from the route reflector xrd25 with `ddte-collector-slapi`. The comparisons below are against the GoBMP recording in `lab/datasets/srv6-labs-22/gobmp/`, which the GoBMP adapter already maps (`internal/topology/gobmp`). Element keys come from `internal/topology/keys.go` and must come out the same from both adapters.
 
 ## 1. What the stream does
 
@@ -18,11 +18,11 @@ Observed in the capture:
 
 ## 2. Identity
 
-| DSDN key part | Service Layer source | Notes |
+| DDTE key part | Service Layer source | Notes |
 | --- | --- | --- |
 | Domain ID | None in the stream | `InstanceId` is empty (0) in every entry. GoBMP's `domain_id` is also 0 in the recording. The adapter takes the domain ID from configuration (open question 1). |
 | IGP router ID | `IsisNodeId.SystemId` | Six bytes, rendered as GoBMP does: hex in three dotted groups, so bytes `00 00 00 00 00 16` give `0000.0000.0016`. `PsnId` is `00` throughout. |
-| Level | `Protocol` | `ISIS_L1` and `ISIS_L2`, as GoBMP's protocol IDs 1 and 2. A router in both levels appears twice and is one DSDN node, as in `NodeKey`. `BGP` marks BGP peering links. |
+| Level | `Protocol` | `ISIS_L1` and `ISIS_L2`, as GoBMP's protocol IDs 1 and 2. A router in both levels appears twice and is one DDTE node, as in `NodeKey`. `BGP` marks BGP peering links. |
 | MT ID | `MtId` in the link, prefix or SID descriptor, `0` when absent | A node carries a list (0 and 2 here), as GoBMP does. |
 | Link ends | `LocalIpv4`/`LocalIpv6` and `RemoteIpv4`/`RemoteIpv6` in `LinkDescr` | Raw bytes (4 or 16). Interface IDs come separately in `LinkAttr.LinkLocRemId`. |
 | Prefix | `PrefixDescr.Prefix` and `PrefixLength` | Raw bytes. |
@@ -115,7 +115,7 @@ For the elements present in both:
 1. **Keys match.** Every node and link in the recording has the same key from the capture, given a configured domain ID of 0, so no key change is needed.
 2. **The acceptance test needs a rule for differing values.** The WP3b acceptance says GoBMP replay and Service Layer replay of srv6-labs-22 produce identical graph state apart from fields only one source carries. The two recordings here were taken ten months apart, so attributes that the lab changes (interface IDs, SIDs, measured delay, labels) differ and the capture has extra prefixes. Two ways to make the test meaningful: record both feeds from the router in the same session, or compare keys exactly and compare attributes only on the fields the lab does not change. The first is stronger and needs a GoBMP capture from the same router at the same time (open question 2).
 3. **Deletes need the element key from the descriptors alone.** The adapter derives the key from the delete entry's identifying fields, the same as for an update.
-4. **Level is part of the entry, not the key.** A node in Level 1 and Level 2 arrives as two entries and one DSDN node; a delete of one level's entry must not remove the node while the other level's entry is still present. The GoBMP adapter has the same rule and the code can be shared.
+4. **Level is part of the entry, not the key.** A node in Level 1 and Level 2 arrives as two entries and one DDTE node; a delete of one level's entry must not remove the node while the other level's entry is still present. The GoBMP adapter has the same rule and the code can be shared.
 
 ## 6. Open questions
 

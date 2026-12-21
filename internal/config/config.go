@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 // Package config loads a component's settings from a config file, the
 // environment and command-line flags, in increasing order of precedence.

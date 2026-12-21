@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package generator
 
@@ -105,7 +105,7 @@ func writeTopo(t *testing.T, body string) string {
 }
 
 func TestHostTopologyErrors(t *testing.T) {
-	const head = "name: x\ntopology:\n  nodes:\n    r1: {}\n    r2: {}\n    h1: {labels: {dsdn.role: host}}\n    h2: {labels: {dsdn.role: host}}\n  links:\n    - endpoints: [\"r1:e1\", \"r2:e1\"]\n"
+	const head = "name: x\ntopology:\n  nodes:\n    r1: {}\n    r2: {}\n    h1: {labels: {ddte.role: host}}\n    h2: {labels: {ddte.role: host}}\n  links:\n    - endpoints: [\"r1:e1\", \"r2:e1\"]\n"
 	tests := map[string]string{
 		"a host with no link":           head + "    - endpoints: [\"h1:e1\", \"r1:e2\"]\n",
 		"a host with two links":         head + "    - endpoints: [\"h1:e1\", \"r1:e2\"]\n    - endpoints: [\"h1:e2\", \"r2:e2\"]\n    - endpoints: [\"h2:e1\", \"r2:e3\"]\n",

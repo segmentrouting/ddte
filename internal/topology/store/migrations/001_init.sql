@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright 2026 The DSDN Authors
+-- Copyright 2026 The DDTE Authors
 
 -- Authoritative current state, the append-only change log and operator values.
 -- The AGE graph is not written in v0.1; nothing reads it.

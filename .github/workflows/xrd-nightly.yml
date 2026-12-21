@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 The DSDN Authors
+# Copyright 2026 The DDTE Authors
 #
 # The nightly live test against the 22-node srv6-labs XRd topology, on the
 # maintainer's self-hosted runner. XRd images need a Cisco account and are not
 # redistributable, so this job never runs on a hosted runner.
 #
 # It is disabled until the runner is registered. To enable it, register a
-# runner with the label dsdn-xrd and set the repository variable
+# runner with the label ddte-xrd and set the repository variable
 # XRD_RUNNER_ENABLED to true.
 #
 # It runs only on a schedule or by hand, and only against main. It must never
@@ -26,7 +26,7 @@ jobs:
   xrd:
     name: xrd nightly
     if: ${{ vars.XRD_RUNNER_ENABLED == 'true' && github.ref == 'refs/heads/main' }}
-    runs-on: [self-hosted, dsdn-xrd]
+    runs-on: [self-hosted, ddte-xrd]
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4

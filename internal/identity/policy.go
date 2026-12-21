@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package identity
 
@@ -15,7 +15,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	identitypb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/identity/v1alpha1"
+	identitypb "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
 )
 
 // PolicyFile is the dev-mode static policy. Tokens are stored as SHA-256

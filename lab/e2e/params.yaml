@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 The DSDN Authors
+# Copyright 2026 The DDTE Authors
 #
 # What topology.yaml cannot say about the end-to-end lab: the Flex-Algo, the
 # link delays and the hosts' networks. Read by gendataset and genlab.

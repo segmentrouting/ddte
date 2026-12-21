@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 The DSDN Authors
+# Copyright 2026 The DDTE Authors
 #
 # The v0.1 stack on one machine: NATS, Postgres, the platform, a WAN TE agent,
 # and a one-shot replay of a dataset. Dev mode: static tokens, plaintext gRPC.
@@ -10,7 +10,7 @@
 #
 # See deploy/compose/README.md.
 
-name: dsdn
+name: ddte
 
 x-build: &build
   context: ../..
@@ -37,13 +37,13 @@ services:
   postgres:
     image: apache/age:release_PG18_1.7.0
     environment:
-      POSTGRES_USER: dsdn
-      POSTGRES_DB: dsdn
-      POSTGRES_PASSWORD: ${DSDN_PG_PASSWORD:?run deploy/dev/gen-dev-config.sh first}
+      POSTGRES_USER: ddte
+      POSTGRES_DB: ddte
+      POSTGRES_PASSWORD: ${DDTE_PG_PASSWORD:?run deploy/dev/gen-dev-config.sh first}
     volumes:
       - pg-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U dsdn -d dsdn"]
+      test: ["CMD-SHELL", "pg_isready -U ddte -d ddte"]
       interval: 3s
       timeout: 3s
       retries: 30
@@ -51,19 +51,19 @@ services:
   platform:
     build:
       <<: *build
-      args: {CMD: dsdn-platform}
-    image: dsdn/platform:dev
+      args: {CMD: ddte-platform}
+    image: ddte/platform:dev
     depends_on:
       nats: {condition: service_healthy}
       postgres: {condition: service_healthy}
     command: ["-dev", "-allow-non-loopback", "-listen", "0.0.0.0:8443",
-              "-policy-file", "/etc/dsdn/policy.yaml", "-nats-url", "tls://nats:4222",
+              "-policy-file", "/etc/ddte/policy.yaml", "-nats-url", "tls://nats:4222",
               "-tls-ca", "/certs/ca.pem", "-tls-cert", "/certs/client.pem", "-tls-key", "/certs/client.key"]
     environment:
       # The DSN holds the password, so it travels in the environment, not a flag.
-      DSDN_PLATFORM_POSTGRES_DSN: postgres://dsdn:${DSDN_PG_PASSWORD:?}@postgres:5432/dsdn?sslmode=disable
+      DDTE_PLATFORM_POSTGRES_DSN: postgres://ddte:${DDTE_PG_PASSWORD:?}@postgres:5432/ddte?sslmode=disable
     volumes:
-      - ./policy.yaml:/etc/dsdn/policy.yaml:ro
+      - ./policy.yaml:/etc/ddte/policy.yaml:ro
       - ./certs:/certs:ro
     ports:
       - "127.0.0.1:8443:8443"
@@ -72,14 +72,14 @@ services:
   wan-te:
     build:
       <<: *build
-      args: {CMD: dsdn-wan-te}
-    image: dsdn/wan-te:dev
+      args: {CMD: ddte-wan-te}
+    image: ddte/wan-te:dev
     depends_on:
       - platform
     command: ["-dev", "-allow-non-loopback", "-listen", "0.0.0.0:8444", "-platform", "platform:8443",
               "-registry-poll", "2s"]
     environment:
-      DSDN_WAN_TE_PLATFORM_TOKEN: ${DSDN_OPS_TOKEN:?}
+      DDTE_WAN_TE_PLATFORM_TOKEN: ${DDTE_OPS_TOKEN:?}
     ports:
       - "127.0.0.1:8444:8444"
     restart: on-failure
@@ -91,30 +91,30 @@ services:
     build:
       <<: *build
       target: replay
-      args: {CMD: dsdn-replay}
-    image: dsdn/replay:dev
+      args: {CMD: ddte-replay}
+    image: ddte/replay:dev
     depends_on:
       nats: {condition: service_healthy}
-    command: ["-dataset", "/datasets/${DSDN_DATASET:-srv6-labs-7-node}/gobmp", "-nats-url", "tls://nats:4222",
+    command: ["-dataset", "/datasets/${DDTE_DATASET:-srv6-labs-7-node}/gobmp", "-nats-url", "tls://nats:4222",
               "-tls-ca", "/certs/ca.pem", "-tls-cert", "/certs/client.pem", "-tls-key", "/certs/client.key", "-loops", "1"]
     volumes:
       - ./certs:/certs:ro
     restart: "no"
 
-  # dsdnctl inside the network: docker compose run --rm ctl profile list
+  # ddtectl inside the network: docker compose run --rm ctl profile list
   ctl:
     profiles: [tools]
     build:
       <<: *build
-      args: {CMD: dsdnctl}
-    image: dsdn/ctl:dev
+      args: {CMD: ddtectl}
+    image: ddte/ctl:dev
     environment:
-      DSDN_CTL_PLATFORM: platform:8443
-      DSDN_CTL_AGENT: wan-te:8444
-      DSDN_CTL_ALLOW_NON_LOOPBACK: "true"
-      DSDN_CTL_TOKEN: ${DSDN_OPS_TOKEN:?}
+      DDTE_CTL_PLATFORM: platform:8443
+      DDTE_CTL_AGENT: wan-te:8444
+      DDTE_CTL_ALLOW_NON_LOOPBACK: "true"
+      DDTE_CTL_TOKEN: ${DDTE_OPS_TOKEN:?}
 
-  # UNTESTED with DSDN. The live BGP-LS collector: point your routers' BMP
+  # UNTESTED with DDTE. The live BGP-LS collector: point your routers' BMP
   # sessions at this host's port 5000. Use it instead of replay, not with it.
   # Start with: docker compose --profile live up -d
   # Known gap: this stack's NATS demands TLS, and goBMP's README documents no

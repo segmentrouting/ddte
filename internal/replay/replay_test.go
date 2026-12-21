@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package replay
 
@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/segmentrouting/dsdn/internal/dataset"
+	"github.com/segmentrouting/ddte/internal/dataset"
 )
 
 const datasetDir = "../../lab/datasets/srv6-labs-22/gobmp"

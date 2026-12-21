@@ -1,15 +1,19 @@
 # Changelog
 
-All notable changes to the DSDN API are recorded here. `v1alpha1` packages may change incompatibly; every breaking change is listed under its release.
+All notable changes to the DDTE API are recorded here. `v1alpha1` packages may change incompatibly; every breaking change is listed under its release.
 
 ## Unreleased
+
+### Changed
+
+- Renamed the project from DSDN to DDTE. Proto packages `dsdn.*.v1alpha1` are now `ddte.*.v1alpha1`, the Go module is `github.com/segmentrouting/ddte`, and attribute keys and metadata that carried the old prefix carry `ddte`. No field or message changed; `buf breaking` reports only the removal of the `dsdn/` files. Breaking for every client of the draft API (generated code and wire type names), allowed in `v1alpha1`.
 
 ### Added
 
 - `common.Reason.REASON_INVALID_REQUEST` (10) and `REASON_RESOURCE_EXHAUSTED` (11), so a malformed request or a reached quota or rate limit can be a typed per-request error on the Session stream and not only a gRPC status. The `ErrorDetail` comment now lists their status codes (INVALID_ARGUMENT, RESOURCE_EXHAUSTED) and no longer says these failures carry no ErrorDetail. Additive; not breaking.
 - `endpoint.InstalledPath.bandwidth_bps` (`optional`): the bandwidth the path was requested with, so a Replay can reproduce a reservation-style encoding. Additive; not breaking.
-- Initial `v1alpha1` draft: `dsdn.common`, `dsdn.endpoint`, `dsdn.topology` and `dsdn.operator`.
-- `dsdn.identity.v1alpha1` (internal-only): `IdentityService` with `Authenticate` and `Authorize`, `Principal`, `TrustTier`. Not exposed through any gateway; `common` and `endpoint` never import it.
+- Initial `v1alpha1` draft: `ddte.common`, `ddte.endpoint`, `ddte.topology` and `ddte.operator`.
+- `ddte.identity.v1alpha1` (internal-only): `IdentityService` with `Authenticate` and `Authorize`, `Principal`, `TrustTier`. Not exposed through any gateway; `common` and `endpoint` never import it.
 - `endpoint.Hello.source_addresses` and `endpoint.PathRequest.source_address`: the endpoint declares its data-plane source addresses and may name one per request.
 - `common.PathResult` and `endpoint.InstalledPath`: `destination_prefix`, `profile` and `source_address`, so an endpoint can install a route and an agent can recompute after `Replay`. Additive; not breaking.
 - `topology.Link.application_attributes` (`LinkApplicationAttributes`, `LinkApplication`): per-application link attributes from ASLA, including the Flex-Algo affinity as admin-group and extended admin-group bits. `admin_group` stays as the legacy field.
@@ -32,7 +36,7 @@ All notable changes to the DSDN API are recorded here. `v1alpha1` packages may c
 
 - `operator.ConstraintProfile.exact`: the path must be enforced hop by hop (compliance exactness, SRv6 encoding rule 6). Needed so a profile can ask for it; the scenario g11 cannot be requested without it. Additive; not breaking.
 
-- `api/go.mod` (`github.com/segmentrouting/dsdn/api`), pinned protoc-gen-go and protoc-gen-go-grpc through `api/tools/tools.go`, local plugins in `buf.gen.yaml`, and the generated Go code in `api/gen/go/`. Not an API change.
+- `api/go.mod` (`github.com/segmentrouting/ddte/api`), pinned protoc-gen-go and protoc-gen-go-grpc through `api/tools/tools.go`, local plugins in `buf.gen.yaml`, and the generated Go code in `api/gen/go/`. Not an API change.
 
 ### Changed (breaking)
 

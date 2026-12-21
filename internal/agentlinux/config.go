@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 // Package agentlinux is the Linux endpoint agent: it asks a WAN TE agent for
 // the paths in its route file and programs each answer as a seg6 encapsulation
@@ -18,14 +18,14 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	commonpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1"
-	"github.com/segmentrouting/dsdn/internal/config"
+	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/config"
 )
 
 // TokenEnv is the environment variable that holds the agent's credential for
 // the WAN TE agent. It is read from the environment only: a flag shows in
 // process lists and a file is easy to commit.
-const TokenEnv = "DSDN_AGENT_LINUX_TOKEN"
+const TokenEnv = "DDTE_AGENT_LINUX_TOKEN"
 
 // Version is reported to the WAN TE agent in Hello.
 const Version = "v0.1-dev"
@@ -33,8 +33,8 @@ const Version = "v0.1-dev"
 // mainTable is the Linux main routing table.
 const mainTable = 254
 
-// Config is dsdn-agent-linux's configuration. Each key can come from a flag,
-// an environment variable (DSDN_AGENT_LINUX_<KEY>) or the config file, in that
+// Config is ddte-agent-linux's configuration. Each key can come from a flag,
+// an environment variable (DDTE_AGENT_LINUX_<KEY>) or the config file, in that
 // order of precedence.
 type Config struct {
 	// Agents are the WAN TE agents to use, in order of preference.
@@ -115,7 +115,7 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 		{Name: "retry-interval", Usage: "wait before asking again for a path that was refused (default 10s)", Set: dur(&cfg.RetryInterval)},
 		{Name: "reconnect-delay", Usage: "wait before the next session attempt (default 3s)", Set: dur(&cfg.ReconnectDelay)},
 	}
-	err := config.Load("dsdn-agent-linux", "DSDN_AGENT_LINUX_", keys, args, getenv, readFile, func(d *yaml.Decoder) error {
+	err := config.Load("ddte-agent-linux", "DDTE_AGENT_LINUX_", keys, args, getenv, readFile, func(d *yaml.Decoder) error {
 		d.KnownFields(true)
 		return d.Decode(&cfg)
 	}, usageOut)

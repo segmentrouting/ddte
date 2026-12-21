@@ -1,4 +1,4 @@
-# DSDN roadmap: sub-projects for contributors
+# DDTE roadmap: sub-projects for contributors
 
 Status: draft. This file lists work that can be picked up alongside the v0.1 work packages in `docs/briefs/v0.1.md`. Each sub-project is sized for one engineer or a small group. The HLD (`docs/hld.md`) defines the design; this file only says what can be built, in what order and how we know it is done. Where they disagree, the HLD wins.
 
@@ -22,24 +22,24 @@ Sub-project 1a (the Service Layer BGP-LS feed, which is WP3b of the v0.1 brief),
 
 | # | Sub-project | Location | Depends on | Can start |
 | --- | --- | --- | --- | --- |
-| 1a | Service Layer BGP-LS feed (WP3b, v1.0) | `third_party/`, `cmd/dsdn-collector-slapi/`, `internal/topology/`, `cmd/dsdn-replay/`, `lab/` | WP3 | Vendoring and capture now; collector and adapter after WP3 |
-| 1b | IS-IS LSDB over gNMI (networks without BGP-LS) | `internal/topology/`, `cmd/dsdn-replay/`, `lab/`, `docs/notes/` | WP3 | Capture and mapping note now; adapter after WP3 |
+| 1a | Service Layer BGP-LS feed (WP3b, v1.0) | `third_party/`, `cmd/ddte-collector-slapi/`, `internal/topology/`, `cmd/ddte-replay/`, `lab/` | WP3 | Vendoring and capture now; collector and adapter after WP3 |
+| 1b | IS-IS LSDB over gNMI (networks without BGP-LS) | `internal/topology/`, `cmd/ddte-replay/`, `lab/`, `docs/notes/` | WP3 | Capture and mapping note now; adapter after WP3 |
 | 1c | Direct mode for app agents | `internal/topology/`, `internal/wante/`, `api/` | 1a, the topology-feeds proposal; 1b for the IS-IS direct feed | After 1a |
-| 2 | GUI | `dsdn-gui` (separate repository) | WP3 | Design now, against replayed datasets |
-| 3 | Python SDK | `dsdn-sdk-python` (separate repository) | Protos | Now |
+| 2 | GUI | `ddte-gui` (separate repository) | WP3 | Design now, against replayed datasets |
+| 3 | Python SDK | `ddte-sdk-python` (separate repository) | Protos | Now |
 | 4 | Telemetry and measured attributes | `deploy/`, `internal/enrich/` | WP5 | After WP5 |
-| 5 | Enricher plugins | `cmd/dsdn-enricher-*/` | WP5, plugin interface | After WP5 |
+| 5 | Enricher plugins | `cmd/ddte-enricher-*/` | WP5, plugin interface | After WP5 |
 | 6 | XRd lab and nightly conformance | `lab/` | WP2; WP6 for the full run | Lab and runner now |
-| 7 | Southbound push | `cmd/dsdn-programmer-iosxr/` | WP4, push API | After WP4 |
+| 7 | Southbound push | `cmd/ddte-programmer-iosxr/` | WP4, push API | After WP4 |
 | 8 | Solvers | `pkg/solvers/` | WP4 interfaces | After WP4 interfaces |
-| 9 | Data-plane agents | `cmd/dsdn-agent-cilium/`, `cmd/dsdn-agent-*/` | WP7 | After WP7 |
+| 9 | Data-plane agents | `cmd/ddte-agent-cilium/`, `cmd/ddte-agent-*/` | WP7 | After WP7 |
 | 10 | Agent conformance suite | `lab/conformance/` | WP6 | After WP6 |
 | 11 | Scale and performance | `lab/scale/`, `pkg/` benchmarks | WP2 generator, WP4 | Topologies now |
 | 12 | Identity and security | `internal/identity/`, `deploy/` | WP5 | After WP5 |
 | 13 | Deployment and observability | `deploy/` | WP0 images | Now, in small pieces |
 | 14 | Documentation site | `docs/site/` | Protos, HLD | Now |
 | 15 | Inter-domain topology and egress steering | `internal/topology/`, `pkg/graph/`, `internal/wante/`, `lab/` | WP3, WP4, sub-project 4 for measured egress | Proposal and lab now; code after WP4 |
-| 16 | Later apps and platform services | `cmd/dsdn-mrc/`, `cmd/dsdn-platform/`, `internal/analytics/` | v1.0 platform | Later, likely the core team |
+| 16 | Later apps and platform services | `cmd/ddte-mrc/`, `cmd/ddte-platform/`, `internal/analytics/` | v1.0 platform | Later, likely the core team |
 
 ## Sub-projects
 
@@ -57,11 +57,11 @@ Sub-project 1a (the Service Layer BGP-LS feed, which is WP3b of the v0.1 brief),
 
 **Depends on.** WP3 (topology model and store). The capture and the mapping note can be done first.
 
-**Acceptance criteria.** A gnmic capture with one link flap is committed under `lab/datasets/srv6-labs-22/gnmi/`. `docs/notes/isis-lsdb-mapping.md` sets out the mapping in the style of the Jalapeno note, including which gnmic output format carries deletes. The adapter builds links only from IS neighbor entries both ends report, handles LAN pseudonodes, merges the same LSP from several subscriptions by sequence number, and treats purges and expiry as deletes. A configured domain ID per IS-IS instance gives Node keys identical to the BGP-LS feed. Replaying the LSDB capture and the GoBMP dataset of srv6-labs-22 produces the same graph, element for element, apart from fields only one source carries, which the note lists. DSDN contains no gNMI client code.
+**Acceptance criteria.** A gnmic capture with one link flap is committed under `lab/datasets/srv6-labs-22/gnmi/`. `docs/notes/isis-lsdb-mapping.md` sets out the mapping in the style of the Jalapeno note, including which gnmic output format carries deletes. The adapter builds links only from IS neighbor entries both ends report, handles LAN pseudonodes, merges the same LSP from several subscriptions by sequence number, and treats purges and expiry as deletes. A configured domain ID per IS-IS instance gives Node keys identical to the BGP-LS feed. Replaying the LSDB capture and the GoBMP dataset of srv6-labs-22 produces the same graph, element for element, apart from fields only one source carries, which the note lists. DDTE contains no gNMI client code.
 
 ### 1c. Direct mode for app agents
 
-**Scope.** Agents that take topology straight from the network, as `docs/proposals/topology-feeds.md` describes: adapters as embeddable libraries, shared source tracking with mark and sweep, the agent's feed interface with platform fallback, the attribute stream and topology epochs (API changes), the Service Layer direct feed for IOS XR (v1.0), and later an IS-IS link-state database direct feed for other vendors, with gnmic beside the agent and the IS-IS adapter from sub-project 1b. DSDN does not build its own BGP-LS speaker.
+**Scope.** Agents that take topology straight from the network, as `docs/proposals/topology-feeds.md` describes: adapters as embeddable libraries, shared source tracking with mark and sweep, the agent's feed interface with platform fallback, the attribute stream and topology epochs (API changes), the Service Layer direct feed for IOS XR (v1.0), and later an IS-IS link-state database direct feed for other vendors, with gnmic beside the agent and the IS-IS adapter from sub-project 1b. DDTE does not build its own BGP-LS speaker.
 
 **Depends on.** Sub-project 1a (the Service Layer adapter) and the maintainer's approval of the topology-feeds proposal. The API changes are reviewed before the code that uses them. The IS-IS direct feed also depends on sub-project 1b.
 
@@ -101,7 +101,7 @@ Sub-project 1a (the Service Layer BGP-LS feed, which is WP3b of the v0.1 brief),
 
 ### 6. XRd lab and nightly conformance
 
-**Scope.** The 22-node srv6-labs topology as a containerlab definition with configurations, a self-hosted runner, and a nightly job that compares DSDN's computed paths with how the routers actually forward.
+**Scope.** The 22-node srv6-labs topology as a containerlab definition with configurations, a self-hosted runner, and a nightly job that compares DDTE's computed paths with how the routers actually forward.
 
 **Depends on.** WP2 TE scenarios. The full comparison needs WP6 and the XRd nightly workflow from WP0.
 
@@ -112,12 +112,12 @@ Sub-project 1a (the Service Layer BGP-LS feed, which is WP3b of the v0.1 brief),
 **Scope.** The operator-push half of the HLD, for IOS XR in v1.0 and SONiC in v1.2 (the first non-Cisco target, verified with SONiC-VS in containerlab). For IOS XR: a programmer plugin that installs SR policies with explicit segment lists and binding SIDs on IOS XR headends through the Service Layer API, applies desired state idempotently and reports the state actually programmed. PCEP and gNMI configuration are possible later targets. `sl_srte_policy.proto` shapes the design:
 
 - Explicit candidate paths are built from the encoder's SID list, with the behavior and SID structure given per SID, because IOS XR packs uSIDs itself.
-- Colors come from operator configuration, a mapping from path class to color; DSDN does not allocate them. Steering traffic into a policy stays in router or BGP configuration.
+- Colors come from operator configuration, a mapping from path class to color; DDTE does not allocate them. Steering traffic into a policy stays in router or BGP configuration.
 - Binding SIDs are dynamic only for now. The allocated value is learned from the SR policy data in the BGP-LS stream.
 - Each headend has one owning programmer, because the router allows one session per client ID.
 - The `operation_id` keeps increasing across failover, for example derived from the store's sequence.
 - The programmer chooses PRESERVE or DELETE persistence per policy and handles the Start and End of replay.
-- An optional lower-preference dynamic candidate path acts as a fallback if DSDN is unreachable.
+- An optional lower-preference dynamic candidate path acts as a fallback if DDTE is unreachable.
 
 The programmer may import `third_party/cisco-service-layer/`; its types do not leave the plugin.
 
@@ -143,7 +143,7 @@ The programmer may import `third_party/cisco-service-layer/`; its types do not l
 
 ### 10. Agent conformance suite
 
-**Scope.** A black-box test suite, scheduled for v1.1, that any endpoint implementation can run against a DSDN deployment: capabilities, replay, requests, leases, renewal, release, make-before-break replacement and withdrawal, and behavior across server restarts.
+**Scope.** A black-box test suite, scheduled for v1.1, that any endpoint implementation can run against a DDTE deployment: capabilities, replay, requests, leases, renewal, release, make-before-break replacement and withdrawal, and behavior across server restarts.
 
 **Depends on.** WP6.
 
@@ -183,13 +183,13 @@ The programmer may import `third_party/cisco-service-layer/`; its types do not l
 
 ### 15. Inter-domain topology and egress steering
 
-**Scope.** Extend DSDN's model beyond the SRv6 domain, so a request can name a destination anywhere: in another data center behind an eBGP fabric, in a partner network, or across the internet. DSDN computes explicit paths only where it has full topology and SRv6 control. Beyond that it chooses the exit and, where BGP data allows, the remote ingress, and says plainly which part of the path it does not control.
+**Scope.** Extend DDTE's model beyond the SRv6 domain, so a request can name a destination anywhere: in another data center behind an eBGP fabric, in a partner network, or across the internet. DDTE computes explicit paths only where it has full topology and SRv6 control. Beyond that it chooses the exit and, where BGP data allows, the remote ingress, and says plainly which part of the path it does not control.
 
 - **BGP unicast in the global table.** Ingest BMP `peer` and `unicast_prefix_v4/v6` messages (post-policy Adj-RIB-In and Loc-RIB where available) into the composite layers, keeping every advertisement with its path attributes, as the Jalapeno mapping note already requires. VPN prefixes stay out of scope here and follow as their own extension.
 - **External domains as graph elements.** An AS-level layer: each external AS is a vertex, with edges from observed AS adjacencies in AS paths and from eBGP sessions. Where an external domain exports BMP itself, such as an eBGP-only data center fabric with an AS per switch, its sessions become links and its switches become nodes, so the fabric's real topology is in the graph even without an IGP.
 - **Exit points.** Each pair of a border router and an external peer is an exit, with the prefixes it offers and, where the lab or network advertises them, SRv6 peer SIDs for steering to that exact peer. Without a peer SID, the exit is reached by the border router's uN and the router's own BGP decision.
-- **Remote ingress selection.** For a destination with several possible ingress points into its domain, DSDN chooses the exit whose advertisements lead to the wanted ingress, using only what BGP carries (AS path, next hop, communities including large communities, MED) and measured performance per exit. It never claims control beyond the exit. Where the remote domain is SRv6 and cooperates, for example another DSDN deployment or a customer's own backbone, the path can carry the remote ingress router's SID across the boundary.
-- **Paths with segments of different control.** A path result describes each segment as explicit (SRv6 under DSDN control), steered (DSDN chose the exit or ingress) or routed (BGP decides). Metrics beyond the exit are absent unless measured, following the presence rules.
+- **Remote ingress selection.** For a destination with several possible ingress points into its domain, DDTE chooses the exit whose advertisements lead to the wanted ingress, using only what BGP carries (AS path, next hop, communities including large communities, MED) and measured performance per exit. It never claims control beyond the exit. Where the remote domain is SRv6 and cooperates, for example another DDTE deployment or a customer's own backbone, the path can carry the remote ingress router's SID across the boundary.
+- **Paths with segments of different control.** A path result describes each segment as explicit (SRv6 under DDTE control), steered (DDTE chose the exit or ingress) or routed (BGP decides). Metrics beyond the exit are absent unless measured, following the presence rules.
 - **Measured exits.** Per-exit latency and loss toward destination prefixes, from active probes or SRv6 Path Tracing, written as attributes with provenance (sub-project 4), so a profile can ask for the lowest-latency exit to a destination. Published work on edge egress steering is prior art here: Google's Espresso and Meta's Edge Fabric (both SIGCOMM 2017).
 
 **Scale.** A full internet table is about a million IPv4 and a few hundred thousand IPv6 prefixes, received from several peers. Prefixes are not graph vertices at that scale: advertisements live in plain tables, the graph stays at node, exit and AS level, and agents resolve destinations with an in-memory longest-prefix-match table. Import can be limited by policy to prefixes of interest.
@@ -207,7 +207,7 @@ The programmer may import `third_party/cisco-service-layer/`; its types do not l
 
 ### 16. Later apps and platform services
 
-**Scope.** Work the HLD places in v1.0, v1.1 and v2: the reservation ledger and group coordinator (v1.0); read-only MCP access and the analytics app, with the persistent topology view and what-if analysis (v1.1, or later if those releases are already large); the allocation service for data-center fabrics and the MRC app, with its central service and per-NIC agents (v2). DSDN allocates nothing in the WAN in v1.
+**Scope.** Work the HLD places in v1.0, v1.1 and v2: the reservation ledger and group coordinator (v1.0); read-only MCP access and the analytics app, with the persistent topology view and what-if analysis (v1.1, or later if those releases are already large); the allocation service for data-center fabrics and the MRC app, with its central service and per-NIC agents (v2). DDTE allocates nothing in the WAN in v1.
 
 **Depends on.** The v1.0 platform. These are likely to stay with the core team; contributors can help with proposals, tests and labs.
 

@@ -1,18 +1,18 @@
 # deploy/compose
 
-The v0.1 stack on one machine with Docker Compose. Dev mode only: static tokens and plaintext gRPC between the DSDN components, bound to loopback on the host. NATS runs with mutual TLS, because the platform and the replay collector refuse a non-loopback NATS without it.
+The v0.1 stack on one machine with Docker Compose. Dev mode only: static tokens and plaintext gRPC between the DDTE components, bound to loopback on the host. NATS runs with mutual TLS, because the platform and the replay collector refuse a non-loopback NATS without it.
 
 | Service | What it is | Host port |
 | --- | --- | --- |
 | `nats` | NATS with JetStream (the bus) | 4222 (mutual TLS) |
 | `postgres` | Postgres with Apache AGE (the graph store) | none |
-| `platform` | `dsdn-platform`: topology service, identity and policy, operator API | 8443 |
-| `wan-te` | `dsdn-wan-te`: the WAN TE agent (the Endpoint API) | 8444 |
-| `replay` | `dsdn-replay`: publishes a dataset to NATS once and exits | none |
-| `ctl` (profile `tools`) | `dsdnctl` inside the network | none |
-| `gobmp` (profile `live`) | goBMP, the live BGP-LS collector. **Untested with DSDN**; see below | 5000 |
+| `platform` | `ddte-platform`: topology service, identity and policy, operator API | 8443 |
+| `wan-te` | `ddte-wan-te`: the WAN TE agent (the Endpoint API) | 8444 |
+| `replay` | `ddte-replay`: publishes a dataset to NATS once and exits | none |
+| `ctl` (profile `tools`) | `ddtectl` inside the network | none |
+| `gobmp` (profile `live`) | goBMP, the live BGP-LS collector. **Untested with DDTE**; see below | 5000 |
 
-Each DSDN service is its own container; none is replicated. The platform is one process in v0.1. WAN TE agents are stateless and can run more than one, but this file runs one.
+Each DDTE service is its own container; none is replicated. The platform is one process in v0.1. WAN TE agents are stateless and can run more than one, but this file runs one.
 
 ## Start
 
@@ -35,12 +35,12 @@ For the 5-node lab use `--src 2001:db8:aa::/64 --dest 2001:db8:bb::/64`. The 7 a
 
 ## Use it
 
-The platform reads the dataset from NATS as soon as it is up; give it a few seconds. Then, with `dsdnctl` built (`make build`) and the operator token from `.env`:
+The platform reads the dataset from NATS as soon as it is up; give it a few seconds. Then, with `ddtectl` built (`make build`) and the operator token from `.env`:
 
 ```sh
-export DSDN_CTL_TOKEN=$(sed -n 's/^DSDN_OPS_TOKEN=//p' deploy/compose/.env)
-bin/dsdnctl topology show
-bin/dsdnctl profile create low-delay --flex-algo 128
+export DDTE_CTL_TOKEN=$(sed -n 's/^DDTE_OPS_TOKEN=//p' deploy/compose/.env)
+bin/ddtectl topology show
+bin/ddtectl profile create low-delay --flex-algo 128
 ```
 
 Or without building anything:
@@ -53,8 +53,8 @@ docker compose -f deploy/compose/compose.yaml run --rm ctl profile create low-de
 A path request uses the host token, not the operator token:
 
 ```sh
-DSDN_CTL_TOKEN=$(sed -n 's/^DSDN_HOST_TOKEN=//p' deploy/compose/.env) \
-  bin/dsdnctl path request 2001:db8:bb::2 --profile low-delay --source 2001:db8:aa::2
+DDTE_CTL_TOKEN=$(sed -n 's/^DDTE_HOST_TOKEN=//p' deploy/compose/.env) \
+  bin/ddtectl path request 2001:db8:bb::2 --profile low-delay --source 2001:db8:aa::2
 ```
 
 To publish the dataset again: `docker compose -f deploy/compose/compose.yaml run --rm replay`. To stop and delete everything, including the stored topology: `docker compose -f deploy/compose/compose.yaml down -v`.
@@ -65,7 +65,7 @@ To publish the dataset again: `docker compose -f deploy/compose/compose.yaml run
 
 ## goBMP (live collection), untested
 
-Use `--profile live` instead of replay, and point your routers' BMP sessions at port 5000 of this host. Nothing in this repository has tested goBMP with DSDN. One gap is known: this stack's NATS requires TLS, and goBMP's README documents no NATS TLS option. See the comment on the service in `compose.yaml`.
+Use `--profile live` instead of replay, and point your routers' BMP sessions at port 5000 of this host. Nothing in this repository has tested goBMP with DDTE. One gap is known: this stack's NATS requires TLS, and goBMP's README documents no NATS TLS option. See the comment on the service in `compose.yaml`.
 
 ## Images
 

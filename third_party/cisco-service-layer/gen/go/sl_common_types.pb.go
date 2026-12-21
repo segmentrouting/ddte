@@ -3290,7 +3290,7 @@ const file_sl_common_types_proto_rawDesc = "" +
 	"\x10SL_RSP_JUST_ONCE\x10\x01\x12\x14\n" +
 	"\x10SL_RSP_ONCE_EACH\x10\x02\x12\x0f\n" +
 	"\vSL_RSP_NONE\x10\x03B\xcc\x01\n" +
-	"\x11com.service_layerB\x12SlCommonTypesProtoP\x01ZSgithub.com/segmentrouting/dsdn/third_party/cisco-service-layer/gen/go;service_layer\xa2\x02\x03SXX\xaa\x02\fServiceLayer\xca\x02\fServiceLayer\xe2\x02\x18ServiceLayer\\GPBMetadata\xea\x02\fServiceLayerb\x06proto3"
+	"\x11com.service_layerB\x12SlCommonTypesProtoP\x01ZSgithub.com/segmentrouting/ddte/third_party/cisco-service-layer/gen/go;service_layer\xa2\x02\x03SXX\xaa\x02\fServiceLayer\xca\x02\fServiceLayer\xe2\x02\x18ServiceLayer\\GPBMetadata\xea\x02\fServiceLayerb\x06proto3"
 
 var (
 	file_sl_common_types_proto_rawDescOnce sync.Once

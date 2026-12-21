@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package replay
 
@@ -23,7 +23,7 @@ func parse(t *testing.T, args []string, env map[string]string, files map[string]
 
 func TestConfigPrecedenceIsFlagThenEnvThenFile(t *testing.T) {
 	files := map[string]string{"c.yaml": "rate: 1\nloops: 5\nrestamp: true\n"}
-	env := map[string]string{"DSDN_REPLAY_RATE": "2", "DSDN_REPLAY_LOOPS": "6"}
+	env := map[string]string{"DDTE_REPLAY_RATE": "2", "DDTE_REPLAY_LOOPS": "6"}
 	cfg, err := parse(t, []string{"-config", "c.yaml", "-rate", "3"}, env, files)
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +34,7 @@ func TestConfigPrecedenceIsFlagThenEnvThenFile(t *testing.T) {
 }
 
 func TestConfigFileFromEnvironment(t *testing.T) {
-	cfg, err := parse(t, nil, map[string]string{"DSDN_REPLAY_CONFIG": "c.yaml"}, map[string]string{"c.yaml": "loops: 9\n"})
+	cfg, err := parse(t, nil, map[string]string{"DDTE_REPLAY_CONFIG": "c.yaml"}, map[string]string{"c.yaml": "loops: 9\n"})
 	if err != nil || cfg.Loops != 9 {
 		t.Fatalf("got %+v, %v", cfg, err)
 	}
@@ -56,7 +56,7 @@ func TestConfigRejects(t *testing.T) {
 		want  string
 	}{
 		{"bad flag value", []string{"-rate", "fast"}, nil, nil, "invalid syntax"},
-		{"bad env value", nil, map[string]string{"DSDN_REPLAY_LOOPS": "x"}, nil, "DSDN_REPLAY_LOOPS"},
+		{"bad env value", nil, map[string]string{"DDTE_REPLAY_LOOPS": "x"}, nil, "DDTE_REPLAY_LOOPS"},
 		{"unknown file key", []string{"-config", "c.yaml"}, nil, map[string]string{"c.yaml": "rte: 1\n"}, "rte"},
 		{"negative rate", []string{"-rate", "-1"}, nil, nil, "negative"},
 		{"plaintext off loopback", []string{"-nats-url", "nats://nats.example.net:4222"}, nil, nil, "no TLS"},
@@ -90,7 +90,7 @@ func TestBareRestampFlagIsTrueAndDoesNotTakeTheNextArgument(t *testing.T) {
 	if err != nil || !cfg.Restamp || cfg.Rate != 7 {
 		t.Fatalf("got %+v, %v", cfg, err)
 	}
-	if cfg, err = parse(t, []string{"-restamp=false"}, map[string]string{"DSDN_REPLAY_RESTAMP": "true"}, nil); err != nil || cfg.Restamp {
+	if cfg, err = parse(t, []string{"-restamp=false"}, map[string]string{"DDTE_REPLAY_RESTAMP": "true"}, nil); err != nil || cfg.Restamp {
 		t.Fatalf("an explicit flag must beat the environment: %+v, %v", cfg, err)
 	}
 }

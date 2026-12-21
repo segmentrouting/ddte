@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 The DSDN Authors
+# Copyright 2026 The DDTE Authors
 #
 # The minimal end-to-end lab: five Linux routers and two hosts, as a containerlab
 # topology. It is also the input of gendataset (the dataset the platform reads)
@@ -17,16 +17,16 @@
 #   r1-r3-r4-r5    IGP cost 30, delay 1.5 ms (what a low-delay profile wants)
 # so steering traffic onto r3 and r4 takes an instruction, not the default.
 
-name: dsdn-e2e
+name: ddte-e2e
 
 mgmt:
-  network: dsdn-e2e
+  network: ddte-e2e
   ipv4-subnet: 172.31.9.0/24
 
 topology:
   defaults:
     kind: linux
-    image: dsdn-lab-node:latest
+    image: ddte-lab-node:latest
     cap-add:
       - NET_ADMIN
       - NET_RAW
@@ -54,12 +54,12 @@ topology:
       binds: [nodes/r5.sh:/setup.sh:ro]
       exec: [sh /setup.sh]
     host-a:
-      labels: {dsdn.role: host}
+      labels: {ddte.role: host}
       mgmt-ipv4: 172.31.9.21
       binds: [nodes/host-a.sh:/setup.sh:ro]
       exec: [sh /setup.sh]
     host-b:
-      labels: {dsdn.role: host}
+      labels: {ddte.role: host}
       mgmt-ipv4: 172.31.9.22
       binds: [nodes/host-b.sh:/setup.sh:ro]
       exec: [sh /setup.sh]

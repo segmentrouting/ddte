@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
-// Package ctl implements dsdnctl, the DSDN command-line tool. It is modeled on
-// kubectl: a noun and a verb (`dsdnctl profile create ...`), tables for people
+// Package ctl implements ddtectl, the DDTE command-line tool. It is modeled on
+// kubectl: a noun and a verb (`ddtectl profile create ...`), tables for people
 // and -o json for scripts. v0.1 is dev mode only: a static token from the
 // environment and plaintext gRPC.
 package ctl
@@ -18,19 +18,19 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	"github.com/segmentrouting/dsdn/internal/config"
-	"github.com/segmentrouting/dsdn/internal/devauth"
+	"github.com/segmentrouting/ddte/internal/config"
+	"github.com/segmentrouting/ddte/internal/devauth"
 )
 
-// Environment variables dsdnctl reads. The token is never a flag: a flag shows
+// Environment variables ddtectl reads. The token is never a flag: a flag shows
 // in process lists and shell history.
 const (
-	TokenEnv    = "DSDN_CTL_TOKEN"
-	PlatformEnv = "DSDN_CTL_PLATFORM"
-	AgentEnv    = "DSDN_CTL_AGENT"
+	TokenEnv    = "DDTE_CTL_TOKEN"
+	PlatformEnv = "DDTE_CTL_PLATFORM"
+	AgentEnv    = "DDTE_CTL_AGENT"
 	// AllowRemoteEnv set to "true" is the same as --allow-non-loopback, for a
 	// container that reaches the servers over a private network.
-	AllowRemoteEnv = "DSDN_CTL_ALLOW_NON_LOOPBACK"
+	AllowRemoteEnv = "DDTE_CTL_ALLOW_NON_LOOPBACK"
 )
 
 const (
@@ -67,31 +67,31 @@ func defaultDial(addr, token string) (grpc.ClientConnInterface, func() error, er
 // errUsage marks an error that should be followed by the usage text.
 var errUsage = errors.New("usage")
 
-const usage = `dsdnctl talks to a DSDN platform and a WAN TE agent (dev mode).
+const usage = `ddtectl talks to a DDTE platform and a WAN TE agent (dev mode).
 
 Usage:
-  dsdnctl topology show [nodes|links|prefixes] [--layer LAYER]
-  dsdnctl attribute list
-  dsdnctl attribute register NAME --type TYPE --applies-to KINDS [--freshness POLICY] [--ttl DURATION] [--description TEXT]
-  dsdnctl attribute set ELEMENT_KEY NAME VALUE
-  dsdnctl profile list
-  dsdnctl profile get NAME
-  dsdnctl profile create NAME [--flex-algo N] [--node-filter CEL] [--link-filter CEL] [--cost CEL] [--waypoint KEY]... [--exact]
-  dsdnctl profile create -f FILE
-  dsdnctl profile delete NAME
-  dsdnctl path request DESTINATION --profile NAME [--source ADDR] [--bandwidth BPS]
+  ddtectl topology show [nodes|links|prefixes] [--layer LAYER]
+  ddtectl attribute list
+  ddtectl attribute register NAME --type TYPE --applies-to KINDS [--freshness POLICY] [--ttl DURATION] [--description TEXT]
+  ddtectl attribute set ELEMENT_KEY NAME VALUE
+  ddtectl profile list
+  ddtectl profile get NAME
+  ddtectl profile create NAME [--flex-algo N] [--node-filter CEL] [--link-filter CEL] [--cost CEL] [--waypoint KEY]... [--exact]
+  ddtectl profile create -f FILE
+  ddtectl profile delete NAME
+  ddtectl path request DESTINATION --profile NAME [--source ADDR] [--bandwidth BPS]
 
 Common flags:
-  --platform ADDR        the platform (default 127.0.0.1:8443, or DSDN_CTL_PLATFORM)
-  --agent ADDR           the WAN TE agent, for path request (default 127.0.0.1:8444, or DSDN_CTL_AGENT)
+  --platform ADDR        the platform (default 127.0.0.1:8443, or DDTE_CTL_PLATFORM)
+  --agent ADDR           the WAN TE agent, for path request (default 127.0.0.1:8444, or DDTE_CTL_AGENT)
   --allow-non-loopback   talk to a non-loopback address; the token then crosses the network in clear text
   -o table|json          output format (default table)
 
-The token comes from DSDN_CTL_TOKEN: an operator token for topology, attribute
+The token comes from DDTE_CTL_TOKEN: an operator token for topology, attribute
 and profile; an endpoint's token for path request.
 `
 
-// Run executes one dsdnctl command. args excludes the program name.
+// Run executes one ddtectl command. args excludes the program name.
 func Run(ctx context.Context, args []string, o Options) error {
 	if o.Dial == nil {
 		o.Dial = defaultDial

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 The DSDN Authors
+# Copyright 2026 The DDTE Authors
 
 # Pinned tool versions. CI and contributors run the same ones: `make tools`
 # installs them into ./bin, which comes first on PATH for every target below.
@@ -41,11 +41,11 @@ test:
 
 # test-integration runs the tests that need real services: a Postgres (the
 # apache/age image, as in CI) and a NATS server with JetStream. Set
-# DSDN_TEST_POSTGRES_DSN, for example
-# postgres://dsdn@127.0.0.1:15432/dsdn?sslmode=disable, and DSDN_TEST_NATS_URL,
+# DDTE_TEST_POSTGRES_DSN, for example
+# postgres://ddte@127.0.0.1:15432/ddte?sslmode=disable, and DDTE_TEST_NATS_URL,
 # for example nats://127.0.0.1:14222 (docker run -p 127.0.0.1:14222:4222
 # nats:2.11 -js). Each test works in its own schema and drops it afterwards;
-# the platform test also deletes and recreates the goBMP and DSDN_TOPOLOGY
+# the platform test also deletes and recreates the goBMP and DDTE_TOPOLOGY
 # streams, so point it only at a throwaway NATS.
 test-integration:
 	go test -count=1 -tags integration ./...
@@ -56,11 +56,11 @@ test-integration:
 # built first, so only it runs under sudo.
 test-netns:
 	go test -c -tags integration -o bin/agentlinux.test ./internal/agentlinux
-	sudo DSDN_TEST_NETNS=1 bin/agentlinux.test -test.run 'Netlink|TheKernel' -test.count=1 -test.v
+	sudo DDTE_TEST_NETNS=1 bin/agentlinux.test -test.run 'Netlink|TheKernel' -test.count=1 -test.v
 
 # e2e-lab deploys the five-router lab with containerlab and runs the traffic
 # test against it (Linux only; see lab/README.md). It needs the same
-# DSDN_TEST_* services as test-integration.
+# DDTE_TEST_* services as test-integration.
 e2e-lab:
 	lab/e2e/run.sh
 

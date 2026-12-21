@@ -1,18 +1,18 @@
-# DSDN high-level design
+# DDTE high-level design
 
 Dec 12, 2026 · @Bruce McDougall · Draft 0.1
 
 ## Purpose and goals
 
-DSDN is an open-source SDN control system that gives any endpoint (a router headend, a host, a pod, a CPE, an application) SRv6 instructions computed against a live, multi-layer model of the network. It is a hybrid of decentralized and centralized SDN, closer to BGP route reflection than to either extreme: not every router computing for itself, as in Google's dSDN, and not one controller computing for the whole network, but a central platform for infrastructure services and data processing (collection, the topology record, identity and policy, reservations) and distributed app agents (WAN TE, MRC, and future apps) that make real-time and near-real-time decisions close to the endpoints they serve. Decoupling the two is expected to bring the scale and responsiveness that motivate dSDN and the extensibility that motivated [Jalapeno](https://github.com/cisco-open/jalapeno): new apps, data sources and attributes plug into a shared data platform without changing its core. 
+DDTE is an open-source SDN control system that gives any endpoint (a router headend, a host, a pod, a CPE, an application) SRv6 instructions computed against a live, multi-layer model of the network. It is a hybrid of decentralized and centralized SDN, closer to BGP route reflection than to either extreme: not every router computing for itself, as in Google's dSDN, and not one controller computing for the whole network, but a central platform for infrastructure services and data processing (collection, the topology record, identity and policy, reservations) and distributed app agents (WAN TE, MRC, and future apps) that make real-time and near-real-time decisions close to the endpoints they serve. Decoupling the two is expected to bring the scale and responsiveness that motivate dSDN and the extensibility that motivated [Jalapeno](https://github.com/cisco-open/jalapeno): new apps, data sources and attributes plug into a shared data platform without changing its core. 
 
-DSDN can interact with endpoints in either a pull or push model. In the pull model, which follows "Google Maps", the endpoint states what it needs, DSDN answers with forwarding instructions, and the endpoint programs its own forwarding. In the push model, DSDN programs the endpoint directly. DSDN is intended as the open reference and ecosystem layer for SRv6 decentralized SDN, hosted under [github.com/segmentrouting](https://github.com/segmentrouting).
+DDTE can interact with endpoints in either a pull or push model. In the pull model, which follows "Google Maps", the endpoint states what it needs, DDTE answers with forwarding instructions, and the endpoint programs its own forwarding. In the push model, DDTE programs the endpoint directly. DDTE is intended as the open reference and ecosystem layer for SRv6 decentralized SDN, hosted under [github.com/segmentrouting](https://github.com/segmentrouting).
 
 **Goals**
 
 - **Use-case agnostic.** WAN traffic engineering is the first app. MRC, service chaining, VPC augmentation and others arrive as separate apps on shared infrastructure.
-- **Endpoint agnostic.** Any endpoint can consume DSDN's SDN services: routers, switches, TE headends, hosts, VMs, CNIs, pods, SmartNICs and DPUs, CPEs, SD-WAN edges, and cloud or Kubernetes gateways.
-- **Pull and push.** Endpoints request instructions and program them themselves (pull). DSDN can also program endpoints directly (push), driven by operator intent.
+- **Endpoint agnostic.** Any endpoint can consume DDTE's SDN services: routers, switches, TE headends, hosts, VMs, CNIs, pods, SmartNICs and DPUs, CPEs, SD-WAN edges, and cloud or Kubernetes gateways.
+- **Pull and push.** Endpoints request instructions and program them themselves (pull). DDTE can also program endpoints directly (push), driven by operator intent.
 - **Extensible constraints.** Operators add attributes such as sovereignty, carbon, cost or secure path to nodes and links without changing code.
 - **SRv6-first, transport-extensible.** Paths are computed as abstract paths and rendered by encoders; SRv6 uSID is the first encoder.
 - **Secure by design.** Every request is authenticated and authorized, and every issued instruction is enforceable in the data plane.
@@ -22,9 +22,9 @@ DSDN can interact with endpoints in either a pull or push model. In the pull mod
 **Non-goals**
 
 - A graphical UI. The APIs are designed so community projects can build one.
-- Replacing the IGP or BGP where they run. In WAN and front-end data-center networks, natural routing stays the default for most traffic. AI backend fabrics running MRC may have no routing protocols at all; there, DSDN supplies the paths over static, topology-derived forwarding, and where no topology feed exists either, an operator supplies the topology as a file (see Data collection).
-- Making per-packet or per-flow forwarding decisions. DSDN hands endpoints paths or sets of paths, and the endpoint chooses which packet or flow uses which: for example, headend routers performing PBR-into-SRv6-policy, MRC spraying packets across its EV set, or a Cilium policy steering a matched flow onto an SRv6 path.
-- Depending on proprietary vendor features. DSDN consumes them as optional inputs where they are exposed.
+- Replacing the IGP or BGP where they run. In WAN and front-end data-center networks, natural routing stays the default for most traffic. AI backend fabrics running MRC may have no routing protocols at all; there, DDTE supplies the paths over static, topology-derived forwarding, and where no topology feed exists either, an operator supplies the topology as a file (see Data collection).
+- Making per-packet or per-flow forwarding decisions. DDTE hands endpoints paths or sets of paths, and the endpoint chooses which packet or flow uses which: for example, headend routers performing PBR-into-SRv6-policy, MRC spraying packets across its EV set, or a Cilium policy steering a matched flow onto an SRv6 path.
+- Depending on proprietary vendor features. DDTE consumes them as optional inputs where they are exposed.
 - Reproducing earlier prototypes. [Jalapeno](https://github.com/cisco-open/jalapeno) and [syd](https://github.com/jalapeno/syd) inform the design but do not constrain it. Reuse their ideas, such as Jalapeno's mapping of BGP AFI/SAFI data into the graph and syd's programming-ready response fields, not their code structure. syd's pinning of flows to paths predates MRC and does not apply to it.
 
 ## Design principles
@@ -45,7 +45,7 @@ These eleven principles guide component decisions. They are defaults, not absolu
 
 ## Scope and phasing
 
-DSDN ships in six stages, starting with a lab milestone (v0.1) that proves the pull model end to end on open-source routers. The phasing is a proposal; dates are set once the core team is staffed.
+DDTE ships in six stages, starting with a lab milestone (v0.1) that proves the pull model end to end on open-source routers. The phasing is a proposal; dates are set once the core team is staffed.
 
 | Stage | Apps and use cases | Southbound | Platform | Exit criterion |
 | --- | --- | --- | --- | --- |
@@ -58,9 +58,9 @@ DSDN ships in six stages, starting with a lab milestone (v0.1) that proves the p
 
 ## Architecture overview
 
-DSDN is layered: collectors feed a shared platform, apps compute on top of it, and endpoints and operators reach the apps through two gateways. The platform is central: it collects and records topology, merges operator attributes and telemetry, and runs the shared services. The first apps, WAN TE and MRC, are distributed: their agents compute close to the endpoints they serve, each from its own in-memory copy of the topology, fed by the platform or, in direct mode, straight from the network. The platform supports centralized apps as well, such as analytics.
+DDTE is layered: collectors feed a shared platform, apps compute on top of it, and endpoints and operators reach the apps through two gateways. The platform is central: it collects and records topology, merges operator attributes and telemetry, and runs the shared services. The first apps, WAN TE and MRC, are distributed: their agents compute close to the endpoints they serve, each from its own in-memory copy of the topology, fed by the platform or, in direct mode, straight from the network. The platform supports centralized apps as well, such as analytics.
 
-![DSDN architecture: a central platform and distributed app agents](./images/dsdn-architecture.svg)
+![DDTE architecture: a central platform and distributed app agents](./images/ddte-architecture.svg)
 
 Requests flow down from endpoints through the gateways to regional app agents. Topology flows up from the network through collectors and the bus, and, for agents in direct mode, straight from the network to the agent (see Data collection). Southbound programmers apply what apps decide and report back what is actually programmed.
 
@@ -70,7 +70,7 @@ The network is modeled as many graphs, not one. The platform's graph store holds
 
 **Layers and subgraphs.** Following Jalapeno, a physical network is represented as several graphs: link layer, IGP per address family, SRv6 locators and SIDs, Flex-Algo, BGP peering and reachability for every AFI/SAFI, VPN and VRF subgraphs, and overlays. Endpoints attach at the edge of the graph, as attachment vertices on their ToR, PE or gateway, rather than as full graph nodes. This keeps the graph sized to the network, not to the endpoint count. Layers belong to the normalized model, not to the central store: any component holds the layers its sources provide. BGP-LS, collected centrally or in direct mode, provides the IGP per address family, SRv6 locators and SIDs, Flex-Algo and EPE peering, which is what WAN TE computes on. BMP adds BGP reachability and the VPN and VRF subgraphs. Operator topology files, overlays, attributes and telemetry arrive only through the platform. An agent in direct mode takes its own layers from the network and any others it needs from the platform; layers from the platform go stale by the same TTL rules as attributes if the platform is unreachable. The central graph store holds every layer.
 
-**Portal edges.** A hop from one topology or domain to another is an edge that carries a reference (topology ID, vertex ID). The app that owns the target topology, or the graph store, resolves it. Federation between DSDN instances (a later release) reuses the same mechanism: instances exchange abstract reachability and path offers across portal edges, never their full topology, and authenticate each other with mTLS. An example is an end-to-end TE path across several service providers, or from a service provider's network into a public cloud. An agent in direct mode normally holds its own domain; portal edges come from central data (BGP, EPE, operator configuration), and the owner of the target (another app, the platform or a federated DSDN instance) resolves them. Paths within a domain therefore survive a platform outage, while paths across domains need the platform or the peer instance to be reachable.
+**Portal edges.** A hop from one topology or domain to another is an edge that carries a reference (topology ID, vertex ID). The app that owns the target topology, or the graph store, resolves it. Federation between DDTE instances (a later release) reuses the same mechanism: instances exchange abstract reachability and path offers across portal edges, never their full topology, and authenticate each other with mTLS. An example is an end-to-end TE path across several service providers, or from a service provider's network into a public cloud. An agent in direct mode normally holds its own domain; portal edges come from central data (BGP, EPE, operator configuration), and the owner of the target (another app, the platform or a federated DDTE instance) resolves them. Paths within a domain therefore survive a platform outage, while paths across domains need the platform or the peer instance to be reachable.
 
 **Attributes.** Every vertex and edge carries typed attributes declared in an attribute registry. Built-in attributes cover IGP and TE metrics, delay, bandwidth, utilization, SRLG, affinity and maximum SID depth. Operators register their own, such as sovereignty zone, carbon intensity, cost per Gb or encryption type, and populate them through the operator API, collectors or enrichers.
 
@@ -92,16 +92,16 @@ Topology is collected centrally in every deployment, and apps may also collect i
 
 Each component that holds topology from several sources tracks which elements each source has sent. An element exists while at least one source holds it; the start and end of a source's snapshot (the Service Layer stream's Start and End markers, or a gNMI subscription's initial sync) mark and sweep that source's elements; and a lost source keeps its elements for a hold-down. When sources disagree about an element's attributes, sources of different kinds follow a configurable priority order, by default the Service Layer feed, then BGP-LS through GoBMP, then the IS-IS link-state database, then an operator topology file; between sources of the same kind, such as two route reflectors, the most recent update wins, with configuration order breaking ties, and every disagreement is counted as a metric. A lost source keeps its elements for a hold-down of 30 seconds by default, configurable per kind of source. Direct mode gives agents read-only, TLS-protected connections to routers, and each agent in direct mode is one more topology subscriber on each router it uses, so the routers' limits cap how many agents use it. Route reflectors serve thousands of BGP clients, so direct mode is expected to support hundreds of agents; a scale test with 128, 256 and 512 agents confirms it (v1.0 or v1.1). The design is in `docs/proposals/topology-feeds.md`.
 
-![DSDN data collection: central collection and direct mode](./images/dsdn-data-collection.svg)
+![DDTE data collection: central collection and direct mode](./images/ddte-data-collection.svg)
 
-**Collectors.** A collector is a program separate from the topology service, deployed in its own container, that speaks one source protocol. Off-the-shelf collectors publish in their own formats: GoBMP publishes BMP-derived JSON, gnmic publishes gNMI updates, and Telegraf publishes telemetry. DSDN writes its own collector only where no off-the-shelf one exists: `cmd/dsdn-collector-slapi` subscribes to the Service Layer BGP-LS stream for central collection and publishes the messages, with the stream's Start and End markers, to the bus. The topology service normalizes each source in a per-source adapter, and every adapter produces the same model with the same keys. DSDN contains no gNMI client code; gnmic does the subscribing for gNMI sources, centrally or beside an agent. Each vendor needs its own mapping from its native model to DSDN's: IOS-XR is implemented first, and the repository documents how to add Arista, Juniper and others. Telemetry follows the same pattern: Telegraf publishes in its own formats, a small normalizer republishes the signals apps act on (utilization, delay) as DSDN protobuf, and raw metrics flow to the bulk store.
+**Collectors.** A collector is a program separate from the topology service, deployed in its own container, that speaks one source protocol. Off-the-shelf collectors publish in their own formats: GoBMP publishes BMP-derived JSON, gnmic publishes gNMI updates, and Telegraf publishes telemetry. DDTE writes its own collector only where no off-the-shelf one exists: `cmd/ddte-collector-slapi` subscribes to the Service Layer BGP-LS stream for central collection and publishes the messages, with the stream's Start and End markers, to the bus. The topology service normalizes each source in a per-source adapter, and every adapter produces the same model with the same keys. DDTE contains no gNMI client code; gnmic does the subscribing for gNMI sources, centrally or beside an agent. Each vendor needs its own mapping from its native model to DDTE's: IOS-XR is implemented first, and the repository documents how to add Arista, Juniper and others. Telemetry follows the same pattern: Telegraf publishes in its own formats, a small normalizer republishes the signals apps act on (utilization, delay) as DDTE protobuf, and raw metrics flow to the bulk store.
 
 **Central topology collection**
 
 | Source | Protocol | Stage | Notes |
 | --- | --- | --- | --- |
 | BGP (all AFI/SAFI) and BGP-LS | BMP via GoBMP | v0.1 | Reuses Jalapeno's mapping of AFI/SAFI data into the graph. The source for BGP unicast and peers in every release |
-| BGP-LS topology (IOS XR) | Service Layer API, `SLBgplsTopo.SLBgplsTopoNotifStream` | v1.0 (WP3b) | `cmd/dsdn-collector-slapi` publishes to NATS; an SL-API adapter in the topology service normalizes it |
+| BGP-LS topology (IOS XR) | Service Layer API, `SLBgplsTopo.SLBgplsTopoNotifStream` | v1.0 (WP3b) | `cmd/ddte-collector-slapi` publishes to NATS; an SL-API adapter in the topology service normalizes it |
 | IGP topology (any vendor) | IS-IS link-state database over gNMI, through gnmic | Roadmap | Subscribes to one or two Level 1-2 routers per area |
 | Operator-supplied topology | A YAML or JSON topology file through the operator API | v1.1 | For networks with no routing protocols or topology feeds, such as some AI backend fabrics, and for labs. Each upload is a full snapshot of that source, marked and swept like any other source, and normalized into the same model and keys; the format follows the dataset generator's topology input |
 
@@ -119,7 +119,7 @@ Each component that holds topology from several sources tracks which elements ea
 | Link and interface telemetry | gNMI streaming | v1.0 | Utilization, errors, measured delay; reference collector is Telegraf (gNMI input, NATS JetStream output), with gnmic as a gNMI-specific alternative |
 | Traffic demand | IPFIX; vendor demand counters where available | v1.0 | Vendor counters are optional inputs. On IOS XR, per-locator forwarding counters per outgoing interface come from `Cisco-IOS-XR-fib-common-oper:cef-accounting` (`srv6locs`); with counters from every router, flow conservation yields a demand matrix. See `docs/notes/srv6-traffic-accounting.md` |
 | Path verification | SRv6 Path Tracing | v1.0 | Correlated by path ID |
-| Host telemetry | Cilium Hubble, DSDN agents, SmartNIC statistics | v1.1 | Endpoints act as sensors as well as consumers |
+| Host telemetry | Cilium Hubble, DDTE agents, SmartNIC statistics | v1.1 | Endpoints act as sensors as well as consumers |
 | External attributes | REST APIs, MCP servers | v1.0 | Untrusted enrichers with provenance |
 | Identity context | SPIFFE, Cisco ISE (pxGrid) | v1.0 and v2 | Feeds the identity and policy service |
 
@@ -129,7 +129,7 @@ Each component that holds topology from several sources tracks which elements ea
 
 **Schemas.** Message and API schemas are protobuf, kept in `api/`, with versioned packages (`v1alpha1`, then `v1`) and breaking-change checks in CI. A published compatibility policy tells collector authors which changes they must absorb.
 
-**Export.** DSDN emits OpenTelemetry metrics, logs and events. Splunk, Prometheus, Grafana and Elastic are exporters behind an OpenTelemetry Collector or a Kafka Connect sink, so no single analytics product shapes the core.
+**Export.** DDTE emits OpenTelemetry metrics, logs and events. Splunk, Prometheus, Grafana and Elastic are exporters behind an OpenTelemetry Collector or a Kafka Connect sink, so no single analytics product shapes the core.
 
 ## Platform services
 
@@ -141,13 +141,13 @@ Six platform services sit between collection and the apps. All of their durable 
 | Identity and policy | Authenticates callers through identity-provider plugins; maps each identity to a tenant, trust tier, group (SGT) and the constraint profiles it may use; denies out-of-policy requests | Tenants, bindings, operator policy, audit log | v0.1 (dev mode), v1.0 |
 | Reservation ledger | Tracks reservable bandwidth per link and grants reservations atomically across every link of a path | Reservations, priorities | v1.0 |
 | Group coordinator | Assigns one agent per group of related requests from different clients, so disjoint or co-routed paths are computed together | Group assignments | v1.0 |
-| Allocation service | Allocates the identifiers DSDN owns, under per-domain allocation plans: in v2, tenant slices and carrier sets in data-center fabrics | Allocation plans and allocations | v2 |
+| Allocation service | Allocates the identifiers DDTE owns, under per-domain allocation plans: in v2, tenant slices and carrier sets in data-center fabrics | Allocation plans and allocations | v2 |
 | Fabric policy emitter | Generates data-plane enforcement rules from allocations and trust tiers and hands them to southbound programmers | Emitted rule sets and their versions | v2 |
 
 
 **Reservation ledger.** A reservation either succeeds on every link of the path or fails on all of them, in one database transaction, so there are no partial reservations to roll back. Priorities allow preemption, with notice to the affected holders. A reservation can be resized atomically on every link of its path, and a make-before-break move does not charge links shared by the old and new paths twice. Reservations are made per path class, not per endpoint, which keeps the transaction rate proportional to the number of classes. Each reservation belongs to the agent that made it and goes stale if that agent disconnects, with a cleanup timer before release.
 
-**Allocation plans.** A plan describes how one domain's identifier space is structured. A data-center fabric plan can use structured, class-based identifier ranges and power-of-two-aligned slices, because Clos fabrics are symmetric. WANs differ: locators, functions, uA SIDs and Flex-Algo instances are provisioned on the routers by the operator's provisioning system, and DSDN learns them from the topology. DSDN allocates nothing in the WAN in v1. Overlaying a WAN with a new uSID block that DSDN allocates is out of scope for v1; later use cases such as service chains may need DSDN-owned service SIDs. The plan format is still open (see Open questions).
+**Allocation plans.** A plan describes how one domain's identifier space is structured. A data-center fabric plan can use structured, class-based identifier ranges and power-of-two-aligned slices, because Clos fabrics are symmetric. WANs differ: locators, functions, uA SIDs and Flex-Algo instances are provisioned on the routers by the operator's provisioning system, and DDTE learns them from the topology. DDTE allocates nothing in the WAN in v1. Overlaying a WAN with a new uSID block that DDTE allocates is out of scope for v1; later use cases such as service chains may need DDTE-owned service SIDs. The plan format is still open (see Open questions).
 
 **Fabric policy emitter.** Where an endpoint that writes its own carriers is outside the network owner's control, each carrier layout an app can issue to it has a matching enforcement rule. The emitter turns allocations into those rules (ingress shape checks and egress checks for fabrics, binding-SID and filter configuration for PEs and gateways) and versions them alongside the allocations that produced them. Single-tenant deployments and operator-managed endpoints need no emitted rules, though an operator can enable them as defense in depth.
 
@@ -209,7 +209,7 @@ If a session drops, the agent marks its state stale and starts a cleanup timer; 
 
 **Notification at scale.** Agents keep an index from each link, node and SID to the path classes that use it. On a change, they recompute the affected classes and publish on per-class bus subjects, and each agent pushes the new instruction to its subscribed sessions. Work is proportional to affected classes, not endpoints. Endpoints that cannot hold a stream poll with a version token.
 
-**Failure timescales.** Network fast reroute (TI-LFA) protects transit failures in sub-second time. The endpoint's backup instruction, with optional endpoint probes, covers failures the endpoint detects. DSDN re-optimizes within seconds.
+**Failure timescales.** Network fast reroute (TI-LFA) protects transit failures in sub-second time. The endpoint's backup instruction, with optional endpoint probes, covers failures the endpoint detects. DDTE re-optimizes within seconds.
 
 **Avoiding herding.** For utilization-sensitive profiles, an agent hands out paths from a weighted set of near-equal candidates instead of sending every endpoint to the single best path. Most requests never involve bandwidth, because natural routing carries most traffic.
 
@@ -217,13 +217,13 @@ If a session drops, the agent marks its state stale and starts a cleanup timer; 
 
 ## Security and trust model
 
-Every request is authenticated and authorized, and every instruction DSDN issues is enforceable at the first operator-controlled hop. How much of the SR domain an endpoint may see depends on its trust tier.
+Every request is authenticated and authorized, and every instruction DDTE issues is enforceable at the first operator-controlled hop. How much of the SR domain an endpoint may see depends on its trust tier.
 
 | Tier | Example endpoints | Who writes the carrier | Enforcement |
 | --- | --- | --- | --- |
-| 1. Operator-managed | Headends; Cilium nodes and SmartNICs in an operator VPC; operator-managed CPEs and SD-WAN edges; enterprise laptops with an IT-managed eBPF agent | A DSDN agent or device the operator controls | At the endpoint; data-plane rules are optional defense in depth |
+| 1. Operator-managed | Headends; Cilium nodes and SmartNICs in an operator VPC; operator-managed CPEs and SD-WAN edges; enterprise laptops with an IT-managed eBPF agent | A DDTE agent or device the operator controls | At the endpoint; data-plane rules are optional defense in depth |
 | 2. Tenant-managed | Bare-metal hosts where the tenant holds root | The tenant in data-center fabrics; in the WAN, the tenant writes only a binding SID (v1) | Shape rules at the first operator hop, as primary enforcement, in fabrics; binding SIDs keep the WAN SR domain closed |
-| 3. Untrusted | Personal devices, IoT, mobile, third-party applications | Never the path: an endpoint with an encapsulation agent writes only a binding SID that steers its traffic to its PE or gateway, where the binding SID triggers an SR policy DSDN programs; an endpoint without an agent is steered at the PE or gateway | The SR domain stays closed; the path is never exposed |
+| 3. Untrusted | Personal devices, IoT, mobile, third-party applications | Never the path: an endpoint with an encapsulation agent writes only a binding SID that steers its traffic to its PE or gateway, where the binding SID triggers an SR policy DDTE programs; an endpoint without an agent is steered at the PE or gateway | The SR domain stays closed; the path is never exposed |
 
 A tier-3 binding SID can also select a service treatment, for example a path through a scrubbing center or a SASE service, rather than only a transport path.
 
@@ -243,7 +243,7 @@ A tier-3 binding SID can also select a service treatment, for example a path thr
 
 ## API surfaces
 
-DSDN exposes three API surfaces with different callers, authentication, volume and stability rules. Each app defines its own services, but all apps share one vocabulary of common types, and one gateway per surface presents them as a single API.
+DDTE exposes three API surfaces with different callers, authentication, volume and stability rules. Each app defines its own services, but all apps share one vocabulary of common types, and one gateway per surface presents them as a single API.
 
 | Surface | Callers | Authentication | Volume | Stability |
 | --- | --- | --- | --- | --- |
@@ -251,7 +251,7 @@ DSDN exposes three API surfaces with different callers, authentication, volume a
 | Operator API | Operators, UIs, automation, MCP clients; also accepts operator-supplied topology files | OIDC with role-based access | Low | Evolves faster, versioned |
 | Internal API | Platform services, apps, collectors | mTLS between service identities | High | May change between releases |
 
-**API gateways.** Every external connection to the DSDN control system terminates at an API gateway; external clients never connect to internal components. Each external surface (endpoint and operator) has its own gateway, built on [Envoy](https://www.envoyproxy.io/) (Apache 2.0, CNCF) rather than custom code. A gateway enforces TLS on every connection, authenticates callers and checks their roles against an external AAA system through Envoy's external authorization, applies rate limits, hides the internal architecture, and load-balances across service replicas. It passes the verified identity to the services behind it; fine-grained policy, such as which constraint profiles, destinations and groups a tenant may use, stays in the identity and policy service. Every agent site has an endpoint gateway, either a regional Envoy in front of the site's agents or, in small deployments, a sidecar beside each agent; it holds the long-lived session streams; because clients replay their state on reconnect, sessions can move between agents without affinity. Components inside the boundary still authenticate each other with mTLS. Network feeds from routers to collectors (BMP, gNMI) are not HTTP and do not pass through the gateways; they are protected by layer-4 load balancing, ACLs and TLS for gNMI and the Service Layer API.
+**API gateways.** Every external connection to the DDTE control system terminates at an API gateway; external clients never connect to internal components. Each external surface (endpoint and operator) has its own gateway, built on [Envoy](https://www.envoyproxy.io/) (Apache 2.0, CNCF) rather than custom code. A gateway enforces TLS on every connection, authenticates callers and checks their roles against an external AAA system through Envoy's external authorization, applies rate limits, hides the internal architecture, and load-balances across service replicas. It passes the verified identity to the services behind it; fine-grained policy, such as which constraint profiles, destinations and groups a tenant may use, stays in the identity and policy service. Every agent site has an endpoint gateway, either a regional Envoy in front of the site's agents or, in small deployments, a sidecar beside each agent; it holds the long-lived session streams; because clients replay their state on reconnect, sessions can move between agents without affinity. Components inside the boundary still authenticate each other with mTLS. Network feeds from routers to collectors (BMP, gNMI) are not HTTP and do not pass through the gateways; they are protected by layer-4 load balancing, ACLs and TLS for gNMI and the Service Layer API.
 
 **Common types.** A shared package defines the request envelope, constraint-profile references, carriers and segment lists, the factored result form, leases, path IDs, endpoint capabilities and status details. A new app reuses these rather than inventing its own, so clients and SDKs work across apps.
 
@@ -261,7 +261,7 @@ DSDN exposes three API surfaces with different callers, authentication, volume a
 
 **MCP.** Each app exposes an MCP server generated from annotations in its protobuf definitions, so the MCP tools cannot drift from the API. MCP is on the operator surface only, under the same role-based access. The first release, in v1.1, offers read and what-if operations; any change an AI agent proposes needs explicit approval.
 
-**CLI.** `dsdnctl` is one command-line tool across all apps, built on the Operator API and the Go SDK and kept in its own repository. Core commands cover the platform: topology, identity and policy, reservations and allocations. Each app ships a plugin subcommand group, in the style of kubectl plugins (`dsdnctl wan-te …`, `dsdnctl mrc …`), so a new app needs no change to the CLI's core. A debug flag shows debug-mode fields when the server allows them.
+**CLI.** `ddtectl` is one command-line tool across all apps, built on the Operator API and the Go SDK and kept in its own repository. Core commands cover the platform: topology, identity and policy, reservations and allocations. Each app ships a plugin subcommand group, in the style of kubectl plugins (`ddtectl wan-te …`, `ddtectl mrc …`), so a new app needs no change to the CLI's core. A debug flag shows debug-mode fields when the server allows them.
 
 ## Southbound programming targets
 
@@ -270,20 +270,20 @@ Southbound programmers are out-of-process plugins that apply desired state idemp
 | Target | Interface | Stage | Notes |
 | --- | --- | --- | --- |
 | IOS-XR headends | [Service Layer API](https://github.com/Cisco-Service-Layer/service-layer-objmodel): SR-TE policy service | v1.0 | Explicit segment lists and SRv6 binding SIDs, which also covers tier-3 binding-SID delivery on XR PEs. Policies are keyed by headend, color and endpoint; colors come from operator configuration, a mapping from path class to color |
-| Linux hosts | Netlink seg6 routes (encapsulation) and seg6local (decapsulation into tenant tables) | v0.1 | Reference agent in `cmd/dsdn-agent-linux/` |
+| Linux hosts | Netlink seg6 routes (encapsulation) and seg6local (decapsulation into tenant tables) | v0.1 | Reference agent in `cmd/ddte-agent-linux/` |
 | eBPF / Cilium | Cilium SRv6 datapath, or eBPF programs through cilium/ebpf | v1.1 | Non-Kubernetes workloads can use a local Cilium agent |
 | Fabric switches | SONiC ACLs with arbitrary IPv6 masks ([sonic-swss #4404](https://github.com/sonic-net/sonic-swss/pull/4404)) | v2 | Emitted by the fabric policy emitter; NX-OS later |
 | MRC NICs | AMD RDMA NICs; possibly NVIDIA ConnectX | v2 | Carrier sets installed through the NIC's privileged control interface, never by the tenant |
 | Legacy headends | PCEP and BGP SR-policy gateway | v2 | Same agent APIs as any other headend |
 | Later | VPP, DPUs, other vendors' headends | Later | Contributed adapters |
 
-**Service Layer licensing.** The Service Layer API repository's LICENSE file reads "Cisco Confidential", but the project has permission to use the protobuf definitions: Bruce McDougall (Cisco Systems) gave consent on 2026-12-15 for use and redistribution of the protos, and of the Go code generated from them, in this Apache-2.0 repository. `NOTICE` records it, so outside contributors are not confused by the upstream license text. The protos are vendored unmodified in `third_party/cisco-service-layer/` at a pinned upstream commit and compiled with DSDN's own buf configuration, because the upstream Go module is not importable.
+**Service Layer licensing.** The Service Layer API repository's LICENSE file reads "Cisco Confidential", but the project has permission to use the protobuf definitions: Bruce McDougall (Cisco Systems) gave consent on 2026-12-15 for use and redistribution of the protos, and of the Go code generated from them, in this Apache-2.0 repository. `NOTICE` records it, so outside contributors are not confused by the upstream license text. The protos are vendored unmodified in `third_party/cisco-service-layer/` at a pinned upstream commit and compiled with DDTE's own buf configuration, because the upstream Go module is not importable.
 
 **Service Layer boundary.** Service Layer types stay at the edge. A collector, an adapter or a southbound programmer that talks to IOS XR may import `third_party/cisco-service-layer/`. Those types never appear in `api/`, `pkg/` or the normalized topology model; adapters convert them at the boundary.
 
 ## High availability and scale
 
-No DSDN component synchronizes computation state with a peer. Agents recover from the topology feed plus client replay, and the small amount of durable state lives in replicated Postgres. The design target is millions of endpoint sessions.
+No DDTE component synchronizes computation state with a peer. Agents recover from the topology feed plus client replay, and the small amount of durable state lives in replicated Postgres. The design target is millions of endpoint sessions.
 
 | Failure | Behavior |
 | --- | --- |
@@ -310,9 +310,9 @@ No DSDN component synchronizes computation state with a peer. Agents recover fro
 
 ## Observability, verification and simulation
 
-DSDN must be able to prove that traffic took the path it issued, because constraints such as sovereignty and secure path are compliance claims. The path ID on every result is the thread that ties requests, programming and measurements together.
+DDTE must be able to prove that traffic took the path it issued, because constraints such as sovereignty and secure path are compliance claims. The path ID on every result is the thread that ties requests, programming and measurements together.
 
-**DSDN's own telemetry.** OpenTelemetry metrics, logs and traces, with one trace per request across gateway, agent, identity and ledger. Every policy decision, allow or deny, goes to the audit log.
+**DDTE's own telemetry.** OpenTelemetry metrics, logs and traces, with one trace per request across gateway, agent, identity and ledger. Every policy decision, allow or deny, goes to the audit log.
 
 **Path verification.** In order of preference:
 
@@ -331,28 +331,28 @@ DSDN must be able to prove that traffic took the path it issued, because constra
 
 ## Codebase and community
 
-DSDN is written in Go in a single repository, `github.com/segmentrouting/dsdn`, with one binary and container image per component. A proto change and the code that uses it land in one pull request, and coding agents and contributors see the whole system in one place. Components with a different owner, language or release cadence live in their own repositories.
+DDTE is written in Go in a single repository, `github.com/segmentrouting/ddte`, with one binary and container image per component. A proto change and the code that uses it land in one pull request, and coding agents and contributors see the whole system in one place. Components with a different owner, language or release cadence live in their own repositories.
 
 | Path | Contents | Stage |
 | --- | --- | --- |
 | `api/` | Protobuf schemas, buf configuration, generated Go code; a separate Go module so third-party agents import only the API | v0.1 |
-| `cmd/dsdn-platform/` | Platform services: topology service, identity and policy, operator API; later the reservation ledger, group coordinator, allocation service and fabric policy emitter | v0.1 |
-| `cmd/dsdn-replay/` | Replay collector | v0.1 |
-| `cmd/dsdn-wan-te/` | WAN TE agent | v0.1 |
-| `cmd/dsdn-agent-linux/` | Linux endpoint agent | v0.1 |
-| `cmd/dsdnctl/` | Command-line tool | v0.1 |
-| `cmd/dsdn-collector-slapi/`, `cmd/dsdn-programmer-iosxr/` | Service Layer topology collector, IOS-XR programmer | v1.0 |
-| `cmd/dsdn-agent-cilium/` | Cilium agent | v1.1 |
-| `cmd/dsdn-mrc/` | MRC app | v2 |
+| `cmd/ddte-platform/` | Platform services: topology service, identity and policy, operator API; later the reservation ledger, group coordinator, allocation service and fabric policy emitter | v0.1 |
+| `cmd/ddte-replay/` | Replay collector | v0.1 |
+| `cmd/ddte-wan-te/` | WAN TE agent | v0.1 |
+| `cmd/ddte-agent-linux/` | Linux endpoint agent | v0.1 |
+| `cmd/ddtectl/` | Command-line tool | v0.1 |
+| `cmd/ddte-collector-slapi/`, `cmd/ddte-programmer-iosxr/` | Service Layer topology collector, IOS-XR programmer | v1.0 |
+| `cmd/ddte-agent-cilium/` | Cilium agent | v1.1 |
+| `cmd/ddte-mrc/` | MRC app | v2 |
 | `internal/` | Private implementation, one package tree per component | v0.1 |
 | `pkg/` | Public packages: graph, constraints, solvers, encoders | v0.1 |
 | `deploy/` | Container builds and Helm charts | v0.1 |
 | `lab/` | Datasets, generator, containerlab topologies, end-to-end and conformance tests | v0.1 |
 | `docs/` | HLD, briefs, design proposals, handoffs, open questions | v0.1 |
 
-Separate repositories: `dsdn-sdk-python` (v1.1) and `dsdn-gui`, community-owned, once the APIs stabilize.
+Separate repositories: `ddte-sdk-python` (v1.1) and `ddte-gui`, community-owned, once the APIs stabilize.
 
-**Module paths.** The main Go module is `github.com/segmentrouting/dsdn`; `api/` is a separate module, `github.com/segmentrouting/dsdn/api`, which the main module consumes through a `replace` directive during development. A vanity import domain would change every import path, so it is either adopted before v1 or not at all.
+**Module paths.** The main Go module is `github.com/segmentrouting/ddte`; `api/` is a separate module, `github.com/segmentrouting/ddte/api`, which the main module consumes through a `replace` directive during development. A vanity import domain would change every import path, so it is either adopted before v1 or not at all.
 
 **Ownership and CI.** A `CODEOWNERS` file assigns reviewers per directory, and CI runs only the jobs a change's paths require.
 
@@ -366,9 +366,9 @@ Separate repositories: `dsdn-sdk-python` (v1.1) and `dsdn-gui`, community-owned,
 
 ## Prior art and public references
 
-DSDN's design draws on public standards and open-source projects. Each pattern below has a public reference that implementers can consult directly.
+DDTE's design draws on public standards and open-source projects. Each pattern below has a public reference that implementers can consult directly.
 
-| Pattern in DSDN | Public reference |
+| Pattern in DDTE | Public reference |
 | --- | --- |
 | Pull model over a central topology and API; multi-graph modeling of BGP and BGP-LS data | [Jalapeno](https://github.com/cisco-open/jalapeno), [GoBMP](https://github.com/sbezverk/gobmp) |
 | Decentralized control with fate sharing between control and data planes; agents that take topology directly from the network | Krentsel et al., [A Decentralized SDN Architecture for the WAN](https://research.google/pubs/a-decentralized-sdn-architecture-for-the-wan), ACM SIGCOMM 2024 |
@@ -386,7 +386,7 @@ DSDN's design draws on public standards and open-source projects. Each pattern b
 
 Design questions whose answers would change this document. When one is decided, the text above is updated to say the answer and the item is removed from this list. Implementation questions are in `docs/open-questions.md`, and settled implementation decisions in `docs/decisions.md`.
 
-- [ ] **Service Layer BGP-LS coverage.** Confirm from a capture of the 22-node lab that `SLBgplsTopoNotifStream` carries what DSDN's model needs (nodes, links with delay and bandwidth, SRv6 locators and SIDs, Flex-Algo definitions, SR policy data), and which of GoBMP's fields it lacks. The capture is stored under `lab/datasets/srv6-labs-22/` and the findings go in `docs/notes/slapi-bgpls-mapping.md`.
+- [ ] **Service Layer BGP-LS coverage.** Confirm from a capture of the 22-node lab that `SLBgplsTopoNotifStream` carries what DDTE's model needs (nodes, links with delay and bandwidth, SRv6 locators and SIDs, Flex-Algo definitions, SR policy data), and which of GoBMP's fields it lacks. The capture is stored under `lab/datasets/srv6-labs-22/` and the findings go in `docs/notes/slapi-bgpls-mapping.md`.
 - [ ] **IOS XR traffic accounting.** The model is `Cisco-IOS-XR-fib-common-oper:cef-accounting`, with per-locator counters per outgoing interface. Still to confirm with SR Eng before the v1.0 telemetry design: the release and configuration that enable it, whether a per-uSID view exists, streaming mode and minimum interval, and whether DDM is this data or a separate on-router feature. Questions are listed in `docs/notes/srv6-traffic-accounting.md`.
 - [ ] **Design partners.** Which two or three early adopters outside the core team will run early releases and review the Endpoint API before it moves past `v1alpha1`? A partner per stage gives each release a real user: a service provider with an SRv6 uSID WAN on IOS XR (v1.0), an enterprise or cloud-native operator running Cilium (v1.1), and a neocloud building an AI backend fabric (v2).
 
@@ -397,5 +397,5 @@ Design questions whose answers would change this document. When one is decided, 
 
 **Deferred to later releases.**
 
-- [ ] **Federation API.** What does the API between DSDN instances look like, beyond exchanging reachability and path offers across portal edges, and how does it align with ISE federation work?
-- [ ] **On-demand policies (ODN).** No IOS XR feature asks a controller for a policy when a headend sees a colored route with none configured, so DSDN does not handle ODN for now. Revisit if such a trigger appears.
+- [ ] **Federation API.** What does the API between DDTE instances look like, beyond exchanging reachability and path offers across portal edges, and how does it align with ISE federation work?
+- [ ] **On-demand policies (ODN).** No IOS XR feature asks a controller for a policy when a headend sees a colored route with none configured, so DDTE does not handle ODN for now. Revisit if such a trigger appears.

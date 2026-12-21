@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package slapi
 
@@ -14,7 +14,7 @@ import (
 
 	"google.golang.org/protobuf/encoding/protojson"
 
-	sl "github.com/segmentrouting/dsdn/third_party/cisco-service-layer/gen/go"
+	sl "github.com/segmentrouting/ddte/third_party/cisco-service-layer/gen/go"
 )
 
 // line is one capture record. The message is protobuf JSON so the capture is

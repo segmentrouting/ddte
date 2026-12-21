@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 The DSDN Authors
+# Copyright 2026 The DDTE Authors
 """Independent oracle for the TE scenarios.
 
 Reads the raw ArangoDB export of srv6-labs-22 and requests.json, and writes
 expected_paths.json: for each request, every optimal path and the one the
-encoding rules choose. It shares no code with DSDN and runs none of it.
+encoding rules choose. It shares no code with DDTE and runs none of it.
 
 It applies the ingest rules of docs/notes/jalapeno-graph-mapping.md by
 itself:

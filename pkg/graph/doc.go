@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 // Package graph is the in-memory multi-topology graph, built from a topology
 // snapshot plus the sequenced changes that follow it.

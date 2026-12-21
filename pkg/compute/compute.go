@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 // Package compute ties the computation library together: a constraint profile
 // and two endpoints go in, and an encoded path or a typed error comes out.
@@ -14,12 +14,12 @@ import (
 	"fmt"
 	"time"
 
-	commonpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1"
-	operatorpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/operator/v1alpha1"
-	"github.com/segmentrouting/dsdn/pkg/constraints"
-	"github.com/segmentrouting/dsdn/pkg/encoders"
-	"github.com/segmentrouting/dsdn/pkg/graph"
-	"github.com/segmentrouting/dsdn/pkg/solvers"
+	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
+	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	"github.com/segmentrouting/ddte/pkg/constraints"
+	"github.com/segmentrouting/ddte/pkg/encoders"
+	"github.com/segmentrouting/ddte/pkg/graph"
+	"github.com/segmentrouting/ddte/pkg/solvers"
 )
 
 // ErrNoPath means no path satisfies the request. It wraps solvers.ErrNoPath.
