@@ -5,7 +5,7 @@
       "description": "Default IGP, algorithm 0: one shortest path.",
       "source": "xrd01",
       "destination": "xrd18",
-      "profile": {
+      "intent_template": {
         "algorithm": 0
       },
       "headend": {
@@ -24,7 +24,7 @@
       "description": "Default IGP with two equal-cost paths; the oracle picks one by rule 10, the carrier does not depend on it.",
       "source": "xrd01",
       "destination": "xrd09",
-      "profile": {
+      "intent_template": {
         "algorithm": 0
       },
       "headend": {
@@ -44,7 +44,7 @@
       "description": "Flex-Algo 128 (include-any 2, minimum delay), six routers apart.",
       "source": "xrd18",
       "destination": "xrd16",
-      "profile": {
+      "intent_template": {
         "algorithm": 128
       },
       "headend": {
@@ -63,7 +63,7 @@
       "description": "Flex-Algo 129 (include-any 4, minimum delay).",
       "source": "xrd09",
       "destination": "xrd03",
-      "profile": {
+      "intent_template": {
         "algorithm": 129
       },
       "headend": {
@@ -82,7 +82,7 @@
       "description": "Flex-Algo 130 (include-any 8, minimum delay).",
       "source": "xrd09",
       "destination": "xrd04",
-      "profile": {
+      "intent_template": {
         "algorithm": 130
       },
       "headend": {
@@ -101,7 +101,7 @@
       "description": "Algorithm 0 optimised for delay: the delay-best path differs from the IGP-best one, so it is compressed to waypoints.",
       "source": "xrd02",
       "destination": "xrd16",
-      "profile": {
+      "intent_template": {
         "algorithm": 0,
         "metric": "delay"
       },
@@ -121,7 +121,7 @@
       "description": "Algorithm 0, path must pass through xrd15.",
       "source": "xrd01",
       "destination": "xrd18",
-      "profile": {
+      "intent_template": {
         "algorithm": 0,
         "include": [
           "xrd15"
@@ -143,7 +143,7 @@
       "description": "Algorithm 0, path must avoid xrd03.",
       "source": "xrd01",
       "destination": "xrd18",
-      "profile": {
+      "intent_template": {
         "algorithm": 0,
         "avoid": [
           "xrd03"
@@ -165,7 +165,7 @@
       "description": "Algorithm 0 optimised for delay, over links whose countries are all in POL, UKR, ROM and FRA. The link xrd04-xrd06 has no country data, so the filter excludes it (missing data fails closed) and the delay-best path through xrd06 is not available.",
       "source": "xrd03",
       "destination": "xrd04",
-      "profile": {
+      "intent_template": {
         "algorithm": 0,
         "metric": "delay",
         "where": [
@@ -199,7 +199,7 @@
       "description": "Flex-Algo 130 avoiding xrd06: the only path is the direct xrd03-xrd04 link, which is not on a shortest path between its ends (delay 100 against 15 through xrd06), so it needs a uA.",
       "source": "xrd03",
       "destination": "xrd04",
-      "profile": {
+      "intent_template": {
         "algorithm": 130,
         "avoid": [
           "xrd06"
@@ -222,7 +222,7 @@
       "description": "The path of g10, reached through a sovereignty constraint (every country on every link must be POL, UKR or ROM; the links through xrd06 touch FRA) with a compliance requirement: the uA must be the unprotected one.",
       "source": "xrd03",
       "destination": "xrd04",
-      "profile": {
+      "intent_template": {
         "algorithm": 130,
         "where": [
           {
@@ -257,7 +257,7 @@
       "description": "Flex-Algo 128 with a reservation (exact path), avoiding xrd07: the direct xrd03-xrd15 link ties with the path through xrd07 (delay 50 each), so exactness needs a uA. Reservations use the protected uA.",
       "source": "xrd03",
       "destination": "xrd15",
-      "profile": {
+      "intent_template": {
         "algorithm": 128,
         "avoid": [
           "xrd07"
@@ -281,7 +281,7 @@
       "description": "The path of g10, from a headend that declares uN only: it cannot express a uA, so the request fails and is never shortened.",
       "source": "xrd03",
       "destination": "xrd04",
-      "profile": {
+      "intent_template": {
         "algorithm": 130,
         "avoid": [
           "xrd06"
@@ -302,7 +302,7 @@
       "description": "Flex-Algo 129 from xrd01 to xrd18: no link on any route has affinity bit 4, so there is no path.",
       "source": "xrd01",
       "destination": "xrd18",
-      "profile": {
+      "intent_template": {
         "algorithm": 129
       },
       "headend": {
@@ -321,7 +321,7 @@
       "description": "Lowest latency to xrd09: the links into xrd09 have no delay, and a missing delay is absent, not zero, so they cannot be used. There is an IGP path, but not a delay-optimised one.",
       "source": "xrd01",
       "destination": "xrd09",
-      "profile": {
+      "intent_template": {
         "algorithm": 0,
         "metric": "delay"
       },

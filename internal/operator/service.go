@@ -36,11 +36,11 @@ type ValueSink interface {
 	SetValues(ctx context.Context, as []Assignment) (applied, pending uint32, err error)
 }
 
-// Service implements AttributeService and ConstraintProfileService. Who may
+// Service implements AttributeService and IntentTemplateService. Who may
 // call it is decided by the identity interceptor, not here.
 type Service struct {
 	operatorpb.UnimplementedAttributeServiceServer
-	operatorpb.UnimplementedConstraintProfileServiceServer
+	operatorpb.UnimplementedIntentTemplateServiceServer
 
 	store *Store
 	sink  ValueSink
@@ -78,7 +78,7 @@ func (s *Service) rebuildEnvLocked() error {
 
 // RegisterAttribute adds an attribute definition. Registering an identical
 // definition again succeeds, so a client can retry; a different one under the
-// same name is ALREADY_EXISTS, because profiles already compiled against the
+// same name is ALREADY_EXISTS, because intent templates already compiled against the
 // old type would change meaning.
 func (s *Service) RegisterAttribute(_ context.Context, req *operatorpb.RegisterAttributeRequest) (*operatorpb.RegisterAttributeResponse, error) {
 	d := req.GetDefinition()
@@ -190,60 +190,60 @@ func (s *Service) withProvenance(v *commonpb.AttributeValue, def *operatorpb.Att
 	return out
 }
 
-// CreateConstraintProfile type-checks the profile's CEL against the registry
+// CreateIntentTemplate type-checks the intent template's CEL against the registry
 // and stores it. Warnings are returned in the response and also logged.
-func (s *Service) CreateConstraintProfile(_ context.Context, req *operatorpb.CreateConstraintProfileRequest) (*operatorpb.CreateConstraintProfileResponse, error) {
-	p := req.GetProfile()
-	if err := validateProfileShape(p); err != nil {
+func (s *Service) CreateIntentTemplate(_ context.Context, req *operatorpb.CreateIntentTemplateRequest) (*operatorpb.CreateIntentTemplateResponse, error) {
+	p := req.GetIntentTemplate()
+	if err := validateIntentTemplateshape(p); err != nil {
 		return nil, err
 	}
 	s.store.mu.Lock()
 	defer s.store.mu.Unlock()
-	if _, ok := s.store.profiles[p.GetName()]; ok {
-		return nil, status.Errorf(codes.AlreadyExists, "profile %q already exists", p.GetName())
+	if _, ok := s.store.intentTemplates[p.GetName()]; ok {
+		return nil, status.Errorf(codes.AlreadyExists, "intent template %q already exists", p.GetName())
 	}
-	warns, err := s.env.CheckProfile(p)
+	warns, err := s.env.CheckIntentTemplate(p)
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid expression: %v", err)
 	}
 	for _, w := range warns {
-		s.log.Warn("constraint profile warning", "profile", p.GetName(), "warning", w)
+		s.log.Warn("intent template warning", "intent_template", p.GetName(), "warning", w)
 	}
-	s.store.profiles[p.GetName()] = proto.Clone(p).(*operatorpb.ConstraintProfile)
-	s.log.Info("constraint profile created", "profile", p.GetName())
-	return &operatorpb.CreateConstraintProfileResponse{Profile: p, Warnings: warns}, nil
+	s.store.intentTemplates[p.GetName()] = proto.Clone(p).(*operatorpb.IntentTemplate)
+	s.log.Info("intent template created", "intent_template", p.GetName())
+	return &operatorpb.CreateIntentTemplateResponse{IntentTemplate: p, Warnings: warns}, nil
 }
 
-// GetConstraintProfile returns one profile.
-func (s *Service) GetConstraintProfile(_ context.Context, req *operatorpb.GetConstraintProfileRequest) (*operatorpb.GetConstraintProfileResponse, error) {
+// GetIntentTemplate returns one intent template.
+func (s *Service) GetIntentTemplate(_ context.Context, req *operatorpb.GetIntentTemplateRequest) (*operatorpb.GetIntentTemplateResponse, error) {
 	s.store.mu.RLock()
 	defer s.store.mu.RUnlock()
-	p, ok := s.store.profiles[req.GetName()]
+	p, ok := s.store.intentTemplates[req.GetName()]
 	if !ok {
-		return nil, status.Errorf(codes.NotFound, "profile %q not found", req.GetName())
+		return nil, status.Errorf(codes.NotFound, "intent template %q not found", req.GetName())
 	}
-	return &operatorpb.GetConstraintProfileResponse{Profile: p}, nil
+	return &operatorpb.GetIntentTemplateResponse{IntentTemplate: p}, nil
 }
 
-// ListConstraintProfiles returns all profiles ordered by name.
-func (s *Service) ListConstraintProfiles(context.Context, *operatorpb.ListConstraintProfilesRequest) (*operatorpb.ListConstraintProfilesResponse, error) {
+// ListIntentTemplates returns all intent templates ordered by name.
+func (s *Service) ListIntentTemplates(context.Context, *operatorpb.ListIntentTemplatesRequest) (*operatorpb.ListIntentTemplatesResponse, error) {
 	s.store.mu.RLock()
 	defer s.store.mu.RUnlock()
-	out := &operatorpb.ListConstraintProfilesResponse{}
-	for _, k := range sortedKeys(s.store.profiles) {
-		out.Profiles = append(out.Profiles, s.store.profiles[k])
+	out := &operatorpb.ListIntentTemplatesResponse{}
+	for _, k := range sortedKeys(s.store.intentTemplates) {
+		out.IntentTemplates = append(out.IntentTemplates, s.store.intentTemplates[k])
 	}
 	return out, nil
 }
 
-// DeleteConstraintProfile removes a profile.
-func (s *Service) DeleteConstraintProfile(_ context.Context, req *operatorpb.DeleteConstraintProfileRequest) (*operatorpb.DeleteConstraintProfileResponse, error) {
+// DeleteIntentTemplate removes an intent template.
+func (s *Service) DeleteIntentTemplate(_ context.Context, req *operatorpb.DeleteIntentTemplateRequest) (*operatorpb.DeleteIntentTemplateResponse, error) {
 	s.store.mu.Lock()
 	defer s.store.mu.Unlock()
-	if _, ok := s.store.profiles[req.GetName()]; !ok {
-		return nil, status.Errorf(codes.NotFound, "profile %q not found", req.GetName())
+	if _, ok := s.store.intentTemplates[req.GetName()]; !ok {
+		return nil, status.Errorf(codes.NotFound, "intent template %q not found", req.GetName())
 	}
-	delete(s.store.profiles, req.GetName())
-	s.log.Info("constraint profile deleted", "profile", req.GetName())
-	return &operatorpb.DeleteConstraintProfileResponse{}, nil
+	delete(s.store.intentTemplates, req.GetName())
+	s.log.Info("intent template deleted", "intent_template", req.GetName())
+	return &operatorpb.DeleteIntentTemplateResponse{}, nil
 }

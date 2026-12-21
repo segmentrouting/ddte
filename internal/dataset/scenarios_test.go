@@ -37,13 +37,13 @@ var scenarioSets = []struct {
 func scenarioDir(set string) string { return "../../lab/datasets/" + set + "/scenarios" }
 
 type scenarioRequest struct {
-	ID          string `json:"id"`
-	Source      string `json:"source"`
-	Destination string `json:"destination"`
-	Profile     struct {
+	ID             string `json:"id"`
+	Source         string `json:"source"`
+	Destination    string `json:"destination"`
+	IntentTemplate struct {
 		Algorithm int    `json:"algorithm"`
 		Exact     string `json:"exact"`
-	} `json:"profile"`
+	} `json:"intent_template"`
 	Headend struct {
 		UsidModes []string `json:"usid_modes"`
 	} `json:"headend"`
@@ -338,7 +338,7 @@ func checkRequest(t *testing.T, ds scenarioDataset, req scenarioRequest, res sce
 		t.Fatal("the oracle finds a path, but NO_PATH is expected")
 	}
 	checkOraclePaths(t, ds, res)
-	exact := req.Profile.Exact != ""
+	exact := req.IntentTemplate.Exact != ""
 	segs := map[[2]int]scenarioSegment{}
 	for _, s := range res.Segments {
 		segs[[2]int{s.From, s.To}] = s
@@ -417,8 +417,8 @@ func slotOf(t *testing.T, s scenarioSID) (uint16, [16]byte) {
 
 func checkCarrier(t *testing.T, ds scenarioDataset, req scenarioRequest, res scenarioResult, c scenarioCarrier, n int, segs map[[2]int]scenarioSegment, exact bool) {
 	t.Helper()
-	if c.Algorithm != req.Profile.Algorithm {
-		t.Errorf("carrier algorithm %d, request algorithm %d (rule 4)", c.Algorithm, req.Profile.Algorithm)
+	if c.Algorithm != req.IntentTemplate.Algorithm {
+		t.Errorf("carrier algorithm %d, request algorithm %d (rule 4)", c.Algorithm, req.IntentTemplate.Algorithm)
 	}
 	if len(c.SIDs) == 0 || len(c.SIDs) > 6 {
 		t.Fatalf("%d SIDs; one carrier holds 1 to 6", len(c.SIDs))
@@ -456,8 +456,8 @@ func checkCarrier(t *testing.T, ds scenarioDataset, req scenarioRequest, res sce
 	// Rule 6: protected by default; unprotected when a detour would break a
 	// compliance constraint.
 	for _, s := range c.SIDs {
-		if s.Kind == "ua" && s.Protected == (req.Profile.Exact == "compliance") {
-			t.Errorf("uA on link %d is protected=%t under exact=%q (rule 6)", s.LocalLinkID, s.Protected, req.Profile.Exact)
+		if s.Kind == "ua" && s.Protected == (req.IntentTemplate.Exact == "compliance") {
+			t.Errorf("uA on link %d is protected=%t under exact=%q (rule 6)", s.LocalLinkID, s.Protected, req.IntentTemplate.Exact)
 		}
 	}
 

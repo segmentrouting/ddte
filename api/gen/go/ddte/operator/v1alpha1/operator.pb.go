@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The DDTE Authors
 //
-// Operator API, v0.1 subset: the attribute registry and constraint profiles.
+// Operator API, v0.1 subset: the attribute registry and intent templates.
 // Policy, allocation and reservation services are added in later versions.
 // v1alpha1: breaking changes are allowed and must be noted in the changelog.
 
@@ -615,13 +615,13 @@ func (x *SetAttributeValuesResponse) GetPending() uint32 {
 	return 0
 }
 
-// ConstraintProfile is a named set of CEL expressions over built-in fields and
+// IntentTemplate is a named set of CEL expressions over built-in fields and
 // registered attributes. Expressions see the element as `node` or `link`.
 //
 // Example: link_filter = "link.attributes.sovereignty_zone == 'eu'",
 //
 //	cost = "link.delay_us".
-type ConstraintProfile struct {
+type IntentTemplate struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Name        string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Description string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
@@ -649,20 +649,20 @@ type ConstraintProfile struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ConstraintProfile) Reset() {
-	*x = ConstraintProfile{}
+func (x *IntentTemplate) Reset() {
+	*x = IntentTemplate{}
 	mi := &file_ddte_operator_v1alpha1_operator_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ConstraintProfile) String() string {
+func (x *IntentTemplate) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ConstraintProfile) ProtoMessage() {}
+func (*IntentTemplate) ProtoMessage() {}
 
-func (x *ConstraintProfile) ProtoReflect() protoreflect.Message {
+func (x *IntentTemplate) ProtoReflect() protoreflect.Message {
 	mi := &file_ddte_operator_v1alpha1_operator_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -674,95 +674,95 @@ func (x *ConstraintProfile) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ConstraintProfile.ProtoReflect.Descriptor instead.
-func (*ConstraintProfile) Descriptor() ([]byte, []int) {
+// Deprecated: Use IntentTemplate.ProtoReflect.Descriptor instead.
+func (*IntentTemplate) Descriptor() ([]byte, []int) {
 	return file_ddte_operator_v1alpha1_operator_proto_rawDescGZIP(), []int{8}
 }
 
-func (x *ConstraintProfile) GetName() string {
+func (x *IntentTemplate) GetName() string {
 	if x != nil {
 		return x.Name
 	}
 	return ""
 }
 
-func (x *ConstraintProfile) GetDescription() string {
+func (x *IntentTemplate) GetDescription() string {
 	if x != nil {
 		return x.Description
 	}
 	return ""
 }
 
-func (x *ConstraintProfile) GetNodeFilter() string {
+func (x *IntentTemplate) GetNodeFilter() string {
 	if x != nil {
 		return x.NodeFilter
 	}
 	return ""
 }
 
-func (x *ConstraintProfile) GetLinkFilter() string {
+func (x *IntentTemplate) GetLinkFilter() string {
 	if x != nil {
 		return x.LinkFilter
 	}
 	return ""
 }
 
-func (x *ConstraintProfile) GetCost() string {
+func (x *IntentTemplate) GetCost() string {
 	if x != nil {
 		return x.Cost
 	}
 	return ""
 }
 
-func (x *ConstraintProfile) GetFlexAlgo() uint32 {
+func (x *IntentTemplate) GetFlexAlgo() uint32 {
 	if x != nil {
 		return x.FlexAlgo
 	}
 	return 0
 }
 
-func (x *ConstraintProfile) GetDefaultDiversity() v1alpha1.Diversity {
+func (x *IntentTemplate) GetDefaultDiversity() v1alpha1.Diversity {
 	if x != nil {
 		return x.DefaultDiversity
 	}
 	return v1alpha1.Diversity(0)
 }
 
-func (x *ConstraintProfile) GetWaypointNodeKeys() []string {
+func (x *IntentTemplate) GetWaypointNodeKeys() []string {
 	if x != nil {
 		return x.WaypointNodeKeys
 	}
 	return nil
 }
 
-func (x *ConstraintProfile) GetExact() bool {
+func (x *IntentTemplate) GetExact() bool {
 	if x != nil {
 		return x.Exact
 	}
 	return false
 }
 
-type CreateConstraintProfileRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Profile       *ConstraintProfile     `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+type CreateIntentTemplateRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	IntentTemplate *IntentTemplate        `protobuf:"bytes,1,opt,name=intent_template,json=intentTemplate,proto3" json:"intent_template,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
-func (x *CreateConstraintProfileRequest) Reset() {
-	*x = CreateConstraintProfileRequest{}
+func (x *CreateIntentTemplateRequest) Reset() {
+	*x = CreateIntentTemplateRequest{}
 	mi := &file_ddte_operator_v1alpha1_operator_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CreateConstraintProfileRequest) String() string {
+func (x *CreateIntentTemplateRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CreateConstraintProfileRequest) ProtoMessage() {}
+func (*CreateIntentTemplateRequest) ProtoMessage() {}
 
-func (x *CreateConstraintProfileRequest) ProtoReflect() protoreflect.Message {
+func (x *CreateIntentTemplateRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_ddte_operator_v1alpha1_operator_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -774,22 +774,22 @@ func (x *CreateConstraintProfileRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CreateConstraintProfileRequest.ProtoReflect.Descriptor instead.
-func (*CreateConstraintProfileRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use CreateIntentTemplateRequest.ProtoReflect.Descriptor instead.
+func (*CreateIntentTemplateRequest) Descriptor() ([]byte, []int) {
 	return file_ddte_operator_v1alpha1_operator_proto_rawDescGZIP(), []int{9}
 }
 
-func (x *CreateConstraintProfileRequest) GetProfile() *ConstraintProfile {
+func (x *CreateIntentTemplateRequest) GetIntentTemplate() *IntentTemplate {
 	if x != nil {
-		return x.Profile
+		return x.IntentTemplate
 	}
 	return nil
 }
 
-type CreateConstraintProfileResponse struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	Profile *ConstraintProfile     `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
-	// Advisory messages; the profile was created. For example, an expression
+type CreateIntentTemplateResponse struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	IntentTemplate *IntentTemplate        `protobuf:"bytes,1,opt,name=intent_template,json=intentTemplate,proto3" json:"intent_template,omitempty"`
+	// Advisory messages; the intent template was created. For example, an expression
 	// reads a fail-open attribute without has(), so a missing or stale value
 	// excludes the element instead of being ignored.
 	Warnings      []string `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
@@ -797,20 +797,20 @@ type CreateConstraintProfileResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CreateConstraintProfileResponse) Reset() {
-	*x = CreateConstraintProfileResponse{}
+func (x *CreateIntentTemplateResponse) Reset() {
+	*x = CreateIntentTemplateResponse{}
 	mi := &file_ddte_operator_v1alpha1_operator_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CreateConstraintProfileResponse) String() string {
+func (x *CreateIntentTemplateResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CreateConstraintProfileResponse) ProtoMessage() {}
+func (*CreateIntentTemplateResponse) ProtoMessage() {}
 
-func (x *CreateConstraintProfileResponse) ProtoReflect() protoreflect.Message {
+func (x *CreateIntentTemplateResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_ddte_operator_v1alpha1_operator_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -822,46 +822,46 @@ func (x *CreateConstraintProfileResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CreateConstraintProfileResponse.ProtoReflect.Descriptor instead.
-func (*CreateConstraintProfileResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use CreateIntentTemplateResponse.ProtoReflect.Descriptor instead.
+func (*CreateIntentTemplateResponse) Descriptor() ([]byte, []int) {
 	return file_ddte_operator_v1alpha1_operator_proto_rawDescGZIP(), []int{10}
 }
 
-func (x *CreateConstraintProfileResponse) GetProfile() *ConstraintProfile {
+func (x *CreateIntentTemplateResponse) GetIntentTemplate() *IntentTemplate {
 	if x != nil {
-		return x.Profile
+		return x.IntentTemplate
 	}
 	return nil
 }
 
-func (x *CreateConstraintProfileResponse) GetWarnings() []string {
+func (x *CreateIntentTemplateResponse) GetWarnings() []string {
 	if x != nil {
 		return x.Warnings
 	}
 	return nil
 }
 
-type GetConstraintProfileRequest struct {
+type GetIntentTemplateRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GetConstraintProfileRequest) Reset() {
-	*x = GetConstraintProfileRequest{}
+func (x *GetIntentTemplateRequest) Reset() {
+	*x = GetIntentTemplateRequest{}
 	mi := &file_ddte_operator_v1alpha1_operator_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GetConstraintProfileRequest) String() string {
+func (x *GetIntentTemplateRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GetConstraintProfileRequest) ProtoMessage() {}
+func (*GetIntentTemplateRequest) ProtoMessage() {}
 
-func (x *GetConstraintProfileRequest) ProtoReflect() protoreflect.Message {
+func (x *GetIntentTemplateRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_ddte_operator_v1alpha1_operator_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -873,39 +873,39 @@ func (x *GetConstraintProfileRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GetConstraintProfileRequest.ProtoReflect.Descriptor instead.
-func (*GetConstraintProfileRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetIntentTemplateRequest.ProtoReflect.Descriptor instead.
+func (*GetIntentTemplateRequest) Descriptor() ([]byte, []int) {
 	return file_ddte_operator_v1alpha1_operator_proto_rawDescGZIP(), []int{11}
 }
 
-func (x *GetConstraintProfileRequest) GetName() string {
+func (x *GetIntentTemplateRequest) GetName() string {
 	if x != nil {
 		return x.Name
 	}
 	return ""
 }
 
-type GetConstraintProfileResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Profile       *ConstraintProfile     `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+type GetIntentTemplateResponse struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	IntentTemplate *IntentTemplate        `protobuf:"bytes,1,opt,name=intent_template,json=intentTemplate,proto3" json:"intent_template,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
-func (x *GetConstraintProfileResponse) Reset() {
-	*x = GetConstraintProfileResponse{}
+func (x *GetIntentTemplateResponse) Reset() {
+	*x = GetIntentTemplateResponse{}
 	mi := &file_ddte_operator_v1alpha1_operator_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GetConstraintProfileResponse) String() string {
+func (x *GetIntentTemplateResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GetConstraintProfileResponse) ProtoMessage() {}
+func (*GetIntentTemplateResponse) ProtoMessage() {}
 
-func (x *GetConstraintProfileResponse) ProtoReflect() protoreflect.Message {
+func (x *GetIntentTemplateResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_ddte_operator_v1alpha1_operator_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -917,38 +917,38 @@ func (x *GetConstraintProfileResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GetConstraintProfileResponse.ProtoReflect.Descriptor instead.
-func (*GetConstraintProfileResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetIntentTemplateResponse.ProtoReflect.Descriptor instead.
+func (*GetIntentTemplateResponse) Descriptor() ([]byte, []int) {
 	return file_ddte_operator_v1alpha1_operator_proto_rawDescGZIP(), []int{12}
 }
 
-func (x *GetConstraintProfileResponse) GetProfile() *ConstraintProfile {
+func (x *GetIntentTemplateResponse) GetIntentTemplate() *IntentTemplate {
 	if x != nil {
-		return x.Profile
+		return x.IntentTemplate
 	}
 	return nil
 }
 
-type ListConstraintProfilesRequest struct {
+type ListIntentTemplatesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ListConstraintProfilesRequest) Reset() {
-	*x = ListConstraintProfilesRequest{}
+func (x *ListIntentTemplatesRequest) Reset() {
+	*x = ListIntentTemplatesRequest{}
 	mi := &file_ddte_operator_v1alpha1_operator_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ListConstraintProfilesRequest) String() string {
+func (x *ListIntentTemplatesRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ListConstraintProfilesRequest) ProtoMessage() {}
+func (*ListIntentTemplatesRequest) ProtoMessage() {}
 
-func (x *ListConstraintProfilesRequest) ProtoReflect() protoreflect.Message {
+func (x *ListIntentTemplatesRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_ddte_operator_v1alpha1_operator_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -960,32 +960,32 @@ func (x *ListConstraintProfilesRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ListConstraintProfilesRequest.ProtoReflect.Descriptor instead.
-func (*ListConstraintProfilesRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use ListIntentTemplatesRequest.ProtoReflect.Descriptor instead.
+func (*ListIntentTemplatesRequest) Descriptor() ([]byte, []int) {
 	return file_ddte_operator_v1alpha1_operator_proto_rawDescGZIP(), []int{13}
 }
 
-type ListConstraintProfilesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Profiles      []*ConstraintProfile   `protobuf:"bytes,1,rep,name=profiles,proto3" json:"profiles,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+type ListIntentTemplatesResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	IntentTemplates []*IntentTemplate      `protobuf:"bytes,1,rep,name=intent_templates,json=intentTemplates,proto3" json:"intent_templates,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
-func (x *ListConstraintProfilesResponse) Reset() {
-	*x = ListConstraintProfilesResponse{}
+func (x *ListIntentTemplatesResponse) Reset() {
+	*x = ListIntentTemplatesResponse{}
 	mi := &file_ddte_operator_v1alpha1_operator_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ListConstraintProfilesResponse) String() string {
+func (x *ListIntentTemplatesResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ListConstraintProfilesResponse) ProtoMessage() {}
+func (*ListIntentTemplatesResponse) ProtoMessage() {}
 
-func (x *ListConstraintProfilesResponse) ProtoReflect() protoreflect.Message {
+func (x *ListIntentTemplatesResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_ddte_operator_v1alpha1_operator_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -997,39 +997,39 @@ func (x *ListConstraintProfilesResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ListConstraintProfilesResponse.ProtoReflect.Descriptor instead.
-func (*ListConstraintProfilesResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use ListIntentTemplatesResponse.ProtoReflect.Descriptor instead.
+func (*ListIntentTemplatesResponse) Descriptor() ([]byte, []int) {
 	return file_ddte_operator_v1alpha1_operator_proto_rawDescGZIP(), []int{14}
 }
 
-func (x *ListConstraintProfilesResponse) GetProfiles() []*ConstraintProfile {
+func (x *ListIntentTemplatesResponse) GetIntentTemplates() []*IntentTemplate {
 	if x != nil {
-		return x.Profiles
+		return x.IntentTemplates
 	}
 	return nil
 }
 
-type DeleteConstraintProfileRequest struct {
+type DeleteIntentTemplateRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *DeleteConstraintProfileRequest) Reset() {
-	*x = DeleteConstraintProfileRequest{}
+func (x *DeleteIntentTemplateRequest) Reset() {
+	*x = DeleteIntentTemplateRequest{}
 	mi := &file_ddte_operator_v1alpha1_operator_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *DeleteConstraintProfileRequest) String() string {
+func (x *DeleteIntentTemplateRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*DeleteConstraintProfileRequest) ProtoMessage() {}
+func (*DeleteIntentTemplateRequest) ProtoMessage() {}
 
-func (x *DeleteConstraintProfileRequest) ProtoReflect() protoreflect.Message {
+func (x *DeleteIntentTemplateRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_ddte_operator_v1alpha1_operator_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1041,38 +1041,38 @@ func (x *DeleteConstraintProfileRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use DeleteConstraintProfileRequest.ProtoReflect.Descriptor instead.
-func (*DeleteConstraintProfileRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use DeleteIntentTemplateRequest.ProtoReflect.Descriptor instead.
+func (*DeleteIntentTemplateRequest) Descriptor() ([]byte, []int) {
 	return file_ddte_operator_v1alpha1_operator_proto_rawDescGZIP(), []int{15}
 }
 
-func (x *DeleteConstraintProfileRequest) GetName() string {
+func (x *DeleteIntentTemplateRequest) GetName() string {
 	if x != nil {
 		return x.Name
 	}
 	return ""
 }
 
-type DeleteConstraintProfileResponse struct {
+type DeleteIntentTemplateResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *DeleteConstraintProfileResponse) Reset() {
-	*x = DeleteConstraintProfileResponse{}
+func (x *DeleteIntentTemplateResponse) Reset() {
+	*x = DeleteIntentTemplateResponse{}
 	mi := &file_ddte_operator_v1alpha1_operator_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *DeleteConstraintProfileResponse) String() string {
+func (x *DeleteIntentTemplateResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*DeleteConstraintProfileResponse) ProtoMessage() {}
+func (*DeleteIntentTemplateResponse) ProtoMessage() {}
 
-func (x *DeleteConstraintProfileResponse) ProtoReflect() protoreflect.Message {
+func (x *DeleteIntentTemplateResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_ddte_operator_v1alpha1_operator_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1084,8 +1084,8 @@ func (x *DeleteConstraintProfileResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use DeleteConstraintProfileResponse.ProtoReflect.Descriptor instead.
-func (*DeleteConstraintProfileResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use DeleteIntentTemplateResponse.ProtoReflect.Descriptor instead.
+func (*DeleteIntentTemplateResponse) Descriptor() ([]byte, []int) {
 	return file_ddte_operator_v1alpha1_operator_proto_rawDescGZIP(), []int{16}
 }
 
@@ -1123,8 +1123,8 @@ const file_ddte_operator_v1alpha1_operator_proto_rawDesc = "" +
 	"\vassignments\x18\x01 \x03(\v2+.ddte.operator.v1alpha1.AttributeAssignmentR\vassignments\"P\n" +
 	"\x1aSetAttributeValuesResponse\x12\x18\n" +
 	"\aapplied\x18\x01 \x01(\rR\aapplied\x12\x18\n" +
-	"\apending\x18\x02 \x01(\rR\apending\"\xce\x02\n" +
-	"\x11ConstraintProfile\x12\x12\n" +
+	"\apending\x18\x02 \x01(\rR\apending\"\xcb\x02\n" +
+	"\x0eIntentTemplate\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1f\n" +
 	"\vnode_filter\x18\x03 \x01(\tR\n" +
@@ -1135,22 +1135,22 @@ const file_ddte_operator_v1alpha1_operator_proto_rawDesc = "" +
 	"\tflex_algo\x18\x06 \x01(\rR\bflexAlgo\x12L\n" +
 	"\x11default_diversity\x18\a \x01(\x0e2\x1f.ddte.common.v1alpha1.DiversityR\x10defaultDiversity\x12,\n" +
 	"\x12waypoint_node_keys\x18\b \x03(\tR\x10waypointNodeKeys\x12\x14\n" +
-	"\x05exact\x18\t \x01(\bR\x05exact\"e\n" +
-	"\x1eCreateConstraintProfileRequest\x12C\n" +
-	"\aprofile\x18\x01 \x01(\v2).ddte.operator.v1alpha1.ConstraintProfileR\aprofile\"\x82\x01\n" +
-	"\x1fCreateConstraintProfileResponse\x12C\n" +
-	"\aprofile\x18\x01 \x01(\v2).ddte.operator.v1alpha1.ConstraintProfileR\aprofile\x12\x1a\n" +
-	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"1\n" +
-	"\x1bGetConstraintProfileRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"c\n" +
-	"\x1cGetConstraintProfileResponse\x12C\n" +
-	"\aprofile\x18\x01 \x01(\v2).ddte.operator.v1alpha1.ConstraintProfileR\aprofile\"\x1f\n" +
-	"\x1dListConstraintProfilesRequest\"g\n" +
-	"\x1eListConstraintProfilesResponse\x12E\n" +
-	"\bprofiles\x18\x01 \x03(\v2).ddte.operator.v1alpha1.ConstraintProfileR\bprofiles\"4\n" +
-	"\x1eDeleteConstraintProfileRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"!\n" +
-	"\x1fDeleteConstraintProfileResponse*\xb6\x01\n" +
+	"\x05exact\x18\t \x01(\bR\x05exact\"n\n" +
+	"\x1bCreateIntentTemplateRequest\x12O\n" +
+	"\x0fintent_template\x18\x01 \x01(\v2&.ddte.operator.v1alpha1.IntentTemplateR\x0eintentTemplate\"\x8b\x01\n" +
+	"\x1cCreateIntentTemplateResponse\x12O\n" +
+	"\x0fintent_template\x18\x01 \x01(\v2&.ddte.operator.v1alpha1.IntentTemplateR\x0eintentTemplate\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\".\n" +
+	"\x18GetIntentTemplateRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"l\n" +
+	"\x19GetIntentTemplateResponse\x12O\n" +
+	"\x0fintent_template\x18\x01 \x01(\v2&.ddte.operator.v1alpha1.IntentTemplateR\x0eintentTemplate\"\x1c\n" +
+	"\x1aListIntentTemplatesRequest\"p\n" +
+	"\x1bListIntentTemplatesResponse\x12Q\n" +
+	"\x10intent_templates\x18\x01 \x03(\v2&.ddte.operator.v1alpha1.IntentTemplateR\x0fintentTemplates\"1\n" +
+	"\x1bDeleteIntentTemplateRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"\x1e\n" +
+	"\x1cDeleteIntentTemplateResponse*\xb6\x01\n" +
 	"\rAttributeType\x12\x1e\n" +
 	"\x1aATTRIBUTE_TYPE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15ATTRIBUTE_TYPE_STRING\x10\x01\x12\x16\n" +
@@ -1172,12 +1172,12 @@ const file_ddte_operator_v1alpha1_operator_proto_rawDesc = "" +
 	"\x10AttributeService\x12x\n" +
 	"\x11RegisterAttribute\x120.ddte.operator.v1alpha1.RegisterAttributeRequest\x1a1.ddte.operator.v1alpha1.RegisterAttributeResponse\x12o\n" +
 	"\x0eListAttributes\x12-.ddte.operator.v1alpha1.ListAttributesRequest\x1a..ddte.operator.v1alpha1.ListAttributesResponse\x12{\n" +
-	"\x12SetAttributeValues\x121.ddte.operator.v1alpha1.SetAttributeValuesRequest\x1a2.ddte.operator.v1alpha1.SetAttributeValuesResponse2\xc2\x04\n" +
-	"\x18ConstraintProfileService\x12\x8a\x01\n" +
-	"\x17CreateConstraintProfile\x126.ddte.operator.v1alpha1.CreateConstraintProfileRequest\x1a7.ddte.operator.v1alpha1.CreateConstraintProfileResponse\x12\x81\x01\n" +
-	"\x14GetConstraintProfile\x123.ddte.operator.v1alpha1.GetConstraintProfileRequest\x1a4.ddte.operator.v1alpha1.GetConstraintProfileResponse\x12\x87\x01\n" +
-	"\x16ListConstraintProfiles\x125.ddte.operator.v1alpha1.ListConstraintProfilesRequest\x1a6.ddte.operator.v1alpha1.ListConstraintProfilesResponse\x12\x8a\x01\n" +
-	"\x17DeleteConstraintProfile\x126.ddte.operator.v1alpha1.DeleteConstraintProfileRequest\x1a7.ddte.operator.v1alpha1.DeleteConstraintProfileResponseB\xf8\x01\n" +
+	"\x12SetAttributeValues\x121.ddte.operator.v1alpha1.SetAttributeValuesRequest\x1a2.ddte.operator.v1alpha1.SetAttributeValuesResponse2\x99\x04\n" +
+	"\x15IntentTemplateService\x12\x81\x01\n" +
+	"\x14CreateIntentTemplate\x123.ddte.operator.v1alpha1.CreateIntentTemplateRequest\x1a4.ddte.operator.v1alpha1.CreateIntentTemplateResponse\x12x\n" +
+	"\x11GetIntentTemplate\x120.ddte.operator.v1alpha1.GetIntentTemplateRequest\x1a1.ddte.operator.v1alpha1.GetIntentTemplateResponse\x12~\n" +
+	"\x13ListIntentTemplates\x122.ddte.operator.v1alpha1.ListIntentTemplatesRequest\x1a3.ddte.operator.v1alpha1.ListIntentTemplatesResponse\x12\x81\x01\n" +
+	"\x14DeleteIntentTemplate\x123.ddte.operator.v1alpha1.DeleteIntentTemplateRequest\x1a4.ddte.operator.v1alpha1.DeleteIntentTemplateResponseB\xf8\x01\n" +
 	"\x1acom.ddte.operator.v1alpha1B\rOperatorProtoP\x01ZQgithub.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1;operatorv1alpha1\xa2\x02\x03DOX\xaa\x02\x16Ddte.Operator.V1alpha1\xca\x02\x16Ddte\\Operator\\V1alpha1\xe2\x02\"Ddte\\Operator\\V1alpha1\\GPBMetadata\xea\x02\x18Ddte::Operator::V1alpha1b\x06proto3"
 
 var (
@@ -1195,29 +1195,29 @@ func file_ddte_operator_v1alpha1_operator_proto_rawDescGZIP() []byte {
 var file_ddte_operator_v1alpha1_operator_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
 var file_ddte_operator_v1alpha1_operator_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_ddte_operator_v1alpha1_operator_proto_goTypes = []any{
-	(AttributeType)(0),                      // 0: ddte.operator.v1alpha1.AttributeType
-	(ElementKind)(0),                        // 1: ddte.operator.v1alpha1.ElementKind
-	(FreshnessPolicy)(0),                    // 2: ddte.operator.v1alpha1.FreshnessPolicy
-	(*AttributeDefinition)(nil),             // 3: ddte.operator.v1alpha1.AttributeDefinition
-	(*RegisterAttributeRequest)(nil),        // 4: ddte.operator.v1alpha1.RegisterAttributeRequest
-	(*RegisterAttributeResponse)(nil),       // 5: ddte.operator.v1alpha1.RegisterAttributeResponse
-	(*ListAttributesRequest)(nil),           // 6: ddte.operator.v1alpha1.ListAttributesRequest
-	(*ListAttributesResponse)(nil),          // 7: ddte.operator.v1alpha1.ListAttributesResponse
-	(*AttributeAssignment)(nil),             // 8: ddte.operator.v1alpha1.AttributeAssignment
-	(*SetAttributeValuesRequest)(nil),       // 9: ddte.operator.v1alpha1.SetAttributeValuesRequest
-	(*SetAttributeValuesResponse)(nil),      // 10: ddte.operator.v1alpha1.SetAttributeValuesResponse
-	(*ConstraintProfile)(nil),               // 11: ddte.operator.v1alpha1.ConstraintProfile
-	(*CreateConstraintProfileRequest)(nil),  // 12: ddte.operator.v1alpha1.CreateConstraintProfileRequest
-	(*CreateConstraintProfileResponse)(nil), // 13: ddte.operator.v1alpha1.CreateConstraintProfileResponse
-	(*GetConstraintProfileRequest)(nil),     // 14: ddte.operator.v1alpha1.GetConstraintProfileRequest
-	(*GetConstraintProfileResponse)(nil),    // 15: ddte.operator.v1alpha1.GetConstraintProfileResponse
-	(*ListConstraintProfilesRequest)(nil),   // 16: ddte.operator.v1alpha1.ListConstraintProfilesRequest
-	(*ListConstraintProfilesResponse)(nil),  // 17: ddte.operator.v1alpha1.ListConstraintProfilesResponse
-	(*DeleteConstraintProfileRequest)(nil),  // 18: ddte.operator.v1alpha1.DeleteConstraintProfileRequest
-	(*DeleteConstraintProfileResponse)(nil), // 19: ddte.operator.v1alpha1.DeleteConstraintProfileResponse
-	(*durationpb.Duration)(nil),             // 20: google.protobuf.Duration
-	(*v1alpha1.AttributeValue)(nil),         // 21: ddte.common.v1alpha1.AttributeValue
-	(v1alpha1.Diversity)(0),                 // 22: ddte.common.v1alpha1.Diversity
+	(AttributeType)(0),                   // 0: ddte.operator.v1alpha1.AttributeType
+	(ElementKind)(0),                     // 1: ddte.operator.v1alpha1.ElementKind
+	(FreshnessPolicy)(0),                 // 2: ddte.operator.v1alpha1.FreshnessPolicy
+	(*AttributeDefinition)(nil),          // 3: ddte.operator.v1alpha1.AttributeDefinition
+	(*RegisterAttributeRequest)(nil),     // 4: ddte.operator.v1alpha1.RegisterAttributeRequest
+	(*RegisterAttributeResponse)(nil),    // 5: ddte.operator.v1alpha1.RegisterAttributeResponse
+	(*ListAttributesRequest)(nil),        // 6: ddte.operator.v1alpha1.ListAttributesRequest
+	(*ListAttributesResponse)(nil),       // 7: ddte.operator.v1alpha1.ListAttributesResponse
+	(*AttributeAssignment)(nil),          // 8: ddte.operator.v1alpha1.AttributeAssignment
+	(*SetAttributeValuesRequest)(nil),    // 9: ddte.operator.v1alpha1.SetAttributeValuesRequest
+	(*SetAttributeValuesResponse)(nil),   // 10: ddte.operator.v1alpha1.SetAttributeValuesResponse
+	(*IntentTemplate)(nil),               // 11: ddte.operator.v1alpha1.IntentTemplate
+	(*CreateIntentTemplateRequest)(nil),  // 12: ddte.operator.v1alpha1.CreateIntentTemplateRequest
+	(*CreateIntentTemplateResponse)(nil), // 13: ddte.operator.v1alpha1.CreateIntentTemplateResponse
+	(*GetIntentTemplateRequest)(nil),     // 14: ddte.operator.v1alpha1.GetIntentTemplateRequest
+	(*GetIntentTemplateResponse)(nil),    // 15: ddte.operator.v1alpha1.GetIntentTemplateResponse
+	(*ListIntentTemplatesRequest)(nil),   // 16: ddte.operator.v1alpha1.ListIntentTemplatesRequest
+	(*ListIntentTemplatesResponse)(nil),  // 17: ddte.operator.v1alpha1.ListIntentTemplatesResponse
+	(*DeleteIntentTemplateRequest)(nil),  // 18: ddte.operator.v1alpha1.DeleteIntentTemplateRequest
+	(*DeleteIntentTemplateResponse)(nil), // 19: ddte.operator.v1alpha1.DeleteIntentTemplateResponse
+	(*durationpb.Duration)(nil),          // 20: google.protobuf.Duration
+	(*v1alpha1.AttributeValue)(nil),      // 21: ddte.common.v1alpha1.AttributeValue
+	(v1alpha1.Diversity)(0),              // 22: ddte.common.v1alpha1.Diversity
 }
 var file_ddte_operator_v1alpha1_operator_proto_depIdxs = []int32{
 	0,  // 0: ddte.operator.v1alpha1.AttributeDefinition.type:type_name -> ddte.operator.v1alpha1.AttributeType
@@ -1229,25 +1229,25 @@ var file_ddte_operator_v1alpha1_operator_proto_depIdxs = []int32{
 	3,  // 6: ddte.operator.v1alpha1.ListAttributesResponse.definitions:type_name -> ddte.operator.v1alpha1.AttributeDefinition
 	21, // 7: ddte.operator.v1alpha1.AttributeAssignment.value:type_name -> ddte.common.v1alpha1.AttributeValue
 	8,  // 8: ddte.operator.v1alpha1.SetAttributeValuesRequest.assignments:type_name -> ddte.operator.v1alpha1.AttributeAssignment
-	22, // 9: ddte.operator.v1alpha1.ConstraintProfile.default_diversity:type_name -> ddte.common.v1alpha1.Diversity
-	11, // 10: ddte.operator.v1alpha1.CreateConstraintProfileRequest.profile:type_name -> ddte.operator.v1alpha1.ConstraintProfile
-	11, // 11: ddte.operator.v1alpha1.CreateConstraintProfileResponse.profile:type_name -> ddte.operator.v1alpha1.ConstraintProfile
-	11, // 12: ddte.operator.v1alpha1.GetConstraintProfileResponse.profile:type_name -> ddte.operator.v1alpha1.ConstraintProfile
-	11, // 13: ddte.operator.v1alpha1.ListConstraintProfilesResponse.profiles:type_name -> ddte.operator.v1alpha1.ConstraintProfile
+	22, // 9: ddte.operator.v1alpha1.IntentTemplate.default_diversity:type_name -> ddte.common.v1alpha1.Diversity
+	11, // 10: ddte.operator.v1alpha1.CreateIntentTemplateRequest.intent_template:type_name -> ddte.operator.v1alpha1.IntentTemplate
+	11, // 11: ddte.operator.v1alpha1.CreateIntentTemplateResponse.intent_template:type_name -> ddte.operator.v1alpha1.IntentTemplate
+	11, // 12: ddte.operator.v1alpha1.GetIntentTemplateResponse.intent_template:type_name -> ddte.operator.v1alpha1.IntentTemplate
+	11, // 13: ddte.operator.v1alpha1.ListIntentTemplatesResponse.intent_templates:type_name -> ddte.operator.v1alpha1.IntentTemplate
 	4,  // 14: ddte.operator.v1alpha1.AttributeService.RegisterAttribute:input_type -> ddte.operator.v1alpha1.RegisterAttributeRequest
 	6,  // 15: ddte.operator.v1alpha1.AttributeService.ListAttributes:input_type -> ddte.operator.v1alpha1.ListAttributesRequest
 	9,  // 16: ddte.operator.v1alpha1.AttributeService.SetAttributeValues:input_type -> ddte.operator.v1alpha1.SetAttributeValuesRequest
-	12, // 17: ddte.operator.v1alpha1.ConstraintProfileService.CreateConstraintProfile:input_type -> ddte.operator.v1alpha1.CreateConstraintProfileRequest
-	14, // 18: ddte.operator.v1alpha1.ConstraintProfileService.GetConstraintProfile:input_type -> ddte.operator.v1alpha1.GetConstraintProfileRequest
-	16, // 19: ddte.operator.v1alpha1.ConstraintProfileService.ListConstraintProfiles:input_type -> ddte.operator.v1alpha1.ListConstraintProfilesRequest
-	18, // 20: ddte.operator.v1alpha1.ConstraintProfileService.DeleteConstraintProfile:input_type -> ddte.operator.v1alpha1.DeleteConstraintProfileRequest
+	12, // 17: ddte.operator.v1alpha1.IntentTemplateService.CreateIntentTemplate:input_type -> ddte.operator.v1alpha1.CreateIntentTemplateRequest
+	14, // 18: ddte.operator.v1alpha1.IntentTemplateService.GetIntentTemplate:input_type -> ddte.operator.v1alpha1.GetIntentTemplateRequest
+	16, // 19: ddte.operator.v1alpha1.IntentTemplateService.ListIntentTemplates:input_type -> ddte.operator.v1alpha1.ListIntentTemplatesRequest
+	18, // 20: ddte.operator.v1alpha1.IntentTemplateService.DeleteIntentTemplate:input_type -> ddte.operator.v1alpha1.DeleteIntentTemplateRequest
 	5,  // 21: ddte.operator.v1alpha1.AttributeService.RegisterAttribute:output_type -> ddte.operator.v1alpha1.RegisterAttributeResponse
 	7,  // 22: ddte.operator.v1alpha1.AttributeService.ListAttributes:output_type -> ddte.operator.v1alpha1.ListAttributesResponse
 	10, // 23: ddte.operator.v1alpha1.AttributeService.SetAttributeValues:output_type -> ddte.operator.v1alpha1.SetAttributeValuesResponse
-	13, // 24: ddte.operator.v1alpha1.ConstraintProfileService.CreateConstraintProfile:output_type -> ddte.operator.v1alpha1.CreateConstraintProfileResponse
-	15, // 25: ddte.operator.v1alpha1.ConstraintProfileService.GetConstraintProfile:output_type -> ddte.operator.v1alpha1.GetConstraintProfileResponse
-	17, // 26: ddte.operator.v1alpha1.ConstraintProfileService.ListConstraintProfiles:output_type -> ddte.operator.v1alpha1.ListConstraintProfilesResponse
-	19, // 27: ddte.operator.v1alpha1.ConstraintProfileService.DeleteConstraintProfile:output_type -> ddte.operator.v1alpha1.DeleteConstraintProfileResponse
+	13, // 24: ddte.operator.v1alpha1.IntentTemplateService.CreateIntentTemplate:output_type -> ddte.operator.v1alpha1.CreateIntentTemplateResponse
+	15, // 25: ddte.operator.v1alpha1.IntentTemplateService.GetIntentTemplate:output_type -> ddte.operator.v1alpha1.GetIntentTemplateResponse
+	17, // 26: ddte.operator.v1alpha1.IntentTemplateService.ListIntentTemplates:output_type -> ddte.operator.v1alpha1.ListIntentTemplatesResponse
+	19, // 27: ddte.operator.v1alpha1.IntentTemplateService.DeleteIntentTemplate:output_type -> ddte.operator.v1alpha1.DeleteIntentTemplateResponse
 	21, // [21:28] is the sub-list for method output_type
 	14, // [14:21] is the sub-list for method input_type
 	14, // [14:14] is the sub-list for extension type_name

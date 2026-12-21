@@ -14,7 +14,7 @@
 #   --dataset NAME      dataset the replay service publishes (default srv6-labs-7-node)
 #   --src PREFIX        source prefix the host principal may use (default fc00::/16)
 #   --dest PREFIX       destination prefix it may ask for (default fc00::/16)
-#   --profiles A,B,C    constraint profiles it may use (default plain,low-delay,avoid-r2)
+#   --intent-templates A,B,C    intent templates it may use (default plain,low-delay,avoid-r2)
 #   --force             overwrite an existing .env and policy.yaml
 
 set -eu
@@ -22,14 +22,14 @@ set -eu
 dataset=srv6-labs-7-node
 src=fc00::/16
 dest=fc00::/16
-profiles=plain,low-delay,avoid-r2
+intent_templates=plain,low-delay,avoid-r2
 force=0
 while [ $# -gt 0 ]; do
 	case $1 in
 	--dataset) dataset=$2; shift 2 ;;
 	--src) src=$2; shift 2 ;;
 	--dest) dest=$2; shift 2 ;;
-	--profiles) profiles=$2; shift 2 ;;
+	--intent-templates) intent_templates=$2; shift 2 ;;
 	--force) force=1; shift ;;
 	-h | --help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 	*) echo "unknown option $1" >&2; exit 2 ;;
@@ -102,7 +102,7 @@ ENV
 	echo "    token_sha256: \"$(sha "$host")\""
 	echo "    tenant: lab"
 	echo "    tier: operator_managed"
-	echo "    allowed_profiles: [$(echo "$profiles" | sed 's/,/, /g')]"
+	echo "    allowed_intent_templates: [$(echo "$intent_templates" | sed 's/,/, /g')]"
 	echo "    allowed_destination_prefixes: [\"$dest\"]"
 	echo "    allowed_source_prefixes: [\"$src\"]"
 } >"$out/policy.yaml"
@@ -111,5 +111,5 @@ ENV
 chmod 644 "$out/policy.yaml"
 
 echo "wrote $out/.env and $out/policy.yaml for dataset $dataset"
-echo "operator token (for ddtectl topology, attribute, profile): DDTE_OPS_TOKEN in .env"
+echo "operator token (for ddtectl topology, attribute, intent-template): DDTE_OPS_TOKEN in .env"
 echo "host token (for ddtectl path request): DDTE_HOST_TOKEN in .env"

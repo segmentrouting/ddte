@@ -21,7 +21,7 @@ cleanup() {
 	status=$?
 	if [ "$status" -ne 0 ]; then
 		$compose ps -a || true
-		$compose logs --tail 40 platform wan-te replay nats || true
+		$compose logs --tail 40 platform te-agent replay nats || true
 	fi
 	$compose down -v >/dev/null 2>&1 || true
 	rm -rf .env policy.yaml certs
@@ -44,22 +44,22 @@ until ctl topology show 2>/dev/null | grep -q '^nodes *5$'; do
 done
 ctl topology show
 
-ctl profile create low-delay --flex-algo 128
-ctl profile create avoid-r2 --node-filter '!(node.name in ["r2"])'
+ctl intent-template create low-delay --flex-algo 128
+ctl intent-template create avoid-r2 --node-filter '!(node.name in ["r2"])'
 
-# The WAN TE agent reads the registry and the topology on a timer.
+# The TE agent reads the registry and the topology on a timer.
 ask() {
-	profile=$1 want=$2
+	intent_template=$1 want=$2
 	i=0
 	while :; do
-		out=$(hostctl path request 2001:db8:bb::2 --profile "$profile" --source 2001:db8:aa::2 2>/dev/null || true)
+		out=$(hostctl path request 2001:db8:bb::2 --intent-template "$intent_template" --source 2001:db8:aa::2 2>/dev/null || true)
 		if echo "$out" | grep -q "Outer destination: $want\$"; then
-			echo "$profile -> $want"
+			echo "$intent_template -> $want"
 			return 0
 		fi
 		i=$((i + 1))
 		if [ "$i" -ge 30 ]; then
-			echo "$profile: expected outer destination $want, got:" >&2
+			echo "$intent_template: expected outer destination $want, got:" >&2
 			echo "$out" >&2
 			return 1
 		fi

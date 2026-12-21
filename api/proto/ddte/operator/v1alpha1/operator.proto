@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The DDTE Authors
 //
-// Operator API, v0.1 subset: the attribute registry and constraint profiles.
+// Operator API, v0.1 subset: the attribute registry and intent templates.
 // Policy, allocation and reservation services are added in later versions.
 // v1alpha1: breaking changes are allowed and must be noted in the changelog.
 
@@ -19,12 +19,12 @@ service AttributeService {
   rpc SetAttributeValues(SetAttributeValuesRequest) returns (SetAttributeValuesResponse);
 }
 
-// ConstraintProfileService manages named constraint profiles.
-service ConstraintProfileService {
-  rpc CreateConstraintProfile(CreateConstraintProfileRequest) returns (CreateConstraintProfileResponse);
-  rpc GetConstraintProfile(GetConstraintProfileRequest) returns (GetConstraintProfileResponse);
-  rpc ListConstraintProfiles(ListConstraintProfilesRequest) returns (ListConstraintProfilesResponse);
-  rpc DeleteConstraintProfile(DeleteConstraintProfileRequest) returns (DeleteConstraintProfileResponse);
+// IntentTemplateService manages named intent templates.
+service IntentTemplateService {
+  rpc CreateIntentTemplate(CreateIntentTemplateRequest) returns (CreateIntentTemplateResponse);
+  rpc GetIntentTemplate(GetIntentTemplateRequest) returns (GetIntentTemplateResponse);
+  rpc ListIntentTemplates(ListIntentTemplatesRequest) returns (ListIntentTemplatesResponse);
+  rpc DeleteIntentTemplate(DeleteIntentTemplateRequest) returns (DeleteIntentTemplateResponse);
 }
 
 // --- Attributes ----------------------------------------------------------------
@@ -103,14 +103,14 @@ message SetAttributeValuesResponse {
   uint32 pending = 2;
 }
 
-// --- Constraint profiles ---------------------------------------------------------
+// --- Intent templates ---------------------------------------------------------
 
-// ConstraintProfile is a named set of CEL expressions over built-in fields and
+// IntentTemplate is a named set of CEL expressions over built-in fields and
 // registered attributes. Expressions see the element as `node` or `link`.
 //
 // Example: link_filter = "link.attributes.sovereignty_zone == 'eu'",
 //          cost = "link.delay_us".
-message ConstraintProfile {
+message IntentTemplate {
   string name = 1;
   string description = 2;
   // Boolean CEL expression; nodes for which it is false are excluded.
@@ -135,34 +135,34 @@ message ConstraintProfile {
   bool exact = 9;
 }
 
-message CreateConstraintProfileRequest {
-  ConstraintProfile profile = 1;
+message CreateIntentTemplateRequest {
+  IntentTemplate intent_template = 1;
 }
 
-message CreateConstraintProfileResponse {
-  ConstraintProfile profile = 1;
-  // Advisory messages; the profile was created. For example, an expression
+message CreateIntentTemplateResponse {
+  IntentTemplate intent_template = 1;
+  // Advisory messages; the intent template was created. For example, an expression
   // reads a fail-open attribute without has(), so a missing or stale value
   // excludes the element instead of being ignored.
   repeated string warnings = 2;
 }
 
-message GetConstraintProfileRequest {
+message GetIntentTemplateRequest {
   string name = 1;
 }
 
-message GetConstraintProfileResponse {
-  ConstraintProfile profile = 1;
+message GetIntentTemplateResponse {
+  IntentTemplate intent_template = 1;
 }
 
-message ListConstraintProfilesRequest {}
+message ListIntentTemplatesRequest {}
 
-message ListConstraintProfilesResponse {
-  repeated ConstraintProfile profiles = 1;
+message ListIntentTemplatesResponse {
+  repeated IntentTemplate intent_templates = 1;
 }
 
-message DeleteConstraintProfileRequest {
+message DeleteIntentTemplateRequest {
   string name = 1;
 }
 
-message DeleteConstraintProfileResponse {}
+message DeleteIntentTemplateResponse {}

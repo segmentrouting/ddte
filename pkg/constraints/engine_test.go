@@ -45,7 +45,7 @@ func engineDefs() []*operatorpb.AttributeDefinition {
 	}
 }
 
-func compile(t *testing.T, p *operatorpb.ConstraintProfile) *Compiled {
+func compile(t *testing.T, p *operatorpb.IntentTemplate) *Compiled {
 	t.Helper()
 	env, err := NewEnv(engineDefs())
 	if err != nil {
@@ -63,7 +63,7 @@ func link(attrs map[string]*commonpb.AttributeValue) *topologypb.Link {
 }
 
 func TestLinkFilter(t *testing.T) {
-	c := compile(t, &operatorpb.ConstraintProfile{LinkFilter: `link.attributes.countries.all(c, c in ["FRA", "BEL"])`})
+	c := compile(t, &operatorpb.IntentTemplate{LinkFilter: `link.attributes.countries.all(c, c in ["FRA", "BEL"])`})
 	gc, st := c.Constraints(Options{Now: func() time.Time { return now }})
 	tests := []struct {
 		name  string
@@ -94,7 +94,7 @@ func TestLinkFilter(t *testing.T) {
 func TestFailClosedIgnoresHas(t *testing.T) {
 	// has() would let the expression pass an element that lacks compliance
 	// data. A fail-closed attribute excludes it regardless.
-	c := compile(t, &operatorpb.ConstraintProfile{LinkFilter: `!has(link.attributes.countries) || link.attributes.countries.all(c, c == "FRA")`})
+	c := compile(t, &operatorpb.IntentTemplate{LinkFilter: `!has(link.attributes.countries) || link.attributes.countries.all(c, c == "FRA")`})
 	gc, _ := c.Constraints(Options{Now: func() time.Time { return now }})
 	if gc.KeepLink(link(nil)) {
 		t.Fatal("an element without a fail-closed attribute must be excluded")
@@ -102,8 +102,8 @@ func TestFailClosedIgnoresHas(t *testing.T) {
 }
 
 func TestFailOpenHonoursHas(t *testing.T) {
-	guarded := compile(t, &operatorpb.ConstraintProfile{LinkFilter: `!has(link.attributes.carbon) || link.attributes.carbon < 100.0`})
-	unguarded := compile(t, &operatorpb.ConstraintProfile{LinkFilter: `link.attributes.carbon < 100.0`})
+	guarded := compile(t, &operatorpb.IntentTemplate{LinkFilter: `!has(link.attributes.carbon) || link.attributes.carbon < 100.0`})
+	unguarded := compile(t, &operatorpb.IntentTemplate{LinkFilter: `link.attributes.carbon < 100.0`})
 	opts := Options{Now: func() time.Time { return now }}
 	g, _ := guarded.Constraints(opts)
 	u, _ := unguarded.Constraints(opts)
@@ -119,7 +119,7 @@ func TestFailOpenHonoursHas(t *testing.T) {
 }
 
 func TestNodeFilter(t *testing.T) {
-	c := compile(t, &operatorpb.ConstraintProfile{NodeFilter: `node.attributes.secure && node.name != "bad"`})
+	c := compile(t, &operatorpb.IntentTemplate{NodeFilter: `node.attributes.secure && node.name != "bad"`})
 	gc, _ := c.Constraints(Options{Now: func() time.Time { return now }})
 	secure := &commonpb.AttributeValue{Value: &commonpb.AttributeValue_BoolValue{BoolValue: true}}
 	if !gc.KeepNode(&topologypb.Node{Name: "ok", Attributes: map[string]*commonpb.AttributeValue{"secure": secure}}) {
@@ -154,7 +154,7 @@ func TestCost(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			c := compile(t, &operatorpb.ConstraintProfile{Cost: tc.expr})
+			c := compile(t, &operatorpb.IntentTemplate{Cost: tc.expr})
 			gc, _ := c.Constraints(Options{Now: func() time.Time { return now }})
 			got, ok := gc.Cost(tc.l)
 			if ok != tc.wantOK || (ok && got != tc.want) {
@@ -165,17 +165,17 @@ func TestCost(t *testing.T) {
 }
 
 func TestEvaluationErrorExcludesAndCounts(t *testing.T) {
-	c := compile(t, &operatorpb.ConstraintProfile{LinkFilter: `link.igp_metric / (link.igp_metric - link.igp_metric) > 1u`})
+	c := compile(t, &operatorpb.IntentTemplate{LinkFilter: `link.igp_metric / (link.igp_metric - link.igp_metric) > 1u`})
 	gc, st := c.Constraints(Options{Now: func() time.Time { return now }})
 	if gc.KeepLink(link(nil)) || st.EvalErrors.Load() != 1 {
 		t.Fatalf("division by zero must exclude and count: errors = %d", st.EvalErrors.Load())
 	}
 }
 
-func TestProfileWithoutExpressionsConstrainsNothing(t *testing.T) {
-	c := compile(t, &operatorpb.ConstraintProfile{})
+func TestIntentTemplateWithoutExpressionsConstrainsNothing(t *testing.T) {
+	c := compile(t, &operatorpb.IntentTemplate{})
 	if c.HasConstraints() {
-		t.Fatal("an empty profile has no constraints")
+		t.Fatal("an empty intent template has no constraints")
 	}
 	gc, _ := c.Constraints(Options{Now: func() time.Time { return now }}, "a")
 	if gc.KeepNode != nil || gc.KeepLink != nil || gc.Cost != nil {
@@ -191,7 +191,7 @@ func TestDocumentedExamplesCompile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	examples := []*operatorpb.ConstraintProfile{
+	examples := []*operatorpb.IntentTemplate{
 		{LinkFilter: `link.attributes.countries.all(c, c in ["POL", "UKR", "ROM", "FRA"])`},
 		{LinkFilter: `!link.attributes.countries.exists(c, c == "BEL")`},
 		{NodeFilter: `!(node.name in ["xrd03"])`},

@@ -34,8 +34,8 @@ import (
 	"github.com/segmentrouting/ddte/internal/identity"
 	"github.com/segmentrouting/ddte/internal/platform"
 	"github.com/segmentrouting/ddte/internal/replay"
+	"github.com/segmentrouting/ddte/internal/teagent"
 	"github.com/segmentrouting/ddte/internal/topology/service"
-	"github.com/segmentrouting/ddte/internal/wante"
 )
 
 // The tests need a Postgres and a NATS server with JetStream, as the
@@ -118,13 +118,13 @@ func resetBus(t *testing.T) {
 }
 
 // stack is the control plane the lab test runs against: the replay collector's
-// dataset in NATS, the platform, and a WAN TE agent.
+// dataset in NATS, the platform, and a TE agent.
 type stack struct {
-	// Agent is the address hosts reach the WAN TE agent at.
+	// Agent is the address hosts reach the TE agent at.
 	Agent string
 }
 
-// startStack runs the control plane in this process. The WAN TE agent listens
+// startStack runs the control plane in this process. The TE agent listens
 // on agentHost so that a container can reach it; use 127.0.0.1 when no
 // container needs to.
 func startStack(t *testing.T, agentHost string) stack {
@@ -140,14 +140,14 @@ func startStack(t *testing.T, agentHost string) stack {
 	nt := datasettest.Load(t, "srv6-labs-5-node")
 
 	var names []string
-	profiles := Profiles()
-	for _, p := range profiles {
+	intentTemplates := IntentTemplates()
+	for _, p := range intentTemplates {
 		names = append(names, p.GetName())
 	}
 	policy := identity.PolicyFile{Version: 1, Principals: []identity.PrincipalSpec{
 		{ID: "ops", Tenant: "platform", Tier: "operator_managed", Operator: true, TokenSHA256: identity.HashToken(opsToken)},
 		{
-			ID: "host-a", Tenant: "lab", Tier: "operator_managed", TokenSHA256: identity.HashToken(hostToken), Profiles: names,
+			ID: "host-a", Tenant: "lab", Tier: "operator_managed", TokenSHA256: identity.HashToken(hostToken), IntentTemplates: names,
 			SrcPrefix: []string{HostANet}, DestPrefix: []string{HostBNet},
 		},
 	}}
@@ -186,10 +186,10 @@ func startStack(t *testing.T, agentHost string) stack {
 	}
 	t.Cleanup(func() { _ = pconn.Close() })
 
-	cps := operatorpb.NewConstraintProfileServiceClient(pconn)
-	eventually(t, "the platform to take the profiles", func() (bool, string) {
-		for _, p := range profiles {
-			_, err := cps.CreateConstraintProfile(withToken(ctx, opsToken), &operatorpb.CreateConstraintProfileRequest{Profile: p})
+	cps := operatorpb.NewIntentTemplateServiceClient(pconn)
+	eventually(t, "the platform to take the intent templates", func() (bool, string) {
+		for _, p := range intentTemplates {
+			_, err := cps.CreateIntentTemplate(withToken(ctx, opsToken), &operatorpb.CreateIntentTemplateRequest{IntentTemplate: p})
 			if err != nil && !strings.Contains(err.Error(), "already") {
 				return false, err.Error()
 			}
@@ -201,9 +201,9 @@ func startStack(t *testing.T, agentHost string) stack {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := wante.ParseConfig([]string{"--dev", "--allow-non-loopback", "--platform", platLis.Addr().String(), "--registry-poll", "200ms"},
+	cfg, err := teagent.ParseConfig([]string{"--dev", "--allow-non-loopback", "--platform", platLis.Addr().String(), "--registry-poll", "200ms"},
 		func(k string) string {
-			if k == wante.TokenEnv {
+			if k == teagent.TokenEnv {
 				return opsToken
 			}
 			return ""
@@ -211,15 +211,15 @@ func startStack(t *testing.T, agentHost string) stack {
 	if err != nil {
 		t.Fatal(err)
 	}
-	startGo(t, "the WAN TE agent", func(ctx context.Context) error {
-		return wante.Run(ctx, agentLis, cfg, os.ReadFile, slog.New(slog.NewTextHandler(&syncLog{}, nil)))
+	startGo(t, "the TE agent", func(ctx context.Context) error {
+		return teagent.Run(ctx, agentLis, cfg, os.ReadFile, slog.New(slog.NewTextHandler(&syncLog{}, nil)))
 	})
 	return stack{Agent: agentLis.Addr().String()}
 }
 
-// ask requests the path to host-b with a profile, as host-a would, and waits
+// ask requests the path to host-b with an intent template, as host-a would, and waits
 // until the agent has the topology to answer.
-func (s stack) ask(t *testing.T, profile string) *commonpb.PathResult {
+func (s stack) ask(t *testing.T, intentTemplate string) *commonpb.PathResult {
 	t.Helper()
 	conn, err := grpc.NewClient(s.Agent, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
@@ -228,14 +228,14 @@ func (s stack) ask(t *testing.T, profile string) *commonpb.PathResult {
 	defer func() { _ = conn.Close() }()
 	client := endpointpb.NewEndpointServiceClient(conn)
 	var res *commonpb.PathResult
-	eventually(t, "a path for "+profile, func() (bool, string) {
+	eventually(t, "a path for "+intentTemplate, func() (bool, string) {
 		resp, err := client.RequestPath(withToken(t.Context(), hostToken), &endpointpb.RequestPathRequest{
 			Capabilities:    &commonpb.Capabilities{MaxSidDepth: 8, UsidModes: []commonpb.UsidMode{commonpb.UsidMode_USID_MODE_UN, commonpb.UsidMode_USID_MODE_UA}},
 			SourceAddresses: []string{HostASource},
 			Request: &endpointpb.PathRequest{
-				RequestId:   "e2e-" + profile,
-				Destination: &commonpb.Destination{Target: &commonpb.Destination_Address{Address: HostBAddr}},
-				Profile:     &commonpb.ConstraintProfileRef{Name: profile},
+				RequestId:      "e2e-" + intentTemplate,
+				Destination:    &commonpb.Destination{Target: &commonpb.Destination_Address{Address: HostBAddr}},
+				IntentTemplate: &commonpb.IntentTemplateRef{Name: intentTemplate},
 			},
 		})
 		if err != nil {
@@ -251,13 +251,13 @@ func (s stack) ask(t *testing.T, profile string) *commonpb.PathResult {
 
 // TestTheStackAnswersWithTheExpectedCarriers needs no lab: it asks the control
 // plane for host-a's two paths and checks the instruction, so a mistake in the
-// dataset, the profiles or the policy shows up before any traffic is sent.
+// dataset, the intent templates or the policy shows up before any traffic is sent.
 func TestTheStackAnswersWithTheExpectedCarriers(t *testing.T) {
 	s := startStack(t, "127.0.0.1")
-	for profile, carrier := range map[string]string{ProfileLowDelay: CarrierLowDelay, ProfileAvoidR2: CarrierAvoidR2} {
-		in := s.ask(t, profile).GetPrimary()[0].GetSrv6()
+	for intentTemplate, carrier := range map[string]string{IntentTemplateLowDelay: CarrierLowDelay, IntentTemplateAvoidR2: CarrierAvoidR2} {
+		in := s.ask(t, intentTemplate).GetPrimary()[0].GetSrv6()
 		if got := strings.Join(in.GetSegments(), ","); got != carrier {
-			t.Errorf("%s: segments %s, want %s", profile, got, carrier)
+			t.Errorf("%s: segments %s, want %s", intentTemplate, got, carrier)
 		}
 	}
 }

@@ -102,17 +102,17 @@ func TestLoadRoutes(t *testing.T) {
 routes:
   - name: to-berlin
     address: fc00:0:107::1
-    profile: low-latency
+    intent_template: low-latency
     bandwidth-bps: 1000000
     source: fc00:0:1::1
   - name: to-net
     prefix: 2001:db8:5::7/32
-    profile: gold
+    intent_template: gold
     interface: eth2
     table: 100
   - name: to-llm
     service: llm
-    profile: gold
+    intent_template: gold
 `
 	rs, err := LoadRoutes("r.yaml", files(map[string]string{"r.yaml": good}), "eth1", 254)
 	if err != nil {
@@ -132,19 +132,19 @@ routes:
 	}
 
 	bad := map[string]string{
-		"two destinations":     "routes:\n- {name: a, address: fc00::1, prefix: fc00::/32, profile: p}\n",
-		"no destination":       "routes:\n- {name: a, profile: p}\n",
-		"no profile":           "routes:\n- {name: a, address: fc00::1}\n",
-		"a bad address":        "routes:\n- {name: a, address: nope, profile: p}\n",
-		"a bad prefix":         "routes:\n- {name: a, prefix: fc00::/200, profile: p}\n",
-		"a default route":      "routes:\n- {name: a, prefix: '::/0', profile: p}\n",
-		"a bad name":           "routes:\n- {name: A_b, address: fc00::1, profile: p}\n",
-		"an empty name":        "routes:\n- {address: fc00::1, profile: p}\n",
-		"a repeated name":      "routes:\n- {name: a, address: fc00::1, profile: p}\n- {name: a, address: fc00::2, profile: p}\n",
-		"a bad source":         "routes:\n- {name: a, address: fc00::1, profile: p, source: x}\n",
-		"a bad table":          "routes:\n- {name: a, address: fc00::1, profile: p, table: 255}\n",
-		"an unknown key":       "routes:\n- {name: a, address: fc00::1, profile: p, colour: red}\n",
-		"a service with space": "routes:\n- {name: a, service: 'a b', profile: p}\n",
+		"two destinations":     "routes:\n- {name: a, address: fc00::1, prefix: fc00::/32, intent_template: p}\n",
+		"no destination":       "routes:\n- {name: a, intent_template: p}\n",
+		"no intent template":   "routes:\n- {name: a, address: fc00::1}\n",
+		"a bad address":        "routes:\n- {name: a, address: nope, intent_template: p}\n",
+		"a bad prefix":         "routes:\n- {name: a, prefix: fc00::/200, intent_template: p}\n",
+		"a default route":      "routes:\n- {name: a, prefix: '::/0', intent_template: p}\n",
+		"a bad name":           "routes:\n- {name: A_b, address: fc00::1, intent_template: p}\n",
+		"an empty name":        "routes:\n- {address: fc00::1, intent_template: p}\n",
+		"a repeated name":      "routes:\n- {name: a, address: fc00::1, intent_template: p}\n- {name: a, address: fc00::2, intent_template: p}\n",
+		"a bad source":         "routes:\n- {name: a, address: fc00::1, intent_template: p, source: x}\n",
+		"a bad table":          "routes:\n- {name: a, address: fc00::1, intent_template: p, table: 255}\n",
+		"an unknown key":       "routes:\n- {name: a, address: fc00::1, intent_template: p, colour: red}\n",
+		"a service with space": "routes:\n- {name: a, service: 'a b', intent_template: p}\n",
 	}
 	for name, body := range bad {
 		t.Run(name, func(t *testing.T) {
@@ -154,7 +154,7 @@ routes:
 		})
 	}
 	t.Run("no interface anywhere", func(t *testing.T) {
-		if _, err := LoadRoutes("r.yaml", files(map[string]string{"r.yaml": "routes:\n- {name: a, address: fc00::1, profile: p}\n"}), "", 254); err == nil {
+		if _, err := LoadRoutes("r.yaml", files(map[string]string{"r.yaml": "routes:\n- {name: a, address: fc00::1, intent_template: p}\n"}), "", 254); err == nil {
 			t.Error("accepted")
 		}
 	})

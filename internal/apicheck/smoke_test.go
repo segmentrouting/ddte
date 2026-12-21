@@ -64,10 +64,10 @@ var packages = map[string]func(t *testing.T){
 		}
 	},
 	"ddte/operator/v1alpha1": func(t *testing.T) {
-		roundTrip(t, &operatorv1.ConstraintProfile{Name: "low-latency", Cost: "link.delay_us"},
-			&operatorv1.ConstraintProfile{})
+		roundTrip(t, &operatorv1.IntentTemplate{Name: "low-latency", Cost: "link.delay_us"},
+			&operatorv1.IntentTemplate{})
 		if operatorv1.AttributeService_ServiceDesc.ServiceName == "" ||
-			operatorv1.ConstraintProfileService_ServiceDesc.ServiceName == "" {
+			operatorv1.IntentTemplateService_ServiceDesc.ServiceName == "" {
 			t.Error("operator service descriptor is empty")
 		}
 	},

@@ -27,8 +27,8 @@ const (
 )
 
 var (
-	attrNameRE    = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
-	profileNameRE = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,62}$`)
+	attrNameRE           = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
+	intentTemplateNameRE = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,62}$`)
 	// CEL reserved words cannot be field names in `link.attributes.<name>`.
 	celReserved = map[string]bool{
 		"true": true, "false": true, "null": true, "in": true, "as": true, "break": true,
@@ -129,12 +129,12 @@ func valueMatches(v *commonpb.AttributeValue, t operatorpb.AttributeType) bool {
 	return false
 }
 
-// validateProfileShape checks everything except the CEL expressions.
-func validateProfileShape(p *operatorpb.ConstraintProfile) error {
+// validateIntentTemplateshape checks everything except the CEL expressions.
+func validateIntentTemplateshape(p *operatorpb.IntentTemplate) error {
 	switch {
 	case p == nil:
-		return invalid("profile is required")
-	case !profileNameRE.MatchString(p.GetName()):
+		return invalid("intent template is required")
+	case !intentTemplateNameRE.MatchString(p.GetName()):
 		return invalid("name must be lower case letters, digits, '-' or '_', starting with a letter, up to 63 characters")
 	case len(p.GetDescription()) > maxDescriptorLen:
 		return invalid("description is too long")

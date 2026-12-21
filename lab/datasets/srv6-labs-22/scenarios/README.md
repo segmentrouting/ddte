@@ -6,7 +6,7 @@ Fifteen path requests with the paths and carriers a correct implementation retur
 
 | File | What it is | Who writes it |
 | --- | --- | --- |
-| `requests.json` | The requests: source, destination, a constraint profile (algorithm, optimisation metric, include and avoid nodes, operator-attribute filters, exactness) and the headend's declared capabilities. Each carries `covers`, the encoding rules it exercises | by hand |
+| `requests.json` | The requests: source, destination, an intent template (algorithm, optimisation metric, include and avoid nodes, operator-attribute filters, exactness) and the headend's declared capabilities. Each carries `covers`, the encoding rules it exercises | by hand |
 | `operator_attributes.json` | The operator attribute the requests use: `country_codes`, a list of ISO 3166-1 alpha-3 codes per link (user-added data, not collected), and its values | by hand |
 | `oracle.py` | An independent oracle (Python 3 and networkx) that reads the raw ArangoDB export (or, with `--format gobmp`, a generated dataset's GoBMP files) and `requests.json`. The generated dataset `srv6-labs-7-node-parallel` uses this same script | by hand |
 | `expected_paths.json` | For each request, every optimal path and the one rule 10 chooses (the first listed), with the per-hop costs and the shortest-path costs between every pair of positions on the chosen path | **the oracle**; CI re-runs it and fails on any difference |

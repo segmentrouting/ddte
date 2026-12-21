@@ -38,7 +38,7 @@ jobs:
         run: sudo containerlab deploy -t "${{ vars.XRD_TOPOLOGY }}" --reconfigure
       # UNTESTED, and deliberately incomplete: the live comparison is not
       # written. It needs GoBMP peering with the XRd routers, the platform and
-      # WAN TE agent fed from it, and the TE scenarios compared with the
+      # TE agent fed from it, and the TE scenarios compared with the
       # routers' own forwarding. See docs/handoffs/wp8-lab-e2e.md.
       - name: Live comparison
         run: echo 'xrd nightly - the live comparison is not implemented yet'

@@ -67,7 +67,7 @@ func Serve(ctx context.Context, lis net.Listener, cfg Config, log *slog.Logger) 
 	srv := grpc.NewServer(grpc.ChainUnaryInterceptor(ic.Unary), grpc.ChainStreamInterceptor(ic.Stream))
 	identitypb.RegisterIdentityServiceServer(srv, identity.NewService(policy, log))
 	operatorpb.RegisterAttributeServiceServer(srv, opsvc)
-	operatorpb.RegisterConstraintProfileServiceServer(srv, opsvc)
+	operatorpb.RegisterIntentTemplateServiceServer(srv, opsvc)
 	runners := []func(context.Context) error{func(ctx context.Context) error { return runner.ServeGRPC(ctx, srv, lis) }}
 	if topo != nil {
 		topologypb.RegisterTopologyServiceServer(srv, topo.svc)

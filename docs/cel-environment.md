@@ -1,18 +1,18 @@
-# The CEL environment for constraint profiles
+# The CEL environment for intent templates
 
-Constraint profiles are written in [CEL](https://github.com/google/cel-go). The environment is built from the attribute registry (`pkg/constraints`), so an expression that names an unregistered attribute, or uses one with the wrong type, is refused when the profile is created. This page is the reference for what an expression can see and what happens when data is missing.
+Intent templates are written in [CEL](https://github.com/google/cel-go). The environment is built from the attribute registry (`pkg/constraints`), so an expression that names an unregistered attribute, or uses one with the wrong type, is refused when the intent template is created. This page is the reference for what an expression can see and what happens when data is missing.
 
 ## Where an expression is used
 
-| Profile field | Sees | Must return | Effect |
+| Intent template field | Sees | Must return | Effect |
 | --- | --- | --- | --- |
 | `node_filter` | `node` | `bool` | A router for which it is false is removed from the topology, with its links. The request's source and destination are never removed. |
 | `link_filter` | `link` | `bool` | A link for which it is false is removed. |
 | `cost` | `link` | `int`, `uint` or `double` | The link's cost. Empty means the metric of the algorithm. A double is rounded to the nearest integer. A negative, infinite or NaN result removes the link. |
 
-`flex_algo` selects the algorithm whose topology the path is computed in (0 is the default). A profile with a `flex_algo` cannot also set `cost`: a Flex-Algo's metric is fixed by its definition, and the routers forward by it. `waypoint_node_keys` are routers the path must pass through, in order. Avoiding a router is a `node_filter`.
+`flex_algo` selects the algorithm whose topology the path is computed in (0 is the default). An intent template with a `flex_algo` cannot also set `cost`: a Flex-Algo's metric is fixed by its definition, and the routers forward by it. `waypoint_node_keys` are routers the path must pass through, in order. Avoiding a router is a `node_filter`.
 
-A profile with no filters, no cost and no waypoints is natural routing: the encoder returns one uN, and the routers choose among their equal-cost paths.
+An intent template with no filters, no cost and no waypoints is natural routing: the encoder returns one uN, and the routers choose among their equal-cost paths.
 
 ## Variables and fields
 
@@ -31,11 +31,11 @@ A missing measurement is absent, never zero. CEL itself reads an unset field as 
 1. A value is **stale** when its provenance has a TTL and `collected_at + ttl` is not after the evaluation time. A value with a TTL but no `collected_at` cannot be shown to be fresh, so it is stale. A value with no TTL never expires. The clock is injected, so evaluation is deterministic.
 2. A missing or stale attribute is **absent**, and so is an optional built-in field the collector did not report (`link.delay_us` with no delay).
 3. **Fail-closed attributes** (compliance, such as sovereignty): an element that lacks the attribute is excluded if the expression mentions it at all, even under `has()`. `!has(link.attributes.countries) || ...` therefore cannot let an unlabelled link through.
-4. **Fail-open attributes** (optimisation, such as carbon): `has()` works as written. An expression that reads an absent value without `has()` excludes the element. Profile creation warns about that case.
+4. **Fail-open attributes** (optimisation, such as carbon): `has()` works as written. An expression that reads an absent value without `has()` excludes the element. Intent template creation warns about that case.
 5. An absent optional built-in field read without `has()` excludes the element (or removes the link, in a `cost`). Guard it with `has()` to give it a default: `has(link.delay_us) ? link.delay_us : 1000u`.
 6. An expression that fails to evaluate (division by zero, for example) excludes the element and is counted.
 
-The engine counts exclusions for absent data and evaluation errors, so an operator can see a profile removing links because of missing data.
+The engine counts exclusions for absent data and evaluation errors, so an operator can see an intent template removing links because of missing data.
 
 A list attribute that is empty is a value, but CEL's `has()` reports an empty list as not set. Use `.size()` if the difference matters.
 
@@ -54,4 +54,4 @@ A list attribute that is empty is a value, but CEL's `has()` reports an empty li
 
 ## Not in the environment
 
-Operator attributes on BGP nodes, peering links and prefixes can be registered, but path computation runs over the IGP topology, so only `node` and `link` are available. Time of day, the requesting tenant and the requested bandwidth are not variables; if a profile needs them they will be added here.
+Operator attributes on BGP nodes, peering links and prefixes can be registered, but path computation runs over the IGP topology, so only `node` and `link` are available. Time of day, the requesting tenant and the requested bandwidth are not variables; if an intent template needs them they will be added here.

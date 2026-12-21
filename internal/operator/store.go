@@ -17,21 +17,21 @@ import (
 // re-advertisement never clears them.
 type valueKey struct{ element, attribute string }
 
-// Store holds the registry, the profiles and the operator-assigned values.
+// Store holds the registry, the intent templates and the operator-assigned values.
 // It is safe for concurrent use. Everything is in memory in this version.
 type Store struct {
-	mu       sync.RWMutex
-	attrs    map[string]*operatorpb.AttributeDefinition
-	profiles map[string]*operatorpb.ConstraintProfile
-	values   map[valueKey]*commonpb.AttributeValue
+	mu              sync.RWMutex
+	attrs           map[string]*operatorpb.AttributeDefinition
+	intentTemplates map[string]*operatorpb.IntentTemplate
+	values          map[valueKey]*commonpb.AttributeValue
 }
 
 // NewStore returns an empty Store.
 func NewStore() *Store {
 	return &Store{
-		attrs:    map[string]*operatorpb.AttributeDefinition{},
-		profiles: map[string]*operatorpb.ConstraintProfile{},
-		values:   map[valueKey]*commonpb.AttributeValue{},
+		attrs:           map[string]*operatorpb.AttributeDefinition{},
+		intentTemplates: map[string]*operatorpb.IntentTemplate{},
+		values:          map[valueKey]*commonpb.AttributeValue{},
 	}
 }
 

@@ -32,12 +32,12 @@ func testPolicy(t *testing.T) *Policy {
 	p, err := NewPolicy(PolicyFile{Version: 7, Principals: []PrincipalSpec{
 		{
 			ID: "host-a", TokenSHA256: HashToken(hostToken), Tenant: "acme", Tier: "operator_managed",
-			Groups: []string{"web"}, Profiles: []string{"low-latency"},
+			Groups: []string{"web"}, IntentTemplates: []string{"low-latency"},
 			DestPrefix: []string{"2001:db8:1::/48", "10.0.0.0/8"}, SrcPrefix: []string{"2001:db8:a::/64"},
 		},
 		{
 			ID: "no-src", TokenSHA256: HashToken("dummy-no-src"), Tenant: "acme", Tier: "tenant_managed",
-			Profiles: []string{"low-latency"}, DestPrefix: []string{"2001:db8:1::/48"},
+			IntentTemplates: []string{"low-latency"}, DestPrefix: []string{"2001:db8:1::/48"},
 		},
 		{ID: "ops", TokenSHA256: HashToken(operatorToken), Tenant: "platform", Tier: "operator_managed", Operator: true},
 	}})
@@ -47,9 +47,9 @@ func testPolicy(t *testing.T) *Policy {
 	return p
 }
 
-func pathReq(id, profile, dest, src, group string) *identitypb.AuthorizeRequest {
+func pathReq(id, intentTemplate, dest, src, group string) *identitypb.AuthorizeRequest {
 	return &identitypb.AuthorizeRequest{PrincipalId: id, Action: &identitypb.AuthorizeRequest_Path{Path: &identitypb.PathAuthorization{
-		Profile: &commonpb.ConstraintProfileRef{Name: profile}, ResolvedDestinationPrefix: dest, SourceAddress: src, Group: group,
+		IntentTemplate: &commonpb.IntentTemplateRef{Name: intentTemplate}, ResolvedDestinationPrefix: dest, SourceAddress: src, Group: group,
 	}}}
 }
 
@@ -72,7 +72,7 @@ func TestAuthorize(t *testing.T) {
 		{"path to a wider prefix with the same network address", pathReq("host-a", "low-latency", "10.0.0.0/7", "2001:db8:a::1", ""), false, codes.OK},
 		{"path to a prefix outside", pathReq("host-a", "low-latency", "2001:db8:2::/48", "2001:db8:a::1", ""), false, codes.OK},
 		{"path with IPv4 inside", pathReq("host-a", "low-latency", "10.1.0.0/16", "2001:db8:a::1", ""), true, codes.OK},
-		{"profile not allowed", pathReq("host-a", "secret-profile", "2001:db8:1::/48", "2001:db8:a::1", ""), false, codes.OK},
+		{"intent template not allowed", pathReq("host-a", "secret-intent-template", "2001:db8:1::/48", "2001:db8:a::1", ""), false, codes.OK},
 		{"source not allowed", pathReq("host-a", "low-latency", "2001:db8:1::/48", "2001:db8:b::1", ""), false, codes.OK},
 		{"group allowed", pathReq("host-a", "low-latency", "2001:db8:1::/48", "2001:db8:a::1", "web"), true, codes.OK},
 		{"group not allowed", pathReq("host-a", "low-latency", "2001:db8:1::/48", "2001:db8:a::1", "db"), false, codes.OK},
@@ -82,14 +82,14 @@ func TestAuthorize(t *testing.T) {
 		{"session inside", sessionReq("host-a", "2001:db8:a::1", "2001:db8:a::2"), true, codes.OK},
 		{"session with one address outside", sessionReq("host-a", "2001:db8:a::1", "2001:db8:b::1"), false, codes.OK},
 		{"session with no declared addresses", sessionReq("host-a"), true, codes.OK},
-		{"group request allowed profile", &identitypb.AuthorizeRequest{PrincipalId: "host-a", Action: &identitypb.AuthorizeRequest_Group{
-			Group: &identitypb.GroupAuthorization{Profile: &commonpb.ConstraintProfileRef{Name: "low-latency"}, MemberAddresses: []string{"2001:db8:a::1"}}}}, true, codes.OK},
-		{"group request other profile", &identitypb.AuthorizeRequest{PrincipalId: "host-a", Action: &identitypb.AuthorizeRequest_Group{
-			Group: &identitypb.GroupAuthorization{Profile: &commonpb.ConstraintProfileRef{Name: "x"}}}}, false, codes.OK},
+		{"group request allowed intent template", &identitypb.AuthorizeRequest{PrincipalId: "host-a", Action: &identitypb.AuthorizeRequest_Group{
+			Group: &identitypb.GroupAuthorization{IntentTemplate: &commonpb.IntentTemplateRef{Name: "low-latency"}, MemberAddresses: []string{"2001:db8:a::1"}}}}, true, codes.OK},
+		{"group request other intent template", &identitypb.AuthorizeRequest{PrincipalId: "host-a", Action: &identitypb.AuthorizeRequest_Group{
+			Group: &identitypb.GroupAuthorization{IntentTemplate: &commonpb.IntentTemplateRef{Name: "x"}}}}, false, codes.OK},
 		{"no action", &identitypb.AuthorizeRequest{PrincipalId: "host-a"}, false, codes.InvalidArgument},
 		{"bad destination prefix", pathReq("host-a", "low-latency", "not-a-prefix", "2001:db8:a::1", ""), false, codes.InvalidArgument},
 		{"bad source address", pathReq("host-a", "low-latency", "2001:db8:1::/48", "nope", ""), false, codes.InvalidArgument},
-		{"missing profile", pathReq("host-a", "", "2001:db8:1::/48", "2001:db8:a::1", ""), false, codes.InvalidArgument},
+		{"missing intent template", pathReq("host-a", "", "2001:db8:1::/48", "2001:db8:a::1", ""), false, codes.InvalidArgument},
 		{"bad session address", sessionReq("host-a", "nope"), false, codes.InvalidArgument},
 	}
 	for _, tc := range tests {

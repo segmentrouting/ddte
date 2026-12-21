@@ -22,7 +22,7 @@ import (
 const (
 	labName = "ddte-e2e"
 	// bridgeGateway is the address of the lab's management bridge on the
-	// machine running the test: where the containers reach the WAN TE agent.
+	// machine running the test: where the containers reach the TE agent.
 	bridgeGateway = "172.31.9.1"
 	agentBinEnv   = "DDTE_E2E_AGENT_BIN"
 )
@@ -220,8 +220,8 @@ func TestTrafficFollowsTheInstruction(t *testing.T) {
 		report(t, r2, r3, r4)
 	})
 
-	route := func(profile string) string {
-		return "routes:\n  - name: to-host-b\n    address: " + HostBAddr + "\n    profile: " + profile +
+	route := func(intentTemplate string) string {
+		return "routes:\n  - name: to-host-b\n    address: " + HostBAddr + "\n    intent_template: " + intentTemplate +
 			"\n    interface: eth1\n    source: " + HostASource + "\n"
 	}
 	routeShown := func(t *testing.T, carrier string) {
@@ -235,8 +235,8 @@ func TestTrafficFollowsTheInstruction(t *testing.T) {
 		})
 	}
 
-	t.Run(ProfileLowDelay, func(t *testing.T) {
-		stop := runAgent(t, s.Agent, route(ProfileLowDelay))
+	t.Run(IntentTemplateLowDelay, func(t *testing.T) {
+		stop := runAgent(t, s.Agent, route(IntentTemplateLowDelay))
 		defer stop()
 		routeShown(t, CarrierLowDelay)
 		r1, r2, r3, r4, r5 := startCapture(t, "r1"), startCapture(t, "r2"), startCapture(t, "r3"), startCapture(t, "r4"), startCapture(t, "r5")
@@ -255,8 +255,8 @@ func TestTrafficFollowsTheInstruction(t *testing.T) {
 		report(t, r1, r2, r3, r4, r5)
 	})
 
-	t.Run(ProfileAvoidR2, func(t *testing.T) {
-		stop := runAgent(t, s.Agent, route(ProfileAvoidR2))
+	t.Run(IntentTemplateAvoidR2, func(t *testing.T) {
+		stop := runAgent(t, s.Agent, route(IntentTemplateAvoidR2))
 		defer stop()
 		routeShown(t, CarrierAvoidR2)
 		r1, r2, r3, r4, r5 := startCapture(t, "r1"), startCapture(t, "r2"), startCapture(t, "r3"), startCapture(t, "r4"), startCapture(t, "r5")

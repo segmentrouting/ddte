@@ -7,7 +7,7 @@ One Helm chart for the v0.1 stack, `ddte/`. Dev mode only: static tokens and pla
 | `<release>-nats` | StatefulSet | 1 | JetStream; mutual TLS |
 | `<release>-postgres` | StatefulSet | 1 | Postgres with Apache AGE |
 | `<release>-platform` | Deployment | 1 | Topology service, identity and policy, operator API. One replica: two against one database and one stream have not been tested |
-| `<release>-wan-te` | Deployment | `wanTe.replicas` | Stateless; can run more than one |
+| `<release>-te-agent` | Deployment | `teAgent.replicas` | Stateless; can run more than one |
 | `<release>-replay-<revision>` | Job | | Publishes the dataset at install and at each upgrade; a repeat changes nothing. The platform exits until the replay has created the bus stream, so it is a plain Job, not a hook |
 | `<release>-gobmp` | Deployment | 1 | Off by default; **untested** with DDTE |
 
@@ -26,12 +26,12 @@ Because the chart reads the existing secrets to keep them, `helm template` shows
 You need the images in the cluster. Build them (see `deploy/docker/Dockerfile`) and either push them to a registry and set `images.*`, or load them into a local cluster:
 
 ```sh
-for c in ddte-platform ddte-wan-te ddtectl; do
+for c in ddte-platform ddte-te-agent ddtectl; do
   docker build -f deploy/docker/Dockerfile --build-arg CMD=$c -t ddte/${c#ddte-}:dev .
 done
 docker build -f deploy/docker/Dockerfile --build-arg CMD=ddte-replay --target replay -t ddte/replay:dev .
 docker tag ddte/ddtectl:dev ddte/ctl:dev
-kind load docker-image ddte/platform:dev ddte/wan-te:dev ddte/replay:dev ddte/ctl:dev   # kind only
+kind load docker-image ddte/platform:dev ddte/te-agent:dev ddte/replay:dev ddte/ctl:dev   # kind only
 ```
 
 Then:
@@ -45,7 +45,7 @@ The notes the install prints say how to read the tokens and reach the platform. 
 
 ## Values
 
-See `ddte/values.yaml`; every value is commented. The ones you will use: `dataset`, `images.*`, `policy.host.*`, `wanTe.replicas`, `persistence.enabled`, `replay.enabled`, `gobmp.enabled`, `nats.allowPlainClients`.
+See `ddte/values.yaml`; every value is commented. The ones you will use: `dataset`, `images.*`, `policy.host.*`, `teAgent.replicas`, `persistence.enabled`, `replay.enabled`, `gobmp.enabled`, `nats.allowPlainClients`.
 
 ## goBMP (live collection), untested
 

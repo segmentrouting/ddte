@@ -62,8 +62,8 @@ message Principal {
   TrustTier trust_tier = 3;
   // Group names the principal may request; each maps to an SGT server-side.
   repeated string groups = 4;
-  // Constraint profile names the principal may use.
-  repeated string allowed_profiles = 5;
+  // Intent template names the principal may use.
+  repeated string allowed_intent_templates = 5;
   // Destination prefixes (CIDR) the principal may request paths to.
   repeated string allowed_destination_prefixes = 6;
   // Source prefixes (CIDR) the principal may declare as data-plane source
@@ -94,7 +94,7 @@ message SessionAuthorization {
 
 // PathAuthorization asks whether one path request is allowed.
 message PathAuthorization {
-  ddte.common.v1alpha1.ConstraintProfileRef profile = 1;
+  ddte.common.v1alpha1.IntentTemplateRef intent_template = 1;
   // The destination exactly as the endpoint requested it.
   ddte.common.v1alpha1.Destination destination = 2;
   // The destination prefix (CIDR) the agent resolved, which is what policy
@@ -111,7 +111,7 @@ message PathAuthorization {
 // GroupAuthorization asks whether one group request is allowed.
 message GroupAuthorization {
   string workload_id = 1;
-  ddte.common.v1alpha1.ConstraintProfileRef profile = 2;
+  ddte.common.v1alpha1.IntentTemplateRef intent_template = 2;
   repeated string member_addresses = 3;
 }
 

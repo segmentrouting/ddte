@@ -53,9 +53,9 @@ func TestHelloDeclaresWhatTheHostCanDo(t *testing.T) {
 func TestRequestsAreBuiltFromTheRoutes(t *testing.T) {
 	bw := uint64(5000)
 	routes := []Route{
-		{Name: "by-address", Address: netip.MustParseAddr(dest), Profile: "low", Interface: "eth1", Table: mainTable, BandwidthBps: &bw, Source: "fc00:0:1::1"},
-		{Name: "by-prefix", Prefix: netip.MustParsePrefix("2001:db8::/32"), Profile: "low", Interface: "eth1", Table: mainTable},
-		{Name: "by-service", Service: "llm", Profile: "gold", Interface: "eth1", Table: mainTable},
+		{Name: "by-address", Address: netip.MustParseAddr(dest), IntentTemplate: "low", Interface: "eth1", Table: mainTable, BandwidthBps: &bw, Source: "fc00:0:1::1"},
+		{Name: "by-prefix", Prefix: netip.MustParsePrefix("2001:db8::/32"), IntentTemplate: "low", Interface: "eth1", Table: mainTable},
+		{Name: "by-service", Service: "llm", IntentTemplate: "gold", Interface: "eth1", Table: mainTable},
 	}
 	r := newRig(t, testConfig(), routes...)
 	r.start()
@@ -66,13 +66,13 @@ func TestRequestsAreBuiltFromTheRoutes(t *testing.T) {
 		req := s.recv(t).GetPathRequest()
 		got[req.GetRequestId()] = req
 	}
-	if g := got["by-address"]; g.GetDestination().GetAddress() != dest || g.GetProfile().GetName() != "low" || g.GetBandwidthBps() != 5000 || g.GetSourceAddress() != "fc00:0:1::1" {
+	if g := got["by-address"]; g.GetDestination().GetAddress() != dest || g.GetIntentTemplate().GetName() != "low" || g.GetBandwidthBps() != 5000 || g.GetSourceAddress() != "fc00:0:1::1" {
 		t.Errorf("by-address %v", g)
 	}
 	if g := got["by-prefix"]; g.GetDestination().GetPrefix() != "2001:db8::/32" || g.BandwidthBps != nil {
 		t.Errorf("by-prefix %v", g)
 	}
-	if g := got["by-service"]; g.GetDestination().GetServiceName() != "llm" || g.GetProfile().GetName() != "gold" {
+	if g := got["by-service"]; g.GetDestination().GetServiceName() != "llm" || g.GetIntentTemplate().GetName() != "gold" {
 		t.Errorf("by-service %v", g)
 	}
 }
@@ -261,13 +261,13 @@ func TestWhatTheHostCannotProgramIsRefusedAndReleased(t *testing.T) {
 		{"a default route", func(r *commonpb.PathResult) { r.DestinationPrefix = "::/0" }},
 		{"a prefix that does not cover the address", func(r *commonpb.PathResult) { r.DestinationPrefix = "fc00:0:108::/48" }},
 		{"a prefix that is not a prefix", func(r *commonpb.PathResult) { r.DestinationPrefix = "nonsense" }},
-		{"a prefix that covers the WAN TE agent", func(r *commonpb.PathResult) { r.DestinationPrefix = "fc00:0:107::/48" }},
+		{"a prefix that covers the TE agent", func(r *commonpb.PathResult) { r.DestinationPrefix = "fc00:0:107::/48" }},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg := testConfig()
 			rt := route("a", dest, "p")
-			if tc.name == "a prefix that covers the WAN TE agent" {
+			if tc.name == "a prefix that covers the TE agent" {
 				cfg.Agents = []string{"[fc00:0:107::99]:8444"}
 			}
 			r := newRig(t, cfg, rt)
@@ -290,7 +290,7 @@ func TestWhatTheHostCannotProgramIsRefusedAndReleased(t *testing.T) {
 }
 
 func TestAPrefixRequestOnlyAcceptsAnswersInsideIt(t *testing.T) {
-	rt := Route{Name: "a", Prefix: netip.MustParsePrefix("fc00:0:100::/48"), Profile: "p", Interface: "eth1", Table: mainTable}
+	rt := Route{Name: "a", Prefix: netip.MustParsePrefix("fc00:0:100::/48"), IntentTemplate: "p", Interface: "eth1", Table: mainTable}
 	for _, tc := range []struct {
 		prefix string
 		ok     bool
@@ -357,7 +357,7 @@ func TestAReconnectReplaysWhatIsInstalled(t *testing.T) {
 		t.Fatalf("replay %v", rp)
 	}
 	ip := rp.GetInstalled()[0]
-	if ip.GetPathId() != "path1" || ip.GetLeaseId() != "lease1" || ip.GetDestinationPrefix() != prefix || ip.GetProfile().GetName() != "p" ||
+	if ip.GetPathId() != "path1" || ip.GetLeaseId() != "lease1" || ip.GetDestinationPrefix() != prefix || ip.GetIntentTemplate().GetName() != "p" ||
 		ip.GetSourceAddress() != "fc00:0:1::1" || ip.GetBandwidthBps() != 77 || ip.GetTopologySequence() != 7 || len(ip.GetInstructions()) != 1 {
 		t.Errorf("installed path %v", ip)
 	}

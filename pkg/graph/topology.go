@@ -17,7 +17,7 @@ const (
 	MetricTypeDelay = 1
 	MetricTypeTE    = 2
 	// MetricCustom marks a Topology whose costs came from a constraint
-	// profile's cost expression, not from a link metric.
+	// intent template's cost expression, not from a link metric.
 	MetricCustom = 1 << 16
 )
 

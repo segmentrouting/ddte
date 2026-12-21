@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The DDTE Authors
 
-// Package compute ties the computation library together: a constraint profile
+// Package compute ties the computation library together: an intent template
 // and two endpoints go in, and an encoded path or a typed error comes out.
 //
-// It is what the WAN TE agent calls for every request, so it takes no locks
+// It is what the TE agent calls for every request, so it takes no locks
 // beyond the graph's read lock and does no I/O.
 package compute
 
@@ -25,7 +25,7 @@ import (
 // ErrNoPath means no path satisfies the request. It wraps solvers.ErrNoPath.
 var ErrNoPath = solvers.ErrNoPath
 
-// ErrInvalid means the request or profile cannot be computed.
+// ErrInvalid means the request or intent template cannot be computed.
 var ErrInvalid = errors.New("invalid request")
 
 // IPv6 is the multi-topology the SRv6 computation uses.
@@ -40,14 +40,14 @@ type Engine struct {
 	Now func() time.Time
 }
 
-// Prepared is a constraint profile compiled once and used for many requests.
+// Prepared is an intent template compiled once and used for many requests.
 type Prepared struct {
-	profile  *operatorpb.ConstraintProfile
-	compiled *constraints.Compiled
+	intentTemplate *operatorpb.IntentTemplate
+	compiled       *constraints.Compiled
 }
 
-// Prepare compiles a profile. Warnings are CheckProfile's.
-func (e *Engine) Prepare(p *operatorpb.ConstraintProfile) (*Prepared, []string, error) {
+// Prepare compiles an intent template. Warnings are CheckIntentTemplate's.
+func (e *Engine) Prepare(p *operatorpb.IntentTemplate) (*Prepared, []string, error) {
 	c, warnings, err := e.Env.Compile(p)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %w", ErrInvalid, err)
@@ -55,16 +55,16 @@ func (e *Engine) Prepare(p *operatorpb.ConstraintProfile) (*Prepared, []string, 
 	if p.GetFlexAlgo() != 0 && c.HasCost() {
 		// A Flex-Algo's topology and metric are fixed by its definition; the
 		// routers forward by them, so a path may not be costed differently.
-		return nil, nil, fmt.Errorf("%w: a profile with a flex_algo cannot set a cost expression", ErrInvalid)
+		return nil, nil, fmt.Errorf("%w: an intent template with a flex_algo cannot set a cost expression", ErrInvalid)
 	}
-	return &Prepared{profile: p, compiled: c}, warnings, nil
+	return &Prepared{intentTemplate: p, compiled: c}, warnings, nil
 }
 
 // Request is one path to compute.
 type Request struct {
 	// Source and Destination are topology Node keys.
 	Source, Destination string
-	Profile             *Prepared
+	IntentTemplate      *Prepared
 	// Exact says how exactly the routers must follow the path.
 	Exact encoders.Exactness
 	// Capabilities are the headend's declared capabilities.
@@ -80,7 +80,7 @@ type Result struct {
 	Topology, Native *graph.Topology
 	// Alternatives are the other equal-cost paths, in rule 10 order.
 	Alternatives []solvers.Path
-	// Excluded counts what the profile's expressions excluded for lack of data.
+	// Excluded counts what the intent template's expressions excluded for lack of data.
 	Excluded *constraints.Stats
 	// Sequence is the graph sequence the answer is consistent with.
 	Sequence uint64
@@ -89,15 +89,15 @@ type Result struct {
 // Compute finds the best path and encodes it. The error is ErrNoPath, an
 // *encoders.CapabilityError, or ErrInvalid.
 func (e *Engine) Compute(ctx context.Context, req Request) (Result, error) {
-	if req.Profile == nil {
-		return Result{}, fmt.Errorf("%w: no profile", ErrInvalid)
+	if req.IntentTemplate == nil {
+		return Result{}, fmt.Errorf("%w: no intent template", ErrInvalid)
 	}
-	p := req.Profile.profile
+	p := req.IntentTemplate.intentTemplate
 	native, err := e.Graph.Topology(graph.Selector{MT: IPv6, Algorithm: p.GetFlexAlgo()})
 	if err != nil {
 		return Result{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
-	gc, stats := req.Profile.compiled.Constraints(constraints.Options{Now: e.Now}, req.Source, req.Destination)
+	gc, stats := req.IntentTemplate.compiled.Constraints(constraints.Options{Now: e.Now}, req.Source, req.Destination)
 	top := native.Constrain(gc)
 
 	src, ok1 := top.Index(req.Source)

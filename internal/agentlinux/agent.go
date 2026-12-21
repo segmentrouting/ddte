@@ -29,7 +29,7 @@ type Options struct {
 	Routes []Route
 	Kernel Kernel
 	Log    *slog.Logger
-	// Dial opens a connection to a WAN TE agent. The default dials plaintext
+	// Dial opens a connection to a TE agent. The default dials plaintext
 	// with the dev-mode token.
 	Dial func(ctx context.Context, addr string) (*grpc.ClientConn, error)
 	// Now is the clock. Leases expire against it.
@@ -68,7 +68,7 @@ type Agent struct {
 	opts  Options
 	log   *slog.Logger
 	slots []*slot
-	// agentAddrs are the WAN TE agents' IP literals, so that a returned prefix
+	// agentAddrs are the TE agents' IP literals, so that a returned prefix
 	// can never cover them and cut the session.
 	agentAddrs []netip.Addr
 }
@@ -113,7 +113,7 @@ func New(o Options) (*Agent, error) {
 
 // Run keeps the routes installed until ctx ends. It first removes every route
 // left by an earlier run, so a crash never leaves a path nobody is renewing,
-// then holds a session, moving to the next WAN TE agent when one is lost. On
+// then holds a session, moving to the next TE agent when one is lost. On
 // the way out it removes what it installed, which returns the host to natural
 // routing.
 func (a *Agent) Run(ctx context.Context) error {
@@ -270,7 +270,7 @@ func (a *Agent) replay(stream endpointpb.EndpointService_SessionClient) error {
 		installed = append(installed, &endpointpb.InstalledPath{
 			PathId: r.GetPathId(), LeaseId: r.GetLease().GetLeaseId(), Instructions: r.GetPrimary(),
 			TopologySequence: r.GetTopologyVersion().GetSequence(), DestinationPrefix: r.GetDestinationPrefix(),
-			Profile: r.GetProfile(), SourceAddress: r.GetSourceAddress(), BandwidthBps: s.spec.BandwidthBps,
+			IntentTemplate: r.GetIntentTemplate(), SourceAddress: r.GetSourceAddress(), BandwidthBps: s.spec.BandwidthBps,
 		})
 	}
 	if len(installed) == 0 {
@@ -320,7 +320,7 @@ func (a *Agent) expire(now time.Time) {
 
 func (a *Agent) request(r Route) *endpointpb.PathRequest {
 	req := &endpointpb.PathRequest{
-		RequestId: r.Name, Profile: &commonpb.ConstraintProfileRef{Name: r.Profile},
+		RequestId: r.Name, IntentTemplate: &commonpb.IntentTemplateRef{Name: r.IntentTemplate},
 		BandwidthBps: r.BandwidthBps, SourceAddress: r.Source,
 	}
 	switch {
@@ -571,7 +571,7 @@ func (a *Agent) guard(spec Route, p netip.Prefix) error {
 	}
 	for _, ip := range a.agentAddrs {
 		if p.Contains(ip) {
-			return fmt.Errorf("prefix %s covers the WAN TE agent's address and would cut the session", p)
+			return fmt.Errorf("prefix %s covers the TE agent's address and would cut the session", p)
 		}
 	}
 	return nil

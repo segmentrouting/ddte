@@ -6,7 +6,7 @@
 //
 // A constrained shortest path is the same solver run on a constrained topology
 // (graph.Topology.Constrain), so there is one implementation, and the solver
-// knows nothing about constraint profiles. Solvers return every optimal path,
+// knows nothing about intent templates. Solvers return every optimal path,
 // ordered by rule 10 of the encoding rules, so the first is the one every
 // implementation chooses and the rest are the equal-cost alternatives.
 //

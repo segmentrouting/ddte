@@ -23,47 +23,47 @@ func testDefs() []*operatorpb.AttributeDefinition {
 	}
 }
 
-func TestCheckProfile(t *testing.T) {
+func TestCheckIntentTemplate(t *testing.T) {
 	env, err := NewEnv(testDefs())
 	if err != nil {
 		t.Fatal(err)
 	}
 	tests := []struct {
-		name     string
-		profile  *operatorpb.ConstraintProfile
-		wantErr  string
-		wantWarn string
+		name           string
+		intentTemplate *operatorpb.IntentTemplate
+		wantErr        string
+		wantWarn       string
 	}{
-		{name: "empty profile is natural routing", profile: &operatorpb.ConstraintProfile{}},
-		{name: "registered string attribute", profile: &operatorpb.ConstraintProfile{
+		{name: "empty intent template is natural routing", intentTemplate: &operatorpb.IntentTemplate{}},
+		{name: "registered string attribute", intentTemplate: &operatorpb.IntentTemplate{
 			LinkFilter: "link.attributes.country_codes == 'BEL'"}},
-		{name: "built-in cost", profile: &operatorpb.ConstraintProfile{Cost: "link.igp_metric"}},
-		{name: "optional built-in with has", profile: &operatorpb.ConstraintProfile{
+		{name: "built-in cost", intentTemplate: &operatorpb.IntentTemplate{Cost: "link.igp_metric"}},
+		{name: "optional built-in with has", intentTemplate: &operatorpb.IntentTemplate{
 			LinkFilter: "has(link.delay_us) && link.delay_us < 5000u"}},
-		{name: "node attribute on a node", profile: &operatorpb.ConstraintProfile{
+		{name: "node attribute on a node", intentTemplate: &operatorpb.IntentTemplate{
 			NodeFilter: "node.attributes.secure"}},
-		{name: "unknown attribute", wantErr: "link_filter", profile: &operatorpb.ConstraintProfile{
+		{name: "unknown attribute", wantErr: "link_filter", intentTemplate: &operatorpb.IntentTemplate{
 			LinkFilter: "link.attributes.nope == 'x'"}},
-		{name: "type mismatch", wantErr: "link_filter", profile: &operatorpb.ConstraintProfile{
+		{name: "type mismatch", wantErr: "link_filter", intentTemplate: &operatorpb.IntentTemplate{
 			LinkFilter: "link.attributes.country_codes == 3"}},
-		{name: "filter is not bool", wantErr: "want bool", profile: &operatorpb.ConstraintProfile{
+		{name: "filter is not bool", wantErr: "want bool", intentTemplate: &operatorpb.IntentTemplate{
 			LinkFilter: "link.igp_metric"}},
-		{name: "cost is not numeric", wantErr: "want int, uint or double", profile: &operatorpb.ConstraintProfile{
+		{name: "cost is not numeric", wantErr: "want int, uint or double", intentTemplate: &operatorpb.IntentTemplate{
 			Cost: "link.key"}},
-		{name: "link attribute is not visible on a node", wantErr: "node_filter", profile: &operatorpb.ConstraintProfile{
+		{name: "link attribute is not visible on a node", wantErr: "node_filter", intentTemplate: &operatorpb.IntentTemplate{
 			NodeFilter: "node.attributes.country_codes == 'BEL'"}},
-		{name: "syntax error", wantErr: "link_filter", profile: &operatorpb.ConstraintProfile{
+		{name: "syntax error", wantErr: "link_filter", intentTemplate: &operatorpb.IntentTemplate{
 			LinkFilter: "link.attributes.country_codes =="}},
-		{name: "fail-open without has warns", wantWarn: `"carbon"`, profile: &operatorpb.ConstraintProfile{
+		{name: "fail-open without has warns", wantWarn: `"carbon"`, intentTemplate: &operatorpb.IntentTemplate{
 			Cost: "link.attributes.carbon"}},
-		{name: "fail-open guarded by has does not warn", profile: &operatorpb.ConstraintProfile{
+		{name: "fail-open guarded by has does not warn", intentTemplate: &operatorpb.IntentTemplate{
 			Cost: "has(link.attributes.carbon) ? link.attributes.carbon : 0.0"}},
-		{name: "fail-closed without has does not warn", profile: &operatorpb.ConstraintProfile{
+		{name: "fail-closed without has does not warn", intentTemplate: &operatorpb.IntentTemplate{
 			LinkFilter: "link.attributes.country_codes == 'BEL'"}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			warns, err := env.CheckProfile(tc.profile)
+			warns, err := env.CheckIntentTemplate(tc.intentTemplate)
 			if tc.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 					t.Fatalf("err = %v, want containing %q", err, tc.wantErr)

@@ -15,7 +15,7 @@ import (
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
 )
 
-// CheckProfile compiles the profile's CEL expressions against the registry and
+// CheckIntentTemplate compiles the intent template's CEL expressions against the registry and
 // returns warnings, or an error if an expression does not compile, names an
 // unregistered attribute, or has the wrong result type.
 //
@@ -23,7 +23,7 @@ import (
 // without testing has() on it. When the value is missing or stale the element
 // is then excluded by an evaluation error instead of being treated as
 // "no information", which is rarely what the operator meant.
-func (e *Env) CheckProfile(p *operatorpb.ConstraintProfile) (warnings []string, err error) {
+func (e *Env) CheckIntentTemplate(p *operatorpb.IntentTemplate) (warnings []string, err error) {
 	checks := []struct {
 		field, expr string
 		env         *cel.Env

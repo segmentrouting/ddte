@@ -15,7 +15,7 @@ import (
 	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
 )
 
-// runPath asks a WAN TE agent for a path, as an endpoint would, and prints the
+// runPath asks a TE agent for a path, as an endpoint would, and prints the
 // instruction. It programs nothing: that is the endpoint agent's job. The lease
 // it holds lapses on its own, since nothing renews it.
 func runPath(ctx context.Context, args []string, o Options) error {
@@ -24,10 +24,10 @@ func runPath(ctx context.Context, args []string, o Options) error {
 	}
 	var c common
 	fs := newFlags("path request", o, &c)
-	var profile, source string
+	var intentTemplate, source string
 	var bandwidth uint64
 	var depth uint
-	fs.StringVar(&profile, "profile", "", "the constraint profile to compute under (required)")
+	fs.StringVar(&intentTemplate, "intent-template", "", "the intent template to compute under (required)")
 	fs.StringVar(&source, "source", "", "the source address the path is for (required)")
 	fs.Uint64Var(&bandwidth, "bandwidth", 0, "bits per second to ask for; 0 asks for none")
 	fs.UintVar(&depth, "max-sid-depth", 8, "the SID depth to declare")
@@ -38,16 +38,16 @@ func runPath(ctx context.Context, args []string, o Options) error {
 	if len(pos) != 1 {
 		return fmt.Errorf("%w: path request takes one DESTINATION: an address, a prefix or a service name", errUsage)
 	}
-	if profile == "" || source == "" {
-		return fmt.Errorf("%w: path request needs --profile and --source", errUsage)
+	if intentTemplate == "" || source == "" {
+		return fmt.Errorf("%w: path request needs --intent-template and --source", errUsage)
 	}
 	if _, err := netip.ParseAddr(source); err != nil {
 		return fmt.Errorf("%w: --source %q is not an address", errUsage, source)
 	}
 	req := &endpointpb.PathRequest{
-		RequestId:   "ddtectl-" + strconv.FormatInt(time.Now().UnixNano(), 36),
-		Destination: destination(pos[0]),
-		Profile:     &commonpb.ConstraintProfileRef{Name: profile},
+		RequestId:      "ddtectl-" + strconv.FormatInt(time.Now().UnixNano(), 36),
+		Destination:    destination(pos[0]),
+		IntentTemplate: &commonpb.IntentTemplateRef{Name: intentTemplate},
 	}
 	if bandwidth > 0 {
 		req.BandwidthBps = &bandwidth
@@ -100,7 +100,7 @@ func destination(s string) *commonpb.Destination {
 func printPath(o Options, r *commonpb.PathResult) {
 	w := o.Out
 	_, _ = fmt.Fprintf(w, "Destination prefix:  %s\n", dash(r.GetDestinationPrefix()))
-	_, _ = fmt.Fprintf(w, "Profile:             %s\n", dash(r.GetProfile().GetName()))
+	_, _ = fmt.Fprintf(w, "Intent template:     %s\n", dash(r.GetIntentTemplate().GetName()))
 	_, _ = fmt.Fprintf(w, "Path ID:             %s\n", r.GetPathId())
 	for i, in := range r.GetPrimary() {
 		s := in.GetSrv6()

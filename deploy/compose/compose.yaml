@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The DDTE Authors
 #
-# The v0.1 stack on one machine: NATS, Postgres, the platform, a WAN TE agent,
+# The v0.1 stack on one machine: NATS, Postgres, the platform, a TE agent,
 # and a one-shot replay of a dataset. Dev mode: static tokens, plaintext gRPC.
 # Ports are published on loopback only.
 #
@@ -69,17 +69,17 @@ services:
       - "127.0.0.1:8443:8443"
     restart: on-failure
 
-  wan-te:
+  te-agent:
     build:
       <<: *build
-      args: {CMD: ddte-wan-te}
-    image: ddte/wan-te:dev
+      args: {CMD: ddte-te-agent}
+    image: ddte/te-agent:dev
     depends_on:
       - platform
     command: ["-dev", "-allow-non-loopback", "-listen", "0.0.0.0:8444", "-platform", "platform:8443",
               "-registry-poll", "2s"]
     environment:
-      DDTE_WAN_TE_PLATFORM_TOKEN: ${DDTE_OPS_TOKEN:?}
+      DDTE_TE_AGENT_PLATFORM_TOKEN: ${DDTE_OPS_TOKEN:?}
     ports:
       - "127.0.0.1:8444:8444"
     restart: on-failure
@@ -110,7 +110,7 @@ services:
     image: ddte/ctl:dev
     environment:
       DDTE_CTL_PLATFORM: platform:8443
-      DDTE_CTL_AGENT: wan-te:8444
+      DDTE_CTL_AGENT: te-agent:8444
       DDTE_CTL_ALLOW_NON_LOOPBACK: "true"
       DDTE_CTL_TOKEN: ${DDTE_OPS_TOKEN:?}
 

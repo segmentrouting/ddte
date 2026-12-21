@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The DDTE Authors
 //
-// Operator API, v0.1 subset: the attribute registry and constraint profiles.
+// Operator API, v0.1 subset: the attribute registry and intent templates.
 // Policy, allocation and reservation services are added in later versions.
 // v1alpha1: breaking changes are allowed and must be noted in the changelog.
 
@@ -208,220 +208,219 @@ var AttributeService_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
-	ConstraintProfileService_CreateConstraintProfile_FullMethodName = "/ddte.operator.v1alpha1.ConstraintProfileService/CreateConstraintProfile"
-	ConstraintProfileService_GetConstraintProfile_FullMethodName    = "/ddte.operator.v1alpha1.ConstraintProfileService/GetConstraintProfile"
-	ConstraintProfileService_ListConstraintProfiles_FullMethodName  = "/ddte.operator.v1alpha1.ConstraintProfileService/ListConstraintProfiles"
-	ConstraintProfileService_DeleteConstraintProfile_FullMethodName = "/ddte.operator.v1alpha1.ConstraintProfileService/DeleteConstraintProfile"
+	IntentTemplateService_CreateIntentTemplate_FullMethodName = "/ddte.operator.v1alpha1.IntentTemplateService/CreateIntentTemplate"
+	IntentTemplateService_GetIntentTemplate_FullMethodName    = "/ddte.operator.v1alpha1.IntentTemplateService/GetIntentTemplate"
+	IntentTemplateService_ListIntentTemplates_FullMethodName  = "/ddte.operator.v1alpha1.IntentTemplateService/ListIntentTemplates"
+	IntentTemplateService_DeleteIntentTemplate_FullMethodName = "/ddte.operator.v1alpha1.IntentTemplateService/DeleteIntentTemplate"
 )
 
-// ConstraintProfileServiceClient is the client API for ConstraintProfileService service.
+// IntentTemplateServiceClient is the client API for IntentTemplateService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// ConstraintProfileService manages named constraint profiles.
-type ConstraintProfileServiceClient interface {
-	CreateConstraintProfile(ctx context.Context, in *CreateConstraintProfileRequest, opts ...grpc.CallOption) (*CreateConstraintProfileResponse, error)
-	GetConstraintProfile(ctx context.Context, in *GetConstraintProfileRequest, opts ...grpc.CallOption) (*GetConstraintProfileResponse, error)
-	ListConstraintProfiles(ctx context.Context, in *ListConstraintProfilesRequest, opts ...grpc.CallOption) (*ListConstraintProfilesResponse, error)
-	DeleteConstraintProfile(ctx context.Context, in *DeleteConstraintProfileRequest, opts ...grpc.CallOption) (*DeleteConstraintProfileResponse, error)
+// IntentTemplateService manages named intent templates.
+type IntentTemplateServiceClient interface {
+	CreateIntentTemplate(ctx context.Context, in *CreateIntentTemplateRequest, opts ...grpc.CallOption) (*CreateIntentTemplateResponse, error)
+	GetIntentTemplate(ctx context.Context, in *GetIntentTemplateRequest, opts ...grpc.CallOption) (*GetIntentTemplateResponse, error)
+	ListIntentTemplates(ctx context.Context, in *ListIntentTemplatesRequest, opts ...grpc.CallOption) (*ListIntentTemplatesResponse, error)
+	DeleteIntentTemplate(ctx context.Context, in *DeleteIntentTemplateRequest, opts ...grpc.CallOption) (*DeleteIntentTemplateResponse, error)
 }
 
-type constraintProfileServiceClient struct {
+type intentTemplateServiceClient struct {
 	cc grpc.ClientConnInterface
 }
 
-func NewConstraintProfileServiceClient(cc grpc.ClientConnInterface) ConstraintProfileServiceClient {
-	return &constraintProfileServiceClient{cc}
+func NewIntentTemplateServiceClient(cc grpc.ClientConnInterface) IntentTemplateServiceClient {
+	return &intentTemplateServiceClient{cc}
 }
 
-func (c *constraintProfileServiceClient) CreateConstraintProfile(ctx context.Context, in *CreateConstraintProfileRequest, opts ...grpc.CallOption) (*CreateConstraintProfileResponse, error) {
+func (c *intentTemplateServiceClient) CreateIntentTemplate(ctx context.Context, in *CreateIntentTemplateRequest, opts ...grpc.CallOption) (*CreateIntentTemplateResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(CreateConstraintProfileResponse)
-	err := c.cc.Invoke(ctx, ConstraintProfileService_CreateConstraintProfile_FullMethodName, in, out, cOpts...)
+	out := new(CreateIntentTemplateResponse)
+	err := c.cc.Invoke(ctx, IntentTemplateService_CreateIntentTemplate_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *constraintProfileServiceClient) GetConstraintProfile(ctx context.Context, in *GetConstraintProfileRequest, opts ...grpc.CallOption) (*GetConstraintProfileResponse, error) {
+func (c *intentTemplateServiceClient) GetIntentTemplate(ctx context.Context, in *GetIntentTemplateRequest, opts ...grpc.CallOption) (*GetIntentTemplateResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GetConstraintProfileResponse)
-	err := c.cc.Invoke(ctx, ConstraintProfileService_GetConstraintProfile_FullMethodName, in, out, cOpts...)
+	out := new(GetIntentTemplateResponse)
+	err := c.cc.Invoke(ctx, IntentTemplateService_GetIntentTemplate_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *constraintProfileServiceClient) ListConstraintProfiles(ctx context.Context, in *ListConstraintProfilesRequest, opts ...grpc.CallOption) (*ListConstraintProfilesResponse, error) {
+func (c *intentTemplateServiceClient) ListIntentTemplates(ctx context.Context, in *ListIntentTemplatesRequest, opts ...grpc.CallOption) (*ListIntentTemplatesResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ListConstraintProfilesResponse)
-	err := c.cc.Invoke(ctx, ConstraintProfileService_ListConstraintProfiles_FullMethodName, in, out, cOpts...)
+	out := new(ListIntentTemplatesResponse)
+	err := c.cc.Invoke(ctx, IntentTemplateService_ListIntentTemplates_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *constraintProfileServiceClient) DeleteConstraintProfile(ctx context.Context, in *DeleteConstraintProfileRequest, opts ...grpc.CallOption) (*DeleteConstraintProfileResponse, error) {
+func (c *intentTemplateServiceClient) DeleteIntentTemplate(ctx context.Context, in *DeleteIntentTemplateRequest, opts ...grpc.CallOption) (*DeleteIntentTemplateResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(DeleteConstraintProfileResponse)
-	err := c.cc.Invoke(ctx, ConstraintProfileService_DeleteConstraintProfile_FullMethodName, in, out, cOpts...)
+	out := new(DeleteIntentTemplateResponse)
+	err := c.cc.Invoke(ctx, IntentTemplateService_DeleteIntentTemplate_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// ConstraintProfileServiceServer is the server API for ConstraintProfileService service.
-// All implementations must embed UnimplementedConstraintProfileServiceServer
+// IntentTemplateServiceServer is the server API for IntentTemplateService service.
+// All implementations must embed UnimplementedIntentTemplateServiceServer
 // for forward compatibility.
 //
-// ConstraintProfileService manages named constraint profiles.
-type ConstraintProfileServiceServer interface {
-	CreateConstraintProfile(context.Context, *CreateConstraintProfileRequest) (*CreateConstraintProfileResponse, error)
-	GetConstraintProfile(context.Context, *GetConstraintProfileRequest) (*GetConstraintProfileResponse, error)
-	ListConstraintProfiles(context.Context, *ListConstraintProfilesRequest) (*ListConstraintProfilesResponse, error)
-	DeleteConstraintProfile(context.Context, *DeleteConstraintProfileRequest) (*DeleteConstraintProfileResponse, error)
-	mustEmbedUnimplementedConstraintProfileServiceServer()
+// IntentTemplateService manages named intent templates.
+type IntentTemplateServiceServer interface {
+	CreateIntentTemplate(context.Context, *CreateIntentTemplateRequest) (*CreateIntentTemplateResponse, error)
+	GetIntentTemplate(context.Context, *GetIntentTemplateRequest) (*GetIntentTemplateResponse, error)
+	ListIntentTemplates(context.Context, *ListIntentTemplatesRequest) (*ListIntentTemplatesResponse, error)
+	DeleteIntentTemplate(context.Context, *DeleteIntentTemplateRequest) (*DeleteIntentTemplateResponse, error)
+	mustEmbedUnimplementedIntentTemplateServiceServer()
 }
 
-// UnimplementedConstraintProfileServiceServer must be embedded to have
+// UnimplementedIntentTemplateServiceServer must be embedded to have
 // forward compatible implementations.
 //
 // NOTE: this should be embedded by value instead of pointer to avoid a nil
 // pointer dereference when methods are called.
-type UnimplementedConstraintProfileServiceServer struct{}
+type UnimplementedIntentTemplateServiceServer struct{}
 
-func (UnimplementedConstraintProfileServiceServer) CreateConstraintProfile(context.Context, *CreateConstraintProfileRequest) (*CreateConstraintProfileResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method CreateConstraintProfile not implemented")
+func (UnimplementedIntentTemplateServiceServer) CreateIntentTemplate(context.Context, *CreateIntentTemplateRequest) (*CreateIntentTemplateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateIntentTemplate not implemented")
 }
-func (UnimplementedConstraintProfileServiceServer) GetConstraintProfile(context.Context, *GetConstraintProfileRequest) (*GetConstraintProfileResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method GetConstraintProfile not implemented")
+func (UnimplementedIntentTemplateServiceServer) GetIntentTemplate(context.Context, *GetIntentTemplateRequest) (*GetIntentTemplateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetIntentTemplate not implemented")
 }
-func (UnimplementedConstraintProfileServiceServer) ListConstraintProfiles(context.Context, *ListConstraintProfilesRequest) (*ListConstraintProfilesResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method ListConstraintProfiles not implemented")
+func (UnimplementedIntentTemplateServiceServer) ListIntentTemplates(context.Context, *ListIntentTemplatesRequest) (*ListIntentTemplatesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListIntentTemplates not implemented")
 }
-func (UnimplementedConstraintProfileServiceServer) DeleteConstraintProfile(context.Context, *DeleteConstraintProfileRequest) (*DeleteConstraintProfileResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method DeleteConstraintProfile not implemented")
+func (UnimplementedIntentTemplateServiceServer) DeleteIntentTemplate(context.Context, *DeleteIntentTemplateRequest) (*DeleteIntentTemplateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteIntentTemplate not implemented")
 }
-func (UnimplementedConstraintProfileServiceServer) mustEmbedUnimplementedConstraintProfileServiceServer() {
-}
-func (UnimplementedConstraintProfileServiceServer) testEmbeddedByValue() {}
+func (UnimplementedIntentTemplateServiceServer) mustEmbedUnimplementedIntentTemplateServiceServer() {}
+func (UnimplementedIntentTemplateServiceServer) testEmbeddedByValue()                               {}
 
-// UnsafeConstraintProfileServiceServer may be embedded to opt out of forward compatibility for this service.
-// Use of this interface is not recommended, as added methods to ConstraintProfileServiceServer will
+// UnsafeIntentTemplateServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to IntentTemplateServiceServer will
 // result in compilation errors.
-type UnsafeConstraintProfileServiceServer interface {
-	mustEmbedUnimplementedConstraintProfileServiceServer()
+type UnsafeIntentTemplateServiceServer interface {
+	mustEmbedUnimplementedIntentTemplateServiceServer()
 }
 
-func RegisterConstraintProfileServiceServer(s grpc.ServiceRegistrar, srv ConstraintProfileServiceServer) {
-	// If the following call panics, it indicates UnimplementedConstraintProfileServiceServer was
+func RegisterIntentTemplateServiceServer(s grpc.ServiceRegistrar, srv IntentTemplateServiceServer) {
+	// If the following call panics, it indicates UnimplementedIntentTemplateServiceServer was
 	// embedded by pointer and is nil.  This will cause panics if an
 	// unimplemented method is ever invoked, so we test this at initialization
 	// time to prevent it from happening at runtime later due to I/O.
 	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
 		t.testEmbeddedByValue()
 	}
-	s.RegisterService(&ConstraintProfileService_ServiceDesc, srv)
+	s.RegisterService(&IntentTemplateService_ServiceDesc, srv)
 }
 
-func _ConstraintProfileService_CreateConstraintProfile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(CreateConstraintProfileRequest)
+func _IntentTemplateService_CreateIntentTemplate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateIntentTemplateRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ConstraintProfileServiceServer).CreateConstraintProfile(ctx, in)
+		return srv.(IntentTemplateServiceServer).CreateIntentTemplate(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: ConstraintProfileService_CreateConstraintProfile_FullMethodName,
+		FullMethod: IntentTemplateService_CreateIntentTemplate_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ConstraintProfileServiceServer).CreateConstraintProfile(ctx, req.(*CreateConstraintProfileRequest))
+		return srv.(IntentTemplateServiceServer).CreateIntentTemplate(ctx, req.(*CreateIntentTemplateRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _ConstraintProfileService_GetConstraintProfile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetConstraintProfileRequest)
+func _IntentTemplateService_GetIntentTemplate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetIntentTemplateRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ConstraintProfileServiceServer).GetConstraintProfile(ctx, in)
+		return srv.(IntentTemplateServiceServer).GetIntentTemplate(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: ConstraintProfileService_GetConstraintProfile_FullMethodName,
+		FullMethod: IntentTemplateService_GetIntentTemplate_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ConstraintProfileServiceServer).GetConstraintProfile(ctx, req.(*GetConstraintProfileRequest))
+		return srv.(IntentTemplateServiceServer).GetIntentTemplate(ctx, req.(*GetIntentTemplateRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _ConstraintProfileService_ListConstraintProfiles_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ListConstraintProfilesRequest)
+func _IntentTemplateService_ListIntentTemplates_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListIntentTemplatesRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ConstraintProfileServiceServer).ListConstraintProfiles(ctx, in)
+		return srv.(IntentTemplateServiceServer).ListIntentTemplates(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: ConstraintProfileService_ListConstraintProfiles_FullMethodName,
+		FullMethod: IntentTemplateService_ListIntentTemplates_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ConstraintProfileServiceServer).ListConstraintProfiles(ctx, req.(*ListConstraintProfilesRequest))
+		return srv.(IntentTemplateServiceServer).ListIntentTemplates(ctx, req.(*ListIntentTemplatesRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _ConstraintProfileService_DeleteConstraintProfile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(DeleteConstraintProfileRequest)
+func _IntentTemplateService_DeleteIntentTemplate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteIntentTemplateRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ConstraintProfileServiceServer).DeleteConstraintProfile(ctx, in)
+		return srv.(IntentTemplateServiceServer).DeleteIntentTemplate(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: ConstraintProfileService_DeleteConstraintProfile_FullMethodName,
+		FullMethod: IntentTemplateService_DeleteIntentTemplate_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ConstraintProfileServiceServer).DeleteConstraintProfile(ctx, req.(*DeleteConstraintProfileRequest))
+		return srv.(IntentTemplateServiceServer).DeleteIntentTemplate(ctx, req.(*DeleteIntentTemplateRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-// ConstraintProfileService_ServiceDesc is the grpc.ServiceDesc for ConstraintProfileService service.
+// IntentTemplateService_ServiceDesc is the grpc.ServiceDesc for IntentTemplateService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
-var ConstraintProfileService_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "ddte.operator.v1alpha1.ConstraintProfileService",
-	HandlerType: (*ConstraintProfileServiceServer)(nil),
+var IntentTemplateService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "ddte.operator.v1alpha1.IntentTemplateService",
+	HandlerType: (*IntentTemplateServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
-			MethodName: "CreateConstraintProfile",
-			Handler:    _ConstraintProfileService_CreateConstraintProfile_Handler,
+			MethodName: "CreateIntentTemplate",
+			Handler:    _IntentTemplateService_CreateIntentTemplate_Handler,
 		},
 		{
-			MethodName: "GetConstraintProfile",
-			Handler:    _ConstraintProfileService_GetConstraintProfile_Handler,
+			MethodName: "GetIntentTemplate",
+			Handler:    _IntentTemplateService_GetIntentTemplate_Handler,
 		},
 		{
-			MethodName: "ListConstraintProfiles",
-			Handler:    _ConstraintProfileService_ListConstraintProfiles_Handler,
+			MethodName: "ListIntentTemplates",
+			Handler:    _IntentTemplateService_ListIntentTemplates_Handler,
 		},
 		{
-			MethodName: "DeleteConstraintProfile",
-			Handler:    _ConstraintProfileService_DeleteConstraintProfile_Handler,
+			MethodName: "DeleteIntentTemplate",
+			Handler:    _IntentTemplateService_DeleteIntentTemplate_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

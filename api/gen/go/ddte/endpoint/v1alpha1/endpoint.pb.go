@@ -592,11 +592,11 @@ type InstalledPath struct {
 	LeaseId          string                  `protobuf:"bytes,2,opt,name=lease_id,json=leaseId,proto3" json:"lease_id,omitempty"`
 	Instructions     []*v1alpha1.Instruction `protobuf:"bytes,3,rep,name=instructions,proto3" json:"instructions,omitempty"`
 	TopologySequence uint64                  `protobuf:"varint,4,opt,name=topology_sequence,json=topologySequence,proto3" json:"topology_sequence,omitempty"`
-	// The destination prefix, profile and source address of the original
+	// The destination prefix, intent template and source address of the original
 	// result, echoed so the agent can recompute without the original request.
-	DestinationPrefix string                         `protobuf:"bytes,5,opt,name=destination_prefix,json=destinationPrefix,proto3" json:"destination_prefix,omitempty"`
-	Profile           *v1alpha1.ConstraintProfileRef `protobuf:"bytes,6,opt,name=profile,proto3" json:"profile,omitempty"`
-	SourceAddress     string                         `protobuf:"bytes,7,opt,name=source_address,json=sourceAddress,proto3" json:"source_address,omitempty"`
+	DestinationPrefix string                      `protobuf:"bytes,5,opt,name=destination_prefix,json=destinationPrefix,proto3" json:"destination_prefix,omitempty"`
+	IntentTemplate    *v1alpha1.IntentTemplateRef `protobuf:"bytes,6,opt,name=intent_template,json=intentTemplate,proto3" json:"intent_template,omitempty"`
+	SourceAddress     string                      `protobuf:"bytes,7,opt,name=source_address,json=sourceAddress,proto3" json:"source_address,omitempty"`
 	// The bandwidth the path was requested with, echoed so the agent can
 	// recompute a reservation-style encoding after Replay. Unset if none was
 	// requested.
@@ -670,9 +670,9 @@ func (x *InstalledPath) GetDestinationPrefix() string {
 	return ""
 }
 
-func (x *InstalledPath) GetProfile() *v1alpha1.ConstraintProfileRef {
+func (x *InstalledPath) GetIntentTemplate() *v1alpha1.IntentTemplateRef {
 	if x != nil {
-		return x.Profile
+		return x.IntentTemplate
 	}
 	return nil
 }
@@ -795,9 +795,9 @@ func (x *ReplayResult) GetUpdates() []*PathUpdate {
 type PathRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Client-chosen ID echoed in the response.
-	RequestId   string                         `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	Destination *v1alpha1.Destination          `protobuf:"bytes,2,opt,name=destination,proto3" json:"destination,omitempty"`
-	Profile     *v1alpha1.ConstraintProfileRef `protobuf:"bytes,3,opt,name=profile,proto3" json:"profile,omitempty"`
+	RequestId      string                      `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Destination    *v1alpha1.Destination       `protobuf:"bytes,2,opt,name=destination,proto3" json:"destination,omitempty"`
+	IntentTemplate *v1alpha1.IntentTemplateRef `protobuf:"bytes,3,opt,name=intent_template,json=intentTemplate,proto3" json:"intent_template,omitempty"`
 	// Optional bandwidth; unset means none requested.
 	BandwidthBps *uint64 `protobuf:"varint,4,opt,name=bandwidth_bps,json=bandwidthBps,proto3,oneof" json:"bandwidth_bps,omitempty"`
 	// Optional group (maps to an SGT); checked against policy.
@@ -856,9 +856,9 @@ func (x *PathRequest) GetDestination() *v1alpha1.Destination {
 	return nil
 }
 
-func (x *PathRequest) GetProfile() *v1alpha1.ConstraintProfileRef {
+func (x *PathRequest) GetIntentTemplate() *v1alpha1.IntentTemplateRef {
 	if x != nil {
-		return x.Profile
+		return x.IntentTemplate
 	}
 	return nil
 }
@@ -1048,16 +1048,16 @@ func (x *GroupMember) GetAddress() string {
 // with a GroupResponse whose error is REASON_UNIMPLEMENTED; the stream stays
 // open.
 type GroupRequest struct {
-	state         protoimpl.MessageState         `protogen:"open.v1"`
-	RequestId     string                         `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	WorkloadId    string                         `protobuf:"bytes,2,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
-	Members       []*GroupMember                 `protobuf:"bytes,3,rep,name=members,proto3" json:"members,omitempty"`
-	Profile       *v1alpha1.ConstraintProfileRef `protobuf:"bytes,4,opt,name=profile,proto3" json:"profile,omitempty"`
-	Diversity     v1alpha1.Diversity             `protobuf:"varint,5,opt,name=diversity,proto3,enum=ddte.common.v1alpha1.Diversity" json:"diversity,omitempty"`
-	Sharing       Sharing                        `protobuf:"varint,6,opt,name=sharing,proto3,enum=ddte.endpoint.v1alpha1.Sharing" json:"sharing,omitempty"`
-	LeaseDuration *durationpb.Duration           `protobuf:"bytes,7,opt,name=lease_duration,json=leaseDuration,proto3" json:"lease_duration,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState      `protogen:"open.v1"`
+	RequestId      string                      `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	WorkloadId     string                      `protobuf:"bytes,2,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
+	Members        []*GroupMember              `protobuf:"bytes,3,rep,name=members,proto3" json:"members,omitempty"`
+	IntentTemplate *v1alpha1.IntentTemplateRef `protobuf:"bytes,4,opt,name=intent_template,json=intentTemplate,proto3" json:"intent_template,omitempty"`
+	Diversity      v1alpha1.Diversity          `protobuf:"varint,5,opt,name=diversity,proto3,enum=ddte.common.v1alpha1.Diversity" json:"diversity,omitempty"`
+	Sharing        Sharing                     `protobuf:"varint,6,opt,name=sharing,proto3,enum=ddte.endpoint.v1alpha1.Sharing" json:"sharing,omitempty"`
+	LeaseDuration  *durationpb.Duration        `protobuf:"bytes,7,opt,name=lease_duration,json=leaseDuration,proto3" json:"lease_duration,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GroupRequest) Reset() {
@@ -1111,9 +1111,9 @@ func (x *GroupRequest) GetMembers() []*GroupMember {
 	return nil
 }
 
-func (x *GroupRequest) GetProfile() *v1alpha1.ConstraintProfileRef {
+func (x *GroupRequest) GetIntentTemplate() *v1alpha1.IntentTemplateRef {
 	if x != nil {
-		return x.Profile
+		return x.IntentTemplate
 	}
 	return nil
 }
@@ -1990,14 +1990,14 @@ const file_ddte_endpoint_v1alpha1_endpoint_proto_rawDesc = "" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12H\n" +
 	"\x12heartbeat_interval\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x11heartbeatInterval\x12+\n" +
-	"\x11topology_sequence\x18\x03 \x01(\x04R\x10topologySequence\"\x8f\x03\n" +
+	"\x11topology_sequence\x18\x03 \x01(\x04R\x10topologySequence\"\x9b\x03\n" +
 	"\rInstalledPath\x12\x17\n" +
 	"\apath_id\x18\x01 \x01(\tR\x06pathId\x12\x19\n" +
 	"\blease_id\x18\x02 \x01(\tR\aleaseId\x12E\n" +
 	"\finstructions\x18\x03 \x03(\v2!.ddte.common.v1alpha1.InstructionR\finstructions\x12+\n" +
 	"\x11topology_sequence\x18\x04 \x01(\x04R\x10topologySequence\x12-\n" +
-	"\x12destination_prefix\x18\x05 \x01(\tR\x11destinationPrefix\x12D\n" +
-	"\aprofile\x18\x06 \x01(\v2*.ddte.common.v1alpha1.ConstraintProfileRefR\aprofile\x12%\n" +
+	"\x12destination_prefix\x18\x05 \x01(\tR\x11destinationPrefix\x12P\n" +
+	"\x0fintent_template\x18\x06 \x01(\v2'.ddte.common.v1alpha1.IntentTemplateRefR\x0eintentTemplate\x12%\n" +
 	"\x0esource_address\x18\a \x01(\tR\rsourceAddress\x12(\n" +
 	"\rbandwidth_bps\x18\b \x01(\x04H\x00R\fbandwidthBps\x88\x01\x01B\x10\n" +
 	"\x0e_bandwidth_bps\"M\n" +
@@ -2005,12 +2005,12 @@ const file_ddte_endpoint_v1alpha1_endpoint_proto_rawDesc = "" +
 	"\tinstalled\x18\x01 \x03(\v2%.ddte.endpoint.v1alpha1.InstalledPathR\tinstalled\"p\n" +
 	"\fReplayResult\x12\"\n" +
 	"\rkept_path_ids\x18\x01 \x03(\tR\vkeptPathIds\x12<\n" +
-	"\aupdates\x18\x02 \x03(\v2\".ddte.endpoint.v1alpha1.PathUpdateR\aupdates\"\xf6\x02\n" +
+	"\aupdates\x18\x02 \x03(\v2\".ddte.endpoint.v1alpha1.PathUpdateR\aupdates\"\x82\x03\n" +
 	"\vPathRequest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12C\n" +
-	"\vdestination\x18\x02 \x01(\v2!.ddte.common.v1alpha1.DestinationR\vdestination\x12D\n" +
-	"\aprofile\x18\x03 \x01(\v2*.ddte.common.v1alpha1.ConstraintProfileRefR\aprofile\x12(\n" +
+	"\vdestination\x18\x02 \x01(\v2!.ddte.common.v1alpha1.DestinationR\vdestination\x12P\n" +
+	"\x0fintent_template\x18\x03 \x01(\v2'.ddte.common.v1alpha1.IntentTemplateRefR\x0eintentTemplate\x12(\n" +
 	"\rbandwidth_bps\x18\x04 \x01(\x04H\x00R\fbandwidthBps\x88\x01\x01\x12\x14\n" +
 	"\x05group\x18\x05 \x01(\tR\x05group\x12\x1f\n" +
 	"\vwant_backup\x18\x06 \x01(\bR\n" +
@@ -2026,14 +2026,14 @@ const file_ddte_endpoint_v1alpha1_endpoint_proto_rawDesc = "" +
 	"\aoutcome\"D\n" +
 	"\vGroupMember\x12\x1b\n" +
 	"\tmember_id\x18\x01 \x01(\tR\bmemberId\x12\x18\n" +
-	"\aaddress\x18\x02 \x01(\tR\aaddress\"\x8f\x03\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\"\x9b\x03\n" +
 	"\fGroupRequest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\x1f\n" +
 	"\vworkload_id\x18\x02 \x01(\tR\n" +
 	"workloadId\x12=\n" +
-	"\amembers\x18\x03 \x03(\v2#.ddte.endpoint.v1alpha1.GroupMemberR\amembers\x12D\n" +
-	"\aprofile\x18\x04 \x01(\v2*.ddte.common.v1alpha1.ConstraintProfileRefR\aprofile\x12=\n" +
+	"\amembers\x18\x03 \x03(\v2#.ddte.endpoint.v1alpha1.GroupMemberR\amembers\x12P\n" +
+	"\x0fintent_template\x18\x04 \x01(\v2'.ddte.common.v1alpha1.IntentTemplateRefR\x0eintentTemplate\x12=\n" +
 	"\tdiversity\x18\x05 \x01(\x0e2\x1f.ddte.common.v1alpha1.DiversityR\tdiversity\x129\n" +
 	"\asharing\x18\x06 \x01(\x0e2\x1f.ddte.endpoint.v1alpha1.SharingR\asharing\x12@\n" +
 	"\x0elease_duration\x18\a \x01(\v2\x19.google.protobuf.DurationR\rleaseDuration\"\xa4\x01\n" +
@@ -2119,44 +2119,44 @@ func file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP() []byte {
 var file_ddte_endpoint_v1alpha1_endpoint_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
 var file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_ddte_endpoint_v1alpha1_endpoint_proto_goTypes = []any{
-	(Sharing)(0),                          // 0: ddte.endpoint.v1alpha1.Sharing
-	(UpdateKind)(0),                       // 1: ddte.endpoint.v1alpha1.UpdateKind
-	(*SessionRequest)(nil),                // 2: ddte.endpoint.v1alpha1.SessionRequest
-	(*SessionResponse)(nil),               // 3: ddte.endpoint.v1alpha1.SessionResponse
-	(*Hello)(nil),                         // 4: ddte.endpoint.v1alpha1.Hello
-	(*Welcome)(nil),                       // 5: ddte.endpoint.v1alpha1.Welcome
-	(*InstalledPath)(nil),                 // 6: ddte.endpoint.v1alpha1.InstalledPath
-	(*Replay)(nil),                        // 7: ddte.endpoint.v1alpha1.Replay
-	(*ReplayResult)(nil),                  // 8: ddte.endpoint.v1alpha1.ReplayResult
-	(*PathRequest)(nil),                   // 9: ddte.endpoint.v1alpha1.PathRequest
-	(*PathResponse)(nil),                  // 10: ddte.endpoint.v1alpha1.PathResponse
-	(*GroupMember)(nil),                   // 11: ddte.endpoint.v1alpha1.GroupMember
-	(*GroupRequest)(nil),                  // 12: ddte.endpoint.v1alpha1.GroupRequest
-	(*MemberPath)(nil),                    // 13: ddte.endpoint.v1alpha1.MemberPath
-	(*GroupResponse)(nil),                 // 14: ddte.endpoint.v1alpha1.GroupResponse
-	(*LeaseRenewal)(nil),                  // 15: ddte.endpoint.v1alpha1.LeaseRenewal
-	(*Renew)(nil),                         // 16: ddte.endpoint.v1alpha1.Renew
-	(*RenewResult)(nil),                   // 17: ddte.endpoint.v1alpha1.RenewResult
-	(*Release)(nil),                       // 18: ddte.endpoint.v1alpha1.Release
-	(*PathUpdate)(nil),                    // 19: ddte.endpoint.v1alpha1.PathUpdate
-	(*RequestPathRequest)(nil),            // 20: ddte.endpoint.v1alpha1.RequestPathRequest
-	(*RequestPathResponse)(nil),           // 21: ddte.endpoint.v1alpha1.RequestPathResponse
-	(*RenewLeasesRequest)(nil),            // 22: ddte.endpoint.v1alpha1.RenewLeasesRequest
-	(*RenewLeasesResponse)(nil),           // 23: ddte.endpoint.v1alpha1.RenewLeasesResponse
-	(*ReleaseLeasesRequest)(nil),          // 24: ddte.endpoint.v1alpha1.ReleaseLeasesRequest
-	(*ReleaseLeasesResponse)(nil),         // 25: ddte.endpoint.v1alpha1.ReleaseLeasesResponse
-	(*PollUpdatesRequest)(nil),            // 26: ddte.endpoint.v1alpha1.PollUpdatesRequest
-	(*PollUpdatesResponse)(nil),           // 27: ddte.endpoint.v1alpha1.PollUpdatesResponse
-	(*v1alpha1.ErrorDetail)(nil),          // 28: ddte.common.v1alpha1.ErrorDetail
-	(*v1alpha1.Capabilities)(nil),         // 29: ddte.common.v1alpha1.Capabilities
-	(*durationpb.Duration)(nil),           // 30: google.protobuf.Duration
-	(*v1alpha1.Instruction)(nil),          // 31: ddte.common.v1alpha1.Instruction
-	(*v1alpha1.ConstraintProfileRef)(nil), // 32: ddte.common.v1alpha1.ConstraintProfileRef
-	(*v1alpha1.Destination)(nil),          // 33: ddte.common.v1alpha1.Destination
-	(*v1alpha1.PathResult)(nil),           // 34: ddte.common.v1alpha1.PathResult
-	(v1alpha1.Diversity)(0),               // 35: ddte.common.v1alpha1.Diversity
-	(*v1alpha1.Lease)(nil),                // 36: ddte.common.v1alpha1.Lease
-	(v1alpha1.Reason)(0),                  // 37: ddte.common.v1alpha1.Reason
+	(Sharing)(0),                       // 0: ddte.endpoint.v1alpha1.Sharing
+	(UpdateKind)(0),                    // 1: ddte.endpoint.v1alpha1.UpdateKind
+	(*SessionRequest)(nil),             // 2: ddte.endpoint.v1alpha1.SessionRequest
+	(*SessionResponse)(nil),            // 3: ddte.endpoint.v1alpha1.SessionResponse
+	(*Hello)(nil),                      // 4: ddte.endpoint.v1alpha1.Hello
+	(*Welcome)(nil),                    // 5: ddte.endpoint.v1alpha1.Welcome
+	(*InstalledPath)(nil),              // 6: ddte.endpoint.v1alpha1.InstalledPath
+	(*Replay)(nil),                     // 7: ddte.endpoint.v1alpha1.Replay
+	(*ReplayResult)(nil),               // 8: ddte.endpoint.v1alpha1.ReplayResult
+	(*PathRequest)(nil),                // 9: ddte.endpoint.v1alpha1.PathRequest
+	(*PathResponse)(nil),               // 10: ddte.endpoint.v1alpha1.PathResponse
+	(*GroupMember)(nil),                // 11: ddte.endpoint.v1alpha1.GroupMember
+	(*GroupRequest)(nil),               // 12: ddte.endpoint.v1alpha1.GroupRequest
+	(*MemberPath)(nil),                 // 13: ddte.endpoint.v1alpha1.MemberPath
+	(*GroupResponse)(nil),              // 14: ddte.endpoint.v1alpha1.GroupResponse
+	(*LeaseRenewal)(nil),               // 15: ddte.endpoint.v1alpha1.LeaseRenewal
+	(*Renew)(nil),                      // 16: ddte.endpoint.v1alpha1.Renew
+	(*RenewResult)(nil),                // 17: ddte.endpoint.v1alpha1.RenewResult
+	(*Release)(nil),                    // 18: ddte.endpoint.v1alpha1.Release
+	(*PathUpdate)(nil),                 // 19: ddte.endpoint.v1alpha1.PathUpdate
+	(*RequestPathRequest)(nil),         // 20: ddte.endpoint.v1alpha1.RequestPathRequest
+	(*RequestPathResponse)(nil),        // 21: ddte.endpoint.v1alpha1.RequestPathResponse
+	(*RenewLeasesRequest)(nil),         // 22: ddte.endpoint.v1alpha1.RenewLeasesRequest
+	(*RenewLeasesResponse)(nil),        // 23: ddte.endpoint.v1alpha1.RenewLeasesResponse
+	(*ReleaseLeasesRequest)(nil),       // 24: ddte.endpoint.v1alpha1.ReleaseLeasesRequest
+	(*ReleaseLeasesResponse)(nil),      // 25: ddte.endpoint.v1alpha1.ReleaseLeasesResponse
+	(*PollUpdatesRequest)(nil),         // 26: ddte.endpoint.v1alpha1.PollUpdatesRequest
+	(*PollUpdatesResponse)(nil),        // 27: ddte.endpoint.v1alpha1.PollUpdatesResponse
+	(*v1alpha1.ErrorDetail)(nil),       // 28: ddte.common.v1alpha1.ErrorDetail
+	(*v1alpha1.Capabilities)(nil),      // 29: ddte.common.v1alpha1.Capabilities
+	(*durationpb.Duration)(nil),        // 30: google.protobuf.Duration
+	(*v1alpha1.Instruction)(nil),       // 31: ddte.common.v1alpha1.Instruction
+	(*v1alpha1.IntentTemplateRef)(nil), // 32: ddte.common.v1alpha1.IntentTemplateRef
+	(*v1alpha1.Destination)(nil),       // 33: ddte.common.v1alpha1.Destination
+	(*v1alpha1.PathResult)(nil),        // 34: ddte.common.v1alpha1.PathResult
+	(v1alpha1.Diversity)(0),            // 35: ddte.common.v1alpha1.Diversity
+	(*v1alpha1.Lease)(nil),             // 36: ddte.common.v1alpha1.Lease
+	(v1alpha1.Reason)(0),               // 37: ddte.common.v1alpha1.Reason
 }
 var file_ddte_endpoint_v1alpha1_endpoint_proto_depIdxs = []int32{
 	4,  // 0: ddte.endpoint.v1alpha1.SessionRequest.hello:type_name -> ddte.endpoint.v1alpha1.Hello
@@ -2175,15 +2175,15 @@ var file_ddte_endpoint_v1alpha1_endpoint_proto_depIdxs = []int32{
 	29, // 13: ddte.endpoint.v1alpha1.Hello.capabilities:type_name -> ddte.common.v1alpha1.Capabilities
 	30, // 14: ddte.endpoint.v1alpha1.Welcome.heartbeat_interval:type_name -> google.protobuf.Duration
 	31, // 15: ddte.endpoint.v1alpha1.InstalledPath.instructions:type_name -> ddte.common.v1alpha1.Instruction
-	32, // 16: ddte.endpoint.v1alpha1.InstalledPath.profile:type_name -> ddte.common.v1alpha1.ConstraintProfileRef
+	32, // 16: ddte.endpoint.v1alpha1.InstalledPath.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
 	6,  // 17: ddte.endpoint.v1alpha1.Replay.installed:type_name -> ddte.endpoint.v1alpha1.InstalledPath
 	19, // 18: ddte.endpoint.v1alpha1.ReplayResult.updates:type_name -> ddte.endpoint.v1alpha1.PathUpdate
 	33, // 19: ddte.endpoint.v1alpha1.PathRequest.destination:type_name -> ddte.common.v1alpha1.Destination
-	32, // 20: ddte.endpoint.v1alpha1.PathRequest.profile:type_name -> ddte.common.v1alpha1.ConstraintProfileRef
+	32, // 20: ddte.endpoint.v1alpha1.PathRequest.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
 	34, // 21: ddte.endpoint.v1alpha1.PathResponse.result:type_name -> ddte.common.v1alpha1.PathResult
 	28, // 22: ddte.endpoint.v1alpha1.PathResponse.error:type_name -> ddte.common.v1alpha1.ErrorDetail
 	11, // 23: ddte.endpoint.v1alpha1.GroupRequest.members:type_name -> ddte.endpoint.v1alpha1.GroupMember
-	32, // 24: ddte.endpoint.v1alpha1.GroupRequest.profile:type_name -> ddte.common.v1alpha1.ConstraintProfileRef
+	32, // 24: ddte.endpoint.v1alpha1.GroupRequest.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
 	35, // 25: ddte.endpoint.v1alpha1.GroupRequest.diversity:type_name -> ddte.common.v1alpha1.Diversity
 	0,  // 26: ddte.endpoint.v1alpha1.GroupRequest.sharing:type_name -> ddte.endpoint.v1alpha1.Sharing
 	30, // 27: ddte.endpoint.v1alpha1.GroupRequest.lease_duration:type_name -> google.protobuf.Duration

@@ -11,5 +11,5 @@
 // never stored; they are derived on demand from the Node and Link elements.
 //
 // A Topology is immutable and may be shared between goroutines. Constrain
-// returns a narrower one, which is how a constraint profile is applied.
+// returns a narrower one, which is how an intent template is applied.
 package graph

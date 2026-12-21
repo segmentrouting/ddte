@@ -14,7 +14,7 @@
 #
 # Delay is what tells the paths apart:
 #   r1-r2-r5       IGP cost 20, delay 10 ms  (the IGP's best path)
-#   r1-r3-r4-r5    IGP cost 30, delay 1.5 ms (what a low-delay profile wants)
+#   r1-r3-r4-r5    IGP cost 30, delay 1.5 ms (what a low-delay intent template wants)
 # so steering traffic onto r3 and r4 takes an instruction, not the default.
 
 name: ddte-e2e

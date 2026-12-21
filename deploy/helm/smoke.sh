@@ -25,7 +25,7 @@ cleanup() {
 	if [ "$status" -ne 0 ]; then
 		kubectl -n "$ns" get pods -o wide || true
 		kubectl -n "$ns" describe pods | tail -60 || true
-		for d in platform wan-te; do
+		for d in platform te-agent; do
 			echo "== $d"; kubectl -n "$ns" logs "deploy/$rel-$d" --tail 30 || true
 		done
 		echo "== replay"; kubectl -n "$ns" logs -l app.kubernetes.io/name=replay --tail 20 || true
@@ -36,17 +36,17 @@ cleanup() {
 trap cleanup EXIT
 
 echo "== building the images"
-for cmd in ddte-platform ddte-wan-te ddtectl; do
+for cmd in ddte-platform ddte-te-agent ddtectl; do
 	docker build -q -f deploy/docker/Dockerfile --build-arg CMD="$cmd" -t "ddte/${cmd#ddte-}:dev" .
 done
 docker build -q -f deploy/docker/Dockerfile --build-arg CMD=ddte-replay --target replay -t ddte/replay:dev .
 # The platform image is tagged ddte/platform:dev by the loop above, the WAN TE
-# agent ddte/wan-te:dev, the CLI ddte/ddtectl:dev, retagged to what the notes use.
+# agent ddte/te-agent:dev, the CLI ddte/ddtectl:dev, retagged to what the notes use.
 docker tag ddte/ddtectl:dev ddte/ctl:dev
 
 echo "== creating the cluster"
 kind create cluster --name "$cluster" --wait 120s
-kind load docker-image --name "$cluster" ddte/platform:dev ddte/wan-te:dev ddte/replay:dev ddte/ctl:dev
+kind load docker-image --name "$cluster" ddte/platform:dev ddte/te-agent:dev ddte/replay:dev ddte/ctl:dev
 
 echo "== installing the chart"
 helm upgrade --install "$rel" deploy/helm/ddte --namespace "$ns" --create-namespace --wait --timeout 5m \
@@ -64,7 +64,7 @@ ctl() {
 	shift
 	kubectl -n "$ns" run "ctl-$$-$(date +%s%N | tail -c 6)" --rm -i --quiet --restart=Never \
 		--image=ddte/ctl:dev --image-pull-policy=Never \
-		--env=DDTE_CTL_PLATFORM="$rel-platform:8443" --env=DDTE_CTL_AGENT="$rel-wan-te:8444" \
+		--env=DDTE_CTL_PLATFORM="$rel-platform:8443" --env=DDTE_CTL_AGENT="$rel-te-agent:8444" \
 		--env=DDTE_CTL_ALLOW_NON_LOOPBACK=true --env=DDTE_CTL_TOKEN="$token" -- "$@"
 }
 
@@ -77,21 +77,21 @@ until ctl "$ops" topology show 2>/dev/null | grep -q '^nodes *5$'; do
 done
 ctl "$ops" topology show
 
-ctl "$ops" profile create low-delay --flex-algo 128
-ctl "$ops" profile create avoid-r2 --node-filter '!(node.name in ["r2"])'
+ctl "$ops" intent-template create low-delay --flex-algo 128
+ctl "$ops" intent-template create avoid-r2 --node-filter '!(node.name in ["r2"])'
 
 ask() {
-	profile=$1 want=$2
+	intent_template=$1 want=$2
 	i=0
 	while :; do
-		out=$(ctl "$host" path request 2001:db8:bb::2 --profile "$profile" --source 2001:db8:aa::2 2>/dev/null || true)
+		out=$(ctl "$host" path request 2001:db8:bb::2 --intent-template "$intent_template" --source 2001:db8:aa::2 2>/dev/null || true)
 		if echo "$out" | grep -q "Outer destination: $want\$"; then
-			echo "$profile -> $want"
+			echo "$intent_template -> $want"
 			return 0
 		fi
 		i=$((i + 1))
 		if [ "$i" -ge 30 ]; then
-			echo "$profile: expected outer destination $want, got:" >&2
+			echo "$intent_template: expected outer destination $want, got:" >&2
 			echo "$out" >&2
 			return 1
 		fi

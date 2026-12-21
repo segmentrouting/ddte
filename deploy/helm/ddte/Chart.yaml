@@ -3,7 +3,7 @@
 
 apiVersion: v2
 name: ddte
-description: "The DDTE v0.1 stack (dev mode): NATS, Postgres, the platform, a WAN TE agent and a dataset replay."
+description: "The DDTE v0.1 stack (dev mode): NATS, Postgres, the platform, a TE agent and a dataset replay."
 type: application
 version: 0.1.0
 appVersion: "0.1.0-dev"

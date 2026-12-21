@@ -278,7 +278,7 @@ const (
 	// request with this.
 	Reason_REASON_UNIMPLEMENTED Reason = 9
 	// The request is malformed or names something that does not exist, such as
-	// an unknown constraint profile.
+	// an unknown intent template.
 	Reason_REASON_INVALID_REQUEST Reason = 10
 	// A quota or rate limit was reached: too many paths held, or too many
 	// requests. Not about bandwidth; that is REASON_RESERVATION_FAILED.
@@ -448,28 +448,28 @@ func (*Destination_Prefix) isDestination_Target() {}
 
 func (*Destination_ServiceName) isDestination_Target() {}
 
-// ConstraintProfileRef names an operator-defined constraint profile.
-type ConstraintProfileRef struct {
+// IntentTemplateRef names an operator-defined intent template.
+type IntentTemplateRef struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ConstraintProfileRef) Reset() {
-	*x = ConstraintProfileRef{}
+func (x *IntentTemplateRef) Reset() {
+	*x = IntentTemplateRef{}
 	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ConstraintProfileRef) String() string {
+func (x *IntentTemplateRef) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ConstraintProfileRef) ProtoMessage() {}
+func (*IntentTemplateRef) ProtoMessage() {}
 
-func (x *ConstraintProfileRef) ProtoReflect() protoreflect.Message {
+func (x *IntentTemplateRef) ProtoReflect() protoreflect.Message {
 	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -481,12 +481,12 @@ func (x *ConstraintProfileRef) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ConstraintProfileRef.ProtoReflect.Descriptor instead.
-func (*ConstraintProfileRef) Descriptor() ([]byte, []int) {
+// Deprecated: Use IntentTemplateRef.ProtoReflect.Descriptor instead.
+func (*IntentTemplateRef) Descriptor() ([]byte, []int) {
 	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *ConstraintProfileRef) GetName() string {
+func (x *IntentTemplateRef) GetName() string {
 	if x != nil {
 		return x.Name
 	}
@@ -1268,9 +1268,9 @@ type PathResult struct {
 	// notation (a service name or host address is resolved server-side). The
 	// endpoint installs its route for this prefix.
 	DestinationPrefix string `protobuf:"bytes,9,opt,name=destination_prefix,json=destinationPrefix,proto3" json:"destination_prefix,omitempty"`
-	// The constraint profile the path was computed under, so an agent can
+	// The intent template the path was computed under, so an agent can
 	// recompute it after a Replay.
-	Profile *ConstraintProfileRef `protobuf:"bytes,10,opt,name=profile,proto3" json:"profile,omitempty"`
+	IntentTemplate *IntentTemplateRef `protobuf:"bytes,10,opt,name=intent_template,json=intentTemplate,proto3" json:"intent_template,omitempty"`
 	// The endpoint source address the path was computed for; matters when an
 	// endpoint declares several.
 	SourceAddress string     `protobuf:"bytes,11,opt,name=source_address,json=sourceAddress,proto3" json:"source_address,omitempty"`
@@ -1372,9 +1372,9 @@ func (x *PathResult) GetDestinationPrefix() string {
 	return ""
 }
 
-func (x *PathResult) GetProfile() *ConstraintProfileRef {
+func (x *PathResult) GetIntentTemplate() *IntentTemplateRef {
 	if x != nil {
-		return x.Profile
+		return x.IntentTemplate
 	}
 	return nil
 }
@@ -1743,8 +1743,8 @@ const file_ddte_common_v1alpha1_common_proto_rawDesc = "" +
 	"\aaddress\x18\x01 \x01(\tH\x00R\aaddress\x12\x18\n" +
 	"\x06prefix\x18\x02 \x01(\tH\x00R\x06prefix\x12#\n" +
 	"\fservice_name\x18\x03 \x01(\tH\x00R\vserviceNameB\b\n" +
-	"\x06target\"*\n" +
-	"\x14ConstraintProfileRef\x12\x12\n" +
+	"\x06target\"'\n" +
+	"\x11IntentTemplateRef\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"\xc2\x01\n" +
 	"\fSidStructure\x120\n" +
 	"\x14locator_block_length\x18\x01 \x01(\rR\x12locatorBlockLength\x12.\n" +
@@ -1810,7 +1810,7 @@ const file_ddte_common_v1alpha1_common_proto_rawDesc = "" +
 	"topologyId\x12\x1d\n" +
 	"\n" +
 	"vertex_ids\x18\x02 \x03(\tR\tvertexIds\x12\x19\n" +
-	"\bedge_ids\x18\x03 \x03(\tR\aedgeIds\"\xcc\x05\n" +
+	"\bedge_ids\x18\x03 \x03(\tR\aedgeIds\"\xd8\x05\n" +
 	"\n" +
 	"PathResult\x12\x17\n" +
 	"\apath_id\x18\x01 \x01(\tR\x06pathId\x12P\n" +
@@ -1821,9 +1821,9 @@ const file_ddte_common_v1alpha1_common_proto_rawDesc = "" +
 	"\bfactored\x18\x06 \x01(\v2*.ddte.common.v1alpha1.FactoredInstructionsR\bfactored\x12=\n" +
 	"\ametrics\x18\a \x01(\v2#.ddte.common.v1alpha1.MetricSummaryR\ametrics\x12N\n" +
 	"\x12achieved_diversity\x18\b \x01(\x0e2\x1f.ddte.common.v1alpha1.DiversityR\x11achievedDiversity\x12-\n" +
-	"\x12destination_prefix\x18\t \x01(\tR\x11destinationPrefix\x12D\n" +
-	"\aprofile\x18\n" +
-	" \x01(\v2*.ddte.common.v1alpha1.ConstraintProfileRefR\aprofile\x12%\n" +
+	"\x12destination_prefix\x18\t \x01(\tR\x11destinationPrefix\x12P\n" +
+	"\x0fintent_template\x18\n" +
+	" \x01(\v2'.ddte.common.v1alpha1.IntentTemplateRefR\x0eintentTemplate\x12%\n" +
 	"\x0esource_address\x18\v \x01(\tR\rsourceAddress\x125\n" +
 	"\x05debug\x18\x0f \x01(\v2\x1f.ddte.common.v1alpha1.DebugInfoR\x05debug\"\x8b\x01\n" +
 	"\vErrorDetail\x124\n" +
@@ -1915,7 +1915,7 @@ var file_ddte_common_v1alpha1_common_proto_goTypes = []any{
 	(ProgrammingTarget)(0),        // 3: ddte.common.v1alpha1.ProgrammingTarget
 	(Reason)(0),                   // 4: ddte.common.v1alpha1.Reason
 	(*Destination)(nil),           // 5: ddte.common.v1alpha1.Destination
-	(*ConstraintProfileRef)(nil),  // 6: ddte.common.v1alpha1.ConstraintProfileRef
+	(*IntentTemplateRef)(nil),     // 6: ddte.common.v1alpha1.IntentTemplateRef
 	(*SidStructure)(nil),          // 7: ddte.common.v1alpha1.SidStructure
 	(*Capabilities)(nil),          // 8: ddte.common.v1alpha1.Capabilities
 	(*Srv6Instruction)(nil),       // 9: ddte.common.v1alpha1.Srv6Instruction
@@ -1957,7 +1957,7 @@ var file_ddte_common_v1alpha1_common_proto_depIdxs = []int32{
 	13, // 17: ddte.common.v1alpha1.PathResult.factored:type_name -> ddte.common.v1alpha1.FactoredInstructions
 	16, // 18: ddte.common.v1alpha1.PathResult.metrics:type_name -> ddte.common.v1alpha1.MetricSummary
 	0,  // 19: ddte.common.v1alpha1.PathResult.achieved_diversity:type_name -> ddte.common.v1alpha1.Diversity
-	6,  // 20: ddte.common.v1alpha1.PathResult.profile:type_name -> ddte.common.v1alpha1.ConstraintProfileRef
+	6,  // 20: ddte.common.v1alpha1.PathResult.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
 	17, // 21: ddte.common.v1alpha1.PathResult.debug:type_name -> ddte.common.v1alpha1.DebugInfo
 	4,  // 22: ddte.common.v1alpha1.ErrorDetail.reason:type_name -> ddte.common.v1alpha1.Reason
 	24, // 23: ddte.common.v1alpha1.Provenance.collected_at:type_name -> google.protobuf.Timestamp
