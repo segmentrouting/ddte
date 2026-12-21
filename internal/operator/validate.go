@@ -67,10 +67,6 @@ func validateDefinition(d *operatorpb.AttributeDefinition) error {
 		if k == operatorpb.ElementKind_ELEMENT_KIND_UNSPECIFIED || operatorpb.ElementKind_name[int32(k)] == "" {
 			return invalid("applies_to has an invalid element kind")
 		}
-		if k == operatorpb.ElementKind_ELEMENT_KIND_PREFIX {
-			// The CEL environment has node and link variables only.
-			return invalid("applies_to: prefix attributes are not supported in v0.1")
-		}
 	}
 	return nil
 }

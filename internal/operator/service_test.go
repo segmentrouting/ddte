@@ -61,17 +61,14 @@ func TestRegisterAttribute(t *testing.T) {
 		return d
 	}
 	bad := map[string]*operatorpb.AttributeDefinition{
-		"nil":               nil,
-		"upper case name":   mut(func(d *operatorpb.AttributeDefinition) { d.Name = "Country" }),
-		"name with dash":    mut(func(d *operatorpb.AttributeDefinition) { d.Name = "country-codes" }),
-		"empty name":        mut(func(d *operatorpb.AttributeDefinition) { d.Name = "" }),
-		"cel reserved word": mut(func(d *operatorpb.AttributeDefinition) { d.Name = "in" }),
-		"no type":           mut(func(d *operatorpb.AttributeDefinition) { d.Type = 0 }),
-		"unknown type":      mut(func(d *operatorpb.AttributeDefinition) { d.Type = 99 }),
-		"no applies_to":     mut(func(d *operatorpb.AttributeDefinition) { d.AppliesTo = nil }),
-		"prefix kind": mut(func(d *operatorpb.AttributeDefinition) {
-			d.AppliesTo = []operatorpb.ElementKind{operatorpb.ElementKind_ELEMENT_KIND_PREFIX}
-		}),
+		"nil":                  nil,
+		"upper case name":      mut(func(d *operatorpb.AttributeDefinition) { d.Name = "Country" }),
+		"name with dash":       mut(func(d *operatorpb.AttributeDefinition) { d.Name = "country-codes" }),
+		"empty name":           mut(func(d *operatorpb.AttributeDefinition) { d.Name = "" }),
+		"cel reserved word":    mut(func(d *operatorpb.AttributeDefinition) { d.Name = "in" }),
+		"no type":              mut(func(d *operatorpb.AttributeDefinition) { d.Type = 0 }),
+		"unknown type":         mut(func(d *operatorpb.AttributeDefinition) { d.Type = 99 }),
+		"no applies_to":        mut(func(d *operatorpb.AttributeDefinition) { d.AppliesTo = nil }),
 		"no freshness policy":  mut(func(d *operatorpb.AttributeDefinition) { d.FreshnessPolicy = 0 }),
 		"negative default ttl": mut(func(d *operatorpb.AttributeDefinition) { d.DefaultTtl = durationpb.New(-time.Second) }),
 	}
@@ -81,6 +78,16 @@ func TestRegisterAttribute(t *testing.T) {
 			wantCode(t, err, codes.InvalidArgument)
 		})
 	}
+
+	t.Run("accepts every element kind, prefixes included", func(t *testing.T) {
+		d := countryAttr()
+		d.AppliesTo = []operatorpb.ElementKind{
+			operatorpb.ElementKind_ELEMENT_KIND_NODE, operatorpb.ElementKind_ELEMENT_KIND_BGP_NODE,
+			operatorpb.ElementKind_ELEMENT_KIND_LINK, operatorpb.ElementKind_ELEMENT_KIND_BGP_PEERING_LINK,
+			operatorpb.ElementKind_ELEMENT_KIND_PREFIX,
+		}
+		register(t, newSvc(t), d)
+	})
 
 	t.Run("identical re-register is idempotent, a changed one conflicts", func(t *testing.T) {
 		s := newSvc(t)
