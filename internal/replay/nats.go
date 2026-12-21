@@ -6,12 +6,13 @@ package replay
 import (
 	"context"
 	"crypto/tls"
-	"errors"
 	"fmt"
 	"time"
 
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
+
+	"github.com/segmentrouting/dsdn/internal/natsconn"
 )
 
 // GoBMP publishes to a JetStream stream with these names. The replay uses the
@@ -55,18 +56,9 @@ func DialNATS(ctx context.Context, o NATSOptions) (*NATSPublisher, error) {
 		conn.Close()
 		return nil, fmt.Errorf("opening JetStream: %w", err)
 	}
-	if _, err := js.Stream(ctx, StreamName); errors.Is(err, jetstream.ErrStreamNotFound) {
-		_, err = js.CreateStream(ctx, jetstream.StreamConfig{
-			Name:     StreamName,
-			Subjects: []string{StreamSubject},
-		})
-		if err != nil {
-			conn.Close()
-			return nil, fmt.Errorf("creating stream %s: %w", StreamName, err)
-		}
-	} else if err != nil {
+	if err := natsconn.EnsureStream(ctx, js, StreamName, []string{StreamSubject}); err != nil {
 		conn.Close()
-		return nil, fmt.Errorf("looking up stream %s: %w", StreamName, err)
+		return nil, err
 	}
 	return &NATSPublisher{conn: conn, js: js}, nil
 }
