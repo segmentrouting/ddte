@@ -11,6 +11,7 @@ DSDN is an open-source SRv6 SDN control system. Endpoints and headends request S
 | API (v1alpha1 draft) | [api/](api/) |
 | Open questions | [docs/open-questions.md](docs/open-questions.md) |
 | Decisions | [docs/decisions.md](docs/decisions.md) |
+| Contributing, security policy, code of conduct | [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
 | Lab requirements and preflight | [lab/README.md](lab/README.md) |
 | Instructions for coding agents | [AGENTS.md](AGENTS.md), [AGENTS-AUGMENT.md](AGENTS-AUGMENT.md) |
 
