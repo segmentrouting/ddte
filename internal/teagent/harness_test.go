@@ -135,7 +135,7 @@ func policyFor(intentTemplates []string) identity.PolicyFile {
 	return identity.PolicyFile{Version: 3, Principals: []identity.PrincipalSpec{
 		{
 			ID: "host-a", TokenSHA256: identity.HashToken(hostToken), Tenant: "acme", Tier: "operator_managed",
-			Groups: []string{"web"}, IntentTemplates: intentTemplates,
+			SecurityGroups: []string{"web"}, IntentTemplates: intentTemplates,
 			DestPrefix: []string{"fc00::/16", "10.0.0.0/8", "2001:db8::/32"}, SrcPrefix: []string{"fc00::/16", "10.0.0.0/8"},
 		},
 		{

@@ -53,7 +53,7 @@ type IdentityServiceClient interface {
 	Authenticate(ctx context.Context, in *AuthenticateRequest, opts ...grpc.CallOption) (*AuthenticateResponse, error)
 	// Authorize decides one action for a principal the agent has cached. An
 	// agent calls it for the session (declared source addresses) and for each
-	// path or group request.
+	// path or association group request.
 	Authorize(ctx context.Context, in *AuthorizeRequest, opts ...grpc.CallOption) (*AuthorizeResponse, error)
 }
 
@@ -97,7 +97,7 @@ type IdentityServiceServer interface {
 	Authenticate(context.Context, *AuthenticateRequest) (*AuthenticateResponse, error)
 	// Authorize decides one action for a principal the agent has cached. An
 	// agent calls it for the session (declared source addresses) and for each
-	// path or group request.
+	// path or association group request.
 	Authorize(context.Context, *AuthorizeRequest) (*AuthorizeResponse, error)
 	mustEmbedUnimplementedIdentityServiceServer()
 }

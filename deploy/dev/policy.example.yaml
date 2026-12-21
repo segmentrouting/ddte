@@ -14,7 +14,7 @@ principals:
     token_sha256: "0000000000000000000000000000000000000000000000000000000000000001" # replace
     tenant: lab
     tier: operator_managed
-    groups: []
+    security_groups: []
     allowed_intent_templates: [low-latency]
     allowed_destination_prefixes: ["fc00:0:16::/48"]
     allowed_source_prefixes: ["fc00:0:1::/48"]

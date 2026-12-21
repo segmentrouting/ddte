@@ -168,15 +168,15 @@ func TestSessionProtocol(t *testing.T) {
 			t.Errorf("status %v", got)
 		}
 	})
-	t.Run("a group request is unimplemented and the stream stays open", func(t *testing.T) {
+	t.Run("an association group request is unimplemented and the stream stays open", func(t *testing.T) {
 		cl := e.open(t, hostToken, hello(1))
-		cl.send(&endpointpb.SessionRequest{Payload: &endpointpb.SessionRequest_GroupRequest{GroupRequest: &endpointpb.GroupRequest{RequestId: "g", WorkloadId: "w"}}})
-		g := cl.recv(t).GetGroupResponse()
+		cl.send(&endpointpb.SessionRequest{Payload: &endpointpb.SessionRequest_AssociationGroupRequest{AssociationGroupRequest: &endpointpb.AssociationGroupRequest{RequestId: "g", WorkloadId: "w"}}})
+		g := cl.recv(t).GetAssociationGroupResponse()
 		if g.GetError().GetReason() != commonpb.Reason_REASON_UNIMPLEMENTED || g.GetRequestId() != "g" || g.GetWorkloadId() != "w" {
-			t.Errorf("group response %v", g)
+			t.Errorf("association group response %v", g)
 		}
 		if r := cl.ask(t, pathReq("after", toAddress(loopback(4)), "plain")); r.GetResult() == nil {
-			t.Errorf("a path request after a group request failed: %v", r)
+			t.Errorf("a path request after an association group request failed: %v", r)
 		}
 	})
 }
@@ -212,8 +212,8 @@ func TestPathRequests(t *testing.T) {
 		{"an unadvertised destination outside policy is denied too", otherToken, pathReq("r", toAddress("2001:db8:ffff::1"), "plain"), commonpb.Reason_REASON_OUT_OF_POLICY, "x"},
 		{"an intent template outside policy", narrowToken, pathReq("r", toAddress(loopback(4)), "plain"), commonpb.Reason_REASON_OUT_OF_POLICY, "x"},
 		{"a destination outside policy for a narrow principal", narrowToken, pathReq("r", toAddress(loopback(5)), "narrow-only"), commonpb.Reason_REASON_OUT_OF_POLICY, "x"},
-		{"a group outside policy", hostToken, &endpointpb.PathRequest{RequestId: "r", Destination: toAddress(loopback(4)), IntentTemplate: &commonpb.IntentTemplateRef{Name: "plain"}, Group: "db"}, commonpb.Reason_REASON_OUT_OF_POLICY, "x"},
-		{"a group inside policy", hostToken, &endpointpb.PathRequest{RequestId: "r", Destination: toAddress(loopback(4)), IntentTemplate: &commonpb.IntentTemplateRef{Name: "plain"}, Group: "web"}, 0, ""},
+		{"a security group outside policy", hostToken, &endpointpb.PathRequest{RequestId: "r", Destination: toAddress(loopback(4)), IntentTemplate: &commonpb.IntentTemplateRef{Name: "plain"}, SecurityGroup: "db"}, commonpb.Reason_REASON_OUT_OF_POLICY, "x"},
+		{"a security group inside policy", hostToken, &endpointpb.PathRequest{RequestId: "r", Destination: toAddress(loopback(4)), IntentTemplate: &commonpb.IntentTemplateRef{Name: "plain"}, SecurityGroup: "web"}, 0, ""},
 		{"a source the session did not declare", hostToken, undeclared, commonpb.Reason_REASON_OUT_OF_POLICY, "x"},
 		{"an intent template policy allows but the registry lacks", hostToken, pathReq("r", toAddress(loopback(4)), "ghost"), commonpb.Reason_REASON_INVALID_REQUEST, "unknown intent template"},
 		{"no destination", hostToken, pathReq("r", nil, "plain"), commonpb.Reason_REASON_INVALID_REQUEST, "a destination is required"},

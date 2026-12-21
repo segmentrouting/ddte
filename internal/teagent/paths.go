@@ -31,7 +31,7 @@ type pathSpec struct {
 	Dest           *commonpb.Destination
 	IntentTemplate string
 	Bandwidth      *uint64
-	Group          string
+	SecurityGroup  string
 }
 
 // planned is a computed path, before it gets an ID and a lease.
@@ -126,7 +126,7 @@ func (s *Service) authorizePath(ctx context.Context, sp pathSpec, resolved netip
 			ResolvedDestinationPrefix: resolved.String(),
 			SourceAddress:             sp.Source.String(),
 			BandwidthBps:              sp.Bandwidth,
-			Group:                     sp.Group,
+			SecurityGroup:             sp.SecurityGroup,
 		}},
 	})
 	return authorizeOutcome(resp, err)

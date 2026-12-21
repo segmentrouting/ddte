@@ -38,7 +38,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Sharing controls whether a group's paths may share capacity with others.
+// Sharing controls whether an association group's paths may share capacity with others.
 type Sharing int32
 
 const (
@@ -147,7 +147,7 @@ type SessionRequest struct {
 	//	*SessionRequest_Hello
 	//	*SessionRequest_Replay
 	//	*SessionRequest_PathRequest
-	//	*SessionRequest_GroupRequest
+	//	*SessionRequest_AssociationGroupRequest
 	//	*SessionRequest_Renew
 	//	*SessionRequest_Release
 	Payload       isSessionRequest_Payload `protobuf_oneof:"payload"`
@@ -219,10 +219,10 @@ func (x *SessionRequest) GetPathRequest() *PathRequest {
 	return nil
 }
 
-func (x *SessionRequest) GetGroupRequest() *GroupRequest {
+func (x *SessionRequest) GetAssociationGroupRequest() *AssociationGroupRequest {
 	if x != nil {
-		if x, ok := x.Payload.(*SessionRequest_GroupRequest); ok {
-			return x.GroupRequest
+		if x, ok := x.Payload.(*SessionRequest_AssociationGroupRequest); ok {
+			return x.AssociationGroupRequest
 		}
 	}
 	return nil
@@ -262,8 +262,8 @@ type SessionRequest_PathRequest struct {
 	PathRequest *PathRequest `protobuf:"bytes,3,opt,name=path_request,json=pathRequest,proto3,oneof"`
 }
 
-type SessionRequest_GroupRequest struct {
-	GroupRequest *GroupRequest `protobuf:"bytes,4,opt,name=group_request,json=groupRequest,proto3,oneof"`
+type SessionRequest_AssociationGroupRequest struct {
+	AssociationGroupRequest *AssociationGroupRequest `protobuf:"bytes,4,opt,name=association_group_request,json=associationGroupRequest,proto3,oneof"`
 }
 
 type SessionRequest_Renew struct {
@@ -280,7 +280,7 @@ func (*SessionRequest_Replay) isSessionRequest_Payload() {}
 
 func (*SessionRequest_PathRequest) isSessionRequest_Payload() {}
 
-func (*SessionRequest_GroupRequest) isSessionRequest_Payload() {}
+func (*SessionRequest_AssociationGroupRequest) isSessionRequest_Payload() {}
 
 func (*SessionRequest_Renew) isSessionRequest_Payload() {}
 
@@ -293,7 +293,7 @@ type SessionResponse struct {
 	//	*SessionResponse_Welcome
 	//	*SessionResponse_ReplayResult
 	//	*SessionResponse_PathResponse
-	//	*SessionResponse_GroupResponse
+	//	*SessionResponse_AssociationGroupResponse
 	//	*SessionResponse_RenewResult
 	//	*SessionResponse_PathUpdate
 	//	*SessionResponse_Error
@@ -366,10 +366,10 @@ func (x *SessionResponse) GetPathResponse() *PathResponse {
 	return nil
 }
 
-func (x *SessionResponse) GetGroupResponse() *GroupResponse {
+func (x *SessionResponse) GetAssociationGroupResponse() *AssociationGroupResponse {
 	if x != nil {
-		if x, ok := x.Payload.(*SessionResponse_GroupResponse); ok {
-			return x.GroupResponse
+		if x, ok := x.Payload.(*SessionResponse_AssociationGroupResponse); ok {
+			return x.AssociationGroupResponse
 		}
 	}
 	return nil
@@ -418,8 +418,8 @@ type SessionResponse_PathResponse struct {
 	PathResponse *PathResponse `protobuf:"bytes,3,opt,name=path_response,json=pathResponse,proto3,oneof"`
 }
 
-type SessionResponse_GroupResponse struct {
-	GroupResponse *GroupResponse `protobuf:"bytes,4,opt,name=group_response,json=groupResponse,proto3,oneof"`
+type SessionResponse_AssociationGroupResponse struct {
+	AssociationGroupResponse *AssociationGroupResponse `protobuf:"bytes,4,opt,name=association_group_response,json=associationGroupResponse,proto3,oneof"`
 }
 
 type SessionResponse_RenewResult struct {
@@ -440,7 +440,7 @@ func (*SessionResponse_ReplayResult) isSessionResponse_Payload() {}
 
 func (*SessionResponse_PathResponse) isSessionResponse_Payload() {}
 
-func (*SessionResponse_GroupResponse) isSessionResponse_Payload() {}
+func (*SessionResponse_AssociationGroupResponse) isSessionResponse_Payload() {}
 
 func (*SessionResponse_RenewResult) isSessionResponse_Payload() {}
 
@@ -800,10 +800,10 @@ type PathRequest struct {
 	IntentTemplate *v1alpha1.IntentTemplateRef `protobuf:"bytes,3,opt,name=intent_template,json=intentTemplate,proto3" json:"intent_template,omitempty"`
 	// Optional bandwidth; unset means none requested.
 	BandwidthBps *uint64 `protobuf:"varint,4,opt,name=bandwidth_bps,json=bandwidthBps,proto3,oneof" json:"bandwidth_bps,omitempty"`
-	// Optional group (maps to an SGT); checked against policy.
-	Group        string `protobuf:"bytes,5,opt,name=group,proto3" json:"group,omitempty"`
-	WantBackup   bool   `protobuf:"varint,6,opt,name=want_backup,json=wantBackup,proto3" json:"want_backup,omitempty"`
-	WantFactored bool   `protobuf:"varint,7,opt,name=want_factored,json=wantFactored,proto3" json:"want_factored,omitempty"`
+	// Optional security group (SGT) name; checked against policy.
+	SecurityGroup string `protobuf:"bytes,5,opt,name=security_group,json=securityGroup,proto3" json:"security_group,omitempty"`
+	WantBackup    bool   `protobuf:"varint,6,opt,name=want_backup,json=wantBackup,proto3" json:"want_backup,omitempty"`
+	WantFactored  bool   `protobuf:"varint,7,opt,name=want_factored,json=wantFactored,proto3" json:"want_factored,omitempty"`
 	// Which of the declared source addresses this request uses. Empty means the
 	// session's default (its first declared address). It must be one of the
 	// addresses declared in Hello.
@@ -870,9 +870,9 @@ func (x *PathRequest) GetBandwidthBps() uint64 {
 	return 0
 }
 
-func (x *PathRequest) GetGroup() string {
+func (x *PathRequest) GetSecurityGroup() string {
 	if x != nil {
-		return x.Group
+		return x.SecurityGroup
 	}
 	return ""
 }
@@ -988,7 +988,7 @@ func (*PathResponse_Result) isPathResponse_Outcome() {}
 
 func (*PathResponse_Error) isPathResponse_Outcome() {}
 
-type GroupMember struct {
+type AssociationGroupMember struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	MemberId      string                 `protobuf:"bytes,1,opt,name=member_id,json=memberId,proto3" json:"member_id,omitempty"`
 	Address       string                 `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
@@ -996,20 +996,20 @@ type GroupMember struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GroupMember) Reset() {
-	*x = GroupMember{}
+func (x *AssociationGroupMember) Reset() {
+	*x = AssociationGroupMember{}
 	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GroupMember) String() string {
+func (x *AssociationGroupMember) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GroupMember) ProtoMessage() {}
+func (*AssociationGroupMember) ProtoMessage() {}
 
-func (x *GroupMember) ProtoReflect() protoreflect.Message {
+func (x *AssociationGroupMember) ProtoReflect() protoreflect.Message {
 	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1021,37 +1021,37 @@ func (x *GroupMember) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GroupMember.ProtoReflect.Descriptor instead.
-func (*GroupMember) Descriptor() ([]byte, []int) {
+// Deprecated: Use AssociationGroupMember.ProtoReflect.Descriptor instead.
+func (*AssociationGroupMember) Descriptor() ([]byte, []int) {
 	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{9}
 }
 
-func (x *GroupMember) GetMemberId() string {
+func (x *AssociationGroupMember) GetMemberId() string {
 	if x != nil {
 		return x.MemberId
 	}
 	return ""
 }
 
-func (x *GroupMember) GetAddress() string {
+func (x *AssociationGroupMember) GetAddress() string {
 	if x != nil {
 		return x.Address
 	}
 	return ""
 }
 
-// GroupRequest asks for paths among a set of members that must be computed
+// AssociationGroupRequest asks for paths among a set of members that must be computed
 // together, for example disjoint paths or an MRC workload.
 //
 // The message is part of the API so it does not change when the group
 // coordinator arrives in v1. A v0.1 agent does not implement it and answers
-// with a GroupResponse whose error is REASON_UNIMPLEMENTED; the stream stays
+// with an AssociationGroupResponse whose error is REASON_UNIMPLEMENTED; the stream stays
 // open.
-type GroupRequest struct {
+type AssociationGroupRequest struct {
 	state          protoimpl.MessageState      `protogen:"open.v1"`
 	RequestId      string                      `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	WorkloadId     string                      `protobuf:"bytes,2,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
-	Members        []*GroupMember              `protobuf:"bytes,3,rep,name=members,proto3" json:"members,omitempty"`
+	Members        []*AssociationGroupMember   `protobuf:"bytes,3,rep,name=members,proto3" json:"members,omitempty"`
 	IntentTemplate *v1alpha1.IntentTemplateRef `protobuf:"bytes,4,opt,name=intent_template,json=intentTemplate,proto3" json:"intent_template,omitempty"`
 	Diversity      v1alpha1.Diversity          `protobuf:"varint,5,opt,name=diversity,proto3,enum=ddte.common.v1alpha1.Diversity" json:"diversity,omitempty"`
 	Sharing        Sharing                     `protobuf:"varint,6,opt,name=sharing,proto3,enum=ddte.endpoint.v1alpha1.Sharing" json:"sharing,omitempty"`
@@ -1060,20 +1060,20 @@ type GroupRequest struct {
 	sizeCache      protoimpl.SizeCache
 }
 
-func (x *GroupRequest) Reset() {
-	*x = GroupRequest{}
+func (x *AssociationGroupRequest) Reset() {
+	*x = AssociationGroupRequest{}
 	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GroupRequest) String() string {
+func (x *AssociationGroupRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GroupRequest) ProtoMessage() {}
+func (*AssociationGroupRequest) ProtoMessage() {}
 
-func (x *GroupRequest) ProtoReflect() protoreflect.Message {
+func (x *AssociationGroupRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1085,54 +1085,54 @@ func (x *GroupRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GroupRequest.ProtoReflect.Descriptor instead.
-func (*GroupRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use AssociationGroupRequest.ProtoReflect.Descriptor instead.
+func (*AssociationGroupRequest) Descriptor() ([]byte, []int) {
 	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{10}
 }
 
-func (x *GroupRequest) GetRequestId() string {
+func (x *AssociationGroupRequest) GetRequestId() string {
 	if x != nil {
 		return x.RequestId
 	}
 	return ""
 }
 
-func (x *GroupRequest) GetWorkloadId() string {
+func (x *AssociationGroupRequest) GetWorkloadId() string {
 	if x != nil {
 		return x.WorkloadId
 	}
 	return ""
 }
 
-func (x *GroupRequest) GetMembers() []*GroupMember {
+func (x *AssociationGroupRequest) GetMembers() []*AssociationGroupMember {
 	if x != nil {
 		return x.Members
 	}
 	return nil
 }
 
-func (x *GroupRequest) GetIntentTemplate() *v1alpha1.IntentTemplateRef {
+func (x *AssociationGroupRequest) GetIntentTemplate() *v1alpha1.IntentTemplateRef {
 	if x != nil {
 		return x.IntentTemplate
 	}
 	return nil
 }
 
-func (x *GroupRequest) GetDiversity() v1alpha1.Diversity {
+func (x *AssociationGroupRequest) GetDiversity() v1alpha1.Diversity {
 	if x != nil {
 		return x.Diversity
 	}
 	return v1alpha1.Diversity(0)
 }
 
-func (x *GroupRequest) GetSharing() Sharing {
+func (x *AssociationGroupRequest) GetSharing() Sharing {
 	if x != nil {
 		return x.Sharing
 	}
 	return Sharing_SHARING_UNSPECIFIED
 }
 
-func (x *GroupRequest) GetLeaseDuration() *durationpb.Duration {
+func (x *AssociationGroupRequest) GetLeaseDuration() *durationpb.Duration {
 	if x != nil {
 		return x.LeaseDuration
 	}
@@ -1199,7 +1199,7 @@ func (x *MemberPath) GetResult() *v1alpha1.PathResult {
 	return nil
 }
 
-type GroupResponse struct {
+type AssociationGroupResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	WorkloadId    string                 `protobuf:"bytes,2,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
@@ -1209,20 +1209,20 @@ type GroupResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GroupResponse) Reset() {
-	*x = GroupResponse{}
+func (x *AssociationGroupResponse) Reset() {
+	*x = AssociationGroupResponse{}
 	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GroupResponse) String() string {
+func (x *AssociationGroupResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GroupResponse) ProtoMessage() {}
+func (*AssociationGroupResponse) ProtoMessage() {}
 
-func (x *GroupResponse) ProtoReflect() protoreflect.Message {
+func (x *AssociationGroupResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1234,33 +1234,33 @@ func (x *GroupResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GroupResponse.ProtoReflect.Descriptor instead.
-func (*GroupResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use AssociationGroupResponse.ProtoReflect.Descriptor instead.
+func (*AssociationGroupResponse) Descriptor() ([]byte, []int) {
 	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{12}
 }
 
-func (x *GroupResponse) GetRequestId() string {
+func (x *AssociationGroupResponse) GetRequestId() string {
 	if x != nil {
 		return x.RequestId
 	}
 	return ""
 }
 
-func (x *GroupResponse) GetWorkloadId() string {
+func (x *AssociationGroupResponse) GetWorkloadId() string {
 	if x != nil {
 		return x.WorkloadId
 	}
 	return ""
 }
 
-func (x *GroupResponse) GetPaths() []*MemberPath {
+func (x *AssociationGroupResponse) GetPaths() []*MemberPath {
 	if x != nil {
 		return x.Paths
 	}
 	return nil
 }
 
-func (x *GroupResponse) GetError() *v1alpha1.ErrorDetail {
+func (x *AssociationGroupResponse) GetError() *v1alpha1.ErrorDetail {
 	if x != nil {
 		return x.Error
 	}
@@ -1962,20 +1962,20 @@ var File_ddte_endpoint_v1alpha1_endpoint_proto protoreflect.FileDescriptor
 
 const file_ddte_endpoint_v1alpha1_endpoint_proto_rawDesc = "" +
 	"\n" +
-	"%ddte/endpoint/v1alpha1/endpoint.proto\x12\x16ddte.endpoint.v1alpha1\x1a\x1egoogle/protobuf/duration.proto\x1a!ddte/common/v1alpha1/common.proto\"\x97\x03\n" +
+	"%ddte/endpoint/v1alpha1/endpoint.proto\x12\x16ddte.endpoint.v1alpha1\x1a\x1egoogle/protobuf/duration.proto\x1a!ddte/common/v1alpha1/common.proto\"\xb9\x03\n" +
 	"\x0eSessionRequest\x125\n" +
 	"\x05hello\x18\x01 \x01(\v2\x1d.ddte.endpoint.v1alpha1.HelloH\x00R\x05hello\x128\n" +
 	"\x06replay\x18\x02 \x01(\v2\x1e.ddte.endpoint.v1alpha1.ReplayH\x00R\x06replay\x12H\n" +
-	"\fpath_request\x18\x03 \x01(\v2#.ddte.endpoint.v1alpha1.PathRequestH\x00R\vpathRequest\x12K\n" +
-	"\rgroup_request\x18\x04 \x01(\v2$.ddte.endpoint.v1alpha1.GroupRequestH\x00R\fgroupRequest\x125\n" +
+	"\fpath_request\x18\x03 \x01(\v2#.ddte.endpoint.v1alpha1.PathRequestH\x00R\vpathRequest\x12m\n" +
+	"\x19association_group_request\x18\x04 \x01(\v2/.ddte.endpoint.v1alpha1.AssociationGroupRequestH\x00R\x17associationGroupRequest\x125\n" +
 	"\x05renew\x18\x05 \x01(\v2\x1d.ddte.endpoint.v1alpha1.RenewH\x00R\x05renew\x12;\n" +
 	"\arelease\x18\x06 \x01(\v2\x1f.ddte.endpoint.v1alpha1.ReleaseH\x00R\areleaseB\t\n" +
-	"\apayload\"\x8f\x04\n" +
+	"\apayload\"\xb1\x04\n" +
 	"\x0fSessionResponse\x12;\n" +
 	"\awelcome\x18\x01 \x01(\v2\x1f.ddte.endpoint.v1alpha1.WelcomeH\x00R\awelcome\x12K\n" +
 	"\rreplay_result\x18\x02 \x01(\v2$.ddte.endpoint.v1alpha1.ReplayResultH\x00R\freplayResult\x12K\n" +
-	"\rpath_response\x18\x03 \x01(\v2$.ddte.endpoint.v1alpha1.PathResponseH\x00R\fpathResponse\x12N\n" +
-	"\x0egroup_response\x18\x04 \x01(\v2%.ddte.endpoint.v1alpha1.GroupResponseH\x00R\rgroupResponse\x12H\n" +
+	"\rpath_response\x18\x03 \x01(\v2$.ddte.endpoint.v1alpha1.PathResponseH\x00R\fpathResponse\x12p\n" +
+	"\x1aassociation_group_response\x18\x04 \x01(\v20.ddte.endpoint.v1alpha1.AssociationGroupResponseH\x00R\x18associationGroupResponse\x12H\n" +
 	"\frenew_result\x18\x05 \x01(\v2#.ddte.endpoint.v1alpha1.RenewResultH\x00R\vrenewResult\x12E\n" +
 	"\vpath_update\x18\x06 \x01(\v2\".ddte.endpoint.v1alpha1.PathUpdateH\x00R\n" +
 	"pathUpdate\x129\n" +
@@ -2005,14 +2005,14 @@ const file_ddte_endpoint_v1alpha1_endpoint_proto_rawDesc = "" +
 	"\tinstalled\x18\x01 \x03(\v2%.ddte.endpoint.v1alpha1.InstalledPathR\tinstalled\"p\n" +
 	"\fReplayResult\x12\"\n" +
 	"\rkept_path_ids\x18\x01 \x03(\tR\vkeptPathIds\x12<\n" +
-	"\aupdates\x18\x02 \x03(\v2\".ddte.endpoint.v1alpha1.PathUpdateR\aupdates\"\x82\x03\n" +
+	"\aupdates\x18\x02 \x03(\v2\".ddte.endpoint.v1alpha1.PathUpdateR\aupdates\"\x93\x03\n" +
 	"\vPathRequest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12C\n" +
 	"\vdestination\x18\x02 \x01(\v2!.ddte.common.v1alpha1.DestinationR\vdestination\x12P\n" +
 	"\x0fintent_template\x18\x03 \x01(\v2'.ddte.common.v1alpha1.IntentTemplateRefR\x0eintentTemplate\x12(\n" +
-	"\rbandwidth_bps\x18\x04 \x01(\x04H\x00R\fbandwidthBps\x88\x01\x01\x12\x14\n" +
-	"\x05group\x18\x05 \x01(\tR\x05group\x12\x1f\n" +
+	"\rbandwidth_bps\x18\x04 \x01(\x04H\x00R\fbandwidthBps\x88\x01\x01\x12%\n" +
+	"\x0esecurity_group\x18\x05 \x01(\tR\rsecurityGroup\x12\x1f\n" +
 	"\vwant_backup\x18\x06 \x01(\bR\n" +
 	"wantBackup\x12#\n" +
 	"\rwant_factored\x18\a \x01(\bR\fwantFactored\x12%\n" +
@@ -2023,16 +2023,16 @@ const file_ddte_endpoint_v1alpha1_endpoint_proto_rawDesc = "" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12:\n" +
 	"\x06result\x18\x02 \x01(\v2 .ddte.common.v1alpha1.PathResultH\x00R\x06result\x129\n" +
 	"\x05error\x18\x03 \x01(\v2!.ddte.common.v1alpha1.ErrorDetailH\x00R\x05errorB\t\n" +
-	"\aoutcome\"D\n" +
-	"\vGroupMember\x12\x1b\n" +
+	"\aoutcome\"O\n" +
+	"\x16AssociationGroupMember\x12\x1b\n" +
 	"\tmember_id\x18\x01 \x01(\tR\bmemberId\x12\x18\n" +
-	"\aaddress\x18\x02 \x01(\tR\aaddress\"\x9b\x03\n" +
-	"\fGroupRequest\x12\x1d\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\"\xb1\x03\n" +
+	"\x17AssociationGroupRequest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\x1f\n" +
 	"\vworkload_id\x18\x02 \x01(\tR\n" +
-	"workloadId\x12=\n" +
-	"\amembers\x18\x03 \x03(\v2#.ddte.endpoint.v1alpha1.GroupMemberR\amembers\x12P\n" +
+	"workloadId\x12H\n" +
+	"\amembers\x18\x03 \x03(\v2..ddte.endpoint.v1alpha1.AssociationGroupMemberR\amembers\x12P\n" +
 	"\x0fintent_template\x18\x04 \x01(\v2'.ddte.common.v1alpha1.IntentTemplateRefR\x0eintentTemplate\x12=\n" +
 	"\tdiversity\x18\x05 \x01(\x0e2\x1f.ddte.common.v1alpha1.DiversityR\tdiversity\x129\n" +
 	"\asharing\x18\x06 \x01(\x0e2\x1f.ddte.endpoint.v1alpha1.SharingR\asharing\x12@\n" +
@@ -2041,8 +2041,8 @@ const file_ddte_endpoint_v1alpha1_endpoint_proto_rawDesc = "" +
 	"MemberPath\x12(\n" +
 	"\x10source_member_id\x18\x01 \x01(\tR\x0esourceMemberId\x122\n" +
 	"\x15destination_member_id\x18\x02 \x01(\tR\x13destinationMemberId\x128\n" +
-	"\x06result\x18\x03 \x01(\v2 .ddte.common.v1alpha1.PathResultR\x06result\"\xc2\x01\n" +
-	"\rGroupResponse\x12\x1d\n" +
+	"\x06result\x18\x03 \x01(\v2 .ddte.common.v1alpha1.PathResultR\x06result\"\xcd\x01\n" +
+	"\x18AssociationGroupResponse\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\x1f\n" +
 	"\vworkload_id\x18\x02 \x01(\tR\n" +
@@ -2130,10 +2130,10 @@ var file_ddte_endpoint_v1alpha1_endpoint_proto_goTypes = []any{
 	(*ReplayResult)(nil),               // 8: ddte.endpoint.v1alpha1.ReplayResult
 	(*PathRequest)(nil),                // 9: ddte.endpoint.v1alpha1.PathRequest
 	(*PathResponse)(nil),               // 10: ddte.endpoint.v1alpha1.PathResponse
-	(*GroupMember)(nil),                // 11: ddte.endpoint.v1alpha1.GroupMember
-	(*GroupRequest)(nil),               // 12: ddte.endpoint.v1alpha1.GroupRequest
+	(*AssociationGroupMember)(nil),     // 11: ddte.endpoint.v1alpha1.AssociationGroupMember
+	(*AssociationGroupRequest)(nil),    // 12: ddte.endpoint.v1alpha1.AssociationGroupRequest
 	(*MemberPath)(nil),                 // 13: ddte.endpoint.v1alpha1.MemberPath
-	(*GroupResponse)(nil),              // 14: ddte.endpoint.v1alpha1.GroupResponse
+	(*AssociationGroupResponse)(nil),   // 14: ddte.endpoint.v1alpha1.AssociationGroupResponse
 	(*LeaseRenewal)(nil),               // 15: ddte.endpoint.v1alpha1.LeaseRenewal
 	(*Renew)(nil),                      // 16: ddte.endpoint.v1alpha1.Renew
 	(*RenewResult)(nil),                // 17: ddte.endpoint.v1alpha1.RenewResult
@@ -2162,13 +2162,13 @@ var file_ddte_endpoint_v1alpha1_endpoint_proto_depIdxs = []int32{
 	4,  // 0: ddte.endpoint.v1alpha1.SessionRequest.hello:type_name -> ddte.endpoint.v1alpha1.Hello
 	7,  // 1: ddte.endpoint.v1alpha1.SessionRequest.replay:type_name -> ddte.endpoint.v1alpha1.Replay
 	9,  // 2: ddte.endpoint.v1alpha1.SessionRequest.path_request:type_name -> ddte.endpoint.v1alpha1.PathRequest
-	12, // 3: ddte.endpoint.v1alpha1.SessionRequest.group_request:type_name -> ddte.endpoint.v1alpha1.GroupRequest
+	12, // 3: ddte.endpoint.v1alpha1.SessionRequest.association_group_request:type_name -> ddte.endpoint.v1alpha1.AssociationGroupRequest
 	16, // 4: ddte.endpoint.v1alpha1.SessionRequest.renew:type_name -> ddte.endpoint.v1alpha1.Renew
 	18, // 5: ddte.endpoint.v1alpha1.SessionRequest.release:type_name -> ddte.endpoint.v1alpha1.Release
 	5,  // 6: ddte.endpoint.v1alpha1.SessionResponse.welcome:type_name -> ddte.endpoint.v1alpha1.Welcome
 	8,  // 7: ddte.endpoint.v1alpha1.SessionResponse.replay_result:type_name -> ddte.endpoint.v1alpha1.ReplayResult
 	10, // 8: ddte.endpoint.v1alpha1.SessionResponse.path_response:type_name -> ddte.endpoint.v1alpha1.PathResponse
-	14, // 9: ddte.endpoint.v1alpha1.SessionResponse.group_response:type_name -> ddte.endpoint.v1alpha1.GroupResponse
+	14, // 9: ddte.endpoint.v1alpha1.SessionResponse.association_group_response:type_name -> ddte.endpoint.v1alpha1.AssociationGroupResponse
 	17, // 10: ddte.endpoint.v1alpha1.SessionResponse.renew_result:type_name -> ddte.endpoint.v1alpha1.RenewResult
 	19, // 11: ddte.endpoint.v1alpha1.SessionResponse.path_update:type_name -> ddte.endpoint.v1alpha1.PathUpdate
 	28, // 12: ddte.endpoint.v1alpha1.SessionResponse.error:type_name -> ddte.common.v1alpha1.ErrorDetail
@@ -2182,14 +2182,14 @@ var file_ddte_endpoint_v1alpha1_endpoint_proto_depIdxs = []int32{
 	32, // 20: ddte.endpoint.v1alpha1.PathRequest.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
 	34, // 21: ddte.endpoint.v1alpha1.PathResponse.result:type_name -> ddte.common.v1alpha1.PathResult
 	28, // 22: ddte.endpoint.v1alpha1.PathResponse.error:type_name -> ddte.common.v1alpha1.ErrorDetail
-	11, // 23: ddte.endpoint.v1alpha1.GroupRequest.members:type_name -> ddte.endpoint.v1alpha1.GroupMember
-	32, // 24: ddte.endpoint.v1alpha1.GroupRequest.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
-	35, // 25: ddte.endpoint.v1alpha1.GroupRequest.diversity:type_name -> ddte.common.v1alpha1.Diversity
-	0,  // 26: ddte.endpoint.v1alpha1.GroupRequest.sharing:type_name -> ddte.endpoint.v1alpha1.Sharing
-	30, // 27: ddte.endpoint.v1alpha1.GroupRequest.lease_duration:type_name -> google.protobuf.Duration
+	11, // 23: ddte.endpoint.v1alpha1.AssociationGroupRequest.members:type_name -> ddte.endpoint.v1alpha1.AssociationGroupMember
+	32, // 24: ddte.endpoint.v1alpha1.AssociationGroupRequest.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
+	35, // 25: ddte.endpoint.v1alpha1.AssociationGroupRequest.diversity:type_name -> ddte.common.v1alpha1.Diversity
+	0,  // 26: ddte.endpoint.v1alpha1.AssociationGroupRequest.sharing:type_name -> ddte.endpoint.v1alpha1.Sharing
+	30, // 27: ddte.endpoint.v1alpha1.AssociationGroupRequest.lease_duration:type_name -> google.protobuf.Duration
 	34, // 28: ddte.endpoint.v1alpha1.MemberPath.result:type_name -> ddte.common.v1alpha1.PathResult
-	13, // 29: ddte.endpoint.v1alpha1.GroupResponse.paths:type_name -> ddte.endpoint.v1alpha1.MemberPath
-	28, // 30: ddte.endpoint.v1alpha1.GroupResponse.error:type_name -> ddte.common.v1alpha1.ErrorDetail
+	13, // 29: ddte.endpoint.v1alpha1.AssociationGroupResponse.paths:type_name -> ddte.endpoint.v1alpha1.MemberPath
+	28, // 30: ddte.endpoint.v1alpha1.AssociationGroupResponse.error:type_name -> ddte.common.v1alpha1.ErrorDetail
 	15, // 31: ddte.endpoint.v1alpha1.Renew.renewals:type_name -> ddte.endpoint.v1alpha1.LeaseRenewal
 	36, // 32: ddte.endpoint.v1alpha1.RenewResult.renewed:type_name -> ddte.common.v1alpha1.Lease
 	1,  // 33: ddte.endpoint.v1alpha1.PathUpdate.kind:type_name -> ddte.endpoint.v1alpha1.UpdateKind
@@ -2227,7 +2227,7 @@ func file_ddte_endpoint_v1alpha1_endpoint_proto_init() {
 		(*SessionRequest_Hello)(nil),
 		(*SessionRequest_Replay)(nil),
 		(*SessionRequest_PathRequest)(nil),
-		(*SessionRequest_GroupRequest)(nil),
+		(*SessionRequest_AssociationGroupRequest)(nil),
 		(*SessionRequest_Renew)(nil),
 		(*SessionRequest_Release)(nil),
 	}
@@ -2235,7 +2235,7 @@ func file_ddte_endpoint_v1alpha1_endpoint_proto_init() {
 		(*SessionResponse_Welcome)(nil),
 		(*SessionResponse_ReplayResult)(nil),
 		(*SessionResponse_PathResponse)(nil),
-		(*SessionResponse_GroupResponse)(nil),
+		(*SessionResponse_AssociationGroupResponse)(nil),
 		(*SessionResponse_RenewResult)(nil),
 		(*SessionResponse_PathUpdate)(nil),
 		(*SessionResponse_Error)(nil),

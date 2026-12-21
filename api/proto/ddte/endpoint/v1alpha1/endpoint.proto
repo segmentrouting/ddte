@@ -40,7 +40,7 @@ message SessionRequest {
     Hello hello = 1;
     Replay replay = 2;
     PathRequest path_request = 3;
-    GroupRequest group_request = 4;
+    AssociationGroupRequest association_group_request = 4;
     Renew renew = 5;
     Release release = 6;
   }
@@ -51,7 +51,7 @@ message SessionResponse {
     Welcome welcome = 1;
     ReplayResult replay_result = 2;
     PathResponse path_response = 3;
-    GroupResponse group_response = 4;
+    AssociationGroupResponse association_group_response = 4;
     RenewResult renew_result = 5;
     PathUpdate path_update = 6;
     ddte.common.v1alpha1.ErrorDetail error = 7;
@@ -118,8 +118,8 @@ message PathRequest {
   ddte.common.v1alpha1.IntentTemplateRef intent_template = 3;
   // Optional bandwidth; unset means none requested.
   optional uint64 bandwidth_bps = 4;
-  // Optional group (maps to an SGT); checked against policy.
-  string group = 5;
+  // Optional security group (SGT) name; checked against policy.
+  string security_group = 5;
   bool want_backup = 6;
   bool want_factored = 7;
   // Which of the declared source addresses this request uses. Empty means the
@@ -136,29 +136,29 @@ message PathResponse {
   }
 }
 
-// Sharing controls whether a group's paths may share capacity with others.
+// Sharing controls whether an association group's paths may share capacity with others.
 enum Sharing {
   SHARING_UNSPECIFIED = 0;
   SHARING_EXCLUSIVE = 1;
   SHARING_SHARED = 2;
 }
 
-message GroupMember {
+message AssociationGroupMember {
   string member_id = 1;
   string address = 2;
 }
 
-// GroupRequest asks for paths among a set of members that must be computed
+// AssociationGroupRequest asks for paths among a set of members that must be computed
 // together, for example disjoint paths or an MRC workload.
 //
 // The message is part of the API so it does not change when the group
 // coordinator arrives in v1. A v0.1 agent does not implement it and answers
-// with a GroupResponse whose error is REASON_UNIMPLEMENTED; the stream stays
+// with an AssociationGroupResponse whose error is REASON_UNIMPLEMENTED; the stream stays
 // open.
-message GroupRequest {
+message AssociationGroupRequest {
   string request_id = 1;
   string workload_id = 2;
-  repeated GroupMember members = 3;
+  repeated AssociationGroupMember members = 3;
   ddte.common.v1alpha1.IntentTemplateRef intent_template = 4;
   ddte.common.v1alpha1.Diversity diversity = 5;
   Sharing sharing = 6;
@@ -171,7 +171,7 @@ message MemberPath {
   ddte.common.v1alpha1.PathResult result = 3;
 }
 
-message GroupResponse {
+message AssociationGroupResponse {
   string request_id = 1;
   string workload_id = 2;
   repeated MemberPath paths = 3;

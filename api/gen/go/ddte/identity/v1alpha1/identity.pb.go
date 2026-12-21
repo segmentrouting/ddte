@@ -171,8 +171,9 @@ type Principal struct {
 	PrincipalId string    `protobuf:"bytes,1,opt,name=principal_id,json=principalId,proto3" json:"principal_id,omitempty"`
 	TenantId    string    `protobuf:"bytes,2,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
 	TrustTier   TrustTier `protobuf:"varint,3,opt,name=trust_tier,json=trustTier,proto3,enum=ddte.identity.v1alpha1.TrustTier" json:"trust_tier,omitempty"`
-	// Group names the principal may request; each maps to an SGT server-side.
-	Groups []string `protobuf:"bytes,4,rep,name=groups,proto3" json:"groups,omitempty"`
+	// Security group (SGT) names the principal may request; the server maps each
+	// name to its SGT.
+	SecurityGroups []string `protobuf:"bytes,4,rep,name=security_groups,json=securityGroups,proto3" json:"security_groups,omitempty"`
 	// Intent template names the principal may use.
 	AllowedIntentTemplates []string `protobuf:"bytes,5,rep,name=allowed_intent_templates,json=allowedIntentTemplates,proto3" json:"allowed_intent_templates,omitempty"`
 	// Destination prefixes (CIDR) the principal may request paths to.
@@ -242,9 +243,9 @@ func (x *Principal) GetTrustTier() TrustTier {
 	return TrustTier_TRUST_TIER_UNSPECIFIED
 }
 
-func (x *Principal) GetGroups() []string {
+func (x *Principal) GetSecurityGroups() []string {
 	if x != nil {
-		return x.Groups
+		return x.SecurityGroups
 	}
 	return nil
 }
@@ -431,8 +432,8 @@ type PathAuthorization struct {
 	SourceAddress string `protobuf:"bytes,4,opt,name=source_address,json=sourceAddress,proto3" json:"source_address,omitempty"`
 	// Requested bandwidth; unset means none.
 	BandwidthBps *uint64 `protobuf:"varint,5,opt,name=bandwidth_bps,json=bandwidthBps,proto3,oneof" json:"bandwidth_bps,omitempty"`
-	// Requested group name; empty means none.
-	Group         string `protobuf:"bytes,6,opt,name=group,proto3" json:"group,omitempty"`
+	// Requested security group (SGT) name; empty means none.
+	SecurityGroup string `protobuf:"bytes,6,opt,name=security_group,json=securityGroup,proto3" json:"security_group,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -502,15 +503,16 @@ func (x *PathAuthorization) GetBandwidthBps() uint64 {
 	return 0
 }
 
-func (x *PathAuthorization) GetGroup() string {
+func (x *PathAuthorization) GetSecurityGroup() string {
 	if x != nil {
-		return x.Group
+		return x.SecurityGroup
 	}
 	return ""
 }
 
-// GroupAuthorization asks whether one group request is allowed.
-type GroupAuthorization struct {
+// AssociationGroupAuthorization asks whether one association group request is
+// allowed.
+type AssociationGroupAuthorization struct {
 	state           protoimpl.MessageState      `protogen:"open.v1"`
 	WorkloadId      string                      `protobuf:"bytes,1,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
 	IntentTemplate  *v1alpha1.IntentTemplateRef `protobuf:"bytes,2,opt,name=intent_template,json=intentTemplate,proto3" json:"intent_template,omitempty"`
@@ -519,20 +521,20 @@ type GroupAuthorization struct {
 	sizeCache       protoimpl.SizeCache
 }
 
-func (x *GroupAuthorization) Reset() {
-	*x = GroupAuthorization{}
+func (x *AssociationGroupAuthorization) Reset() {
+	*x = AssociationGroupAuthorization{}
 	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GroupAuthorization) String() string {
+func (x *AssociationGroupAuthorization) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GroupAuthorization) ProtoMessage() {}
+func (*AssociationGroupAuthorization) ProtoMessage() {}
 
-func (x *GroupAuthorization) ProtoReflect() protoreflect.Message {
+func (x *AssociationGroupAuthorization) ProtoReflect() protoreflect.Message {
 	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -544,26 +546,26 @@ func (x *GroupAuthorization) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GroupAuthorization.ProtoReflect.Descriptor instead.
-func (*GroupAuthorization) Descriptor() ([]byte, []int) {
+// Deprecated: Use AssociationGroupAuthorization.ProtoReflect.Descriptor instead.
+func (*AssociationGroupAuthorization) Descriptor() ([]byte, []int) {
 	return file_ddte_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{6}
 }
 
-func (x *GroupAuthorization) GetWorkloadId() string {
+func (x *AssociationGroupAuthorization) GetWorkloadId() string {
 	if x != nil {
 		return x.WorkloadId
 	}
 	return ""
 }
 
-func (x *GroupAuthorization) GetIntentTemplate() *v1alpha1.IntentTemplateRef {
+func (x *AssociationGroupAuthorization) GetIntentTemplate() *v1alpha1.IntentTemplateRef {
 	if x != nil {
 		return x.IntentTemplate
 	}
 	return nil
 }
 
-func (x *GroupAuthorization) GetMemberAddresses() []string {
+func (x *AssociationGroupAuthorization) GetMemberAddresses() []string {
 	if x != nil {
 		return x.MemberAddresses
 	}
@@ -578,7 +580,7 @@ type AuthorizeRequest struct {
 	//
 	//	*AuthorizeRequest_Session
 	//	*AuthorizeRequest_Path
-	//	*AuthorizeRequest_Group
+	//	*AuthorizeRequest_AssociationGroup
 	Action        isAuthorizeRequest_Action `protobuf_oneof:"action"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -646,10 +648,10 @@ func (x *AuthorizeRequest) GetPath() *PathAuthorization {
 	return nil
 }
 
-func (x *AuthorizeRequest) GetGroup() *GroupAuthorization {
+func (x *AuthorizeRequest) GetAssociationGroup() *AssociationGroupAuthorization {
 	if x != nil {
-		if x, ok := x.Action.(*AuthorizeRequest_Group); ok {
-			return x.Group
+		if x, ok := x.Action.(*AuthorizeRequest_AssociationGroup); ok {
+			return x.AssociationGroup
 		}
 	}
 	return nil
@@ -667,15 +669,15 @@ type AuthorizeRequest_Path struct {
 	Path *PathAuthorization `protobuf:"bytes,3,opt,name=path,proto3,oneof"`
 }
 
-type AuthorizeRequest_Group struct {
-	Group *GroupAuthorization `protobuf:"bytes,4,opt,name=group,proto3,oneof"`
+type AuthorizeRequest_AssociationGroup struct {
+	AssociationGroup *AssociationGroupAuthorization `protobuf:"bytes,4,opt,name=association_group,json=associationGroup,proto3,oneof"`
 }
 
 func (*AuthorizeRequest_Session) isAuthorizeRequest_Action() {}
 
 func (*AuthorizeRequest_Path) isAuthorizeRequest_Action() {}
 
-func (*AuthorizeRequest_Group) isAuthorizeRequest_Action() {}
+func (*AuthorizeRequest_AssociationGroup) isAuthorizeRequest_Action() {}
 
 // AuthorizeResponse is the decision. It carries no detail about which rule
 // failed.
@@ -750,13 +752,13 @@ const file_ddte_identity_v1alpha1_identity_proto_rawDesc = "" +
 	"\n" +
 	"Credential\x12#\n" +
 	"\fstatic_token\x18\x01 \x01(\tH\x00R\vstaticTokenB\x06\n" +
-	"\x04kind\"\xb0\x03\n" +
+	"\x04kind\"\xc1\x03\n" +
 	"\tPrincipal\x12!\n" +
 	"\fprincipal_id\x18\x01 \x01(\tR\vprincipalId\x12\x1b\n" +
 	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12@\n" +
 	"\n" +
-	"trust_tier\x18\x03 \x01(\x0e2!.ddte.identity.v1alpha1.TrustTierR\ttrustTier\x12\x16\n" +
-	"\x06groups\x18\x04 \x03(\tR\x06groups\x128\n" +
+	"trust_tier\x18\x03 \x01(\x0e2!.ddte.identity.v1alpha1.TrustTierR\ttrustTier\x12'\n" +
+	"\x0fsecurity_groups\x18\x04 \x03(\tR\x0esecurityGroups\x128\n" +
 	"\x18allowed_intent_templates\x18\x05 \x03(\tR\x16allowedIntentTemplates\x12@\n" +
 	"\x1callowed_destination_prefixes\x18\x06 \x03(\tR\x1aallowedDestinationPrefixes\x126\n" +
 	"\x17allowed_source_prefixes\x18\a \x03(\tR\x15allowedSourcePrefixes\x12.\n" +
@@ -769,25 +771,25 @@ const file_ddte_identity_v1alpha1_identity_proto_rawDesc = "" +
 	"\x14AuthenticateResponse\x12?\n" +
 	"\tprincipal\x18\x01 \x01(\v2!.ddte.identity.v1alpha1.PrincipalR\tprincipal\"A\n" +
 	"\x14SessionAuthorization\x12)\n" +
-	"\x10source_addresses\x18\x01 \x03(\tR\x0fsourceAddresses\"\xe3\x02\n" +
+	"\x10source_addresses\x18\x01 \x03(\tR\x0fsourceAddresses\"\xf4\x02\n" +
 	"\x11PathAuthorization\x12P\n" +
 	"\x0fintent_template\x18\x01 \x01(\v2'.ddte.common.v1alpha1.IntentTemplateRefR\x0eintentTemplate\x12C\n" +
 	"\vdestination\x18\x02 \x01(\v2!.ddte.common.v1alpha1.DestinationR\vdestination\x12>\n" +
 	"\x1bresolved_destination_prefix\x18\x03 \x01(\tR\x19resolvedDestinationPrefix\x12%\n" +
 	"\x0esource_address\x18\x04 \x01(\tR\rsourceAddress\x12(\n" +
-	"\rbandwidth_bps\x18\x05 \x01(\x04H\x00R\fbandwidthBps\x88\x01\x01\x12\x14\n" +
-	"\x05group\x18\x06 \x01(\tR\x05groupB\x10\n" +
-	"\x0e_bandwidth_bps\"\xb2\x01\n" +
-	"\x12GroupAuthorization\x12\x1f\n" +
+	"\rbandwidth_bps\x18\x05 \x01(\x04H\x00R\fbandwidthBps\x88\x01\x01\x12%\n" +
+	"\x0esecurity_group\x18\x06 \x01(\tR\rsecurityGroupB\x10\n" +
+	"\x0e_bandwidth_bps\"\xbd\x01\n" +
+	"\x1dAssociationGroupAuthorization\x12\x1f\n" +
 	"\vworkload_id\x18\x01 \x01(\tR\n" +
 	"workloadId\x12P\n" +
 	"\x0fintent_template\x18\x02 \x01(\v2'.ddte.common.v1alpha1.IntentTemplateRefR\x0eintentTemplate\x12)\n" +
-	"\x10member_addresses\x18\x03 \x03(\tR\x0fmemberAddresses\"\x8e\x02\n" +
+	"\x10member_addresses\x18\x03 \x03(\tR\x0fmemberAddresses\"\xb0\x02\n" +
 	"\x10AuthorizeRequest\x12!\n" +
 	"\fprincipal_id\x18\x01 \x01(\tR\vprincipalId\x12H\n" +
 	"\asession\x18\x02 \x01(\v2,.ddte.identity.v1alpha1.SessionAuthorizationH\x00R\asession\x12?\n" +
-	"\x04path\x18\x03 \x01(\v2).ddte.identity.v1alpha1.PathAuthorizationH\x00R\x04path\x12B\n" +
-	"\x05group\x18\x04 \x01(\v2*.ddte.identity.v1alpha1.GroupAuthorizationH\x00R\x05groupB\b\n" +
+	"\x04path\x18\x03 \x01(\v2).ddte.identity.v1alpha1.PathAuthorizationH\x00R\x04path\x12d\n" +
+	"\x11association_group\x18\x04 \x01(\v25.ddte.identity.v1alpha1.AssociationGroupAuthorizationH\x00R\x10associationGroupB\b\n" +
 	"\x06action\"\x8a\x01\n" +
 	"\x11AuthorizeResponse\x12\x18\n" +
 	"\aallowed\x18\x01 \x01(\bR\aallowed\x124\n" +
@@ -818,19 +820,19 @@ func file_ddte_identity_v1alpha1_identity_proto_rawDescGZIP() []byte {
 var file_ddte_identity_v1alpha1_identity_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_ddte_identity_v1alpha1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_ddte_identity_v1alpha1_identity_proto_goTypes = []any{
-	(TrustTier)(0),                     // 0: ddte.identity.v1alpha1.TrustTier
-	(*Credential)(nil),                 // 1: ddte.identity.v1alpha1.Credential
-	(*Principal)(nil),                  // 2: ddte.identity.v1alpha1.Principal
-	(*AuthenticateRequest)(nil),        // 3: ddte.identity.v1alpha1.AuthenticateRequest
-	(*AuthenticateResponse)(nil),       // 4: ddte.identity.v1alpha1.AuthenticateResponse
-	(*SessionAuthorization)(nil),       // 5: ddte.identity.v1alpha1.SessionAuthorization
-	(*PathAuthorization)(nil),          // 6: ddte.identity.v1alpha1.PathAuthorization
-	(*GroupAuthorization)(nil),         // 7: ddte.identity.v1alpha1.GroupAuthorization
-	(*AuthorizeRequest)(nil),           // 8: ddte.identity.v1alpha1.AuthorizeRequest
-	(*AuthorizeResponse)(nil),          // 9: ddte.identity.v1alpha1.AuthorizeResponse
-	(*v1alpha1.IntentTemplateRef)(nil), // 10: ddte.common.v1alpha1.IntentTemplateRef
-	(*v1alpha1.Destination)(nil),       // 11: ddte.common.v1alpha1.Destination
-	(v1alpha1.Reason)(0),               // 12: ddte.common.v1alpha1.Reason
+	(TrustTier)(0),                        // 0: ddte.identity.v1alpha1.TrustTier
+	(*Credential)(nil),                    // 1: ddte.identity.v1alpha1.Credential
+	(*Principal)(nil),                     // 2: ddte.identity.v1alpha1.Principal
+	(*AuthenticateRequest)(nil),           // 3: ddte.identity.v1alpha1.AuthenticateRequest
+	(*AuthenticateResponse)(nil),          // 4: ddte.identity.v1alpha1.AuthenticateResponse
+	(*SessionAuthorization)(nil),          // 5: ddte.identity.v1alpha1.SessionAuthorization
+	(*PathAuthorization)(nil),             // 6: ddte.identity.v1alpha1.PathAuthorization
+	(*AssociationGroupAuthorization)(nil), // 7: ddte.identity.v1alpha1.AssociationGroupAuthorization
+	(*AuthorizeRequest)(nil),              // 8: ddte.identity.v1alpha1.AuthorizeRequest
+	(*AuthorizeResponse)(nil),             // 9: ddte.identity.v1alpha1.AuthorizeResponse
+	(*v1alpha1.IntentTemplateRef)(nil),    // 10: ddte.common.v1alpha1.IntentTemplateRef
+	(*v1alpha1.Destination)(nil),          // 11: ddte.common.v1alpha1.Destination
+	(v1alpha1.Reason)(0),                  // 12: ddte.common.v1alpha1.Reason
 }
 var file_ddte_identity_v1alpha1_identity_proto_depIdxs = []int32{
 	0,  // 0: ddte.identity.v1alpha1.Principal.trust_tier:type_name -> ddte.identity.v1alpha1.TrustTier
@@ -838,10 +840,10 @@ var file_ddte_identity_v1alpha1_identity_proto_depIdxs = []int32{
 	2,  // 2: ddte.identity.v1alpha1.AuthenticateResponse.principal:type_name -> ddte.identity.v1alpha1.Principal
 	10, // 3: ddte.identity.v1alpha1.PathAuthorization.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
 	11, // 4: ddte.identity.v1alpha1.PathAuthorization.destination:type_name -> ddte.common.v1alpha1.Destination
-	10, // 5: ddte.identity.v1alpha1.GroupAuthorization.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
+	10, // 5: ddte.identity.v1alpha1.AssociationGroupAuthorization.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
 	5,  // 6: ddte.identity.v1alpha1.AuthorizeRequest.session:type_name -> ddte.identity.v1alpha1.SessionAuthorization
 	6,  // 7: ddte.identity.v1alpha1.AuthorizeRequest.path:type_name -> ddte.identity.v1alpha1.PathAuthorization
-	7,  // 8: ddte.identity.v1alpha1.AuthorizeRequest.group:type_name -> ddte.identity.v1alpha1.GroupAuthorization
+	7,  // 8: ddte.identity.v1alpha1.AuthorizeRequest.association_group:type_name -> ddte.identity.v1alpha1.AssociationGroupAuthorization
 	12, // 9: ddte.identity.v1alpha1.AuthorizeResponse.reason:type_name -> ddte.common.v1alpha1.Reason
 	3,  // 10: ddte.identity.v1alpha1.IdentityService.Authenticate:input_type -> ddte.identity.v1alpha1.AuthenticateRequest
 	8,  // 11: ddte.identity.v1alpha1.IdentityService.Authorize:input_type -> ddte.identity.v1alpha1.AuthorizeRequest
@@ -866,7 +868,7 @@ func file_ddte_identity_v1alpha1_identity_proto_init() {
 	file_ddte_identity_v1alpha1_identity_proto_msgTypes[7].OneofWrappers = []any{
 		(*AuthorizeRequest_Session)(nil),
 		(*AuthorizeRequest_Path)(nil),
-		(*AuthorizeRequest_Group)(nil),
+		(*AuthorizeRequest_AssociationGroup)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

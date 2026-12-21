@@ -257,8 +257,8 @@ func validatePathRequest(caller *identitypb.Principal, caps *commonpb.Capabiliti
 	if !validName(req.GetIntentTemplate().GetName(), maxNameLen) || req.GetIntentTemplate().GetName() == "" {
 		return pathSpec{}, invalid("a valid intent template name is required")
 	}
-	if !validName(req.GetGroup(), maxIDLen) {
-		return pathSpec{}, invalid("group is too long or not printable")
+	if !validName(req.GetSecurityGroup(), maxIDLen) {
+		return pathSpec{}, invalid("security group is too long or not printable")
 	}
 	src, aerr := pickSource(sources, req.GetSourceAddress())
 	if aerr != nil {
@@ -266,7 +266,7 @@ func validatePathRequest(caller *identitypb.Principal, caps *commonpb.Capabiliti
 	}
 	sp := pathSpec{
 		Principal: caller, Caps: caps, Source: src, Dest: req.GetDestination(),
-		IntentTemplate: req.GetIntentTemplate().GetName(), Group: req.GetGroup(),
+		IntentTemplate: req.GetIntentTemplate().GetName(), SecurityGroup: req.GetSecurityGroup(),
 	}
 	if req.BandwidthBps != nil {
 		b := req.GetBandwidthBps()
