@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DSDN Authors
+
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/segmentrouting/dsdn/security/advisories/new
+    about: Report privately. Do not open a public issue for a vulnerability.
