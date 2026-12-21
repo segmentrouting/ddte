@@ -6,7 +6,7 @@ Diagrams in DDTE's documents are hand-written SVG files in this directory, built
 | --- | --- |
 | `ddte-diagram-kit.svg` | The kit: palette, components and flows, with the class name for each |
 | `ddte-architecture.svg` | The architecture overview: a central platform and distributed app agents (HLD, Architecture overview) |
-| `ddte-data-collection.svg` | Central collection and direct mode (HLD, Data collection) |
+| `ddte-data-collection.svg` | Central collection and direct mode (Topology and data collection design) |
 
 ## Making a new diagram
 

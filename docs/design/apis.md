@@ -1,0 +1,61 @@
+# DDTE design: Endpoint interaction and APIs
+
+Part of the DDTE design. The [project HLD](../hld.md) sets the goals, principles, phasing and architecture this document works within, and lists the other component designs.
+
+## Endpoint interaction model
+
+An endpoint holds a long-lived session with a regional agent, receives leased instructions with a precomputed backup, and replays what it has programmed whenever it reconnects. The model works the way a navigation app does: detection is local, the server is asked for a new route when needed, and the route is refreshed periodically.
+
+**Session lifecycle**
+
+1. **Connect.** The endpoint opens an mTLS session to the first reachable agent in its ordered list and presents its identity.
+2. **Declare capabilities, once.** Maximum SID depth, supported encapsulations (single carrier only, reduced encapsulation, full SRH), uSID format and mode (uA or uN), programming target, and probe support. Requests never repeat these.
+3. **Replay.** The endpoint sends the instructions and leases it has programmed, with their path IDs. The agent keeps those still valid, reconfirms their reservations, and recomputes only the rest. This is how agents rebuild state after a restart or failover without synchronizing with each other.
+4. **Request.** A single-destination request or a group request (below).
+5. **Receive.** Instructions, a lease, a disjoint backup and metadata.
+6. **Renew.** Jittered lease renewals double as liveness checks and demand reports.
+7. **Update.** The agent pushes replacement instructions on the session when a path becomes invalid or a better one is available.
+8. **Complete.** The endpoint releases its leases, with an optional graceful drain; every release carries a reason code.
+
+If a session drops, the agent marks its state stale and starts a cleanup timer; reservations are released only when the timer expires. If an endpoint can reach no agent for a long period, a state timeout applies: it falls back to natural routing, or drops traffic for profiles that must fail closed.
+
+**Request shapes**
+
+| Shape | Used by | Contents |
+| --- | --- | --- |
+| Single destination | WAN TE, general endpoints | Destination (an address, a prefix, or a service name such as an LLM endpoint or a DNS name routed through a SASE gateway), constraint profile name or SR Policy color, optional bandwidth, optional group (SGT) where policy allows; tenant comes from identity, never from the request |
+| Group (workload) | MRC, disjoint or co-routed sets | Workload ID, member endpoints, diversity and sharing requirements, lease duration; the group coordinator treats it as one group |
+
+**Response contents.** Every result carries a path ID, the topology version used, the lease and its renewal deadline, programming-ready instructions (outer destination address, encapsulation flavor, SRH bytes when one is needed), the backup instruction, a metric summary (delay, IGP metric, hop count) and the diversity level achieved. Results can be returned in factored form: a set of path halves, a set of destination halves and a join rule the endpoint applies at send time, so a host with 1,024 peers and 256 paths stores 1,280 entries instead of 262,144. For MRC, each destination gets a carrier set rather than a single path.
+
+**Status codes.** Typed gRPC details: `OUT_OF_POLICY`, `CAPABILITY_INSUFFICIENT`, `NO_PATH`, `RESERVATION_FAILED`, `PREEMPTED` and `DRAINING`.
+
+**Notification at scale.** Agents keep an index from each link, node and SID to the path classes that use it. On a change, they recompute the affected classes and publish on per-class bus subjects, and each agent pushes the new instruction to its subscribed sessions. Work is proportional to affected classes, not endpoints. Endpoints that cannot hold a stream poll with a version token.
+
+**Failure timescales.** Network fast reroute (TI-LFA) protects transit failures in sub-second time. The endpoint's backup instruction, with optional endpoint probes, covers failures the endpoint detects. DDTE re-optimizes within seconds.
+
+**Avoiding herding.** For utilization-sensitive profiles, an agent hands out paths from a weighted set of near-equal candidates instead of sending every endpoint to the single best path. Most requests never involve bandwidth, because natural routing carries most traffic.
+
+**State size.** Current leases are small: at roughly 256 bytes each (an estimate), 10 million leases is about 2.5 GB across shards. History is what grows large, and it stays in the bulk path.
+
+## API surfaces
+
+DDTE exposes three API surfaces with different callers, authentication, volume and stability rules. Each app defines its own services, but all apps share one vocabulary of common types, and one gateway per surface presents them as a single API.
+
+| Surface | Callers | Authentication | Volume | Stability |
+| --- | --- | --- | --- | --- |
+| Endpoint API | Headends, hosts, pods, CPEs, gateways | mTLS with workload or device identity; rate-limited per identity | Very high | Highest: small and frozen early |
+| Operator API | Operators, UIs, automation, MCP clients; also accepts operator-supplied topology files | OIDC with role-based access | Low | Evolves faster, versioned |
+| Internal API | Platform services, apps, collectors | mTLS between service identities | High | May change between releases |
+
+**API gateways.** Every external connection to the DDTE control system terminates at an API gateway; external clients never connect to internal components. Each external surface (endpoint and operator) has its own gateway, built on [Envoy](https://www.envoyproxy.io/) (Apache 2.0, CNCF) rather than custom code. A gateway enforces TLS on every connection, authenticates callers and checks their roles against an external AAA system through Envoy's external authorization, applies rate limits, hides the internal architecture, and load-balances across service replicas. It passes the verified identity to the services behind it; fine-grained policy, such as which constraint profiles, destinations and groups a tenant may use, stays in the identity and policy service. Every agent site has an endpoint gateway, either a regional Envoy in front of the site's agents or, in small deployments, a sidecar beside each agent; it holds the long-lived session streams; because clients replay their state on reconnect, sessions can move between agents without affinity. Components inside the boundary still authenticate each other with mTLS. Network feeds from routers to collectors (BMP, gNMI) are not HTTP and do not pass through the gateways; they are protected by layer-4 load balancing, ACLs and TLS for gNMI and the Service Layer API.
+
+**Common types.** A shared package defines the request envelope, constraint-profile references, carriers and segment lists, the factored result form, leases, path IDs, endpoint capabilities and status details. A new app reuses these rather than inventing its own, so clients and SDKs work across apps.
+
+**Operator API.** Manages policy, the attribute registry, constraint profiles, allocation plans, and views of reservations and groups. It also carries the push model: instantiating policies on headends that did not request them. Visualization data such as vertex and edge IDs lives here.
+
+**REST.** Each gRPC service is also served as REST through generated gateways and published OpenAPI definitions.
+
+**MCP.** Each app exposes an MCP server generated from annotations in its protobuf definitions, so the MCP tools cannot drift from the API. MCP is on the operator surface only, under the same role-based access. The first release, in v1.1, offers read and what-if operations; any change an AI agent proposes needs explicit approval.
+
+**CLI.** `ddtectl` is one command-line tool across all apps, built on the Operator API and the Go SDK and kept in its own repository. Core commands cover the platform: topology, identity and policy, reservations and allocations. Each app ships a plugin subcommand group, in the style of kubectl plugins (`ddtectl wan-te …`, `ddtectl mrc …`), so a new app needs no change to the CLI's core. A debug flag shows debug-mode fields when the server allows them.

@@ -1,0 +1,27 @@
+# DDTE design: Security and trust
+
+Part of the DDTE design. The [project HLD](../hld.md) sets the goals, principles, phasing and architecture this document works within, and lists the other component designs.
+
+Every request is authenticated and authorized, and every instruction DDTE issues is enforceable at the first operator-controlled hop. How much of the SR domain an endpoint may see depends on its trust tier.
+
+| Tier | Example endpoints | Who writes the carrier | Enforcement |
+| --- | --- | --- | --- |
+| 1. Operator-managed | Headends; Cilium nodes and SmartNICs in an operator VPC; operator-managed CPEs and SD-WAN edges; enterprise laptops with an IT-managed eBPF agent | A DDTE agent or device the operator controls | At the endpoint; data-plane rules are optional defense in depth |
+| 2. Tenant-managed | Bare-metal hosts where the tenant holds root | The tenant in data-center fabrics; in the WAN, the tenant writes only a binding SID (v1) | Shape rules at the first operator hop, as primary enforcement, in fabrics; binding SIDs keep the WAN SR domain closed |
+| 3. Untrusted | Personal devices, IoT, mobile, third-party applications | Never the path: an endpoint with an encapsulation agent writes only a binding SID that steers its traffic to its PE or gateway, where the binding SID triggers an SR policy DDTE programs; an endpoint without an agent is steered at the PE or gateway | The SR domain stays closed; the path is never exposed |
+
+A tier-3 binding SID can also select a service treatment, for example a path through a scrubbing center or a SASE service, rather than only a transport path.
+
+**Authentication.** Identity-provider plugins: SPIFFE/SPIRE for workloads, X.509 device certificates for CPEs, gateways and routers, Cisco ISE for devices and their SGTs, and OIDC for operators. The identity service maps each identity to a tenant, a tier, a group and the constraint profiles it may use. An identity can be a host, a pod, an application or, through an agent's policy, a single flow: for example, a Cilium network policy that matches a flow and applies SRv6 TE. Flows aggregate at the endpoint, never in the agent: a flow-scoped identity is authorized against its own policy, but computation and leases are per path class, one lease per endpoint per path class however many flows share it. Which flow uses which path is the endpoint's choice, and lease renewals report the combined demand. Agents hold no per-flow state.
+
+**Authorization.** Each request is checked against operator policy: allowed profile, allowed destination, bandwidth within quota, permitted group. A request that fails is denied with `OUT_OF_POLICY`. Rate limits apply per identity.
+
+**Data-plane enforcement.** Data-plane checks matter most where an endpoint outside the operator's control writes its own carriers (tier 2). In data-center fabrics, where an MRC source may hold hundreds of carriers per destination, ingress shape rules (IPv6 bitmask ACLs) and egress checks confine those hosts. In the WAN, operator-managed (tier 1) endpoints write their own carriers and need no binding SIDs. Tenant-managed (tier 2) WAN endpoints receive binding SIDs in v1, so the SR domain stays closed without depending on PE ACL support. Exact-match ACLs on the few carriers a WAN source uses remain a later option once their scale has been measured on target PE platforms. Tier-1 endpoints rely on the endpoint itself, and data-plane rules are optional defense in depth. Where rules are used, regular carrier layouts with the tenant identifier in a predictable position keep rule counts small, and carriers that need an SRH are beyond what a mask can inspect. Source address validation applies to every endpoint-facing port. The IETF [SRv6 security considerations draft](https://datatracker.ietf.org/doc/html/draft-ietf-spring-srv6-security-19) is the threat-model baseline.
+
+**Topology exposure.** By default, the endpoint API returns instructions, never topology: no graph names, vertex or edge IDs, or utilization summaries, which would leak network structure or reveal other tenants' activity. Policy can grant topology visibility to a tenant that has paid for it, such as a frontier-training customer on a dedicated cluster, scoped to the infrastructure that tenant owns. Workloads sensitive to traffic-analysis side channels belong in exclusive capacity tiers.
+
+**Groups and SGTs.** A request may carry a group that maps to a Security Group Tag. The SGT rides in the SID argument field and is enforced at the egress node: a PE, CPE, firewall or CNI. In v1, group-to-SGT mappings come from operator configuration or ISE. The v2 allocation service imports those mappings and allocates fabric tenant identifiers from its own range, so the two never collide. ISE or another AAA system is reached through the identity-provider plugin interface.
+
+**Debug mode.** For development and API testing, a server-side debug mode adds graph names, vertex and edge IDs, and allocation summaries to endpoint responses. It requires explicit server configuration and an operator credential with debug scope, marks every response as debug output, is audit-logged, and is refused when production identity providers are configured. A separate dev mode for the lab uses a static token and listens on loopback only unless overridden, so contributors can run the stack without identity infrastructure.
+
+**Platform hardening.** mTLS between all components, least-privilege service identities, signed releases with SBOMs, and a published security policy for vulnerability reports.
