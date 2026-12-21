@@ -6,6 +6,7 @@ All notable changes to DDTE are recorded here. API changes are recorded in [api/
 
 ### Changed
 
+- The e2e workflow installs a pinned containerlab (0.83.0) and verifies the tarball's SHA-256 instead of piping an install script into `sudo bash`. The version is recorded in `lab/README.md`.
 - Code names follow the draft further: the group of related requests is now the association group (`AssociationGroupRequest` and related types), and the endpoint group is now the security group (SGT) (`security_groups` in the policy file, `security_group` on requests). See `api/CHANGELOG.md`.
 - Code names follow draft-sidor-spring-ddte: constraint profile is now intent template (`ddtectl intent-template`, `--intent-template`, `ConstraintProfileService` to `IntentTemplateService`), and the WAN TE agent is now the TE agent (`ddte-wan-te` to `ddte-te-agent`, `internal/wante` to `internal/teagent`, `DDTE_WAN_TE_*` to `DDTE_TE_AGENT_*`, Helm `wanTe` to `teAgent`). WAN TE remains the name of the app. See `api/CHANGELOG.md` for the API changes.
 - v0.1 scope: WP3b (gNMI topology feed) and the nightly XRd conformance job move to v1.0. The v0.1 live lab test is now manual with GoBMP.

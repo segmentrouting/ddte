@@ -73,7 +73,23 @@ jobs:
           echo "NATS did not start" >&2
           docker logs nats
           exit 1
+      # Pinned: the version and the SHA-256 of its linux amd64 tarball. The
+      # checksum comes from the release's checksums.txt and is checked here
+      # before anything is unpacked. To upgrade, change both and the version in
+      # lab/README.md.
       - name: Install containerlab
-        run: curl -sL https://get.containerlab.dev | sudo bash
+        env:
+          CLAB_VERSION: 0.83.0
+          CLAB_SHA256: 1ee43b8fd5979d8baa205e267480d69177f7461b2d1bf512df144800c08cfe2c
+        run: |
+          set -euo pipefail
+          tarball="containerlab_${CLAB_VERSION}_linux_amd64.tar.gz"
+          dir="$(mktemp -d)"
+          curl -fsSL --retry 3 -o "$dir/$tarball" \
+            "https://github.com/srl-labs/containerlab/releases/download/v${CLAB_VERSION}/${tarball}"
+          echo "${CLAB_SHA256}  $dir/$tarball" | sha256sum --check --strict -
+          tar -xzf "$dir/$tarball" -C "$dir" containerlab
+          sudo install -m 0755 "$dir/containerlab" /usr/local/bin/containerlab
+          containerlab version
       - name: Five-router lab traffic test
         run: make e2e-lab
