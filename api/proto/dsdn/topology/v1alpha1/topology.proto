@@ -133,6 +133,8 @@ message Prefix {
   // Set for VPN prefixes.
   string route_distinguisher = 4;
   PrefixClass prefix_class = 5;
+  // Operator-assigned attribute values, by attribute name.
+  map<string, dsdn.common.v1alpha1.AttributeValue> attributes = 20;
 }
 
 // --- Edges ---------------------------------------------------------------------

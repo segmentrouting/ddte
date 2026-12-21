@@ -24,6 +24,7 @@ All notable changes to the DSDN API are recorded here. `v1alpha1` packages may c
 
 - `operator.SetAttributeValuesResponse.pending`: values held for elements not yet in the topology; `applied` counts only values on elements that exist. Additive; not breaking.
 
+- `topology.Prefix.attributes`: operator-assigned attribute values on prefixes, matching `BgpNode.attributes`, so an attribute registered for prefixes has somewhere to live. Additive; not breaking.
 - `topology.BgpNode.attributes`: operator-assigned attribute values, so an attribute registered for BGP nodes has somewhere to live. Additive; not breaking.
 - `topology.WatchChangesRequest.from_sequence` is documented as inclusive (the first sequence wanted), resolving a contradiction with `GetSnapshot`, which says to apply changes from the snapshot's sequence + 1. A from_sequence the retained log no longer reaches, or beyond the latest, fails with `OUT_OF_RANGE`. Comment-only; no wire change.
 
