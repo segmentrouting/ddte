@@ -13,10 +13,17 @@ When sources disagree, the earlier one wins. Never resolve a disagreement silent
 1. The protobuf definitions in `api/proto/`.
 2. The high-level design: `docs/hld.md`.
 3. The brief for the current milestone: `docs/briefs/` (currently `docs/briefs/v0.1.md`).
-4. This file and `AGENTS-AUGMENT.md`.
-5. Existing code and comments.
+4. Settled implementation decisions: `docs/decisions.md`.
+5. This file and `AGENTS-AUGMENT.md`.
+6. Existing code and comments.
 
 If something you need is not specified in any of them, stop and ask, or record it in `docs/open-questions.md` in your PR. Do not invent product behavior.
+
+Where questions and decisions go:
+
+- **Design questions** (the answer would change the HLD) are listed in the HLD's Open questions section. When one is decided, the HLD text changes to say the answer and the item is removed. Do not log design decisions anywhere else.
+- **Implementation questions** go in `docs/open-questions.md`, one row each. If one depends on a design question, link to the HLD item instead of repeating it.
+- **Settled implementation decisions** move from `docs/open-questions.md` to `docs/decisions.md`, under their area, once the maintainer decides. `docs/open-questions.md` holds only questions that are still open.
 
 ## Repository layout
 
@@ -107,7 +114,7 @@ Ask before adding a new major dependency, even one with an allowed license.
 
 - One logical change per pull request; keep them small enough to review in one sitting.
 - Commit messages: imperative subject under 72 characters, then a body explaining why.
-- Contributor sign-off follows the project's contributor agreement (DCO or CLA, to be decided). Until then, do not add sign-off lines on others' behalf.
+- Contributions use the Developer Certificate of Origin: every commit carries a `Signed-off-by` line from its author. Never add a sign-off on someone else's behalf.
 - Changes beyond small fixes reference a design proposal in `docs/proposals/`.
 - The PR description lists what changed, how it was tested, and any open questions.
 

@@ -27,7 +27,7 @@ The topology service already turns each source's raw messages into normalized ch
 
 A component that holds topology from several sources keeps, per source, the set of elements that source has sent. An element exists while at least one source holds it. On a source's Start marker every element from that source is marked; on its End marker every element it did not re-send is removed from that source's set. A source whose session is lost keeps its elements until a hold-down expires, so a reconnect does not flap the topology. This logic is one package, used by the topology service (closing v0.1 exit item 7) and by direct mode.
 
-When two sources disagree about an attribute of the same element, the configured source priority decides, and the disagreement is counted as a metric.
+When two sources disagree about an attribute of the same element, sources of different kinds follow a configurable priority order: by default the Service Layer feed, then BGP-LS through GoBMP, then the IS-IS link-state database, then an operator topology file. Between sources of the same kind, such as two route reflectors, the most recent update wins, with configuration order breaking ties. Every disagreement is counted as a metric. The hold-down is 30 seconds by default, configurable per kind of source. (Decided by the maintainer, 2026-12-20.)
 
 ### 3. The agent's topology feed is an interface
 
@@ -58,7 +58,7 @@ Direct mode gives every agent in it a connection to the routers. The connection 
 
 ### 7. Scale
 
-Each agent in direct mode is one more full-topology subscriber on each router it uses. The router's limits decide how many agents can use direct mode; the agent configuration caps it, and deployments can point agents at SR-PCEs or dedicated BGP-LS speakers instead of the route reflectors. The limits for the Service Layer subscription are an open question for SR Eng.
+Each agent in direct mode is one more full-topology subscriber on each router it uses. The router's limits decide how many agents can use direct mode; the agent configuration caps it, and deployments can point agents at SR-PCEs or dedicated BGP-LS speakers instead of the route reflectors. XRd route reflectors scale to thousands of BGP clients, so the working assumption is hundreds of direct agents; a scale test with 128, 256 and 512 agents streaming from XRd route reflectors confirms it (roadmap sub-project 11).
 
 ### 8. Observability
 
@@ -100,7 +100,5 @@ Per source: session state, time since the last End marker, messages and elements
 
 ## Open questions
 
-1. How many concurrent `SLBgplsTopoNotifStream` subscriptions can an IOS XR route reflector or SR-PCE serve, and is `lslib-server` the server behind them? (SR Eng)
-2. Default source priority when two sources disagree: the route reflector configured first, or the most recent update?
-3. Hold-down for a lost source: one default (proposed 30 seconds) or per source type?
-4. Should the topology service also support direct-style Service Layer subscriptions without the collector, or always go through the bus? Proposed: always the bus, so the stream is replayable.
+1. Is `lslib-server` the server behind `SLBgplsTopoNotifStream`, and can an SR-PCE serve it as well as a route reflector? (SR Eng)
+2. Should the topology service also support direct-style Service Layer subscriptions without the collector, or always go through the bus? Proposed: always the bus, so the stream is replayable.

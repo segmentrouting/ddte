@@ -109,11 +109,10 @@ Sub-project 1a (the Service Layer BGP-LS feed, which is WP3b of the v0.1 brief),
 
 ### 7. Southbound push
 
-**Scope.** The operator-push half of the HLD: a programmer plugin that installs SR policies with explicit segment lists and binding SIDs on IOS XR headends through the Service Layer API, applies desired state idempotently and reports the state actually programmed. PCEP and gNMI configuration are possible later targets. `sl_srte_policy.proto` shapes the design:
+**Scope.** The operator-push half of the HLD, for IOS XR in v1.0 and SONiC in v1.2 (the first non-Cisco target, verified with SONiC-VS in containerlab). For IOS XR: a programmer plugin that installs SR policies with explicit segment lists and binding SIDs on IOS XR headends through the Service Layer API, applies desired state idempotently and reports the state actually programmed. PCEP and gNMI configuration are possible later targets. `sl_srte_policy.proto` shapes the design:
 
 - Explicit candidate paths are built from the encoder's SID list, with the behavior and SID structure given per SID, because IOS XR packs uSIDs itself.
 - Colors come from operator configuration, a mapping from path class to color; DSDN does not allocate them. Steering traffic into a policy stays in router or BGP configuration.
-- On-demand policies (ODN): DSDN sees a colored BGP route at a headend through BMP and pushes the policy for it. Provisional until the maintainer confirms the trigger (HLD open questions).
 - Binding SIDs are dynamic only for now. The allocated value is learned from the SR policy data in the BGP-LS stream.
 - Each headend has one owning programmer, because the router allows one session per client ID.
 - The `operation_id` keeps increasing across failover, for example derived from the store's sequence.
@@ -152,11 +151,11 @@ The programmer may import `third_party/cisco-service-layer/`; its types do not l
 
 ### 11. Scale and performance
 
-**Scope.** Synthetic topologies of 1,000 to 10,000 nodes from the WP2 generator, and benchmarks for SPF and constrained SPF, CEL evaluation, snapshot load, change-stream throughput and agent fan-out of path updates.
+**Scope.** Synthetic topologies of 1,000 to 10,000 nodes from the WP2 generator, and benchmarks for SPF and constrained SPF, CEL evaluation, snapshot load, change-stream throughput and agent fan-out of path updates. Also a direct-mode scale test (v1.0 or v1.1): 128, then 256, then 512 WAN TE agents, each streaming topology from XRd route reflectors over the Service Layer API.
 
 **Depends on.** The WP2 generator for topologies; WP4 for computation benchmarks; WP6 for fan-out.
 
-**Acceptance criteria.** Generated scale datasets are reproducible from committed parameters; benchmarks run in CI on demand with results stored as artifacts; a regression beyond an agreed threshold fails the run; a short report records where time and memory go at each size.
+**Acceptance criteria.** Generated scale datasets are reproducible from committed parameters; benchmarks run in CI on demand with results stored as artifacts; a regression beyond an agreed threshold fails the run; a short report records where time and memory go at each size. The direct-mode test records, at each agent count, the route reflectors' CPU and memory, time from a link change on the router to every agent's graph, and the time for all agents to finish their initial snapshot after a reflector restart.
 
 ### 12. Identity and security
 
@@ -168,7 +167,7 @@ The programmer may import `third_party/cisco-service-layer/`; its types do not l
 
 ### 13. Deployment and observability
 
-**Scope.** Helm charts for each component and an umbrella chart, OpenTelemetry tracing across the request path, and Grafana dashboards for the platform and agents.
+**Scope.** The two deployable units from the HLD: a `platform` Helm chart and an `agent-site` chart (also packaged as a container image or static binary with a systemd unit for sites without Kubernetes), an umbrella chart that installs both, OpenTelemetry tracing across the request path, and Grafana dashboards for the platform and agents.
 
 **Depends on.** WP0 container images. Can be built in small pieces as components land.
 
