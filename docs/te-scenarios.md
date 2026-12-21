@@ -85,4 +85,4 @@ Changes to `expected_carriers.json` need the maintainer's approval, because it i
 
 - More than six SIDs in one request (no constraint set on these labs needs it), so the SRH path is tested only on a synthetic chain.
 - Service SIDs and the factored form of the answer (rules 7 and 9).
-- Disjoint backup paths, group requests and binding SIDs: not part of v0.1.
+- Disjoint backup paths, association group requests and binding SIDs: not part of v0.1.

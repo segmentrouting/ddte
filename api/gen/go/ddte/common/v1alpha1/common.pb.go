@@ -274,8 +274,8 @@ const (
 	Reason_REASON_DRAINING                Reason = 6
 	Reason_REASON_LEASE_EXPIRED           Reason = 7
 	Reason_REASON_TOPOLOGY_CHANGED        Reason = 8
-	// The agent does not implement the request. v0.1 agents answer a group
-	// request with this.
+	// The agent does not implement the request. v0.1 agents answer an association
+	// group request with this.
 	Reason_REASON_UNIMPLEMENTED Reason = 9
 	// The request is malformed or names something that does not exist, such as
 	// an unknown intent template.
@@ -1396,7 +1396,7 @@ func (x *PathResult) GetDebug() *DebugInfo {
 // ErrorDetail is carried in gRPC status details and in response messages.
 //
 // Where an error travels depends on the call. In the Session stream, a
-// per-request failure is an ErrorDetail inside PathResponse or GroupResponse
+// per-request failure is an ErrorDetail inside PathResponse or AssociationGroupResponse
 // and the stream stays open; only a failure of the stream itself ends it with
 // a gRPC status. A unary call fails with a gRPC status whose details carry the
 // ErrorDetail. The status code for each reason is:

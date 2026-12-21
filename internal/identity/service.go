@@ -92,8 +92,8 @@ func actionName(r *identitypb.AuthorizeRequest) string {
 		return "session"
 	case *identitypb.AuthorizeRequest_Path:
 		return "path"
-	case *identitypb.AuthorizeRequest_Group:
-		return "group"
+	case *identitypb.AuthorizeRequest_AssociationGroup:
+		return "association_group"
 	}
 	return "unknown"
 }
@@ -106,8 +106,8 @@ func (e *entry) authorize(req *identitypb.AuthorizeRequest) (bool, error) {
 		return e.authorizeSession(a.Session)
 	case *identitypb.AuthorizeRequest_Path:
 		return e.authorizePath(a.Path)
-	case *identitypb.AuthorizeRequest_Group:
-		return e.authorizeGroup(a.Group)
+	case *identitypb.AuthorizeRequest_AssociationGroup:
+		return e.authorizeAssociationGroup(a.AssociationGroup)
 	}
 	return false, status.Error(codes.InvalidArgument, "unknown action")
 }
@@ -145,13 +145,13 @@ func (e *entry) authorizePath(p *identitypb.PathAuthorization) (bool, error) {
 	ok := e.intentTemplates[p.GetIntentTemplate().GetName()]
 	ok = coversPrefix(e.dest, dest.Masked()) && ok
 	ok = covers(e.src, src) && ok
-	if g := p.GetGroup(); g != "" {
-		ok = e.groups[g] && ok
+	if g := p.GetSecurityGroup(); g != "" {
+		ok = e.securityGroups[g] && ok
 	}
 	return ok, nil
 }
 
-func (e *entry) authorizeGroup(g *identitypb.GroupAuthorization) (bool, error) {
+func (e *entry) authorizeAssociationGroup(g *identitypb.AssociationGroupAuthorization) (bool, error) {
 	if g.GetIntentTemplate().GetName() == "" {
 		return false, status.Error(codes.InvalidArgument, "intent template name is required")
 	}

@@ -31,7 +31,7 @@ service IdentityService {
 
   // Authorize decides one action for a principal the agent has cached. An
   // agent calls it for the session (declared source addresses) and for each
-  // path or group request.
+  // path or association group request.
   rpc Authorize(AuthorizeRequest) returns (AuthorizeResponse);
 }
 
@@ -60,8 +60,9 @@ message Principal {
   string principal_id = 1;
   string tenant_id = 2;
   TrustTier trust_tier = 3;
-  // Group names the principal may request; each maps to an SGT server-side.
-  repeated string groups = 4;
+  // Security group (SGT) names the principal may request; the server maps each
+  // name to its SGT.
+  repeated string security_groups = 4;
   // Intent template names the principal may use.
   repeated string allowed_intent_templates = 5;
   // Destination prefixes (CIDR) the principal may request paths to.
@@ -104,12 +105,13 @@ message PathAuthorization {
   string source_address = 4;
   // Requested bandwidth; unset means none.
   optional uint64 bandwidth_bps = 5;
-  // Requested group name; empty means none.
-  string group = 6;
+  // Requested security group (SGT) name; empty means none.
+  string security_group = 6;
 }
 
-// GroupAuthorization asks whether one group request is allowed.
-message GroupAuthorization {
+// AssociationGroupAuthorization asks whether one association group request is
+// allowed.
+message AssociationGroupAuthorization {
   string workload_id = 1;
   ddte.common.v1alpha1.IntentTemplateRef intent_template = 2;
   repeated string member_addresses = 3;
@@ -121,7 +123,7 @@ message AuthorizeRequest {
   oneof action {
     SessionAuthorization session = 2;
     PathAuthorization path = 3;
-    GroupAuthorization group = 4;
+    AssociationGroupAuthorization association_group = 4;
   }
 }
 

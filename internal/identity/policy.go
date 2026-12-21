@@ -32,7 +32,7 @@ type PrincipalSpec struct {
 	TokenSHA256     string   `yaml:"token_sha256"`
 	Tenant          string   `yaml:"tenant"`
 	Tier            string   `yaml:"tier"` // operator_managed, tenant_managed or untrusted
-	Groups          []string `yaml:"groups"`
+	SecurityGroups  []string `yaml:"security_groups"`
 	IntentTemplates []string `yaml:"allowed_intent_templates"`
 	DestPrefix      []string `yaml:"allowed_destination_prefixes"`
 	SrcPrefix       []string `yaml:"allowed_source_prefixes"`
@@ -82,7 +82,7 @@ type entry struct {
 	operator        bool
 	dest, src       []netip.Prefix
 	intentTemplates map[string]bool
-	groups          map[string]bool
+	securityGroups  map[string]bool
 }
 
 // NewPolicy validates f and indexes it.
@@ -119,10 +119,10 @@ func newEntry(s PrincipalSpec, version uint64) (*entry, error) {
 	e := &entry{
 		operator:        s.Operator,
 		intentTemplates: set(s.IntentTemplates),
-		groups:          set(s.Groups),
+		securityGroups:  set(s.SecurityGroups),
 		principal: &identitypb.Principal{
 			PrincipalId: s.ID, TenantId: s.Tenant, TrustTier: tier,
-			Groups: s.Groups, AllowedIntentTemplates: s.IntentTemplates,
+			SecurityGroups: s.SecurityGroups, AllowedIntentTemplates: s.IntentTemplates,
 			AllowedDestinationPrefixes: s.DestPrefix, AllowedSourcePrefixes: s.SrcPrefix,
 			AttachmentNodeKey: s.Attachment, PolicyVersion: version,
 		},

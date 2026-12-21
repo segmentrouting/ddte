@@ -32,7 +32,7 @@ func testPolicy(t *testing.T) *Policy {
 	p, err := NewPolicy(PolicyFile{Version: 7, Principals: []PrincipalSpec{
 		{
 			ID: "host-a", TokenSHA256: HashToken(hostToken), Tenant: "acme", Tier: "operator_managed",
-			Groups: []string{"web"}, IntentTemplates: []string{"low-latency"},
+			SecurityGroups: []string{"web"}, IntentTemplates: []string{"low-latency"},
 			DestPrefix: []string{"2001:db8:1::/48", "10.0.0.0/8"}, SrcPrefix: []string{"2001:db8:a::/64"},
 		},
 		{
@@ -47,9 +47,9 @@ func testPolicy(t *testing.T) *Policy {
 	return p
 }
 
-func pathReq(id, intentTemplate, dest, src, group string) *identitypb.AuthorizeRequest {
+func pathReq(id, intentTemplate, dest, src, securityGroup string) *identitypb.AuthorizeRequest {
 	return &identitypb.AuthorizeRequest{PrincipalId: id, Action: &identitypb.AuthorizeRequest_Path{Path: &identitypb.PathAuthorization{
-		IntentTemplate: &commonpb.IntentTemplateRef{Name: intentTemplate}, ResolvedDestinationPrefix: dest, SourceAddress: src, Group: group,
+		IntentTemplate: &commonpb.IntentTemplateRef{Name: intentTemplate}, ResolvedDestinationPrefix: dest, SourceAddress: src, SecurityGroup: securityGroup,
 	}}}
 }
 
@@ -74,18 +74,18 @@ func TestAuthorize(t *testing.T) {
 		{"path with IPv4 inside", pathReq("host-a", "low-latency", "10.1.0.0/16", "2001:db8:a::1", ""), true, codes.OK},
 		{"intent template not allowed", pathReq("host-a", "secret-intent-template", "2001:db8:1::/48", "2001:db8:a::1", ""), false, codes.OK},
 		{"source not allowed", pathReq("host-a", "low-latency", "2001:db8:1::/48", "2001:db8:b::1", ""), false, codes.OK},
-		{"group allowed", pathReq("host-a", "low-latency", "2001:db8:1::/48", "2001:db8:a::1", "web"), true, codes.OK},
-		{"group not allowed", pathReq("host-a", "low-latency", "2001:db8:1::/48", "2001:db8:a::1", "db"), false, codes.OK},
+		{"security group allowed", pathReq("host-a", "low-latency", "2001:db8:1::/48", "2001:db8:a::1", "web"), true, codes.OK},
+		{"security group not allowed", pathReq("host-a", "low-latency", "2001:db8:1::/48", "2001:db8:a::1", "db"), false, codes.OK},
 		{"unknown principal", pathReq("ghost", "low-latency", "2001:db8:1::/48", "2001:db8:a::1", ""), false, codes.OK},
 		{"no source prefixes is denied until topology can resolve the attachment node",
 			pathReq("no-src", "low-latency", "2001:db8:1::/48", "2001:db8:a::1", ""), false, codes.OK},
 		{"session inside", sessionReq("host-a", "2001:db8:a::1", "2001:db8:a::2"), true, codes.OK},
 		{"session with one address outside", sessionReq("host-a", "2001:db8:a::1", "2001:db8:b::1"), false, codes.OK},
 		{"session with no declared addresses", sessionReq("host-a"), true, codes.OK},
-		{"group request allowed intent template", &identitypb.AuthorizeRequest{PrincipalId: "host-a", Action: &identitypb.AuthorizeRequest_Group{
-			Group: &identitypb.GroupAuthorization{IntentTemplate: &commonpb.IntentTemplateRef{Name: "low-latency"}, MemberAddresses: []string{"2001:db8:a::1"}}}}, true, codes.OK},
-		{"group request other intent template", &identitypb.AuthorizeRequest{PrincipalId: "host-a", Action: &identitypb.AuthorizeRequest_Group{
-			Group: &identitypb.GroupAuthorization{IntentTemplate: &commonpb.IntentTemplateRef{Name: "x"}}}}, false, codes.OK},
+		{"association group request allowed intent template", &identitypb.AuthorizeRequest{PrincipalId: "host-a", Action: &identitypb.AuthorizeRequest_AssociationGroup{
+			AssociationGroup: &identitypb.AssociationGroupAuthorization{IntentTemplate: &commonpb.IntentTemplateRef{Name: "low-latency"}, MemberAddresses: []string{"2001:db8:a::1"}}}}, true, codes.OK},
+		{"association group request other intent template", &identitypb.AuthorizeRequest{PrincipalId: "host-a", Action: &identitypb.AuthorizeRequest_AssociationGroup{
+			AssociationGroup: &identitypb.AssociationGroupAuthorization{IntentTemplate: &commonpb.IntentTemplateRef{Name: "x"}}}}, false, codes.OK},
 		{"no action", &identitypb.AuthorizeRequest{PrincipalId: "host-a"}, false, codes.InvalidArgument},
 		{"bad destination prefix", pathReq("host-a", "low-latency", "not-a-prefix", "2001:db8:a::1", ""), false, codes.InvalidArgument},
 		{"bad source address", pathReq("host-a", "low-latency", "2001:db8:1::/48", "nope", ""), false, codes.InvalidArgument},

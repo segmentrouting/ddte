@@ -199,12 +199,12 @@ func (s *Service) handle(ctx context.Context, sess *session, m *endpointpb.Sessi
 			resp = &endpointpb.PathResponse{RequestId: echoable(p.PathRequest.GetRequestId()), Outcome: &endpointpb.PathResponse_Error{Error: exhausted("too many requests").detail()}}
 		}
 		sess.send(&endpointpb.SessionResponse{Payload: &endpointpb.SessionResponse_PathResponse{PathResponse: resp}})
-	case *endpointpb.SessionRequest_GroupRequest:
-		// Group coordination arrives with v1; the API says a v0.1 agent
+	case *endpointpb.SessionRequest_AssociationGroupRequest:
+		// Association group coordination arrives with v1; the API says a v0.1 agent
 		// answers this way and keeps the stream open.
-		sess.send(&endpointpb.SessionResponse{Payload: &endpointpb.SessionResponse_GroupResponse{GroupResponse: &endpointpb.GroupResponse{
-			RequestId: p.GroupRequest.GetRequestId(), WorkloadId: p.GroupRequest.GetWorkloadId(),
-			Error: &commonpb.ErrorDetail{Reason: commonpb.Reason_REASON_UNIMPLEMENTED, Message: "group requests are not implemented"},
+		sess.send(&endpointpb.SessionResponse{Payload: &endpointpb.SessionResponse_AssociationGroupResponse{AssociationGroupResponse: &endpointpb.AssociationGroupResponse{
+			RequestId: p.AssociationGroupRequest.GetRequestId(), WorkloadId: p.AssociationGroupRequest.GetWorkloadId(),
+			Error: &commonpb.ErrorDetail{Reason: commonpb.Reason_REASON_UNIMPLEMENTED, Message: "association group requests are not implemented"},
 		}}})
 	case *endpointpb.SessionRequest_Renew:
 		res, aerr := s.renew(sess.principal.GetPrincipalId(), p.Renew.GetRenewals())
