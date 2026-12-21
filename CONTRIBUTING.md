@@ -47,6 +47,12 @@ git commit -s
 
 The line reads `Signed-off-by: Your Name <you@example.com>` and must match the commit's author. To add it to commits you already made: `git rebase --signoff main`, then force-push your branch.
 
+A CI check, `dco (signed-off-by)` (`.github/workflows/dco.yml`), fails a pull request if any of its commits lacks a `Signed-off-by` line naming that commit's author. Merge commits are skipped. A line quoted in the middle of a message does not count: it must be in the trailer block at the end. To run the same check before you push:
+
+```
+.github/scripts/check-dco.sh main HEAD
+```
+
 ## Using AI coding tools
 
 You may use them. You remain the author: read and understand what you submit, make sure it meets the rules above, and sign off the commits yourself. A tool or another person never adds your sign-off for you.
