@@ -9,6 +9,7 @@ DDTE is an open-source SRv6 SDN control system. Endpoints and headends request S
 | Document | Path |
 | --- | --- |
 | High-level design | [docs/hld.md](docs/hld.md) |
+| Component designs | [docs/design/](docs/design/) |
 | v0.1 implementation brief | [docs/briefs/v0.1.md](docs/briefs/v0.1.md) |
 | API (v1alpha1 draft) | [api/](api/) |
 | Open questions | [docs/open-questions.md](docs/open-questions.md) |

@@ -11,7 +11,7 @@ DDTE is an open-source SDN control system. Endpoints (headends, hosts, pods, CPE
 When sources disagree, the earlier one wins. Never resolve a disagreement silently: raise it.
 
 1. The protobuf definitions in `api/proto/`.
-2. The high-level design: `docs/hld.md`.
+2. The design: the project HLD, `docs/hld.md`, then the component designs in `docs/design/`.
 3. The brief for the current milestone: `docs/briefs/` (currently `docs/briefs/v0.1.md`).
 4. Settled implementation decisions: `docs/decisions.md`.
 5. This file and `AGENTS-AUGMENT.md`.
@@ -21,8 +21,8 @@ If something you need is not specified in any of them, stop and ask, or record i
 
 Where questions and decisions go:
 
-- **Design questions** (the answer would change the HLD) are listed in the HLD's Open questions section. When one is decided, the HLD text changes to say the answer and the item is removed. Do not log design decisions anywhere else.
-- **Implementation questions** go in `docs/open-questions.md`, one row each. If one depends on a design question, link to the HLD item instead of repeating it.
+- **Design questions** (the answer would change the design) are listed in the Open questions section of the design document they belong to: a component design in `docs/design/`, or the project HLD for questions that cross components. When one is decided, that document's text changes to say the answer and the item is removed. Do not log design decisions anywhere else.
+- **Implementation questions** go in `docs/open-questions.md`, one row each. If one depends on a design question, link to the design item instead of repeating it.
 - **Settled implementation decisions** move from `docs/open-questions.md` to `docs/decisions.md`, under their area, once the maintainer decides. `docs/open-questions.md` holds only questions that are still open.
 
 ## Repository layout
@@ -36,7 +36,7 @@ Where questions and decisions go:
 | `third_party/` | Vendored third-party protos, unmodified, with generated Go code. Today only `cisco-service-layer/` (permission in `NOTICE`); see its README for who may import it |
 | `deploy/` | Container builds and Helm charts |
 | `lab/` | Datasets, the dataset generator, containerlab topologies, end-to-end and conformance tests |
-| `docs/` | HLD, briefs, design proposals (`proposals/`), handoffs (`handoffs/`), open questions, images |
+| `docs/` | Project HLD, component designs (`design/`), briefs, design proposals (`proposals/`), handoffs (`handoffs/`), decisions, open questions, images |
 
 The main Go module is `github.com/segmentrouting/ddte`. It consumes the `api` module through a `replace` directive pointing at `./api`.
 
@@ -50,7 +50,7 @@ The main Go module is `github.com/segmentrouting/ddte`. It consumes the `api` mo
 
 **Confidential material**
 - Never paste, quote or summarize documents marked confidential, internal or under NDA into code, comments, commits, issues or prompts. If you are given one, stop and say so.
-- Design from the HLD and briefs only.
+- Design from the HLD, the component designs and the briefs only.
 
 **Security**
 - No secrets, credentials, private keys or customer data in the repository, test data included.

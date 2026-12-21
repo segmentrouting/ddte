@@ -1,11 +1,11 @@
-DSDN
-Copyright 2026 The DSDN Authors
+DDTE
+Copyright 2026 The DDTE Authors
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
 Cisco Service Layer API protobuf definitions
 
-Bruce McDougall (Cisco Systems) gave consent on 2026-12-15 for DSDN to use the
+Bruce McDougall (Cisco Systems) gave consent on 2026-12-15 for DDTE to use the
 Cisco Service Layer API protobuf definitions
 (https://github.com/Cisco-Service-Layer/service-layer-objmodel). The scope is
 use and redistribution of those protobuf files, and of the Go code generated

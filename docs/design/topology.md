@@ -1,0 +1,65 @@
+# DDTE design: Topology and data collection
+
+Part of the DDTE design. The [project HLD](../hld.md) sets the goals, principles, phasing and architecture this document works within, and lists the other component designs.
+
+This document covers how DDTE models the network, how topology reaches the platform and the app agents, and the message bus that carries it.
+
+## Topology and data model
+
+The network is modeled as many graphs, not one. The platform's graph store holds every layer as the system of record. Each app agent keeps the in-memory topologies it needs, built from the platform's snapshot and versioned changes or, in direct mode, from its own feed with the same model and keys.
+
+**Layers and subgraphs.** Following Jalapeno, a physical network is represented as several graphs: link layer, IGP per address family, SRv6 locators and SIDs, Flex-Algo, BGP peering and reachability for every AFI/SAFI, VPN and VRF subgraphs, and overlays. Endpoints attach at the edge of the graph, as attachment vertices on their ToR, PE or gateway, rather than as full graph nodes. This keeps the graph sized to the network, not to the endpoint count. Layers belong to the normalized model, not to the central store: any component holds the layers its sources provide. BGP-LS, collected centrally or in direct mode, provides the IGP per address family, SRv6 locators and SIDs, Flex-Algo and EPE peering, which is what WAN TE computes on. BMP adds BGP reachability and the VPN and VRF subgraphs. Operator topology files, overlays, attributes and telemetry arrive only through the platform. An agent in direct mode takes its own layers from the network and any others it needs from the platform; layers from the platform go stale by the same TTL rules as attributes if the platform is unreachable. The central graph store holds every layer.
+
+**Portal edges.** A hop from one topology or domain to another is an edge that carries a reference (topology ID, vertex ID). The app that owns the target topology, or the graph store, resolves it. Federation between DDTE instances (a later release) reuses the same mechanism: instances exchange abstract reachability and path offers across portal edges, never their full topology, and authenticate each other with mTLS. An example is an end-to-end TE path across several service providers, or from a service provider's network into a public cloud. An agent in direct mode normally holds its own domain; portal edges come from central data (BGP, EPE, operator configuration), and the owner of the target (another app, the platform or a federated DDTE instance) resolves them. Paths within a domain therefore survive a platform outage, while paths across domains need the platform or the peer instance to be reachable.
+
+**Attributes.** Every vertex and edge carries typed attributes declared in an attribute registry. Built-in attributes cover IGP and TE metrics, delay, bandwidth, utilization, SRLG, affinity and maximum SID depth. Operators register their own, such as sovereignty zone, carbon intensity, cost per Gb or encryption type, and populate them through the operator API, collectors or enrichers.
+
+**Provenance and freshness.** Each attribute value records its source, collection time, TTL and confidence. The registry sets a freshness policy per attribute: stale compliance attributes (sovereignty, secure path) fail closed, and stale optimization attributes (carbon, cost) fail open. Enrichers that pull from external APIs or MCP servers are untrusted inputs, tagged with their provenance.
+
+**Versioning.** Every change carries a monotonic sequence number per topology, and snapshots are tagged with the sequence they include. Agents that apply the same snapshot and changes hold the same graph, and every response is stamped with the topology version it was computed against. An agent in direct mode keeps its own sequence, so its versions also carry a topology epoch that changes when the agent restarts or switches feed; element keys are the same everywhere, because they come from protocol identifiers, so anything shared between agents, such as reservations, is keyed by element, never by sequence.
+
+**Persistent topology view.** The analytics app keeps a view that adds new elements immediately and removes failed elements only after a hold-down period. What-if analysis and capacity planning use it, so a transient failure does not erase part of the network from planning.
+
+**Graph store.** Postgres with [Apache AGE](https://news.apache.org/foundation/entry/asf-project-spotlight-apache-age) (openCypher and SQL, Apache 2.0, ASF governance) is the default. The same database holds reservations, allocations, policy and the audit log, which keeps the number of stateful components small. A storage interface allows other adapters, such as ArcadeDB. The graph store is never on the request path: apps compute in memory. ArangoDB is excluded because its source moved to the [Business Source License](https://www.github.com/arangodb/arangodb/blob/devel/LICENSE) from version 3.12.
+
+## Data collection
+
+Topology is collected centrally in every deployment, and apps may also collect it themselves. Both produce the same normalized model with the same keys, so nothing downstream depends on which way topology arrived.
+
+**Central collection, always.** Collectors feed the platform: they publish to a NATS JetStream bus, and the topology service normalizes, stores and serves snapshots and changes. Every deployment runs at least one central topology feed, from any vendor: GoBMP (BMP; the v0.1 feed, and the source for BGP unicast and peers), the Service Layer collector for IOS XR, or later the IS-IS link-state database through gnmic. Central collection is the platform's record of the network even when every agent runs in direct mode: operator attributes attach to its elements, the reservation ledger and analytics use it, the GUI shows it, and agents fall back to it. It is also the practical home for full BGP tables, which may be too heavy to send to every agent. For high availability, routers send BMP to more than one GoBMP instance, deployed as a stateful set across a multi-node Kubernetes cluster; the topology service applies a repeated message as a no-op, so duplicate feeds are harmless.
+
+**Direct mode, optional per app.** An app's agent can also take topology straight from the network, normalize it in process with the same adapter code the topology service uses, and build its in-memory graph from it. It keeps fresh topology when the platform, bus or database is unavailable, and sees changes one hop from the network, following the fate-sharing argument of Google's decentralized SDN work (see [Prior art](../hld.md#prior-art-and-public-references)). Operator attributes still come from the platform's attribute stream, and the agent falls back to the platform feed when every direct source is down. Agents in direct mode do not use the bus. In v1.0, WAN TE runs in direct mode on IOS XR through the Service Layer API's `SLBgplsTopo.SLBgplsTopoNotifStream` subscription (`sl_bgpls_topology.proto`), which streams BGP-LS topology from two or more route reflectors or SR-PCEs as decoded protobuf messages. Later versions add direct feeds for other vendors, such as the IS-IS link-state database over gNMI, with gnmic running beside the agent.
+
+Each component that holds topology from several sources tracks which elements each source has sent. An element exists while at least one source holds it; the start and end of a source's snapshot (the Service Layer stream's Start and End markers, or a gNMI subscription's initial sync) mark and sweep that source's elements; and a lost source keeps its elements for a hold-down. When sources disagree about an element's attributes, sources of different kinds follow a configurable priority order, by default the Service Layer feed, then BGP-LS through GoBMP, then the IS-IS link-state database, then an operator topology file; between sources of the same kind, such as two route reflectors, the most recent update wins, with configuration order breaking ties, and every disagreement is counted as a metric. A lost source keeps its elements for a hold-down of 30 seconds by default, configurable per kind of source. Direct mode gives agents read-only, TLS-protected connections to routers, and each agent in direct mode is one more topology subscriber on each router it uses, so the routers' limits cap how many agents use it. Route reflectors serve thousands of BGP clients, so direct mode is expected to support hundreds of agents; a scale test with 128, 256 and 512 agents confirms it (v1.0 or v1.1). The design is in `docs/proposals/topology-feeds.md`.
+
+![DDTE data collection: central collection and direct mode](../images/ddte-data-collection.svg)
+
+**Collectors.** A collector is a program separate from the topology service, deployed in its own container, that speaks one source protocol. Off-the-shelf collectors publish in their own formats: GoBMP publishes BMP-derived JSON, gnmic publishes gNMI updates, and Telegraf publishes telemetry. DDTE writes its own collector only where no off-the-shelf one exists: `cmd/ddte-collector-slapi` subscribes to the Service Layer BGP-LS stream for central collection and publishes the messages, with the stream's Start and End markers, to the bus. The topology service normalizes each source in a per-source adapter, and every adapter produces the same model with the same keys. DDTE contains no gNMI client code; gnmic does the subscribing for gNMI sources, centrally or beside an agent. Each vendor needs its own mapping from its native model to DDTE's: IOS-XR is implemented first, and the repository documents how to add Arista, Juniper and others. Telemetry follows the same pattern: Telegraf publishes in its own formats, a small normalizer republishes the signals apps act on (utilization, delay) as DDTE protobuf, and raw metrics flow to the bulk store.
+
+**Central topology collection**
+
+| Source | Protocol | Stage | Notes |
+| --- | --- | --- | --- |
+| BGP (all AFI/SAFI) and BGP-LS | BMP via GoBMP | v0.1 | Reuses Jalapeno's mapping of AFI/SAFI data into the graph. The source for BGP unicast and peers in every release |
+| BGP-LS topology (IOS XR) | Service Layer API, `SLBgplsTopo.SLBgplsTopoNotifStream` | v1.0 (WP3b) | `cmd/ddte-collector-slapi` publishes to NATS; an SL-API adapter in the topology service normalizes it |
+| IGP topology (any vendor) | IS-IS link-state database over gNMI, through gnmic | Roadmap | Subscribes to one or two Level 1-2 routers per area |
+| Operator-supplied topology | A YAML or JSON topology file through the operator API | v1.1 | For networks with no routing protocols or topology feeds, such as some AI backend fabrics, and for labs. Each upload is a full snapshot of that source, marked and swept like any other source, and normalized into the same model and keys; the format follows the dataset generator's topology input |
+
+**App topology collection (direct mode)**
+
+| App | Source | Protocol | Stage | Notes |
+| --- | --- | --- | --- | --- |
+| WAN TE | BGP-LS topology (IOS XR) | Service Layer API, `SLBgplsTopo.SLBgplsTopoNotifStream` | v1.0 | Each agent subscribes to two or more route reflectors or SR-PCEs and embeds the SL-API adapter |
+| WAN TE | IGP topology (any vendor) | IS-IS link-state database over gNMI, through gnmic beside the agent | Roadmap | Same adapter as the central IS-IS feed |
+
+## Message bus and schemas
+
+**Bus.** NATS JetStream is the default: a single binary, subject wildcards that suit per-topology and per-path-class fan-out, request-reply, and leaf nodes for edge sites. NATS remains [Apache 2.0 under the CNCF](https://www.cncf.io/announcements/2025/05/01/cncf-and-synadia-align-on-securing-the-future-of-the-nats-io-project/), and GoBMP publishes to NATS natively ([GoBMP README](https://github.com/sbezverk/gobmp/blob/master/README.md)). Kafka may be added later as a second transport. In particular, the topology service and telemetry collectors should be able to consume from an operator's own Kafka topics (for example, GoBMP's Kafka output) in addition to NATS subjects, since many operators already run Kafka. Redpanda is excluded because of its source-available license.
+
+**Schemas.** Message and API schemas are protobuf, kept in `api/`, with versioned packages (`v1alpha1`, then `v1`) and breaking-change checks in CI. A published compatibility policy tells collector authors which changes they must absorb.
+
+## Open questions
+
+Design questions for this component. When one is decided, the text above changes to say the answer and the item is removed. Cross-cutting questions are in the [project HLD](../hld.md#open-questions).
+
+- [ ] **Service Layer BGP-LS coverage.** Confirm from a capture of the 22-node lab that `SLBgplsTopoNotifStream` carries what DDTE's model needs (nodes, links with delay and bandwidth, SRv6 locators and SIDs, Flex-Algo definitions, SR policy data), and which of GoBMP's fields it lacks. The capture is stored under `lab/datasets/srv6-labs-22/` and the findings go in `docs/notes/slapi-bgpls-mapping.md`.
