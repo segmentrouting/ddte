@@ -17,7 +17,7 @@ host-a reaches host-b along r1-r2-r5 by default (IGP cost 20, 10 ms). r1-r3-r4-r
 | `topology.yaml`, `params.yaml` | The inputs. The dataset and the node scripts are generated from them |
 | `nodes/*.sh` | Generated: each node's addresses, forwarding sysctls, uSID routes and static routes |
 | `Dockerfile` | The node image: Ubuntu with iproute2, tcpdump, ping |
-| `lab.go` | The addresses, the two constraint profiles and the carriers the test expects |
+| `lab.go` | The addresses, the two intent templates and the carriers the test expects |
 | `lab_test.go` | The expected carriers equal what `pkg/compute` computes from the dataset |
 | `stack_test.go`, `traffic_test.go` | Build tag `e2e`: the control plane in-process, then the traffic test |
 | `run.sh` | Builds, deploys, runs the test, prints diagnostics on failure, destroys the lab |

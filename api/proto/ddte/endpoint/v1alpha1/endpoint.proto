@@ -86,10 +86,10 @@ message InstalledPath {
   string lease_id = 2;
   repeated ddte.common.v1alpha1.Instruction instructions = 3;
   uint64 topology_sequence = 4;
-  // The destination prefix, profile and source address of the original
+  // The destination prefix, intent template and source address of the original
   // result, echoed so the agent can recompute without the original request.
   string destination_prefix = 5;
-  ddte.common.v1alpha1.ConstraintProfileRef profile = 6;
+  ddte.common.v1alpha1.IntentTemplateRef intent_template = 6;
   string source_address = 7;
   // The bandwidth the path was requested with, echoed so the agent can
   // recompute a reservation-style encoding after Replay. Unset if none was
@@ -115,7 +115,7 @@ message PathRequest {
   // Client-chosen ID echoed in the response.
   string request_id = 1;
   ddte.common.v1alpha1.Destination destination = 2;
-  ddte.common.v1alpha1.ConstraintProfileRef profile = 3;
+  ddte.common.v1alpha1.IntentTemplateRef intent_template = 3;
   // Optional bandwidth; unset means none requested.
   optional uint64 bandwidth_bps = 4;
   // Optional group (maps to an SGT); checked against policy.
@@ -159,7 +159,7 @@ message GroupRequest {
   string request_id = 1;
   string workload_id = 2;
   repeated GroupMember members = 3;
-  ddte.common.v1alpha1.ConstraintProfileRef profile = 4;
+  ddte.common.v1alpha1.IntentTemplateRef intent_template = 4;
   ddte.common.v1alpha1.Diversity diversity = 5;
   Sharing sharing = 6;
   google.protobuf.Duration lease_duration = 7;

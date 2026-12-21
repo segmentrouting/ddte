@@ -130,8 +130,8 @@ func (e *entry) authorizeSession(s *identitypb.SessionAuthorization) (bool, erro
 }
 
 func (e *entry) authorizePath(p *identitypb.PathAuthorization) (bool, error) {
-	if p.GetProfile().GetName() == "" {
-		return false, status.Error(codes.InvalidArgument, "profile name is required")
+	if p.GetIntentTemplate().GetName() == "" {
+		return false, status.Error(codes.InvalidArgument, "intent template name is required")
 	}
 	dest, err := netip.ParsePrefix(p.GetResolvedDestinationPrefix())
 	if err != nil {
@@ -142,7 +142,7 @@ func (e *entry) authorizePath(p *identitypb.PathAuthorization) (bool, error) {
 		return false, status.Errorf(codes.InvalidArgument, "source address: %v", err)
 	}
 	// Every check runs, so the time taken does not reveal which one failed.
-	ok := e.profiles[p.GetProfile().GetName()]
+	ok := e.intentTemplates[p.GetIntentTemplate().GetName()]
 	ok = coversPrefix(e.dest, dest.Masked()) && ok
 	ok = covers(e.src, src) && ok
 	if g := p.GetGroup(); g != "" {
@@ -152,15 +152,15 @@ func (e *entry) authorizePath(p *identitypb.PathAuthorization) (bool, error) {
 }
 
 func (e *entry) authorizeGroup(g *identitypb.GroupAuthorization) (bool, error) {
-	if g.GetProfile().GetName() == "" {
-		return false, status.Error(codes.InvalidArgument, "profile name is required")
+	if g.GetIntentTemplate().GetName() == "" {
+		return false, status.Error(codes.InvalidArgument, "intent template name is required")
 	}
 	for _, a := range g.GetMemberAddresses() {
 		if _, err := netip.ParseAddr(a); err != nil {
 			return false, status.Errorf(codes.InvalidArgument, "member address %q: %v", a, err)
 		}
 	}
-	return e.profiles[g.GetProfile().GetName()], nil
+	return e.intentTemplates[g.GetIntentTemplate().GetName()], nil
 }
 
 func covers(allowed []netip.Prefix, a netip.Addr) bool {

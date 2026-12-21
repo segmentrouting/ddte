@@ -224,16 +224,16 @@ func TestShortestDAG(t *testing.T) {
 // --- The scenario set -----------------------------------------------------------
 
 type scenarioRequest struct {
-	ID      string `json:"id"`
-	Source  string `json:"source"`
-	Dest    string `json:"destination"`
-	Profile struct {
+	ID             string `json:"id"`
+	Source         string `json:"source"`
+	Dest           string `json:"destination"`
+	IntentTemplate struct {
 		Algorithm uint32   `json:"algorithm"`
 		Metric    string   `json:"metric"`
 		Include   []string `json:"include"`
 		Avoid     []string `json:"avoid"`
 		Where     []any    `json:"where"`
-	} `json:"profile"`
+	} `json:"intent_template"`
 }
 
 type scenarioPath struct {
@@ -305,20 +305,20 @@ func TestScenarioPaths(t *testing.T) {
 	}
 
 	for _, rq := range reqs {
-		if len(rq.Profile.Where) > 0 {
+		if len(rq.IntentTemplate.Where) > 0 {
 			continue // operator attributes: covered with the constraint engine
 		}
 		t.Run(rq.ID, func(t *testing.T) {
-			native, err := net.Graph.Topology(graph.Selector{MT: 2, Algorithm: rq.Profile.Algorithm})
+			native, err := net.Graph.Topology(graph.Selector{MT: 2, Algorithm: rq.IntentTemplate.Algorithm})
 			if err != nil {
 				t.Fatal(err)
 			}
 			cons := graph.Constraints{Always: []string{net.NodeKey[rq.Source], net.NodeKey[rq.Dest]}}
-			if rq.Profile.Metric == "delay" && rq.Profile.Algorithm == 0 {
+			if rq.IntentTemplate.Metric == "delay" && rq.IntentTemplate.Algorithm == 0 {
 				cons.Cost = costByDelay
 			}
 			avoid := map[string]bool{}
-			for _, n := range rq.Profile.Avoid {
+			for _, n := range rq.IntentTemplate.Avoid {
 				avoid[net.NodeKey[n]] = true
 			}
 			cons.KeepNode = func(n *topologypb.Node) bool { return !avoid[n.Key] }
@@ -327,7 +327,7 @@ func TestScenarioPaths(t *testing.T) {
 			sidx, _ := top.Index(net.NodeKey[rq.Source])
 			didx, _ := top.Index(net.NodeKey[rq.Dest])
 			req := solvers.Request{Source: sidx, Destination: didx}
-			for _, n := range rq.Profile.Include {
+			for _, n := range rq.IntentTemplate.Include {
 				i, _ := top.Index(net.NodeKey[n])
 				req.Via = append(req.Via, i)
 			}

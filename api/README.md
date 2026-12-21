@@ -7,7 +7,7 @@ Protobuf definitions for DDTE. Draft for review; not yet compiled or linted (WP1
 | `ddte.common.v1alpha1` | `proto/ddte/common/v1alpha1/common.proto` | Shared types: destinations, capabilities, instructions, factored form, results, errors, attributes |
 | `ddte.endpoint.v1alpha1` | `proto/ddte/endpoint/v1alpha1/endpoint.proto` | Endpoint API: session stream plus unary forms |
 | `ddte.topology.v1alpha1` | `proto/ddte/topology/v1alpha1/topology.proto` | Internal: normalized topology model, snapshots, change stream |
-| `ddte.operator.v1alpha1` | `proto/ddte/operator/v1alpha1/operator.proto` | Operator API subset: attribute registry, constraint profiles |
+| `ddte.operator.v1alpha1` | `proto/ddte/operator/v1alpha1/operator.proto` | Operator API subset: attribute registry, intent templates |
 
 ## Build
 

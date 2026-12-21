@@ -146,12 +146,12 @@ def native_metric(net, algo):
     return {METRIC_IGP: "igp", METRIC_DELAY: "delay"}[net.flex[algo][0]]
 
 
-def resolve_metric(net, profile):
+def resolve_metric(net, intent_template):
     """The metric a request optimises. Only algorithm 0 may optimise a metric
     other than its own, because a Flex-Algo's topology is fixed by its
     definition: a path may only use links the algorithm's routers can use."""
-    algo = profile["algorithm"]
-    want = profile.get("metric", "algorithm-default")
+    algo = intent_template["algorithm"]
+    want = intent_template.get("metric", "algorithm-default")
     if want == "algorithm-default":
         return native_metric(net, algo)
     assert algo == 0 or want == native_metric(net, algo), "a Flex-Algo request cannot change the metric"
@@ -177,7 +177,7 @@ def passes(attrs, name, scope, flt):
 
 def constrain(g, req, attrs):
     """Apply the request's constraints to a copy of the algorithm graph."""
-    prof = req["profile"]
+    prof = req["intent_template"]
     c = nx.DiGraph()
     c.add_nodes_from(g.nodes)
     for u, v, d in g.edges(data=True):
@@ -234,7 +234,7 @@ def sort_key(net, path):
 def request_paths(g, req):
     """All optimal simple paths for a request, including any required node."""
     src, dst = req["source"], req["destination"]
-    must = req["profile"].get("include", [])
+    must = req["intent_template"].get("include", [])
     if not must:
         return optimal_paths(g, src, dst)
     assert len(must) == 1, "the oracle supports one required node per request"
@@ -305,7 +305,7 @@ def segment_table(native, constrained, path):
 
 
 def solve(net, req, attrs):
-    prof = req["profile"]
+    prof = req["intent_template"]
     metric = resolve_metric(net, prof)
     native = algorithm_graph(net, prof["algorithm"], native_metric(net, prof["algorithm"]))
     g = constrain(algorithm_graph(net, prof["algorithm"], metric), req, attrs)

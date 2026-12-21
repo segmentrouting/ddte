@@ -20,7 +20,7 @@ import (
 	"github.com/segmentrouting/ddte/pkg/graph"
 )
 
-// Compiled is a constraint profile ready to evaluate.
+// Compiled is an intent template ready to evaluate.
 type Compiled struct {
 	env              *Env
 	node, link, cost *expr
@@ -33,10 +33,10 @@ type expr struct {
 	allAttributeUse map[string]bool // every attribute the expression mentions
 }
 
-// Compile checks the profile (as CheckProfile does) and prepares its
-// expressions for evaluation. It returns CheckProfile's warnings.
-func (e *Env) Compile(p *operatorpb.ConstraintProfile) (*Compiled, []string, error) {
-	warnings, err := e.CheckProfile(p)
+// Compile checks the intent template (as CheckIntentTemplate does) and prepares its
+// expressions for evaluation. It returns CheckIntentTemplate's warnings.
+func (e *Env) Compile(p *operatorpb.IntentTemplate) (*Compiled, []string, error) {
+	warnings, err := e.CheckIntentTemplate(p)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -75,11 +75,11 @@ func (e *Env) Compile(p *operatorpb.ConstraintProfile) (*Compiled, []string, err
 	return c, warnings, nil
 }
 
-// HasConstraints reports whether the profile filters or costs anything. A
-// profile that does not is plain natural routing.
+// HasConstraints reports whether the intent template filters or costs anything. A
+// intent template that does not is plain natural routing.
 func (c *Compiled) HasConstraints() bool { return c.node != nil || c.link != nil || c.cost != nil }
 
-// HasCost reports whether the profile replaces the link cost.
+// HasCost reports whether the intent template replaces the link cost.
 func (c *Compiled) HasCost() bool { return c.cost != nil }
 
 // Options control evaluation.
@@ -97,7 +97,7 @@ type Stats struct {
 	EvalErrors atomic.Uint64
 }
 
-// Constraints returns the graph constraints for this profile. Routers named in
+// Constraints returns the graph constraints for this intent template. Routers named in
 // always, the request's endpoints, are never excluded.
 //
 // An element is excluded when an expression is false, when it fails to

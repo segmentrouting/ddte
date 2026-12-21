@@ -263,44 +263,44 @@ func TestSetAttributeValues(t *testing.T) {
 	})
 }
 
-func TestConstraintProfiles(t *testing.T) {
+func TestIntentTemplates(t *testing.T) {
 	ctx := context.Background()
-	create := func(s *Service, p *operatorpb.ConstraintProfile) error {
-		_, err := s.CreateConstraintProfile(ctx, &operatorpb.CreateConstraintProfileRequest{Profile: p})
+	create := func(s *Service, p *operatorpb.IntentTemplate) error {
+		_, err := s.CreateIntentTemplate(ctx, &operatorpb.CreateIntentTemplateRequest{IntentTemplate: p})
 		return err
 	}
 
 	t.Run("create, get, list, delete", func(t *testing.T) {
 		s := newSvc(t)
 		register(t, s, countryAttr())
-		p := &operatorpb.ConstraintProfile{Name: "eu-only", LinkFilter: "link.attributes.country_codes == 'BEL'", Cost: "link.delay_us"}
+		p := &operatorpb.IntentTemplate{Name: "eu-only", LinkFilter: "link.attributes.country_codes == 'BEL'", Cost: "link.delay_us"}
 		if err := create(s, p); err != nil {
 			t.Fatal(err)
 		}
-		g, err := s.GetConstraintProfile(ctx, &operatorpb.GetConstraintProfileRequest{Name: "eu-only"})
-		if err != nil || g.Profile.LinkFilter != p.LinkFilter {
+		g, err := s.GetIntentTemplate(ctx, &operatorpb.GetIntentTemplateRequest{Name: "eu-only"})
+		if err != nil || g.IntentTemplate.LinkFilter != p.LinkFilter {
 			t.Fatalf("get = %v, %v", g, err)
 		}
-		if err := create(s, &operatorpb.ConstraintProfile{Name: "another"}); err != nil {
+		if err := create(s, &operatorpb.IntentTemplate{Name: "another"}); err != nil {
 			t.Fatal(err)
 		}
-		l, _ := s.ListConstraintProfiles(ctx, &operatorpb.ListConstraintProfilesRequest{})
-		if len(l.Profiles) != 2 || l.Profiles[0].Name != "another" {
-			t.Fatalf("list = %v", l.Profiles)
+		l, _ := s.ListIntentTemplates(ctx, &operatorpb.ListIntentTemplatesRequest{})
+		if len(l.IntentTemplates) != 2 || l.IntentTemplates[0].Name != "another" {
+			t.Fatalf("list = %v", l.IntentTemplates)
 		}
 		wantCode(t, create(s, p), codes.AlreadyExists)
-		if _, err := s.DeleteConstraintProfile(ctx, &operatorpb.DeleteConstraintProfileRequest{Name: "eu-only"}); err != nil {
+		if _, err := s.DeleteIntentTemplate(ctx, &operatorpb.DeleteIntentTemplateRequest{Name: "eu-only"}); err != nil {
 			t.Fatal(err)
 		}
-		_, err = s.GetConstraintProfile(ctx, &operatorpb.GetConstraintProfileRequest{Name: "eu-only"})
+		_, err = s.GetIntentTemplate(ctx, &operatorpb.GetIntentTemplateRequest{Name: "eu-only"})
 		wantCode(t, err, codes.NotFound)
-		_, err = s.DeleteConstraintProfile(ctx, &operatorpb.DeleteConstraintProfileRequest{Name: "eu-only"})
+		_, err = s.DeleteIntentTemplate(ctx, &operatorpb.DeleteIntentTemplateRequest{Name: "eu-only"})
 		wantCode(t, err, codes.NotFound)
 	})
 
-	t.Run("a profile can use an attribute only after it is registered", func(t *testing.T) {
+	t.Run("an intent template can use an attribute only after it is registered", func(t *testing.T) {
 		s := newSvc(t)
-		p := &operatorpb.ConstraintProfile{Name: "p", LinkFilter: "link.attributes.country_codes == 'BEL'"}
+		p := &operatorpb.IntentTemplate{Name: "p", LinkFilter: "link.attributes.country_codes == 'BEL'"}
 		wantCode(t, create(s, p), codes.InvalidArgument)
 		register(t, s, countryAttr())
 		if err := create(s, p); err != nil {
@@ -308,7 +308,7 @@ func TestConstraintProfiles(t *testing.T) {
 		}
 	})
 
-	bad := map[string]*operatorpb.ConstraintProfile{
+	bad := map[string]*operatorpb.IntentTemplate{
 		"nil":                nil,
 		"bad name":           {Name: "Has Space"},
 		"empty name":         {},
@@ -335,12 +335,12 @@ func TestConstraintProfiles(t *testing.T) {
 		carbon.Name, carbon.Type = "carbon", operatorpb.AttributeType_ATTRIBUTE_TYPE_DOUBLE
 		carbon.FreshnessPolicy = operatorpb.FreshnessPolicy_FRESHNESS_POLICY_FAIL_OPEN
 		register(t, s, carbon)
-		r, err := s.CreateConstraintProfile(ctx, &operatorpb.CreateConstraintProfileRequest{Profile: &operatorpb.ConstraintProfile{
+		r, err := s.CreateIntentTemplate(ctx, &operatorpb.CreateIntentTemplateRequest{IntentTemplate: &operatorpb.IntentTemplate{
 			Name: "green", Cost: "link.attributes.carbon"}})
 		if err != nil || len(r.Warnings) != 1 || !strings.Contains(r.Warnings[0], "carbon") {
 			t.Fatalf("resp = %v, err = %v", r, err)
 		}
-		r, err = s.CreateConstraintProfile(ctx, &operatorpb.CreateConstraintProfileRequest{Profile: &operatorpb.ConstraintProfile{
+		r, err = s.CreateIntentTemplate(ctx, &operatorpb.CreateIntentTemplateRequest{IntentTemplate: &operatorpb.IntentTemplate{
 			Name: "green-guarded", Cost: "has(link.attributes.carbon) ? link.attributes.carbon : 0.0"}})
 		if err != nil || len(r.Warnings) != 0 {
 			t.Fatalf("resp = %v, err = %v", r, err)
@@ -349,21 +349,21 @@ func TestConstraintProfiles(t *testing.T) {
 
 	t.Run("accepts flex-algo and waypoints", func(t *testing.T) {
 		s := newSvc(t)
-		if err := create(s, &operatorpb.ConstraintProfile{Name: "p", FlexAlgo: 128, WaypointNodeKeys: []string{"n1", "n2"}}); err != nil {
+		if err := create(s, &operatorpb.IntentTemplate{Name: "p", FlexAlgo: 128, WaypointNodeKeys: []string{"n1", "n2"}}); err != nil {
 			t.Fatal(err)
 		}
 	})
 
-	t.Run("stored profile is not aliased to the caller's message", func(t *testing.T) {
+	t.Run("stored intent template is not aliased to the caller's message", func(t *testing.T) {
 		s := newSvc(t)
-		p := &operatorpb.ConstraintProfile{Name: "p", Description: "before"}
+		p := &operatorpb.IntentTemplate{Name: "p", Description: "before"}
 		if err := create(s, p); err != nil {
 			t.Fatal(err)
 		}
 		p.Description = "after"
-		g, _ := s.GetConstraintProfile(ctx, &operatorpb.GetConstraintProfileRequest{Name: "p"})
-		if g.Profile.Description != "before" {
-			t.Fatalf("description = %q", g.Profile.Description)
+		g, _ := s.GetIntentTemplate(ctx, &operatorpb.GetIntentTemplateRequest{Name: "p"})
+		if g.IntentTemplate.Description != "before" {
+			t.Fatalf("description = %q", g.IntentTemplate.Description)
 		}
 	})
 }

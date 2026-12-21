@@ -73,7 +73,7 @@ func newRig(t *testing.T) *rig {
 	}
 	srv := grpc.NewServer()
 	operatorpb.RegisterAttributeServiceServer(srv, svc)
-	operatorpb.RegisterConstraintProfileServiceServer(srv, svc)
+	operatorpb.RegisterIntentTemplateServiceServer(srv, svc)
 	topologypb.RegisterTopologyServiceServer(srv, r.topo)
 	endpointpb.RegisterEndpointServiceServer(srv, r.endpoint)
 	lis := bufconn.Listen(1 << 20)
@@ -129,8 +129,8 @@ func TestHelpAndUsageErrors(t *testing.T) {
 
 	for _, args := range [][]string{
 		{"nonsense"}, {"topology"}, {"topology", "show", "everything"}, {"topology", "show", "--layer", "mpls"},
-		{"profile"}, {"profile", "get"}, {"profile", "frobnicate"}, {"attribute", "set", "a", "b"},
-		{"path", "request"}, {"path", "request", "2001:db8::1", "--profile", "p"}, {"profile", "list", "-o", "yaml"},
+		{"intent-template"}, {"intent-template", "get"}, {"intent-template", "frobnicate"}, {"attribute", "set", "a", "b"},
+		{"path", "request"}, {"path", "request", "2001:db8::1", "--intent-template", "p"}, {"intent-template", "list", "-o", "yaml"},
 	} {
 		_, errOut, err := r.run(args...)
 		if err == nil {
@@ -151,13 +151,13 @@ const DDTETokenHint = "DDTE_CTL_TOKEN"
 
 func TestTheTokenComesFromTheEnvironmentAndNeverAFlag(t *testing.T) {
 	r := newRig(t)
-	if _, _, err := r.runEnv(map[string]string{}, "profile", "list"); err == nil || !strings.Contains(err.Error(), TokenEnv) {
+	if _, _, err := r.runEnv(map[string]string{}, "intent-template", "list"); err == nil || !strings.Contains(err.Error(), TokenEnv) {
 		t.Errorf("with no token: %v", err)
 	}
-	if _, _, err := r.run("profile", "list", "--token", "x"); err == nil {
+	if _, _, err := r.run("intent-template", "list", "--token", "x"); err == nil {
 		t.Error("a --token flag was accepted")
 	}
-	if _, _, err := r.runEnv(map[string]string{TokenEnv: "secret-1", PlatformEnv: "127.0.0.1:9999"}, "profile", "list"); err != nil {
+	if _, _, err := r.runEnv(map[string]string{TokenEnv: "secret-1", PlatformEnv: "127.0.0.1:9999"}, "intent-template", "list"); err != nil {
 		t.Fatal(err)
 	}
 	if got := r.dialed; len(got) != 1 || got[0] != "127.0.0.1:9999 secret-1" {
@@ -168,7 +168,7 @@ func TestTheTokenComesFromTheEnvironmentAndNeverAFlag(t *testing.T) {
 func TestDevModeStaysOnLoopbackUnlessOverridden(t *testing.T) {
 	r := newRig(t)
 	for _, addr := range []string{"10.0.0.5:8443", "ddte.example.com:8443", "[2001:db8::1]:8443"} {
-		if _, _, err := r.run("profile", "list", "--platform", addr); err == nil || !strings.Contains(err.Error(), "allow-non-loopback") {
+		if _, _, err := r.run("intent-template", "list", "--platform", addr); err == nil || !strings.Contains(err.Error(), "allow-non-loopback") {
 			t.Errorf("%s: %v", addr, err)
 		}
 	}
@@ -176,49 +176,49 @@ func TestDevModeStaysOnLoopbackUnlessOverridden(t *testing.T) {
 		t.Fatalf("dialed %v before the check", r.dialed)
 	}
 	for _, addr := range []string{"127.0.0.1:1", "localhost:1", "[::1]:1"} {
-		if _, _, err := r.run("profile", "list", "--platform", addr); err != nil {
+		if _, _, err := r.run("intent-template", "list", "--platform", addr); err != nil {
 			t.Errorf("%s: %v", addr, err)
 		}
 	}
-	if _, _, err := r.run("profile", "list", "--platform", "10.0.0.5:8443", "--allow-non-loopback"); err != nil {
+	if _, _, err := r.run("intent-template", "list", "--platform", "10.0.0.5:8443", "--allow-non-loopback"); err != nil {
 		t.Errorf("override: %v", err)
 	}
 	env := map[string]string{TokenEnv: "t", PlatformEnv: "10.0.0.5:8443", AllowRemoteEnv: "true"}
-	if _, _, err := r.runEnv(env, "profile", "list"); err != nil {
+	if _, _, err := r.runEnv(env, "intent-template", "list"); err != nil {
 		t.Errorf("override by environment: %v", err)
 	}
 	env[AllowRemoteEnv] = "yes please"
-	if _, _, err := r.runEnv(env, "profile", "list"); err == nil {
+	if _, _, err := r.runEnv(env, "intent-template", "list"); err == nil {
 		t.Error("an environment value other than true lifted the loopback rule")
 	}
 }
 
-func TestProfiles(t *testing.T) {
+func TestIntentTemplates(t *testing.T) {
 	r := newRig(t)
-	if out, _, err := r.run("profile", "create", "low-delay", "--flex-algo", "128", "--description", "minimize delay"); err != nil || !strings.Contains(out, "profile low-delay created") {
+	if out, _, err := r.run("intent-template", "create", "low-delay", "--flex-algo", "128", "--description", "minimize delay"); err != nil || !strings.Contains(out, "intent template low-delay created") {
 		t.Fatalf("create: %q %v", out, err)
 	}
 	// Flags may follow the positional name or come before it.
-	if _, _, err := r.run("profile", "create", "--node-filter", `!(node.name in ["r2"])`, "avoid-r2"); err != nil {
+	if _, _, err := r.run("intent-template", "create", "--node-filter", `!(node.name in ["r2"])`, "avoid-r2"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := r.run("profile", "create", "low-delay"); err == nil {
-		t.Error("a duplicate profile was accepted")
+	if _, _, err := r.run("intent-template", "create", "low-delay"); err == nil {
+		t.Error("a duplicate intent template was accepted")
 	}
-	if _, _, err := r.run("profile", "create", "bad", "--node-filter", "node.nonsense ==="); err == nil {
+	if _, _, err := r.run("intent-template", "create", "bad", "--node-filter", "node.nonsense ==="); err == nil {
 		t.Error("an invalid CEL expression was accepted")
 	}
 
-	out, _, err := r.run("profile", "list")
+	out, _, err := r.run("intent-template", "list")
 	if err != nil {
 		t.Fatal(err)
 	}
 	mustContain(t, "list", out, "NAME", "FLEX-ALGO", "low-delay", "128", "avoid-r2", `!(node.name in ["r2"])`)
 	if strings.Index(out, "avoid-r2") > strings.Index(out, "low-delay") {
-		t.Errorf("profiles are not sorted:\n%s", out)
+		t.Errorf("intent templates are not sorted:\n%s", out)
 	}
 
-	js, _, err := r.run("profile", "list", "-o", "json")
+	js, _, err := r.run("intent-template", "list", "-o", "json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,42 +227,42 @@ func TestProfiles(t *testing.T) {
 		t.Errorf("json list: %v\n%s", err, js)
 	}
 
-	got, _, err := r.run("profile", "get", "low-delay")
+	got, _, err := r.run("intent-template", "get", "low-delay")
 	if err != nil {
 		t.Fatal(err)
 	}
 	mustContain(t, "get", got, `"name": "low-delay"`, `"flexAlgo": 128`)
-	if _, _, err := r.run("profile", "get", "nope"); err == nil || !strings.Contains(err.Error(), "not found") {
+	if _, _, err := r.run("intent-template", "get", "nope"); err == nil || !strings.Contains(err.Error(), "not found") {
 		t.Errorf("get missing: %v", err)
 	}
-	if out, _, err := r.run("profile", "delete", "low-delay"); err != nil || !strings.Contains(out, "deleted") {
+	if out, _, err := r.run("intent-template", "delete", "low-delay"); err != nil || !strings.Contains(out, "deleted") {
 		t.Errorf("delete: %q %v", out, err)
 	}
-	if _, _, err := r.run("profile", "delete", "low-delay"); err == nil {
+	if _, _, err := r.run("intent-template", "delete", "low-delay"); err == nil {
 		t.Error("deleting twice succeeded")
 	}
 }
 
-func TestProfileFromAFile(t *testing.T) {
+func TestIntentTemplateFromAFile(t *testing.T) {
 	r := newRig(t)
 	r.files["p.yaml"] = "name: eu-only\ndescription: stay in the EU\nlink-filter: 'true'\nexact: true\nwaypoints: [a, b]\n"
-	if _, _, err := r.run("profile", "create", "-f", "p.yaml"); err != nil {
+	if _, _, err := r.run("intent-template", "create", "-f", "p.yaml"); err != nil {
 		t.Fatal(err)
 	}
-	got, _, err := r.run("profile", "get", "eu-only")
+	got, _, err := r.run("intent-template", "get", "eu-only")
 	if err != nil {
 		t.Fatal(err)
 	}
 	mustContain(t, "get", got, `"exact": true`, `"waypointNodeKeys"`, `"a"`, `"b"`)
 
 	r.files["typo.yaml"] = "name: x\nlnk-filter: 'true'\n"
-	if _, _, err := r.run("profile", "create", "-f", "typo.yaml"); err == nil {
+	if _, _, err := r.run("intent-template", "create", "-f", "typo.yaml"); err == nil {
 		t.Error("an unknown field in the file was ignored")
 	}
-	if _, _, err := r.run("profile", "create", "-f", "missing.yaml"); err == nil {
+	if _, _, err := r.run("intent-template", "create", "-f", "missing.yaml"); err == nil {
 		t.Error("a missing file was accepted")
 	}
-	if _, _, err := r.run("profile", "create", "-f", "p.yaml", "extra"); err == nil {
+	if _, _, err := r.run("intent-template", "create", "-f", "p.yaml", "extra"); err == nil {
 		t.Error("a name and -f together were accepted")
 	}
 }
@@ -445,7 +445,7 @@ func TestTopologyShow(t *testing.T) {
 func TestPathRequest(t *testing.T) {
 	r := newRig(t)
 	r.endpoint.resp = &endpointpb.PathResponse{Outcome: &endpointpb.PathResponse_Result{Result: &commonpb.PathResult{
-		PathId: "path-1", DestinationPrefix: "2001:db8:bb::/64", Profile: &commonpb.ConstraintProfileRef{Name: "low-delay"},
+		PathId: "path-1", DestinationPrefix: "2001:db8:bb::/64", IntentTemplate: &commonpb.IntentTemplateRef{Name: "low-delay"},
 		Lease:   &commonpb.Lease{LeaseId: "lease-1", ExpiresAt: timestamppb.New(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC))},
 		Metrics: &commonpb.MetricSummary{IgpMetric: 30, HopCount: 3},
 		Primary: []*commonpb.Instruction{{Kind: &commonpb.Instruction_Srv6{Srv6: &commonpb.Srv6Instruction{
@@ -453,7 +453,7 @@ func TestPathRequest(t *testing.T) {
 	}}}
 
 	out, errOut, err := r.runEnv(map[string]string{TokenEnv: "host-token"},
-		"path", "request", "2001:db8:bb::2", "--profile", "low-delay", "--source", "2001:db8:aa::2", "--bandwidth", "1000000")
+		"path", "request", "2001:db8:bb::2", "--intent-template", "low-delay", "--source", "2001:db8:aa::2", "--bandwidth", "1000000")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -465,7 +465,7 @@ func TestPathRequest(t *testing.T) {
 	}
 
 	q := r.endpoint.got
-	if q.GetRequest().GetDestination().GetAddress() != "2001:db8:bb::2" || q.GetRequest().GetProfile().GetName() != "low-delay" ||
+	if q.GetRequest().GetDestination().GetAddress() != "2001:db8:bb::2" || q.GetRequest().GetIntentTemplate().GetName() != "low-delay" ||
 		q.GetRequest().GetBandwidthBps() != 1_000_000 || len(q.GetSourceAddresses()) != 1 || q.GetSourceAddresses()[0] != "2001:db8:aa::2" ||
 		q.GetCapabilities().GetMaxSidDepth() != 8 || len(q.GetCapabilities().GetUsidModes()) != 2 || q.GetRequest().GetRequestId() == "" {
 		t.Errorf("request sent: %v", q)
@@ -473,7 +473,7 @@ func TestPathRequest(t *testing.T) {
 
 	// The destination's kind follows what the user typed; no bandwidth means none.
 	for dest, kind := range map[string]string{"2001:db8:bb::2": "address", "2001:db8:bb::/64": "prefix", "llm.example": "service"} {
-		if _, _, err := r.run("path", "request", dest, "--profile", "p", "--source", "2001:db8:aa::2"); err != nil {
+		if _, _, err := r.run("path", "request", dest, "--intent-template", "p", "--source", "2001:db8:aa::2"); err != nil {
 			t.Fatal(err)
 		}
 		d := r.endpoint.got.GetRequest().GetDestination()
@@ -486,7 +486,7 @@ func TestPathRequest(t *testing.T) {
 		}
 	}
 
-	js, _, err := r.run("path", "request", "2001:db8:bb::2", "--profile", "p", "--source", "2001:db8:aa::2", "-o", "json")
+	js, _, err := r.run("path", "request", "2001:db8:bb::2", "--intent-template", "p", "--source", "2001:db8:aa::2", "-o", "json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -494,7 +494,7 @@ func TestPathRequest(t *testing.T) {
 	if err := json.Unmarshal([]byte(js), &m); err != nil || m["pathId"] != "path-1" {
 		t.Errorf("json: %v\n%s", err, js)
 	}
-	if _, _, err := r.run("path", "request", "x", "--profile", "p", "--source", "not-an-address"); err == nil {
+	if _, _, err := r.run("path", "request", "x", "--intent-template", "p", "--source", "not-an-address"); err == nil {
 		t.Error("a bad --source was accepted")
 	}
 }
@@ -503,7 +503,7 @@ func TestPathRequestRefused(t *testing.T) {
 	r := newRig(t)
 	r.endpoint.resp = &endpointpb.PathResponse{Outcome: &endpointpb.PathResponse_Error{Error: &commonpb.ErrorDetail{
 		Reason: commonpb.Reason_REASON_NO_PATH, Message: "no route to the destination"}}}
-	_, _, err := r.run("path", "request", "2001:db8:bb::2", "--profile", "p", "--source", "2001:db8:aa::2")
+	_, _, err := r.run("path", "request", "2001:db8:bb::2", "--intent-template", "p", "--source", "2001:db8:aa::2")
 	if err == nil {
 		t.Fatal("a refusal exited cleanly: scripts could not tell")
 	}

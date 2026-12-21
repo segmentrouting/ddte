@@ -2,7 +2,7 @@
 // Copyright 2026 The DDTE Authors
 
 // Package ctl implements ddtectl, the DDTE command-line tool. It is modeled on
-// kubectl: a noun and a verb (`ddtectl profile create ...`), tables for people
+// kubectl: a noun and a verb (`ddtectl intent-template create ...`), tables for people
 // and -o json for scripts. v0.1 is dev mode only: a static token from the
 // environment and plaintext gRPC.
 package ctl
@@ -67,28 +67,28 @@ func defaultDial(addr, token string) (grpc.ClientConnInterface, func() error, er
 // errUsage marks an error that should be followed by the usage text.
 var errUsage = errors.New("usage")
 
-const usage = `ddtectl talks to a DDTE platform and a WAN TE agent (dev mode).
+const usage = `ddtectl talks to a DDTE platform and a TE agent (dev mode).
 
 Usage:
   ddtectl topology show [nodes|links|prefixes] [--layer LAYER]
   ddtectl attribute list
   ddtectl attribute register NAME --type TYPE --applies-to KINDS [--freshness POLICY] [--ttl DURATION] [--description TEXT]
   ddtectl attribute set ELEMENT_KEY NAME VALUE
-  ddtectl profile list
-  ddtectl profile get NAME
-  ddtectl profile create NAME [--flex-algo N] [--node-filter CEL] [--link-filter CEL] [--cost CEL] [--waypoint KEY]... [--exact]
-  ddtectl profile create -f FILE
-  ddtectl profile delete NAME
-  ddtectl path request DESTINATION --profile NAME [--source ADDR] [--bandwidth BPS]
+  ddtectl intent-template list
+  ddtectl intent-template get NAME
+  ddtectl intent-template create NAME [--flex-algo N] [--node-filter CEL] [--link-filter CEL] [--cost CEL] [--waypoint KEY]... [--exact]
+  ddtectl intent-template create -f FILE
+  ddtectl intent-template delete NAME
+  ddtectl path request DESTINATION --intent-template NAME [--source ADDR] [--bandwidth BPS]
 
 Common flags:
   --platform ADDR        the platform (default 127.0.0.1:8443, or DDTE_CTL_PLATFORM)
-  --agent ADDR           the WAN TE agent, for path request (default 127.0.0.1:8444, or DDTE_CTL_AGENT)
+  --agent ADDR           the TE agent, for path request (default 127.0.0.1:8444, or DDTE_CTL_AGENT)
   --allow-non-loopback   talk to a non-loopback address; the token then crosses the network in clear text
   -o table|json          output format (default table)
 
 The token comes from DDTE_CTL_TOKEN: an operator token for topology, attribute
-and profile; an endpoint's token for path request.
+and intent template; an endpoint's token for path request.
 `
 
 // Run executes one ddtectl command. args excludes the program name.
@@ -106,8 +106,8 @@ func Run(ctx context.Context, args []string, o Options) error {
 		err = runTopology(ctx, args[1:], o)
 	case "attribute":
 		err = runAttribute(ctx, args[1:], o)
-	case "profile":
-		err = runProfile(ctx, args[1:], o)
+	case "intent-template":
+		err = runIntentTemplate(ctx, args[1:], o)
 	case "path":
 		err = runPath(ctx, args[1:], o)
 	default:
@@ -134,7 +134,7 @@ func newFlags(name string, o Options, c *common) *flag.FlagSet {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(o.Err)
 	fs.StringVar(&c.platform, "platform", envOr(o, PlatformEnv, defaultPlatform), "the platform address")
-	fs.StringVar(&c.agent, "agent", envOr(o, AgentEnv, defaultAgent), "the WAN TE agent address")
+	fs.StringVar(&c.agent, "agent", envOr(o, AgentEnv, defaultAgent), "the TE agent address")
 	fs.BoolVar(&c.allowRemote, "allow-non-loopback", o.Getenv(AllowRemoteEnv) == "true", "talk to a non-loopback address (the token travels in clear text)")
 	fs.StringVar(&c.output, "o", "table", "output format: table or json")
 	return fs
@@ -148,7 +148,7 @@ func envOr(o Options, key, def string) string {
 }
 
 // parse is flag parsing that allows flags after positional arguments, as
-// kubectl does: `profile create low-delay --flex-algo 128`. Flags and
+// kubectl does: `intent-template create low-delay --flex-algo 128`. Flags and
 // positionals may interleave; a literal -- ends flags.
 func parse(fs *flag.FlagSet, args []string) ([]string, error) {
 	var pos []string

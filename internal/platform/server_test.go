@@ -56,7 +56,7 @@ func start(t *testing.T) (*grpc.ClientConn, *syncBuf) {
 	t.Helper()
 	policy := "version: 3\nprincipals:\n" +
 		"- {id: host-a, tenant: acme, tier: operator_managed, token_sha256: " + identity.HashToken(hostToken) + ",\n" +
-		"   allowed_profiles: [low-latency], allowed_destination_prefixes: ['2001:db8:1::/48'], allowed_source_prefixes: ['2001:db8:a::/64']}\n" +
+		"   allowed_intent_templates: [low-latency], allowed_destination_prefixes: ['2001:db8:1::/48'], allowed_source_prefixes: ['2001:db8:a::/64']}\n" +
 		"- {id: ops, tenant: platform, tier: operator_managed, operator: true, token_sha256: " + identity.HashToken(opsToken) + "}\n"
 	path := filepath.Join(t.TempDir(), "policy.yaml")
 	if err := os.WriteFile(path, []byte(policy), 0o600); err != nil {
@@ -92,7 +92,7 @@ func as(token string) context.Context {
 
 // TestWP5Acceptance walks the brief's WP5 criteria over real gRPC: a static
 // token maps to a tenant; an operator registers an attribute, sets values and
-// creates a constraint profile; a request outside policy is OUT_OF_POLICY.
+// creates an intent template; a request outside policy is OUT_OF_POLICY.
 func TestWP5Acceptance(t *testing.T) {
 	conn, logs := start(t)
 
@@ -112,9 +112,9 @@ func TestWP5Acceptance(t *testing.T) {
 		}
 	})
 
-	t.Run("operator registers an attribute, sets values and creates a profile", func(t *testing.T) {
+	t.Run("operator registers an attribute, sets values and creates an intent template", func(t *testing.T) {
 		attrs := operatorpb.NewAttributeServiceClient(conn)
-		profiles := operatorpb.NewConstraintProfileServiceClient(conn)
+		intentTemplates := operatorpb.NewIntentTemplateServiceClient(conn)
 		ctx := as(opsToken)
 		if _, err := attrs.RegisterAttribute(ctx, &operatorpb.RegisterAttributeRequest{Definition: &operatorpb.AttributeDefinition{
 			Name: "country_codes", Type: operatorpb.AttributeType_ATTRIBUTE_TYPE_STRING,
@@ -128,12 +128,12 @@ func TestWP5Acceptance(t *testing.T) {
 		if err != nil || set.Pending != 1 || set.Applied != 0 {
 			t.Fatalf("set = %v, %v", set, err)
 		}
-		if _, err := profiles.CreateConstraintProfile(ctx, &operatorpb.CreateConstraintProfileRequest{Profile: &operatorpb.ConstraintProfile{
+		if _, err := intentTemplates.CreateIntentTemplate(ctx, &operatorpb.CreateIntentTemplateRequest{IntentTemplate: &operatorpb.IntentTemplate{
 			Name: "low-latency", LinkFilter: "link.attributes.country_codes == 'BEL'", Cost: "link.delay_us"}}); err != nil {
 			t.Fatal(err)
 		}
-		// A profile naming an unregistered attribute is refused.
-		_, err = profiles.CreateConstraintProfile(ctx, &operatorpb.CreateConstraintProfileRequest{Profile: &operatorpb.ConstraintProfile{
+		// An intent template naming an unregistered attribute is refused.
+		_, err = intentTemplates.CreateIntentTemplate(ctx, &operatorpb.CreateIntentTemplateRequest{IntentTemplate: &operatorpb.IntentTemplate{
 			Name: "bad", LinkFilter: "link.attributes.unregistered == 'x'"}})
 		if status.Code(err) != codes.InvalidArgument {
 			t.Fatalf("code = %v", status.Code(err))
@@ -158,17 +158,17 @@ func TestWP5Acceptance(t *testing.T) {
 
 	t.Run("request outside policy is denied with OUT_OF_POLICY", func(t *testing.T) {
 		id := identitypb.NewIdentityServiceClient(conn)
-		path := func(profile, dest string) *identitypb.AuthorizeRequest {
+		path := func(intentTemplate, dest string) *identitypb.AuthorizeRequest {
 			return &identitypb.AuthorizeRequest{PrincipalId: "host-a", Action: &identitypb.AuthorizeRequest_Path{Path: &identitypb.PathAuthorization{
-				Profile: &commonpb.ConstraintProfileRef{Name: profile}, ResolvedDestinationPrefix: dest, SourceAddress: "2001:db8:a::1"}}}
+				IntentTemplate: &commonpb.IntentTemplateRef{Name: intentTemplate}, ResolvedDestinationPrefix: dest, SourceAddress: "2001:db8:a::1"}}}
 		}
 		ok, err := id.Authorize(context.Background(), path("low-latency", "2001:db8:1::/64"))
 		if err != nil || !ok.Allowed {
 			t.Fatalf("in-policy request: %v, %v", ok, err)
 		}
 		for name, req := range map[string]*identitypb.AuthorizeRequest{
-			"other profile":     path("gold", "2001:db8:1::/64"),
-			"other destination": path("low-latency", "2001:db8:99::/64"),
+			"other intent template": path("gold", "2001:db8:1::/64"),
+			"other destination":     path("low-latency", "2001:db8:99::/64"),
 		} {
 			resp, err := id.Authorize(context.Background(), req)
 			if err != nil {

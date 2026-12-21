@@ -72,13 +72,13 @@
   <rect class="boundary" x="40" y="256" width="1200" height="150" rx="14"/>
   <text class="boundary-label" x="60" y="282">Apps: distributed agents, one engine per app</text>
   <rect class="agent" x="60" y="300" width="136" height="58" rx="8"/>
-  <text class="label-on-dark" x="128.0" y="327.0" text-anchor="middle">WAN TE agent</text>
+  <text class="label-on-dark" x="128.0" y="327.0" text-anchor="middle">TE agent</text>
   <text class="sub-on-dark" x="128.0" y="344.0" text-anchor="middle">region A</text>
   <rect class="agent" x="210" y="300" width="136" height="58" rx="8"/>
-  <text class="label-on-dark" x="278.0" y="327.0" text-anchor="middle">WAN TE agent</text>
+  <text class="label-on-dark" x="278.0" y="327.0" text-anchor="middle">TE agent</text>
   <text class="sub-on-dark" x="278.0" y="344.0" text-anchor="middle">region B</text>
   <rect class="agent" x="360" y="300" width="136" height="58" rx="8"/>
-  <text class="label-on-dark" x="428.0" y="327.0" text-anchor="middle">WAN TE agent</text>
+  <text class="label-on-dark" x="428.0" y="327.0" text-anchor="middle">TE agent</text>
   <text class="sub-on-dark" x="428.0" y="344.0" text-anchor="middle">region C</text>
   <text class="group-label" x="273" y="384" text-anchor="middle">WAN TE: regional agents (v0.1)</text>
   <rect class="agent" x="530" y="300" width="230" height="58" rx="8"/>

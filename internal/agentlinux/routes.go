@@ -19,11 +19,11 @@ import (
 type Route struct {
 	Name string
 	// Exactly one of the three says where to: an address, a prefix, or a
-	// service name the WAN TE agent resolves.
-	Address netip.Addr
-	Prefix  netip.Prefix
-	Service string
-	Profile string
+	// service name the TE agent resolves.
+	Address        netip.Addr
+	Prefix         netip.Prefix
+	Service        string
+	IntentTemplate string
 	// BandwidthBps is requested with the path; nil means none.
 	BandwidthBps *uint64
 	// Source is the declared source address the path is computed for; empty
@@ -34,15 +34,15 @@ type Route struct {
 }
 
 type routeSpec struct {
-	Name         string  `yaml:"name"`
-	Address      string  `yaml:"address"`
-	Prefix       string  `yaml:"prefix"`
-	Service      string  `yaml:"service"`
-	Profile      string  `yaml:"profile"`
-	BandwidthBps *uint64 `yaml:"bandwidth-bps"`
-	Source       string  `yaml:"source"`
-	Interface    string  `yaml:"interface"`
-	Table        int     `yaml:"table"`
+	Name           string  `yaml:"name"`
+	Address        string  `yaml:"address"`
+	Prefix         string  `yaml:"prefix"`
+	Service        string  `yaml:"service"`
+	IntentTemplate string  `yaml:"intent_template"`
+	BandwidthBps   *uint64 `yaml:"bandwidth-bps"`
+	Source         string  `yaml:"source"`
+	Interface      string  `yaml:"interface"`
+	Table          int     `yaml:"table"`
 }
 
 var nameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
@@ -64,7 +64,7 @@ func parseAddr(s string) (netip.Addr, error) {
 //	routes:
 //	  - name: to-berlin
 //	    address: fc00:0:107::1      # or prefix: 2001:db8::/32, or service: llm
-//	    profile: low-latency
+//	    intent_template: low-latency
 //	    interface: eth1             # optional; default-interface otherwise
 //	    table: 254                  # optional
 //	    bandwidth-bps: 1000000      # optional
@@ -99,13 +99,13 @@ func LoadRoutes(path string, readFile func(string) ([]byte, error), defaultInter
 }
 
 func (s routeSpec) resolve(defaultInterface string, defaultTable int) (Route, error) {
-	r := Route{Name: s.Name, Service: s.Service, Profile: s.Profile, BandwidthBps: s.BandwidthBps, Source: s.Source,
+	r := Route{Name: s.Name, Service: s.Service, IntentTemplate: s.IntentTemplate, BandwidthBps: s.BandwidthBps, Source: s.Source,
 		Interface: s.Interface, Table: s.Table}
 	if !nameRE.MatchString(s.Name) {
 		return r, errors.New("name must be lower case letters, digits, '-' or '_', starting with a letter or digit, up to 63 characters")
 	}
-	if s.Profile == "" {
-		return r, errors.New("profile is required")
+	if s.IntentTemplate == "" {
+		return r, errors.New("intent template is required")
 	}
 	n := 0
 	if s.Address != "" {

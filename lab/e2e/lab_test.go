@@ -28,14 +28,14 @@ func TestExpectedCarriersAreWhatTheLibraryComputes(t *testing.T) {
 		MaxSidDepth: 8, UsidModes: []commonpb.UsidMode{commonpb.UsidMode_USID_MODE_UN, commonpb.UsidMode_USID_MODE_UA},
 		EncapFlavors: []commonpb.EncapFlavor{commonpb.EncapFlavor_ENCAP_FLAVOR_H_ENCAPS_RED},
 	}
-	for profile, want := range map[string][]string{
-		ProfileLowDelay: {CarrierLowDelay},
-		ProfileAvoidR2:  {CarrierAvoidR2},
+	for intentTemplate, want := range map[string][]string{
+		IntentTemplateLowDelay: {CarrierLowDelay},
+		IntentTemplateAvoidR2:  {CarrierAvoidR2},
 	} {
-		t.Run(profile, func(t *testing.T) {
-			var prof = Profiles()
+		t.Run(intentTemplate, func(t *testing.T) {
+			var prof = IntentTemplates()
 			for _, p := range prof {
-				if p.GetName() != profile {
+				if p.GetName() != intentTemplate {
 					continue
 				}
 				prep, _, err := eng.Prepare(p)
@@ -43,7 +43,7 @@ func TestExpectedCarriersAreWhatTheLibraryComputes(t *testing.T) {
 					t.Fatal(err)
 				}
 				res, err := eng.Compute(t.Context(), compute.Request{
-					Source: nt.NodeKey["r1"], Destination: nt.NodeKey["r5"], Profile: prep, Capabilities: caps,
+					Source: nt.NodeKey["r1"], Destination: nt.NodeKey["r5"], IntentTemplate: prep, Capabilities: caps,
 				})
 				if err != nil {
 					t.Fatal(err)

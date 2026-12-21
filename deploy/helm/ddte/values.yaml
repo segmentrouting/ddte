@@ -11,7 +11,7 @@
 # load them into a local cluster (kind load docker-image).
 images:
   platform: ddte/platform:dev
-  wanTe: ddte/wan-te:dev
+  teAgent: ddte/te-agent:dev
   replay: ddte/replay:dev
   pullPolicy: IfNotPresent
   nats: nats:2.11-alpine
@@ -28,15 +28,15 @@ policy:
   host:
     sourcePrefixes: ["fc00::/16"]
     destinationPrefixes: ["fc00::/16"]
-    profiles: [plain, low-delay, avoid-r2]
+    intentTemplates: [plain, low-delay, avoid-r2]
 
 platform:
   # One replica. The platform is a single process in v0.1; running two against
   # one database and one bus stream has not been tested.
   replicas: 1
 
-wanTe:
-  # WAN TE agents are stateless and rebuild from the topology feed, so they can
+teAgent:
+  # TE agents are stateless and rebuild from the topology feed, so they can
   # run more than one.
   replicas: 1
   registryPoll: 2s

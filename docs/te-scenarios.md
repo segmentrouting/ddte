@@ -6,7 +6,7 @@ The scenario set is a list of path requests with the exact answer a correct DDTE
 | --- | --- |
 | `lab/datasets/srv6-labs-22/scenarios/` | 15 scenarios (g01 to g15) on the 22-node lab (17 IS-IS routers named `xrd01`, `xrd02`, and so on). Start with its `README.md` |
 | `lab/datasets/srv6-labs-7-node-parallel/scenarios/` | 7 scenarios (p01 to p07) on a 7-router lab with parallel links between routers, which the 22-node lab lacks |
-| `requests.json` | the requests: source, destination, constraint profile, and the headend's declared capabilities |
+| `requests.json` | the requests: source, destination, intent template, and the headend's declared capabilities |
 | `expected_paths.json` | every optimal path for each request. Written by an independent Python oracle that shares no code with DDTE |
 | `expected_carriers.json` | the SID list (the "carrier") each request must produce, or the error it must return. Derived by hand, never by a script |
 | `docs/briefs/v0.1.md`, section "SRv6 encoding rules" | the numbered rules these scenarios refer to ("rule 3", "rule 6") |
@@ -15,7 +15,7 @@ The scenario set is a list of path requests with the exact answer a correct DDTE
 
 - **Router names.** `xrd03` is a router. A request names a source and a destination router; in the real API an endpoint names an address and DDTE finds the router.
 - **Algorithm 0** is plain IGP routing: every router and link, cheapest by IGP metric. **Flex-Algo 128, 129, 130** are routing planes the routers compute themselves, each over only the links whose affinity (a colour mask: 2, 4 and 8) the algorithm admits, and each minimising **delay** (so a link with no measured delay cannot be in them).
-- **Constraint profile.** What the operator or endpoint asks for: which algorithm, which metric to minimise, routers to include or avoid, and filters on **operator attributes**. The attribute used here is `country_codes`: the countries each link physically crosses. It is operator-supplied data, not learned from the network.
+- **Intent template.** What the operator or endpoint asks for: which algorithm, which metric to minimise, routers to include or avoid, and filters on **operator attributes**. The attribute used here is `country_codes`: the countries each link physically crosses. It is operator-supplied data, not learned from the network.
 - **Fails closed.** A link with no country data is treated as not allowed by a country filter. Missing data never counts as "fine".
 - **uN (node SID).** "Go to router X by whatever your own shortest path is." Routers forward it over *all* their equal-cost shortest paths.
 - **uA (adjacency SID).** "Cross this one link, owned by router X." Used only when a uN cannot make the routers follow the path.
@@ -76,8 +76,8 @@ Some pairs of routers here are joined by two links, with different countries or 
 1. The independent oracle (`lab/datasets/srv6-labs-22/scenarios/oracle.py`) recomputes every path from the raw data; CI fails if `expected_paths.json` differs.
 2. `internal/dataset/scenarios_test.go` checks that the hand-derived carriers are consistent with the data: every SID exists, a carrier packs to its address, a uN segment really is a shortest path, a uA is used only where needed, and the SID list is the shortest that works.
 3. `pkg/compute.TestScenarios` runs every request through DDTE's own library (constraint engine, solver and encoder) and compares with both. All 22 pass.
-4. `internal/wante.TestScenariosThroughAPI` sends every request through the Endpoint API, as a session request and as a unary one, against a real gRPC server, and compares the carriers. All 22 pass, both ways. In the nightly XRd lab they will go through real routers.
-5. `internal/wante.TestAgentAgainstThePlatform` (the `integration (postgres)` CI job) runs the requests of both datasets through the agent against the real platform: the replay collector publishes the dataset to NATS, the platform stores it in Postgres, and the agent follows its topology feed and registry. It then withdraws a link through the collector and checks that only the session that depends on it is told.
+4. `internal/teagent.TestScenariosThroughAPI` sends every request through the Endpoint API, as a session request and as a unary one, against a real gRPC server, and compares the carriers. All 22 pass, both ways. In the nightly XRd lab they will go through real routers.
+5. `internal/teagent.TestAgentAgainstThePlatform` (the `integration (postgres)` CI job) runs the requests of both datasets through the agent against the real platform: the replay collector publishes the dataset to NATS, the platform stores it in Postgres, and the agent follows its topology feed and registry. It then withdraws a link through the collector and checks that only the session that depends on it is told.
 
 Changes to `expected_carriers.json` need the maintainer's approval, because it is the definition of "correct".
 

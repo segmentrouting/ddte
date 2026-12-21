@@ -18,10 +18,10 @@ import (
 
 // Scenario is one TE scenario request from a dataset's scenarios/requests.json.
 type Scenario struct {
-	ID      string `json:"id"`
-	Source  string `json:"source"`
-	Dest    string `json:"destination"`
-	Profile struct {
+	ID       string `json:"id"`
+	Source   string `json:"source"`
+	Dest     string `json:"destination"`
+	Template struct {
 		Algorithm uint32   `json:"algorithm"`
 		Metric    string   `json:"metric"`
 		Include   []string `json:"include"`
@@ -31,7 +31,7 @@ type Scenario struct {
 			Scope string `json:"scope"`
 			CEL   string `json:"cel"`
 		} `json:"where"`
-	} `json:"profile"`
+	} `json:"intent_template"`
 	Headend struct {
 		Modes    []string `json:"usid_modes"`
 		MaxDepth uint32   `json:"max_sid_depth"`
@@ -64,7 +64,7 @@ func (n *Net) Scenarios(t testing.TB) []Scenario {
 
 // Exactness is the scenario's exactness as the encoder takes it.
 func (s Scenario) Exactness() encoders.Exactness {
-	switch s.Profile.Exact {
+	switch s.Template.Exact {
 	case "reservation":
 		return encoders.ExactReservation
 	case "compliance":
@@ -82,18 +82,18 @@ func (s Scenario) Capabilities() *commonpb.Capabilities {
 	return caps
 }
 
-// ConstraintProfile writes the scenario's profile as the operator's
-// constraint profile. A compliance scenario sets the profile's exact flag.
-func (s Scenario) ConstraintProfile(n *Net) *operatorpb.ConstraintProfile {
-	p := &operatorpb.ConstraintProfile{Name: s.ID, FlexAlgo: s.Profile.Algorithm, Exact: s.Profile.Exact == "compliance"}
-	if s.Profile.Metric == "delay" && s.Profile.Algorithm == 0 {
+// IntentTemplate writes the scenario's intent template as the operator's
+// intent template. A compliance scenario sets the intent template's exact flag.
+func (s Scenario) IntentTemplate(n *Net) *operatorpb.IntentTemplate {
+	p := &operatorpb.IntentTemplate{Name: s.ID, FlexAlgo: s.Template.Algorithm, Exact: s.Template.Exact == "compliance"}
+	if s.Template.Metric == "delay" && s.Template.Algorithm == 0 {
 		p.Cost = "link.delay_us"
 	}
-	if len(s.Profile.Avoid) > 0 {
-		p.NodeFilter = "!(node.name in " + quote(s.Profile.Avoid) + ")"
+	if len(s.Template.Avoid) > 0 {
+		p.NodeFilter = "!(node.name in " + quote(s.Template.Avoid) + ")"
 	}
 	var linkExprs, nodeExprs []string
-	for _, w := range s.Profile.Where {
+	for _, w := range s.Template.Where {
 		if w.Scope == "node" {
 			nodeExprs = append(nodeExprs, w.CEL)
 		} else {
@@ -107,7 +107,7 @@ func (s Scenario) ConstraintProfile(n *Net) *operatorpb.ConstraintProfile {
 		}
 		p.NodeFilter = strings.Join(nodeExprs, " && ")
 	}
-	for _, name := range s.Profile.Include {
+	for _, name := range s.Template.Include {
 		p.WaypointNodeKeys = append(p.WaypointNodeKeys, n.NodeKey[name])
 	}
 	return p

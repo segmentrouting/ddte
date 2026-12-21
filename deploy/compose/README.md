@@ -7,12 +7,12 @@ The v0.1 stack on one machine with Docker Compose. Dev mode only: static tokens 
 | `nats` | NATS with JetStream (the bus) | 4222 (mutual TLS) |
 | `postgres` | Postgres with Apache AGE (the graph store) | none |
 | `platform` | `ddte-platform`: topology service, identity and policy, operator API | 8443 |
-| `wan-te` | `ddte-wan-te`: the WAN TE agent (the Endpoint API) | 8444 |
+| `te-agent` | `ddte-te-agent`: the TE agent (the Endpoint API) | 8444 |
 | `replay` | `ddte-replay`: publishes a dataset to NATS once and exits | none |
 | `ctl` (profile `tools`) | `ddtectl` inside the network | none |
 | `gobmp` (profile `live`) | goBMP, the live BGP-LS collector. **Untested with DDTE**; see below | 5000 |
 
-Each DDTE service is its own container; none is replicated. The platform is one process in v0.1. WAN TE agents are stateless and can run more than one, but this file runs one.
+Each DDTE service is its own container; none is replicated. The platform is one process in v0.1. TE agents are stateless and can run more than one, but this file runs one.
 
 ## Start
 
@@ -29,7 +29,7 @@ docker compose -f deploy/compose/compose.yaml up --build -d
 | --- | --- | --- |
 | `--dataset` | `srv6-labs-7-node` | `srv6-labs-5-node`, `srv6-labs-7-node`, `srv6-labs-7-node-parallel` or `srv6-labs-22` |
 | `--src`, `--dest` | `fc00::/16` | the prefixes the host principal may request from and to |
-| `--profiles` | `plain,low-delay,avoid-r2` | the constraint profiles it may use |
+| `--intent-templates` | `plain,low-delay,avoid-r2` | the intent templates it may use |
 
 For the 5-node lab use `--src 2001:db8:aa::/64 --dest 2001:db8:bb::/64`. The 7 and 22 node datasets advertise loopbacks in `fc00::/16`, so the defaults fit.
 
@@ -40,21 +40,21 @@ The platform reads the dataset from NATS as soon as it is up; give it a few seco
 ```sh
 export DDTE_CTL_TOKEN=$(sed -n 's/^DDTE_OPS_TOKEN=//p' deploy/compose/.env)
 bin/ddtectl topology show
-bin/ddtectl profile create low-delay --flex-algo 128
+bin/ddtectl intent-template create low-delay --flex-algo 128
 ```
 
 Or without building anything:
 
 ```sh
 docker compose -f deploy/compose/compose.yaml run --rm ctl topology show
-docker compose -f deploy/compose/compose.yaml run --rm ctl profile create low-delay --flex-algo 128
+docker compose -f deploy/compose/compose.yaml run --rm ctl intent-template create low-delay --flex-algo 128
 ```
 
 A path request uses the host token, not the operator token:
 
 ```sh
 DDTE_CTL_TOKEN=$(sed -n 's/^DDTE_HOST_TOKEN=//p' deploy/compose/.env) \
-  bin/ddtectl path request 2001:db8:bb::2 --profile low-delay --source 2001:db8:aa::2
+  bin/ddtectl path request 2001:db8:bb::2 --intent-template low-delay --source 2001:db8:aa::2
 ```
 
 To publish the dataset again: `docker compose -f deploy/compose/compose.yaml run --rm replay`. To stop and delete everything, including the stored topology: `docker compose -f deploy/compose/compose.yaml down -v`.

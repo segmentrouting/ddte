@@ -24,7 +24,7 @@ Sub-project 1a (the Service Layer BGP-LS feed, which is WP3b of the v0.1 brief),
 | --- | --- | --- | --- | --- |
 | 1a | Service Layer BGP-LS feed (WP3b, v1.0) | `third_party/`, `cmd/ddte-collector-slapi/`, `internal/topology/`, `cmd/ddte-replay/`, `lab/` | WP3 | Vendoring and capture now; collector and adapter after WP3 |
 | 1b | IS-IS LSDB over gNMI (networks without BGP-LS) | `internal/topology/`, `cmd/ddte-replay/`, `lab/`, `docs/notes/` | WP3 | Capture and mapping note now; adapter after WP3 |
-| 1c | Direct mode for app agents | `internal/topology/`, `internal/wante/`, `api/` | 1a, the topology-feeds proposal; 1b for the IS-IS direct feed | After 1a |
+| 1c | Direct mode for app agents | `internal/topology/`, `internal/teagent/`, `api/` | 1a, the topology-feeds proposal; 1b for the IS-IS direct feed | After 1a |
 | 2 | GUI | `ddte-gui` (separate repository) | WP3 | Design now, against replayed datasets |
 | 3 | Python SDK | `ddte-sdk-python` (separate repository) | Protos | Now |
 | 4 | Telemetry and measured attributes | `deploy/`, `internal/enrich/` | WP5 | After WP5 |
@@ -38,7 +38,7 @@ Sub-project 1a (the Service Layer BGP-LS feed, which is WP3b of the v0.1 brief),
 | 12 | Identity and security | `internal/identity/`, `deploy/` | WP5 | After WP5 |
 | 13 | Deployment and observability | `deploy/` | WP0 images | Now, in small pieces |
 | 14 | Documentation site | `docs/site/` | Protos, HLD | Now |
-| 15 | Inter-domain topology and egress steering | `internal/topology/`, `pkg/graph/`, `internal/wante/`, `lab/` | WP3, WP4, sub-project 4 for measured egress | Proposal and lab now; code after WP4 |
+| 15 | Inter-domain topology and egress steering | `internal/topology/`, `pkg/graph/`, `internal/teagent/`, `lab/` | WP3, WP4, sub-project 4 for measured egress | Proposal and lab now; code after WP4 |
 | 16 | Later apps and platform services | `cmd/ddte-mrc/`, `cmd/ddte-platform/`, `internal/analytics/` | v1.0 platform | Later, likely the core team |
 
 ## Sub-projects
@@ -89,7 +89,7 @@ Sub-project 1a (the Service Layer BGP-LS feed, which is WP3b of the v0.1 brief),
 
 **Depends on.** WP5 (attribute registry and operator API).
 
-**Acceptance criteria.** Interface counters and measured delay from the XRd lab reach VictoriaMetrics; registered attributes for measured delay and utilization are updated on every link at a configurable interval; values carry provenance and expire by TTL, after which the computation library treats them as absent; a CEL constraint profile can filter on utilization; dashboards for the pipeline are committed under `deploy/`.
+**Acceptance criteria.** Interface counters and measured delay from the XRd lab reach VictoriaMetrics; registered attributes for measured delay and utilization are updated on every link at a configurable interval; values carry provenance and expire by TTL, after which the computation library treats them as absent; a CEL intent template can filter on utilization; dashboards for the pipeline are committed under `deploy/`.
 
 ### 5. Enricher plugins
 
@@ -151,7 +151,7 @@ The programmer may import `third_party/cisco-service-layer/`; its types do not l
 
 ### 11. Scale and performance
 
-**Scope.** Synthetic topologies of 1,000 to 10,000 nodes from the WP2 generator, and benchmarks for SPF and constrained SPF, CEL evaluation, snapshot load, change-stream throughput and agent fan-out of path updates. Also a direct-mode scale test (v1.0 or v1.1): 128, then 256, then 512 WAN TE agents, each streaming topology from XRd route reflectors over the Service Layer API.
+**Scope.** Synthetic topologies of 1,000 to 10,000 nodes from the WP2 generator, and benchmarks for SPF and constrained SPF, CEL evaluation, snapshot load, change-stream throughput and agent fan-out of path updates. Also a direct-mode scale test (v1.0 or v1.1): 128, then 256, then 512 TE agents, each streaming topology from XRd route reflectors over the Service Layer API.
 
 **Depends on.** The WP2 generator for topologies; WP4 for computation benchmarks; WP6 for fan-out.
 

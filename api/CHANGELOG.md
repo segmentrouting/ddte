@@ -6,6 +6,7 @@ All notable changes to the DDTE API are recorded here. `v1alpha1` packages may c
 
 ### Changed
 
+- Renamed constraint profile to intent template, following draft-sidor-spring-ddte. `common.ConstraintProfileRef` is now `IntentTemplateRef`. Fields typed with it that were named `profile` (`common.PathResult` 10, `endpoint.InstalledPath` 6, `endpoint.PathRequest` 3, `endpoint.GroupRequest` 4, `identity.PathAuthorization` 1, `identity.GroupAuthorization` 2) are now `intent_template`, with the same field numbers. `identity.Principal.allowed_profiles` is now `allowed_intent_templates` (5). In `operator`, `ConstraintProfileService` is now `IntentTemplateService`, `ConstraintProfile` is `IntentTemplate`, and the RPCs and messages follow (`CreateConstraintProfile` is `CreateIntentTemplate`, `ListConstraintProfiles` is `ListIntentTemplates`, and so on); their `profile` and `profiles` fields are `intent_template` and `intent_templates`. Wire-compatible for binary protobuf because the field numbers are unchanged; breaking for generated code, JSON and gRPC method names. Allowed in `v1alpha1`.
 - Renamed the project from DSDN to DDTE. Proto packages `dsdn.*.v1alpha1` are now `ddte.*.v1alpha1`, the Go module is `github.com/segmentrouting/ddte`, and attribute keys and metadata that carried the old prefix carry `ddte`. No field or message changed; `buf breaking` reports only the removal of the `dsdn/` files. Breaking for every client of the draft API (generated code and wire type names), allowed in `v1alpha1`.
 
 ### Added
@@ -15,7 +16,7 @@ All notable changes to the DDTE API are recorded here. `v1alpha1` packages may c
 - Initial `v1alpha1` draft: `ddte.common`, `ddte.endpoint`, `ddte.topology` and `ddte.operator`.
 - `ddte.identity.v1alpha1` (internal-only): `IdentityService` with `Authenticate` and `Authorize`, `Principal`, `TrustTier`. Not exposed through any gateway; `common` and `endpoint` never import it.
 - `endpoint.Hello.source_addresses` and `endpoint.PathRequest.source_address`: the endpoint declares its data-plane source addresses and may name one per request.
-- `common.PathResult` and `endpoint.InstalledPath`: `destination_prefix`, `profile` and `source_address`, so an endpoint can install a route and an agent can recompute after `Replay`. Additive; not breaking.
+- `common.PathResult` and `endpoint.InstalledPath`: `destination_prefix`, `intent_template` and `source_address`, so an endpoint can install a route and an agent can recompute after `Replay`. Additive; not breaking.
 - `topology.Link.application_attributes` (`LinkApplicationAttributes`, `LinkApplication`): per-application link attributes from ASLA, including the Flex-Algo affinity as admin-group and extended admin-group bits. `admin_group` stays as the legacy field.
 - `topology.Prefix.prefix_class` (`PrefixClass`): loopback, SRv6 locator, point-to-point or other, so prefixes are classified instead of dropped at ingest.
 - `topology.PrefixAdvertisement.source` (`IgpPrefixAttributes`, `BgpPrefixAttributes`, `RibView`): IGP re-advertisement flag and level; for BGP the peer address, next hop, AS path, local preference, origin AS with a derived marker, and the BMP RIB view. The key is prefix + advertiser + peer. Every advertisement is kept; best path is chosen at computation time.
@@ -24,7 +25,7 @@ All notable changes to the DDTE API are recorded here. `v1alpha1` packages may c
 - `common.Reason.REASON_UNIMPLEMENTED` (9): the agent does not implement the request.
 - `topology.LinkApplicationAttributes`: `te_metric`, `delay_min_us`, `delay_max_us` (all `optional`), `srlgs` and `user_defined_applications`. Flex-Algo computes on the delay in its ASLA entry. An empty applications list means the attributes apply to all applications (RFC 8919). The standard mask bits are recorded beside `LinkApplication`: RSVP-TE 0x80, SR Policy 0x40, LFA 0x20, Flex-Algo 0x10.
 
-- `operator.CreateConstraintProfileResponse.warnings`: advisory messages from creating a profile, such as a fail-open attribute used without `has()`. Additive; not breaking.
+- `operator.CreateIntentTemplateResponse.warnings`: advisory messages from creating an intent template, such as a fail-open attribute used without `has()`. Additive; not breaking.
 
 - `operator.SetAttributeValuesResponse.pending`: values held for elements not yet in the topology; `applied` counts only values on elements that exist. Additive; not breaking.
 
@@ -34,7 +35,7 @@ All notable changes to the DDTE API are recorded here. `v1alpha1` packages may c
 
 - `operator.AttributeType.ATTRIBUTE_TYPE_STRING_LIST` and `common.AttributeValue.string_list_value` (`common.StringList`): a list-of-strings attribute, such as the countries a link traverses. The TE scenario set needs it. Additive; not breaking.
 
-- `operator.ConstraintProfile.exact`: the path must be enforced hop by hop (compliance exactness, SRv6 encoding rule 6). Needed so a profile can ask for it; the scenario g11 cannot be requested without it. Additive; not breaking.
+- `operator.IntentTemplate.exact`: the path must be enforced hop by hop (compliance exactness, SRv6 encoding rule 6). Needed so an intent template can ask for it; the scenario g11 cannot be requested without it. Additive; not breaking.
 
 - `api/go.mod` (`github.com/segmentrouting/ddte/api`), pinned protoc-gen-go and protoc-gen-go-grpc through `api/tools/tools.go`, local plugins in `buf.gen.yaml`, and the generated Go code in `api/gen/go/`. Not an API change.
 

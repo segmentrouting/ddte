@@ -159,12 +159,12 @@
   <!-- ============ Agents ============ -->
   <g>
     <rect class="agent" x="40" y="664" width="190" height="66" rx="8"/>
-    <text class="label-on-dark" x="135" y="692" text-anchor="middle">WAN TE agent</text>
+    <text class="label-on-dark" x="135" y="692" text-anchor="middle">TE agent</text>
     <text class="sub-on-dark" x="135" y="711" text-anchor="middle">direct mode</text>
   </g>
   <g>
     <rect class="agent" x="1050" y="520" width="190" height="66" rx="8"/>
-    <text class="label-on-dark" x="1145" y="548" text-anchor="middle">WAN TE agent</text>
+    <text class="label-on-dark" x="1145" y="548" text-anchor="middle">TE agent</text>
     <text class="sub-on-dark" x="1145" y="567" text-anchor="middle">platform feed</text>
   </g>
 

@@ -31,7 +31,7 @@ When two sources disagree about an attribute of the same element, sources of dif
 
 ### 3. The agent's topology feed is an interface
 
-The WAN TE agent's graph builder reads from a feed: an ordered list of sources it consumes as snapshot plus changes.
+The TE agent's graph builder reads from a feed: an ordered list of sources it consumes as snapshot plus changes.
 
 | Feed | Topology from | Operator attributes from |
 | --- | --- | --- |

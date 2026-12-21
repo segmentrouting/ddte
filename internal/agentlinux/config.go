@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The DDTE Authors
 
-// Package agentlinux is the Linux endpoint agent: it asks a WAN TE agent for
+// Package agentlinux is the Linux endpoint agent: it asks a TE agent for
 // the paths in its route file and programs each answer as a seg6 encapsulation
 // route through netlink. It renews leases, applies pushed replacements, and
 // replays what it has installed when a session reconnects.
@@ -23,11 +23,11 @@ import (
 )
 
 // TokenEnv is the environment variable that holds the agent's credential for
-// the WAN TE agent. It is read from the environment only: a flag shows in
+// the TE agent. It is read from the environment only: a flag shows in
 // process lists and a file is easy to commit.
 const TokenEnv = "DDTE_AGENT_LINUX_TOKEN"
 
-// Version is reported to the WAN TE agent in Hello.
+// Version is reported to the TE agent in Hello.
 const Version = "v0.1-dev"
 
 // mainTable is the Linux main routing table.
@@ -37,7 +37,7 @@ const mainTable = 254
 // an environment variable (DDTE_AGENT_LINUX_<KEY>) or the config file, in that
 // order of precedence.
 type Config struct {
-	// Agents are the WAN TE agents to use, in order of preference.
+	// Agents are the TE agents to use, in order of preference.
 	Agents []string `yaml:"agents"`
 	// Dev turns on dev mode: plaintext gRPC and a static token. It is the only
 	// mode implemented in v0.1.
@@ -97,7 +97,7 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 		return func(v string) (err error) { *p, err = time.ParseDuration(v); return err }
 	}
 	keys := []config.Key{
-		{Name: "agents", Usage: "WAN TE agent addresses, comma separated, most preferred first", Set: list(&cfg.Agents)},
+		{Name: "agents", Usage: "TE agent addresses, comma separated, most preferred first", Set: list(&cfg.Agents)},
 		{Name: "dev", Usage: "dev mode: plaintext gRPC and a static token", Boolean: true, Set: func(v string) (err error) { cfg.Dev, err = strconv.ParseBool(v); return err }},
 		{Name: "allow-non-loopback", Usage: "let dev mode talk to a non-loopback agent", Boolean: true, Set: func(v string) (err error) { cfg.AllowNonLoopback, err = strconv.ParseBool(v); return err }},
 		{Name: "routes-file", Usage: "the paths to keep installed (YAML)", Set: str(&cfg.RoutesFile)},

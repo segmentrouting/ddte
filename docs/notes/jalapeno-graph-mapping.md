@@ -45,7 +45,7 @@ DDTE does the same work in one writer (the topology service) and one transaction
 **DDTE rules**
 
 - Link key is `domain_id` + MT + local node + local link ID or IP + remote node + remote link ID or IP (brief). Endpoint resolution is a lookup of the Node key, so the L1-to-L2 fallback disappears.
-- Missing is not zero. A link without `unidir_link_delay` has no delay, and the computation library excludes it from delay-based computations unless the constraint profile sets a default. The same applies to TE metric, bandwidth and affinity. In the dataset 20 of the 108 IS-IS links have no delay; a zero there would make them the most attractive links in any delay-optimized path.
+- Missing is not zero. A link without `unidir_link_delay` has no delay, and the computation library excludes it from delay-based computations unless the intent template sets a default. The same applies to TE metric, bandwidth and affinity. In the dataset 20 of the 108 IS-IS links have no delay; a zero there would make them the most attractive links in any delay-optimized path.
 - Units are normalized at ingest: `max_link_bw_kbps` becomes bits per second; delays stay in microseconds.
 - Affinity and application-specific attributes come from `app_spec_link_attr` (RFC 9294 style sub-TLVs), not only from the legacy admin-group field. Flex-Algo include-any constraints use the Flex-Algo application bit.
 - uA SIDs (behavior 57) are stored per link, per algorithm, with their flags. In the dataset every link has two per algorithm: one with the B flag set (eligible for local protection) and one without. The encoding rules in the brief decide which one a path uses.

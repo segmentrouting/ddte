@@ -95,7 +95,7 @@ func (k *fakeKernel) opCount() int {
 	return len(k.ops)
 }
 
-// srvSession is one session as the fake WAN TE agent sees it.
+// srvSession is one session as the fake TE agent sees it.
 type srvSession struct {
 	in  chan *endpointpb.SessionRequest
 	out chan *endpointpb.SessionResponse
@@ -181,7 +181,7 @@ func (c *clock) advance(d time.Duration) time.Time {
 	return c.t
 }
 
-// rig is an agent, a fake WAN TE agent and a fake kernel, driven step by step.
+// rig is an agent, a fake TE agent and a fake kernel, driven step by step.
 type rig struct {
 	t       *testing.T
 	agent   *Agent
@@ -207,8 +207,8 @@ func testConfig() Config {
 	}
 }
 
-func route(name, addr, profile string) Route {
-	return Route{Name: name, Address: netip.MustParseAddr(addr), Profile: profile, Interface: "eth1", Table: mainTable}
+func route(name, addr, intentTemplate string) Route {
+	return Route{Name: name, Address: netip.MustParseAddr(addr), IntentTemplate: intentTemplate, Interface: "eth1", Table: mainTable}
 }
 
 func newRig(t *testing.T, cfg Config, routes ...Route) *rig {
@@ -303,7 +303,7 @@ func (r *rig) deliver(s *srvSession, resp *endpointpb.SessionResponse) {
 	}
 }
 
-// pathResult is what a WAN TE agent would answer.
+// pathResult is what a TE agent would answer.
 func (r *rig) pathResult(pathID, leaseID, prefix string, segs ...string) *commonpb.PathResult {
 	return &commonpb.PathResult{
 		PathId: pathID, TopologyVersion: &commonpb.TopologyVersion{Sequence: 7},
@@ -311,7 +311,7 @@ func (r *rig) pathResult(pathID, leaseID, prefix string, segs ...string) *common
 			RenewInterval: durationpb.New(20 * time.Second)},
 		Primary: []*commonpb.Instruction{{Kind: &commonpb.Instruction_Srv6{Srv6: &commonpb.Srv6Instruction{
 			EncapFlavor: commonpb.EncapFlavor_ENCAP_FLAVOR_H_ENCAPS_RED, OuterDestination: segs[0], Segments: segs}}}},
-		DestinationPrefix: prefix, Profile: &commonpb.ConstraintProfileRef{Name: "p"}, SourceAddress: "fc00:0:1::1",
+		DestinationPrefix: prefix, IntentTemplate: &commonpb.IntentTemplateRef{Name: "p"}, SourceAddress: "fc00:0:1::1",
 	}
 }
 

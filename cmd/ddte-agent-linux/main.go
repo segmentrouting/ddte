@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The DDTE Authors
 
-// Command ddte-agent-linux is the Linux endpoint agent: it asks a WAN TE agent
+// Command ddte-agent-linux is the Linux endpoint agent: it asks a TE agent
 // for the paths in its route file and programs each as a seg6 route. It needs
 // CAP_NET_ADMIN. v0.1 runs in dev mode only.
 package main

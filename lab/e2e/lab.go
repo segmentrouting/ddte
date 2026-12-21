@@ -2,7 +2,7 @@
 // Copyright 2026 The DDTE Authors
 
 // Package e2e holds what the end-to-end lab test and the checks on the lab's
-// files share: the lab's addresses, the constraint profiles the test registers
+// files share: the lab's addresses, the intent templates the test registers
 // and the carriers it expects to see on the wire. The expected carriers are
 // worked out by hand from lab/e2e/topology.yaml and params.yaml (see the
 // comments on each) and checked against DDTE's own computation in a unit test,
@@ -21,21 +21,21 @@ const (
 	HostBNet    = "2001:db8:bb::/64"
 )
 
-// The constraint profiles the test registers, by name.
+// The intent templates the test registers, by name.
 const (
-	ProfileLowDelay = "low-delay"
-	ProfileAvoidR2  = "avoid-r2"
+	IntentTemplateLowDelay = "low-delay"
+	IntentTemplateAvoidR2  = "avoid-r2"
 )
 
-// Profiles returns the profiles the test registers.
-func Profiles() []*operatorpb.ConstraintProfile {
-	return []*operatorpb.ConstraintProfile{
-		// Flex-Algo 128 minimizes delay, so the profile is only a Flex-Algo
+// IntentTemplates returns the intent templates the test registers.
+func IntentTemplates() []*operatorpb.IntentTemplate {
+	return []*operatorpb.IntentTemplate{
+		// Flex-Algo 128 minimizes delay, so the intent template is only a Flex-Algo
 		// selection and the path is r1-r3-r4-r5 (1.5 ms) over r1-r2-r5 (10 ms).
-		{Name: ProfileLowDelay, FlexAlgo: 128},
+		{Name: IntentTemplateLowDelay, FlexAlgo: 128},
 		// Natural routing, but not through r2: the only path left is
 		// r1-r3-r4-r5, which is not the IGP's shortest, so it takes waypoints.
-		{Name: ProfileAvoidR2, NodeFilter: `!(node.name in ["r2"])`},
+		{Name: IntentTemplateAvoidR2, NodeFilter: `!(node.name in ["r2"])`},
 	}
 }
 

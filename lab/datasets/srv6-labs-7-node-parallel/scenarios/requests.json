@@ -5,7 +5,7 @@
       "description": "Algorithm 0 across two equal-cost parallel links between xrd01 and xrd05: the routers share the load, so one uN is enough. The oracle picks the link with the lower key (xrd01 link 2).",
       "source": "xrd01",
       "destination": "xrd04",
-      "profile": {
+      "intent_template": {
         "algorithm": 0
       },
       "headend": {
@@ -25,7 +25,7 @@
       "description": "From xrd01 to xrd05, but no link may touch BEL. The added xrd01-xrd05 link does, so the path must use the original link, which has the higher key and is not the one the routers would be sure to pick. A uN would let them use either, so the carrier pins the original link with a uA.",
       "source": "xrd01",
       "destination": "xrd05",
-      "profile": {
+      "intent_template": {
         "algorithm": 0,
         "where": [
           {
@@ -58,7 +58,7 @@
       "description": "A reservation from xrd01 to xrd05: the path must be exact, and two equal-cost parallel links make the shortest path not unique, so the carrier pins the link the oracle chose (xrd01 link 2) with a uA. Reservations use the protected uA.",
       "source": "xrd01",
       "destination": "xrd05",
-      "profile": {
+      "intent_template": {
         "algorithm": 0,
         "exact": "reservation"
       },
@@ -80,7 +80,7 @@
       "description": "xrd03 to xrd04 over two parallel links of different IGP metric (10 and 15). They are not equal-cost, so a uN takes only the cheaper one.",
       "source": "xrd03",
       "destination": "xrd04",
-      "profile": {
+      "intent_template": {
         "algorithm": 0
       },
       "headend": {
@@ -99,7 +99,7 @@
       "description": "xrd03 to xrd04 with no link crossing UKR. The cheaper link does, so the path must use the costlier one, which no uN would pick: the carrier needs a uA.",
       "source": "xrd03",
       "destination": "xrd04",
-      "profile": {
+      "intent_template": {
         "algorithm": 0,
         "where": [
           {
@@ -132,7 +132,7 @@
       "description": "A reservation from xrd03 to xrd04. The cheaper link is the unique shortest path, but the reservation is on one link, so a uA is used for the hop over parallel links.",
       "source": "xrd03",
       "destination": "xrd04",
-      "profile": {
+      "intent_template": {
         "algorithm": 0,
         "exact": "reservation"
       },
@@ -153,7 +153,7 @@
       "description": "xrd02 to xrd04 with no link crossing UKR: a uN to xrd03, then the uA of its costlier link to xrd04.",
       "source": "xrd02",
       "destination": "xrd04",
-      "profile": {
+      "intent_template": {
         "algorithm": 0,
         "where": [
           {

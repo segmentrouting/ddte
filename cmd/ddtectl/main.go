@@ -2,7 +2,7 @@
 // Copyright 2026 The DDTE Authors
 
 // Command ddtectl is the DDTE command-line tool: topology, attributes,
-// constraint profiles and path requests. v0.1 is dev mode only.
+// intent templates and path requests. v0.1 is dev mode only.
 package main
 
 import (

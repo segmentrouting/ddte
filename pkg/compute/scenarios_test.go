@@ -46,7 +46,7 @@ type scenarioPaths struct {
 	} `json:"chosen"`
 }
 
-// TestScenarios computes every TE scenario through the whole library (profile,
+// TestScenarios computes every TE scenario through the whole library (intent template,
 // constraint engine, solver, encoder) and compares the result with the
 // independent oracle's path and the hand-derived carrier or error.
 func TestScenarios(t *testing.T) {
@@ -82,7 +82,7 @@ func TestScenarios(t *testing.T) {
 
 func run(t *testing.T, net *datasettest.Net, eng *compute.Engine, rq datasettest.Scenario, exp scenarioExpectation, want scenarioPaths) {
 	t.Helper()
-	p := rq.ConstraintProfile(net)
+	p := rq.IntentTemplate(net)
 	prepared, _, err := eng.Prepare(p)
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +90,7 @@ func run(t *testing.T, net *datasettest.Net, eng *compute.Engine, rq datasettest
 	caps := rq.Capabilities()
 	res, err := eng.Compute(context.Background(), compute.Request{
 		Source: net.NodeKey[rq.Source], Destination: net.NodeKey[rq.Dest],
-		Profile: prepared, Exact: rq.Exactness(), Capabilities: caps,
+		IntentTemplate: prepared, Exact: rq.Exactness(), Capabilities: caps,
 	})
 
 	switch exp.Error {

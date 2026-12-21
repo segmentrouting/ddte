@@ -28,15 +28,15 @@ type PolicyFile struct {
 
 // PrincipalSpec is one principal in the policy file.
 type PrincipalSpec struct {
-	ID          string   `yaml:"id"`
-	TokenSHA256 string   `yaml:"token_sha256"`
-	Tenant      string   `yaml:"tenant"`
-	Tier        string   `yaml:"tier"` // operator_managed, tenant_managed or untrusted
-	Groups      []string `yaml:"groups"`
-	Profiles    []string `yaml:"allowed_profiles"`
-	DestPrefix  []string `yaml:"allowed_destination_prefixes"`
-	SrcPrefix   []string `yaml:"allowed_source_prefixes"`
-	Attachment  string   `yaml:"attachment_node_key"`
+	ID              string   `yaml:"id"`
+	TokenSHA256     string   `yaml:"token_sha256"`
+	Tenant          string   `yaml:"tenant"`
+	Tier            string   `yaml:"tier"` // operator_managed, tenant_managed or untrusted
+	Groups          []string `yaml:"groups"`
+	IntentTemplates []string `yaml:"allowed_intent_templates"`
+	DestPrefix      []string `yaml:"allowed_destination_prefixes"`
+	SrcPrefix       []string `yaml:"allowed_source_prefixes"`
+	Attachment      string   `yaml:"attachment_node_key"`
 	// Operator lets the caller use the operator API. It is not part of the
 	// Principal message, which is what endpoint agents see.
 	Operator bool `yaml:"operator"`
@@ -78,11 +78,11 @@ type Policy struct {
 }
 
 type entry struct {
-	principal *identitypb.Principal
-	operator  bool
-	dest, src []netip.Prefix
-	profiles  map[string]bool
-	groups    map[string]bool
+	principal       *identitypb.Principal
+	operator        bool
+	dest, src       []netip.Prefix
+	intentTemplates map[string]bool
+	groups          map[string]bool
 }
 
 // NewPolicy validates f and indexes it.
@@ -117,12 +117,12 @@ func newEntry(s PrincipalSpec, version uint64) (*entry, error) {
 		return nil, err
 	}
 	e := &entry{
-		operator: s.Operator,
-		profiles: set(s.Profiles),
-		groups:   set(s.Groups),
+		operator:        s.Operator,
+		intentTemplates: set(s.IntentTemplates),
+		groups:          set(s.Groups),
 		principal: &identitypb.Principal{
 			PrincipalId: s.ID, TenantId: s.Tenant, TrustTier: tier,
-			Groups: s.Groups, AllowedProfiles: s.Profiles,
+			Groups: s.Groups, AllowedIntentTemplates: s.IntentTemplates,
 			AllowedDestinationPrefixes: s.DestPrefix, AllowedSourcePrefixes: s.SrcPrefix,
 			AttachmentNodeKey: s.Attachment, PolicyVersion: version,
 		},

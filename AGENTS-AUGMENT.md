@@ -35,7 +35,7 @@ This file augments `AGENTS.md` with execution, cost, delegation, and verificatio
 ## 5. DDTE-Specific Rules
 - **One work package per task:** Scope is the work package named in the prompt. Do not start the next one; list follow-ups in the handoff.
 - **API changes go first and alone:** Change protos in `api/`, regenerate, and get approval before changing any consumer. Never change a proto's meaning without asking.
-- **One writer per directory:** Sub-agents may explore anything, but only one agent writes to a given component directory (for example `internal/topology/` or `cmd/ddte-wan-te/`) at a time. The coordinator owns all changes to `api/`, `go.mod` and shared `pkg/` packages.
+- **One writer per directory:** Sub-agents may explore anything, but only one agent writes to a given component directory (for example `internal/topology/` or `cmd/ddte-te-agent/`) at a time. The coordinator owns all changes to `api/`, `go.mod` and shared `pkg/` packages.
 - **Handoffs are committed:** Put the handoff note in the PR description, and in `docs/handoffs/` when a work package ends.
 - **Datasets stay out of context:** Use `lab/datasets/*/manifest.yaml`, the dataset READMEs and targeted queries; never load whole dataset files into context.
 - **Lab checks are reported, not assumed:** If containerlab or end-to-end tests were not run, say so in the handoff.

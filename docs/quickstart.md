@@ -7,25 +7,25 @@ DDTE v0.1 is dev mode only: static tokens and plaintext gRPC between components.
 ## How the pieces fit
 
 ```
- dataset ──replay──▶ NATS ──▶ platform ◀──── ddtectl (operator: topology, profiles)
+ dataset ──replay──▶ NATS ──▶ platform ◀──── ddtectl (operator: topology, intent templates)
  (BGP-LS messages)           (topology,           ▲
                               identity,           │ topology feed
                               operator API)       │
-                                  ▲          WAN TE agent ◀──── ddtectl path request
+                                  ▲          TE agent ◀──── ddtectl path request
                                   │               ▲              or the Linux agent on a host
                                Postgres             └── hosts ask for a path, get an instruction
 ```
 
 - **Replay** (`ddte-replay`) publishes a recorded or generated BGP-LS dataset to NATS, the way a gRPC collector or GoBMP would from live routers. The platform builds the same graph either way.
-- **Platform** (`ddte-platform`) turns those messages into a topology graph in Postgres and serves it, the identity policy and the operator API (attributes, constraint profiles).
-- **WAN TE agent** (`ddte-wan-te`) follows the platform's topology and answers path requests from endpoints with an SRv6 instruction.
+- **Platform** (`ddte-platform`) turns those messages into a topology graph in Postgres and serves it, the identity policy and the operator API (attributes, intent templates).
+- **TE agent** (`ddte-te-agent`) follows the platform's topology and answers path requests from endpoints with an SRv6 instruction.
 - **Endpoints** ask for paths. `ddtectl path request` asks as a one-off; the Linux agent (`ddte-agent-linux`) asks and programs the route on a real host.
 
 ## Pick a path
 
 | You want | Go to | Needs |
 | --- | --- | --- |
-| The platform and WAN TE agent on one machine, with a synthetic 7 or 22 node dataset | [Docker Compose](#1-docker-compose) | Docker with compose, openssl, Go |
+| The platform and TE agent on one machine, with a synthetic 7 or 22 node dataset | [Docker Compose](#1-docker-compose) | Docker with compose, openssl, Go |
 | The same on Kubernetes | [Helm](#2-kubernetes-with-helm) | Docker, kind, kubectl, helm |
 | Linux containers with seg6 routes and packets on the wire | [The 5-node lab](#3-real-traffic-the-5-node-lab) | A Linux machine, kernel 6.6 or later, containerlab |
 
@@ -58,9 +58,9 @@ git clone https://github.com/segmentrouting/ddte && cd ddte
 make build                                     
 ```
 
-Configure DDTE deployment with synthetic topology data and path selection profiles
+Configure DDTE deployment with synthetic topology data and path selection intent templates
 ```sh
-deploy/dev/gen-dev-config.sh --dataset srv6-labs-22 --profiles plain,avoid-xrd03,flex-128
+deploy/dev/gen-dev-config.sh --dataset srv6-labs-22 --intent-templates plain,avoid-xrd03,flex-128
 ```
 
 Deploy DDTE
@@ -68,15 +68,15 @@ Deploy DDTE
 docker compose -f deploy/compose/compose.yaml up --build -d
 ```
 
-The first build takes a few minutes. When it is up, `docker compose -f deploy/compose/compose.yaml ps -a` shows nats, postgres, platform and wan-te running and the replay container exited with status 0. The platform restarts a few times at first, until the replay has created the bus stream; that is normal.
+The first build takes a few minutes. When it is up, `docker compose -f deploy/compose/compose.yaml ps -a` shows nats, postgres, platform and te-agent running and the replay container exited with status 0. The platform restarts a few times at first, until the replay has created the bus stream; that is normal.
 
 **Replay** is a one-shot container that publishes the recorded BGP-LS dataset onto the NATS bus, standing in for a live collector such as GoBMP, and then exits. The platform builds its topology from what it publishes.
 
-### What the three profiles mean
+### What the three intent templates mean
 
-A **constraint profile** is a named intent: the conditions a path must meet. A host or PE asks for a path by profile name, and DDTE computes the answer against the topology. This short exercise uses three:
+A **intent template** is a named intent: the conditions a path must meet. A host or PE asks for a path by intent template name, and DDTE computes the answer against the topology. This short exercise uses three:
 
-| Profile | What it asks for | How it is defined |
+| Intent template | What it asks for | How it is defined |
 | --- | --- | --- |
 | `plain` | No conditions. Use the routers' own shortest path ("natural routing"). | no options |
 | `avoid-xrd03` | Any path except through router `xrd03`. | `--node-filter '!(node.name in ["xrd03"])'` |
@@ -84,8 +84,8 @@ A **constraint profile** is a named intent: the conditions a path must meet. A h
 
 The names are just labels; you could call the second one `no-03`. Setting them up is a two step process:
 
-1. **The policy** decides which profile names the host identity may use. `--profiles plain,avoid-xrd03,flex-128` on `gen-dev-config.sh` writes that list. A request for a name not on the list fails with `OUT_OF_POLICY`. The script's default list is `plain,low-delay,avoid-r2`, which fits the 5-node Linux lab, not this dataset.
-2. **The profile itself** is created with `ddtectl profile create` (see "Create constraint profiles" below). A name that is in the policy but was never created has nothing to apply.
+1. **The policy** decides which intent template names the host identity may use. `--intent-templates plain,avoid-xrd03,flex-128` on `gen-dev-config.sh` writes that list. A request for a name not on the list fails with `OUT_OF_POLICY`. The script's default list is `plain,low-delay,avoid-r2`, which fits the 5-node Linux lab, not this dataset.
+2. **The intent template itself** is created with `ddtectl intent-template create` (see "Create intent templates" below). A name that is in the policy but was never created has nothing to apply.
 
 To change the list later, run `gen-dev-config.sh --force` with the new names and `docker compose ... up -d --force-recreate platform`.
 
@@ -115,10 +115,10 @@ Real links: xrd01-xrd03, xrd01-xrd04, xrd03-xrd04, xrd03-xrd15, xrd03-xrd18, xrd
 
 | Token (in `deploy/compose/.env`) | Identity | What it can do |
 | --- | --- | --- |
-| `DDTE_OPS_TOKEN` | operator / admin | Read the topology, register attributes, create and delete constraint profiles. |
-| `DDTE_HOST_TOKEN` | a host endpoint | Ask for paths, but only with the profiles the policy allows for it. The operator APIs (topology, attributes, profiles) refuse it. |
+| `DDTE_OPS_TOKEN` | operator / admin | Read the topology, register attributes, create and delete intent templates. |
+| `DDTE_HOST_TOKEN` | a host endpoint | Ask for paths, but only with the intent templates the policy allows for it. The operator APIs (topology, attributes, intent templates) refuse it. |
 
-The platform keeps only the tokens' hashes (in `policy.yaml`), so a leaked policy file is not a leaked token. In this guide you use the operator token to look around and set up profiles, then the host token to ask for paths, as a real host would.
+The platform keeps only the tokens' hashes (in `policy.yaml`), so a leaked policy file is not a leaked token. In this guide you use the operator token to look around and set up intent templates, then the host token to ask for paths, as a real host would.
 
 ```sh
 export DDTE_CTL_TOKEN=$(sed -n 's/^DDTE_OPS_TOKEN=//p' deploy/compose/.env)
@@ -142,15 +142,15 @@ prefixes                103
 
 Here `nodes` are the link-state (IS-IS) routers, and `bgp nodes` are the external BGP speakers seen in the BGP peering data. `topology show nodes`, `links` and `prefixes` list the elements, and `-o json` gives the full detail for scripts. A link with no measured delay shows `-`, never `0us`: DDTE treats a missing value as missing.
 
-### Create constraint profiles
+### Create intent templates
 
-`gen-dev-config.sh` did not create any profiles. It wrote the policy, which is only an allow-list of profile *names* the host may use. The profiles themselves, the actual conditions, don't exist until you create them, and that is what the commands below do. (Think of the policy as a guest list and the profile as the thing being asked for.) Create the three profiles from the table above, using exactly the names the policy allows:
+`gen-dev-config.sh` did not create any intent templates. It wrote the policy, which is only an allow-list of intent template *names* the host may use. The intent templates themselves, the actual conditions, don't exist until you create them, and that is what the commands below do. (Think of the policy as a guest list and the intent template as the thing being asked for.) Create the three intent templates from the table above, using exactly the names the policy allows:
 
 ```sh
-bin/ddtectl profile create plain
-bin/ddtectl profile create flex-128 --flex-algo 128
-bin/ddtectl profile create avoid-xrd03 --node-filter '!(node.name in ["xrd03"])'
-bin/ddtectl profile list
+bin/ddtectl intent-template create plain
+bin/ddtectl intent-template create flex-128 --flex-algo 128
+bin/ddtectl intent-template create avoid-xrd03 --node-filter '!(node.name in ["xrd03"])'
+bin/ddtectl intent-template list
 ```
 
 ### Ask for paths
@@ -161,11 +161,11 @@ Switch to the host token. DDTE computes the answer against the topology; `ddtect
 export DDTE_CTL_TOKEN=$(sed -n 's/^DDTE_HOST_TOKEN=//p' deploy/compose/.env)
 
 # Natural routing, xrd01 to xrd18: one SID, the routers' own shortest path.
-bin/ddtectl path request fc00:0:18::1 --profile plain --source fc00:0:1::1
+bin/ddtectl path request fc00:0:18::1 --intent-template plain --source fc00:0:1::1
 ```
 ```
 Destination prefix:  fc00:0:18::1/128
-Profile:             plain
+Intent template:     plain
 Instruction 1:       H_ENCAPS_RED
   Outer destination: fc00:0:18::
   Segments:          fc00:0:18::
@@ -175,11 +175,11 @@ Metrics:             igp 2, hops 2, delay 35us
 
 ```sh
 # Avoid xrd03: the shortest path no longer works, so DDTE adds a waypoint.
-bin/ddtectl path request fc00:0:18::1 --profile avoid-xrd03 --source fc00:0:1::1
+bin/ddtectl path request fc00:0:18::1 --intent-template avoid-xrd03 --source fc00:0:1::1
 #   Outer destination: fc00:0:16:18::     (the uN of xrd16, then the uN of xrd18)
 
 # Flex-Algo 128 from xrd18 to xrd16: one SID in the 128 block.
-bin/ddtectl path request fc00:0:16::1 --profile flex-128 --source fc00:0:18::1
+bin/ddtectl path request fc00:0:16::1 --intent-template flex-128 --source fc00:0:18::1
 #   Outer destination: fc00:1:16::
 ```
 
@@ -195,14 +195,14 @@ deploy/dev/gen-dev-config.sh --force --dataset srv6-labs-7-node
 docker compose -f deploy/compose/compose.yaml up -d
 ```
 
-Router names are `xrd01` to `xrd07` and the loopbacks are `fc00:0:N::1`, so for example, after `bin/ddtectl profile create plain` (with the operator token), `bin/ddtectl path request fc00:0:4::1 --profile plain --source fc00:0:1::1` works with the host token. The default policy allows the profiles `plain`, `low-delay` and `avoid-r2`; pass `--profiles` to choose others. This dataset has Flex-Algo 128 and 129 only. Use the operator token for `profile create` and the host token for `path request`, as in the sections above.
+Router names are `xrd01` to `xrd07` and the loopbacks are `fc00:0:N::1`, so for example, after `bin/ddtectl intent-template create plain` (with the operator token), `bin/ddtectl path request fc00:0:4::1 --intent-template plain --source fc00:0:1::1` works with the host token. The default policy allows the intent templates `plain`, `low-delay` and `avoid-r2`; pass `--intent-templates` to choose others. This dataset has Flex-Algo 128 and 129 only. Use the operator token for `intent-template create` and the host token for `path request`, as in the sections above.
 
 ### Inside the network, and clean up
 
 `ddtectl` also runs as a container on the compose network, which is useful when you have no Go toolchain or built binary on the host, or want to reach the platform and the agent by their service names. The container acts as the operator (it is given `DDTE_OPS_TOKEN`) and is how the smoke test runs:
 
 ```sh
-docker compose -f deploy/compose/compose.yaml run --rm ctl profile list
+docker compose -f deploy/compose/compose.yaml run --rm ctl intent-template list
 ```
 
 Replay the dataset again with `docker compose -f deploy/compose/compose.yaml run --rm replay` (it publishes the same recorded messages again, and the platform ends up with the same topology, so replaying twice changes nothing). To stop and delete everything, including the stored topology: `docker compose -f deploy/compose/compose.yaml down -v`. The generated `.env`, `policy.yaml` and `certs/` in `deploy/compose/` are ignored by git.
@@ -218,20 +218,20 @@ Docker, kubectl, helm, and a k8s cluster. These steps use kind, a local cluster 
 git clone https://github.com/segmentrouting/ddte && cd ddte
 
 # Build the images and load them into the cluster.
-for c in ddte-platform ddte-wan-te ddtectl; do
+for c in ddte-platform ddte-te-agent ddtectl; do
   docker build -f deploy/docker/Dockerfile --build-arg CMD=$c -t ddte/${c#ddte-}:dev .
 done
 docker build -f deploy/docker/Dockerfile --build-arg CMD=ddte-replay --target replay -t ddte/replay:dev .
 docker tag ddte/ddtectl:dev ddte/ctl:dev
 kind create cluster --name ddte
-kind load docker-image --name ddte ddte/platform:dev ddte/wan-te:dev ddte/replay:dev ddte/ctl:dev
+kind load docker-image --name ddte ddte/platform:dev ddte/te-agent:dev ddte/replay:dev ddte/ctl:dev
 
 helm install ddte deploy/helm/ddte --namespace ddte --create-namespace --wait \
   --set dataset=srv6-labs-22 \
-  --set 'policy.host.profiles={plain,avoid-xrd03,flex-128}'
+  --set 'policy.host.intentTemplates={plain,avoid-xrd03,flex-128}'
 ```
 
-On a cluster that pulls from a registry, push the images and set `images.platform`, `images.wanTe`, `images.replay` (and use the registry's name for the `ctl` image) instead of the `kind load` step.
+On a cluster that pulls from a registry, push the images and set `images.platform`, `images.teAgent`, `images.replay` (and use the registry's name for the `ctl` image) instead of the `kind load` step.
 
 The chart makes its own tokens, a policy of token hashes, and NATS certificates, and keeps them across upgrades. Read the tokens and reach the services:
 
@@ -239,11 +239,11 @@ The chart makes its own tokens, a policy of token hashes, and NATS certificates,
 export OPS=$(kubectl -n ddte get secret ddte-tokens -o jsonpath='{.data.operator-token}' | base64 -d)
 export HOST=$(kubectl -n ddte get secret ddte-tokens -o jsonpath='{.data.host-token}' | base64 -d)
 kubectl -n ddte port-forward svc/ddte-platform 8443:8443 &
-kubectl -n ddte port-forward svc/ddte-wan-te 8444:8444 &
+kubectl -n ddte port-forward svc/ddte-te-agent 8444:8444 &
 
 DDTE_CTL_TOKEN=$OPS  bin/ddtectl topology show
-DDTE_CTL_TOKEN=$OPS  bin/ddtectl profile create plain
-DDTE_CTL_TOKEN=$HOST bin/ddtectl path request fc00:0:18::1 --profile plain --source fc00:0:1::1
+DDTE_CTL_TOKEN=$OPS  bin/ddtectl intent-template create plain
+DDTE_CTL_TOKEN=$HOST bin/ddtectl path request fc00:0:18::1 --intent-template plain --source fc00:0:1::1
 ```
 
 Everything after that is the same as in section 1. Remove it with `helm uninstall ddte -n ddte` or `kind delete cluster --name ddte`. `helm template ddte deploy/helm/ddte` renders plain manifests if you prefer to apply those. More in `deploy/helm/README.md`.
@@ -270,7 +270,7 @@ export DDTE_TEST_NATS_URL=nats://127.0.0.1:14222
 make e2e-lab        # builds, deploys the lab, runs the test, destroys the lab
 ```
 
-`make e2e-lab` builds the lab image and the Linux agent, deploys five Linux routers and two hosts with containerlab, runs the platform and WAN TE agent inside the test, starts `ddte-agent-linux` in `host-a`, and checks what each router sees. A passing run logs, among the test names:
+`make e2e-lab` builds the lab image and the Linux agent, deploys five Linux routers and two hosts with containerlab, runs the platform and TE agent inside the test, starts `ddte-agent-linux` in `host-a`, and checks what each router sees. A passing run logs, among the test names:
 
 ```
 host-a route: 2001:db8:bb::/64  encap seg6 mode encap.red segs 1 [ fc00:1:5:: ] dev eth1 ...
@@ -284,7 +284,7 @@ r4 saw tunnelled echo requests to fc00:0:5::
 r2 saw no echo requests
 ```
 
-The topology is two paths from `host-a` to `host-b`: through r2 (the IGP's best, 10 ms) and through r3 and r4 (longer, 1.5 ms). A delay-minimizing Flex-Algo profile and an "avoid r2" profile each steer traffic off r2. In the second case r3's uN shifts the carrier from `fc00:0:3:5::` to `fc00:0:5::`.
+The topology is two paths from `host-a` to `host-b`: through r2 (the IGP's best, 10 ms) and through r3 and r4 (longer, 1.5 ms). A delay-minimizing Flex-Algo intent template and an "avoid r2" intent template each steer traffic off r2. In the second case r3's uN shifts the carrier from `fc00:0:3:5::` to `fc00:0:5::`.
 
 ### Explore the lab by hand
 
@@ -312,11 +312,11 @@ The datasets were recorded from, or generated to match, srv6-labs XRd topologies
 
 | What you see | Why, and what to do |
 | --- | --- |
-| `ddtectl: no path: OUT_OF_POLICY` | The host identity may use only the profiles in the policy, and only between its allowed prefixes. Regenerate the policy with `--profiles` (compose) or set `policy.host.profiles` (Helm). Also check `--source` and the destination are inside `--src` and `--dest` (default `fc00::/16`) |
-| `permission denied` or `OUT_OF_POLICY` on `profile list`, `topology show` | You used the host token. Operator commands need the operator token (`DDTE_OPS_TOKEN`) |
+| `ddtectl: no path: OUT_OF_POLICY` | The host identity may use only the intent templates in the policy, and only between its allowed prefixes. Regenerate the policy with `--intent-templates` (compose) or set `policy.host.intent templates` (Helm). Also check `--source` and the destination are inside `--src` and `--dest` (default `fc00::/16`) |
+| `permission denied` or `OUT_OF_POLICY` on `intent-template list`, `topology show` | You used the host token. Operator commands need the operator token (`DDTE_OPS_TOKEN`) |
 | `set DDTE_CTL_TOKEN to your dev-mode token` | Export the token; ddtectl reads it only from the environment, never a flag |
 | `... is not a loopback address; ... pass --allow-non-loopback` | Dev mode sends the token in clear text, so ddtectl refuses a remote address unless you say so. Use the published loopback ports, or the flag on a trusted network |
-| `UNAVAILABLE` on `path request`, or `no path` right after start | The WAN TE agent has not loaded the topology or the profiles yet. Wait a few seconds and retry; it polls every 2 s |
+| `UNAVAILABLE` on `path request`, or `no path` right after start | The TE agent has not loaded the topology or the intent templates yet. Wait a few seconds and retry; it polls every 2 s |
 | Platform restarting | Until the replay has created the bus stream it exits and restarts; it settles after the replay finishes. If it keeps restarting, read its log: `docker compose -f deploy/compose/compose.yaml logs platform` |
 | `topology show` shows nothing | The replay has not run or has failed. `docker compose ... logs replay`. Run it again with `docker compose ... run --rm replay` |
 | Compose: `variable is not set: run deploy/dev/gen-dev-config.sh first` | Run the script once; it makes `.env`, `policy.yaml` and `certs/` |

@@ -15,7 +15,7 @@ principals:
     tenant: lab
     tier: operator_managed
     groups: []
-    allowed_profiles: [low-latency]
+    allowed_intent_templates: [low-latency]
     allowed_destination_prefixes: ["fc00:0:16::/48"]
     allowed_source_prefixes: ["fc00:0:1::/48"]
   # The operator, for ddtectl and the operator API.

@@ -70,4 +70,4 @@ Supporting tints: `#93E4FE` (telemetry collector fill), `#0088B4` (store top), `
 
 Arrows point the way data flows. Labels are short and name what flows (`BMP`, `snapshot + changes`), in `.edge-label`; use `.edge-label-strong` for at most one point the diagram is about.
 
-**Words.** Labels follow the HLD's names for components (Topology service, WAN TE agent, NATS JetStream). Diagrams in this repository never show or name a vendor product's internal architecture; vendor interfaces appear only as the public protocols and APIs DDTE uses.
+**Words.** Labels follow the HLD's names for components (Topology service, TE agent, NATS JetStream). Diagrams in this repository never show or name a vendor product's internal architecture; vendor interfaces appear only as the public protocols and APIs DDTE uses.
