@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 // Package datasettest loads a committed dataset into the in-memory graph, the
 // way the topology service would, for tests of the computation library.
@@ -9,11 +9,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	topologypb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/topology/v1alpha1"
-	"github.com/segmentrouting/dsdn/internal/dataset"
-	"github.com/segmentrouting/dsdn/internal/topology"
-	"github.com/segmentrouting/dsdn/internal/topology/gobmp"
-	"github.com/segmentrouting/dsdn/pkg/graph"
+	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/dataset"
+	"github.com/segmentrouting/ddte/internal/topology"
+	"github.com/segmentrouting/ddte/internal/topology/gobmp"
+	"github.com/segmentrouting/ddte/pkg/graph"
 )
 
 // Net is a dataset loaded into a graph.

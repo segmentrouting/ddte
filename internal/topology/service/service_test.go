@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package service
 
@@ -18,9 +18,9 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
 
-	topologypb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/topology/v1alpha1"
-	"github.com/segmentrouting/dsdn/internal/topology"
-	"github.com/segmentrouting/dsdn/internal/topology/store"
+	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/topology"
+	"github.com/segmentrouting/ddte/internal/topology/store"
 )
 
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 // Command genlab writes the setup script of every node of the end-to-end lab
 // from the lab's topology and params files, the same inputs gendataset uses.
@@ -14,8 +14,8 @@ import (
 	"path/filepath"
 	"sort"
 
-	"github.com/segmentrouting/dsdn/lab/generator"
-	"github.com/segmentrouting/dsdn/lab/labgen"
+	"github.com/segmentrouting/ddte/lab/generator"
+	"github.com/segmentrouting/ddte/lab/labgen"
 )
 
 func main() {

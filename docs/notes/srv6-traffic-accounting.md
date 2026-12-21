@@ -58,7 +58,7 @@ So the counters already present on every router give the matrix without separate
 - **Format details.** Counters arrive as strings (64-bit integers in JSON); the example shows leading spaces in prefix strings, which the normalizer should trim.
 - **Only locators.** These counters are per locator, not per uSID function, so traffic toward a uA or a service SID counts under its node's locator.
 
-## How it fits DSDN
+## How it fits DDTE
 
 - **Collection:** Telegraf or gnmic subscribes to the path in sample mode (interval to be decided, for example 30 seconds) and publishes to NATS; this is central collection, like other telemetry.
 - **Normalization:** a small normalizer computes rates, maps interfaces to links, and writes per-locator per-link rates to VictoriaMetrics, plus a derived demand matrix per interval.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package e2e
 
@@ -7,15 +7,15 @@ import (
 	"testing"
 	"time"
 
-	commonpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1"
-	"github.com/segmentrouting/dsdn/internal/datasettest"
-	"github.com/segmentrouting/dsdn/pkg/compute"
-	"github.com/segmentrouting/dsdn/pkg/constraints"
-	"github.com/segmentrouting/dsdn/pkg/solvers"
+	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/datasettest"
+	"github.com/segmentrouting/ddte/pkg/compute"
+	"github.com/segmentrouting/ddte/pkg/constraints"
+	"github.com/segmentrouting/ddte/pkg/solvers"
 )
 
 // TestExpectedCarriersAreWhatTheLibraryComputes derives the two carriers from
-// the generated dataset with DSDN's own computation, and compares them with the
+// the generated dataset with DDTE's own computation, and compares them with the
 // constants the traffic test looks for on the wire.
 func TestExpectedCarriersAreWhatTheLibraryComputes(t *testing.T) {
 	nt := datasettest.Load(t, "srv6-labs-5-node")

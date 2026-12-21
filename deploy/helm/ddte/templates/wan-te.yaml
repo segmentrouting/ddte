@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DDTE Authors
+{{- $n := include "ddte.name" . }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $n }}-wan-te
+  labels: {{- include "ddte.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "ddte.selector" (dict "root" . "name" "wan-te") | nindent 4 }}
+  ports:
+    - {name: grpc, port: 8444}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $n }}-wan-te
+  labels: {{- include "ddte.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.wanTe.replicas }}
+  selector:
+    matchLabels: {{- include "ddte.selector" (dict "root" . "name" "wan-te") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "ddte.selector" (dict "root" . "name" "wan-te") | nindent 8 }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: wan-te
+          image: {{ .Values.images.wanTe }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          args:
+            - -dev
+            - -allow-non-loopback
+            - -listen
+            - 0.0.0.0:8444
+            - -platform
+            - {{ $n }}-platform:8443
+            - -registry-poll
+            - {{ .Values.wanTe.registryPoll }}
+          env:
+            - name: DDTE_WAN_TE_PLATFORM_TOKEN
+              valueFrom: {secretKeyRef: {name: {{ $n }}-tokens, key: operator-token}}
+          ports:
+            - {name: grpc, containerPort: 8444}
+          readinessProbe:
+            tcpSocket: {port: 8444}
+            periodSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources: {{- toYaml .Values.resources | nindent 12 }}

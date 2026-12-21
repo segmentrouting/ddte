@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package wante
 
@@ -11,12 +11,12 @@ import (
 
 	"google.golang.org/grpc/codes"
 
-	commonpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1"
-	topologypb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/topology/v1alpha1"
-	"github.com/segmentrouting/dsdn/pkg/compute"
-	"github.com/segmentrouting/dsdn/pkg/encoders"
-	"github.com/segmentrouting/dsdn/pkg/graph"
-	"github.com/segmentrouting/dsdn/pkg/solvers"
+	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
+	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
+	"github.com/segmentrouting/ddte/pkg/compute"
+	"github.com/segmentrouting/ddte/pkg/encoders"
+	"github.com/segmentrouting/ddte/pkg/graph"
+	"github.com/segmentrouting/ddte/pkg/solvers"
 )
 
 func carriersResult(addrs ...string) compute.Result {

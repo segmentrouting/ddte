@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package wante
 
@@ -14,7 +14,7 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
-	identitypb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/identity/v1alpha1"
+	identitypb "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
 )
 
 type principalKey struct{}

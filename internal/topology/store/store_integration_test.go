@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 //go:build integration
 
@@ -21,16 +21,16 @@ import (
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/proto"
 
-	commonpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1"
-	topologypb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/topology/v1alpha1"
-	"github.com/segmentrouting/dsdn/internal/dataset"
-	"github.com/segmentrouting/dsdn/internal/topology"
-	"github.com/segmentrouting/dsdn/internal/topology/gobmp"
+	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
+	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/dataset"
+	"github.com/segmentrouting/ddte/internal/topology"
+	"github.com/segmentrouting/ddte/internal/topology/gobmp"
 )
 
 // The tests need a Postgres, for example the apache/age image the project CI
-// uses, given as DSDN_TEST_POSTGRES_DSN. Each test works in its own schema.
-const dsnEnv = "DSDN_TEST_POSTGRES_DSN"
+// uses, given as DDTE_TEST_POSTGRES_DSN. Each test works in its own schema.
+const dsnEnv = "DDTE_TEST_POSTGRES_DSN"
 
 var schemaCounter atomic.Int64
 

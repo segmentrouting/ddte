@@ -4,18 +4,18 @@ Status: draft for the maintainer's review. Scope: how topology reaches the platf
 
 ## Summary
 
-DSDN collects topology in two ways, which produce the same normalized model with the same keys:
+DDTE collects topology in two ways, which produce the same normalized model with the same keys:
 
 - **Central collection, always.** Collectors publish to the bus, and the topology service normalizes, stores and serves snapshots and changes. This is the multi-vendor baseline every deployment has.
 - **Direct mode, optional per agent.** An app agent takes topology straight from the network (in v1.0, BGP-LS from two or more route reflectors or SR-PCEs), normalizes it in process with the same adapter code the topology service uses, and builds its in-memory graph from that. Operator attributes still come from the platform.
 
-In v1.0, WAN TE runs in direct mode on IOS XR through the Service Layer subscription (`SLBgplsTopo.SLBgplsTopoNotifStream`). Later versions add direct feeds for other vendors, starting with the IS-IS link-state database over gNMI through gnmic. DSDN does not build its own BGP-LS speaker. Central collection stays multi-vendor, so nothing in DSDN depends on IOS XR.
+In v1.0, WAN TE runs in direct mode on IOS XR through the Service Layer subscription (`SLBgplsTopo.SLBgplsTopoNotifStream`). Later versions add direct feeds for other vendors, starting with the IS-IS link-state database over gNMI through gnmic. DDTE does not build its own BGP-LS speaker. Central collection stays multi-vendor, so nothing in DDTE depends on IOS XR.
 
 ## Why both
 
 Central collection is required. BMP sends to one collector, so GoBMP is central, and so are full BGP unicast tables and IS-IS LSDB feeds. Operator attributes and telemetry merge with topology somewhere. The GUI, analytics, the persistent topology view and the reservation ledger need one record with history. And BGP-LS is the multi-vendor standard that the topology service already consumes.
 
-Direct mode removes the platform from the path that keeps an agent's topology fresh. An agent in direct mode keeps computing correct paths when the platform, the bus or the database is unavailable, and sees a topology change one hop from the network instead of after collector, bus and topology service. This is the fate-sharing argument of Google's decentralized SDN work: control should depend on as little infrastructure outside the data plane as possible ([Krentsel et al., "A Decentralized SDN Architecture for the WAN", SIGCOMM 2024](https://research.google/pubs/a-decentralized-sdn-architecture-for-the-wan)). Direct mode applies it to topology; DSDN's agents already compute locally and recover from client replay.
+Direct mode removes the platform from the path that keeps an agent's topology fresh. An agent in direct mode keeps computing correct paths when the platform, the bus or the database is unavailable, and sees a topology change one hop from the network instead of after collector, bus and topology service. This is the fate-sharing argument of Google's decentralized SDN work: control should depend on as little infrastructure outside the data plane as possible ([Krentsel et al., "A Decentralized SDN Architecture for the WAN", SIGCOMM 2024](https://research.google/pubs/a-decentralized-sdn-architecture-for-the-wan)). Direct mode applies it to topology; DDTE's agents already compute locally and recover from client replay.
 
 ## Design
 
@@ -44,8 +44,8 @@ An agent in direct mode is ready to answer requests after the first End marker f
 
 ### 4. Direct feeds
 
-- **Service Layer (IOS XR), v1.0.** The agent opens `SLBgplsTopoNotifStream` to each configured router, using the same client code as `cmd/dsdn-collector-slapi`, and passes the messages to the embedded Service Layer adapter. Start and End markers drive mark and sweep per router.
-- **IS-IS link-state database over gNMI (any vendor), roadmap.** A gnmic instance beside the agent subscribes to one or two Level 1-2 routers per area and hands updates to the agent, which normalizes them with the same IS-IS adapter as the central feed (roadmap sub-project 1b). DSDN still contains no gNMI client code. The subscription's start is a Start, and its initial sync is the End.
+- **Service Layer (IOS XR), v1.0.** The agent opens `SLBgplsTopoNotifStream` to each configured router, using the same client code as `cmd/ddte-collector-slapi`, and passes the messages to the embedded Service Layer adapter. Start and End markers drive mark and sweep per router.
+- **IS-IS link-state database over gNMI (any vendor), roadmap.** A gnmic instance beside the agent subscribes to one or two Level 1-2 routers per area and hands updates to the agent, which normalizes them with the same IS-IS adapter as the central feed (roadmap sub-project 1b). DDTE still contains no gNMI client code. The subscription's start is a Start, and its initial sync is the End.
 - **Not planned: a BGP-LS speaker in the agent.** Receiving BGP-LS over BGP peering would mean embedding a BGP stack in every agent, and open-source stacks may not cover the full set of SRv6 and Flex-Algo attributes. Direct mode uses the routers' streaming interfaces instead.
 
 ### 5. Topology versions in direct mode
@@ -72,7 +72,7 @@ Per source: session state, time since the last End marker, messages and elements
 ## HLD changes
 
 - Architecture overview: topology also flows straight from the network to agents in direct mode.
-- Data collection: a "Central collection and direct mode" section with the data collection diagram (`docs/images/dsdn-data-collection.svg`); separate tables for central topology collection, app topology collection (direct mode) and other data collection; the IS-IS LSDB feed in both topology tables.
+- Data collection: a "Central collection and direct mode" section with the data collection diagram (`docs/images/ddte-data-collection.svg`); separate tables for central topology collection, app topology collection (direct mode) and other data collection; the IS-IS LSDB feed in both topology tables.
 - Apps: the app contract allows direct mode.
 - Topology and data model, versioning: topology epochs.
 - High availability: platform unavailable while agents are in direct mode.

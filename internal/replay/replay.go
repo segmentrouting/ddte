@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 // Package replay publishes a recorded GoBMP dataset onto a message bus, on the
 // subjects GoBMP itself uses, so a consumer cannot tell a replay from a live
@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/segmentrouting/dsdn/internal/dataset"
+	"github.com/segmentrouting/ddte/internal/dataset"
 )
 
 // Publisher sends one message to a subject and returns once the bus has

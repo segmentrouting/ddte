@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package agentlinux
 
@@ -43,7 +43,7 @@ func TestParseConfig(t *testing.T) {
 			}
 		}},
 		{name: "flags beat the environment beat the file", args: []string{"-dev", "-config", "c.yaml", "-max-sid-depth", "4"},
-			env:   map[string]string{TokenEnv: "dummy", "DSDN_AGENT_LINUX_MAX_SID_DEPTH": "5", "DSDN_AGENT_LINUX_ENDPOINT_NAME": "from-env"},
+			env:   map[string]string{TokenEnv: "dummy", "DDTE_AGENT_LINUX_MAX_SID_DEPTH": "5", "DDTE_AGENT_LINUX_ENDPOINT_NAME": "from-env"},
 			files: map[string]string{"c.yaml": "routes-file: r.yaml\nmax-sid-depth: 6\nendpoint-name: from-file\nagents: [\"127.0.0.1:1\", \"127.0.0.1:2\"]\n"},
 			check: func(t *testing.T, c Config) {
 				if c.MaxSIDDepth != 4 || c.EndpointName != "from-env" || !slices.Equal(c.Agents, []string{"127.0.0.1:1", "127.0.0.1:2"}) {

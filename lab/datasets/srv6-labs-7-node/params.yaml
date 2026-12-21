@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 The DSDN Authors
+# Copyright 2026 The DDTE Authors
 #
 # Parameters for generating the 7-node dataset from topology.yaml with
 # lab/tools/gendataset. The topology gives routers and links; this file gives

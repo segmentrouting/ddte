@@ -1,6 +1,6 @@
 # Proposal: the WAN TE agent (WP6)
 
-Status: draft for review. Author: coding agent. Scope: `cmd/dsdn-wan-te`, `internal/wante`, and the small additions to `pkg/graph` it needs. Sources: the HLD (apps and endpoint interaction model), the v0.1 brief (WP6, rules for encoding, Endpoint API), `api/proto/dsdn/endpoint/v1alpha1`, and the decisions in `docs/open-questions.md`.
+Status: draft for review. Author: coding agent. Scope: `cmd/ddte-wan-te`, `internal/wante`, and the small additions to `pkg/graph` it needs. Sources: the HLD (apps and endpoint interaction model), the v0.1 brief (WP6, rules for encoding, Endpoint API), `api/proto/ddte/endpoint/v1alpha1`, and the decisions in `docs/open-questions.md`.
 
 ## What the agent is
 
@@ -16,7 +16,7 @@ Endpoint API session: capabilities, replay, request, lease, renew, release; path
 | --- | --- | --- |
 | 6a | `pkg/graph` learns prefixes; `internal/wante` resolves a source address to its attachment node and a destination (address, prefix or service name) to an egress node and a resolved prefix | unit tests over the dataset's prefixes |
 | 6b | The agent's session layer: Hello, Welcome, Replay, requests, leases, renew, release, unary RPCs, the identity interceptor, the path-class cache and the lease table | tests over a real gRPC connection; the TE scenarios that need no exactness input pass through the API |
-| 6c | Platform clients (topology stream, registry and profile sync, identity), the path-class index and change push, `dsdn-wan-te` main and config | topology change tests (a link removed in a replay scenario pushes replacements to affected sessions only); a restart test; every TE scenario through the API against the platform and replay collector in CI |
+| 6c | Platform clients (topology stream, registry and profile sync, identity), the path-class index and change push, `ddte-wan-te` main and config | topology change tests (a link removed in a replay scenario pushes replacements to affected sessions only); a restart test; every TE scenario through the API against the platform and replay collector in CI |
 
 ## Decisions (each is open to change; the first four need a yes)
 
@@ -25,7 +25,7 @@ Endpoint API session: capabilities, replay, request, lease, renew, release; path
 3. **No backup path.** `want_backup` is accepted and ignored: disjoint pairs are not in the brief's WP4 row and were not built. The response carries no `backup`, and `achieved_diversity` is `DIVERSITY_NONE`. A later change adds a disjoint solver.
 4. **Group requests answer `REASON_UNIMPLEMENTED`**, as the API already says v0.1 agents do.
 5. **Bandwidth is not reserved.** `bandwidth_bps` is accepted and only selects reservation-style encoding, as the brief says. Lease renewals take `observed_bps` and ignore it.
-6. **Where the agent gets its data** (all through gRPC, as a client of `dsdn-platform`):
+6. **Where the agent gets its data** (all through gRPC, as a client of `ddte-platform`):
    - topology: `GetSnapshot` then `WatchChanges` from the snapshot's sequence plus one, with an `OUT_OF_RANGE` reply meaning "snapshot again";
    - registry and profiles: `ListAttributes` and `ListConstraintProfiles`, polled every 30 s (configurable), since the API has no watch. A change rebuilds the CEL environment and recomputes affected classes;
    - policy: `IdentityService.Authenticate` once per session, `Authorize` per request.

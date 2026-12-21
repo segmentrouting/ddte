@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package slapi
 
@@ -14,7 +14,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/segmentrouting/dsdn/internal/natsconn"
+	"github.com/segmentrouting/ddte/internal/natsconn"
 )
 
 // The JetStream stream the collector publishes to. It is separate from
@@ -26,10 +26,10 @@ const (
 
 // Header names on every published message.
 const (
-	HeaderRouter     = "Dsdn-Router"
-	HeaderSession    = "Dsdn-Session"
-	HeaderSeq        = "Dsdn-Seq"
-	HeaderObservedAt = "Dsdn-Observed-At"
+	HeaderRouter     = "Ddte-Router"
+	HeaderSession    = "Ddte-Session"
+	HeaderSeq        = "Ddte-Seq"
+	HeaderObservedAt = "Ddte-Observed-At"
 )
 
 // Subject is the NATS subject for a router's records of one kind.
@@ -80,7 +80,7 @@ type JetStreamPublisher struct {
 // DialNATS connects and makes sure the stream exists. tlsCfg nil means
 // plaintext, which natsconn allows only on loopback.
 func DialNATS(ctx context.Context, url string, tlsCfg *tls.Config, timeout time.Duration) (*JetStreamPublisher, error) {
-	opts := []nats.Option{nats.Name("dsdn-collector-slapi"), nats.Timeout(timeout)}
+	opts := []nats.Option{nats.Name("ddte-collector-slapi"), nats.Timeout(timeout)}
 	if tlsCfg != nil {
 		opts = append(opts, nats.Secure(tlsCfg))
 	}

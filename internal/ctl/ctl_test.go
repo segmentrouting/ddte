@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package ctl
 
@@ -19,11 +19,11 @@ import (
 	"google.golang.org/grpc/test/bufconn"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	commonpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1"
-	endpointpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/endpoint/v1alpha1"
-	operatorpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/operator/v1alpha1"
-	topologypb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/topology/v1alpha1"
-	"github.com/segmentrouting/dsdn/internal/operator"
+	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
+	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
+	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/operator"
 )
 
 type fakeTopology struct {
@@ -125,7 +125,7 @@ func TestHelpAndUsageErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustContain(t, "help", out, "dsdnctl topology show", "dsdnctl path request", DSDNTokenHint)
+	mustContain(t, "help", out, "ddtectl topology show", "ddtectl path request", DDTETokenHint)
 
 	for _, args := range [][]string{
 		{"nonsense"}, {"topology"}, {"topology", "show", "everything"}, {"topology", "show", "--layer", "mpls"},
@@ -146,8 +146,8 @@ func TestHelpAndUsageErrors(t *testing.T) {
 	}
 }
 
-// DSDNTokenHint is the text the help gives about where the token comes from.
-const DSDNTokenHint = "DSDN_CTL_TOKEN"
+// DDTETokenHint is the text the help gives about where the token comes from.
+const DDTETokenHint = "DDTE_CTL_TOKEN"
 
 func TestTheTokenComesFromTheEnvironmentAndNeverAFlag(t *testing.T) {
 	r := newRig(t)
@@ -167,7 +167,7 @@ func TestTheTokenComesFromTheEnvironmentAndNeverAFlag(t *testing.T) {
 
 func TestDevModeStaysOnLoopbackUnlessOverridden(t *testing.T) {
 	r := newRig(t)
-	for _, addr := range []string{"10.0.0.5:8443", "dsdn.example.com:8443", "[2001:db8::1]:8443"} {
+	for _, addr := range []string{"10.0.0.5:8443", "ddte.example.com:8443", "[2001:db8::1]:8443"} {
 		if _, _, err := r.run("profile", "list", "--platform", addr); err == nil || !strings.Contains(err.Error(), "allow-non-loopback") {
 			t.Errorf("%s: %v", addr, err)
 		}

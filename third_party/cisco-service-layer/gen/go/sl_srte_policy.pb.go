@@ -1382,7 +1382,7 @@ const file_sl_srte_policy_proto_rawDesc = "" +
 	"\x16srv6_endpoint_behavior\x18\x01 \x01(\rR\x14srv6EndpointBehavior2^\n" +
 	"\fSLSrtePolicy\x12N\n" +
 	"\fSLSrPolicyOp\x12\x1c.service_layer.SLSrPolicyMsg\x1a\x1c.service_layer.SLSrPolicyRsp(\x010\x01B\xcb\x01\n" +
-	"\x11com.service_layerB\x11SlSrtePolicyProtoP\x01ZSgithub.com/segmentrouting/dsdn/third_party/cisco-service-layer/gen/go;service_layer\xa2\x02\x03SXX\xaa\x02\fServiceLayer\xca\x02\fServiceLayer\xe2\x02\x18ServiceLayer\\GPBMetadata\xea\x02\fServiceLayerb\x06proto3"
+	"\x11com.service_layerB\x11SlSrtePolicyProtoP\x01ZSgithub.com/segmentrouting/ddte/third_party/cisco-service-layer/gen/go;service_layer\xa2\x02\x03SXX\xaa\x02\fServiceLayer\xca\x02\fServiceLayer\xe2\x02\x18ServiceLayer\\GPBMetadata\xea\x02\fServiceLayerb\x06proto3"
 
 var (
 	file_sl_srte_policy_proto_rawDescOnce sync.Once

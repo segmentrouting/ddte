@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package apicheck
 
@@ -12,11 +12,11 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	commonv1 "github.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1"
-	endpointv1 "github.com/segmentrouting/dsdn/api/gen/go/dsdn/endpoint/v1alpha1"
-	identityv1 "github.com/segmentrouting/dsdn/api/gen/go/dsdn/identity/v1alpha1"
-	operatorv1 "github.com/segmentrouting/dsdn/api/gen/go/dsdn/operator/v1alpha1"
-	topologyv1 "github.com/segmentrouting/dsdn/api/gen/go/dsdn/topology/v1alpha1"
+	commonv1 "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
+	endpointv1 "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
+	identityv1 "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
+	operatorv1 "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	topologyv1 "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
 )
 
 // roundTrip marshals m and unmarshals it into a fresh message of the same
@@ -40,7 +40,7 @@ func roundTrip[M proto.Message](t *testing.T, m M, fresh M) M {
 // that uses it. TestEveryGeneratedPackageIsCovered fails if a package exists
 // that is not listed here, so a new API package cannot ship unimported.
 var packages = map[string]func(t *testing.T){
-	"dsdn/common/v1alpha1": func(t *testing.T) {
+	"ddte/common/v1alpha1": func(t *testing.T) {
 		// An unset optional measured value must stay unset: unknown is not zero.
 		got := roundTrip(t,
 			&commonv1.PathResult{PathId: "p1", Metrics: &commonv1.MetricSummary{IgpMetric: 10}},
@@ -49,7 +49,7 @@ var packages = map[string]func(t *testing.T){
 			t.Errorf("unset delay_us came back set: %v", got.GetMetrics().DelayUs)
 		}
 	},
-	"dsdn/endpoint/v1alpha1": func(t *testing.T) {
+	"ddte/endpoint/v1alpha1": func(t *testing.T) {
 		roundTrip(t, &endpointv1.SessionRequest{Payload: &endpointv1.SessionRequest_Hello{
 			Hello: &endpointv1.Hello{SourceAddresses: []string{"2001:db8::1"}},
 		}}, &endpointv1.SessionRequest{})
@@ -57,13 +57,13 @@ var packages = map[string]func(t *testing.T){
 			t.Error("EndpointService descriptor is empty")
 		}
 	},
-	"dsdn/identity/v1alpha1": func(t *testing.T) {
+	"ddte/identity/v1alpha1": func(t *testing.T) {
 		roundTrip(t, &identityv1.AuthorizeRequest{PrincipalId: "dev"}, &identityv1.AuthorizeRequest{})
 		if identityv1.IdentityService_ServiceDesc.ServiceName == "" {
 			t.Error("IdentityService descriptor is empty")
 		}
 	},
-	"dsdn/operator/v1alpha1": func(t *testing.T) {
+	"ddte/operator/v1alpha1": func(t *testing.T) {
 		roundTrip(t, &operatorv1.ConstraintProfile{Name: "low-latency", Cost: "link.delay_us"},
 			&operatorv1.ConstraintProfile{})
 		if operatorv1.AttributeService_ServiceDesc.ServiceName == "" ||
@@ -71,7 +71,7 @@ var packages = map[string]func(t *testing.T){
 			t.Error("operator service descriptor is empty")
 		}
 	},
-	"dsdn/topology/v1alpha1": func(t *testing.T) {
+	"ddte/topology/v1alpha1": func(t *testing.T) {
 		// A link with no delay must not come back with delay 0.
 		got := roundTrip(t, &topologyv1.Link{Key: "l1", IgpMetric: 10}, &topologyv1.Link{})
 		if got.DelayUs != nil {
@@ -133,9 +133,9 @@ func TestEveryGeneratedPackageIsCovered(t *testing.T) {
 }
 
 // TestIdentityIsInternalOnly enforces the rule in api/AGENTS.md: no other API
-// package imports dsdn.identity, so it cannot leak onto an external surface.
+// package imports ddte.identity, so it cannot leak onto an external surface.
 func TestIdentityIsInternalOnly(t *testing.T) {
-	proto := filepath.Join(repoRoot(t), "api", "proto", "dsdn")
+	proto := filepath.Join(repoRoot(t), "api", "proto", "ddte")
 	for _, pkg := range []string{"common", "endpoint", "topology", "operator"} {
 		err := filepath.WalkDir(filepath.Join(proto, pkg), func(path string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".proto") {
@@ -145,8 +145,8 @@ func TestIdentityIsInternalOnly(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if strings.Contains(string(src), "dsdn/identity/") {
-				t.Errorf("%s imports dsdn.identity, which is internal-only", pkg)
+			if strings.Contains(string(src), "ddte/identity/") {
+				t.Errorf("%s imports ddte.identity, which is internal-only", pkg)
 			}
 			return nil
 		})

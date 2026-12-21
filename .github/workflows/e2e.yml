@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 The DSDN Authors
+# Copyright 2026 The DDTE Authors
 #
 # The minimal end-to-end job: the lab preflight, then the five-router lab in
 # containerlab with a traffic test. A Linux host asks the control plane for a
@@ -41,18 +41,18 @@ jobs:
         image: apache/age:release_PG18_1.7.0
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_USER: dsdn
-          POSTGRES_DB: dsdn
+          POSTGRES_USER: ddte
+          POSTGRES_DB: ddte
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U dsdn -d dsdn"
+          --health-cmd "pg_isready -U ddte -d ddte"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
     env:
-      DSDN_TEST_POSTGRES_DSN: postgres://dsdn@127.0.0.1:5432/dsdn?sslmode=disable
-      DSDN_TEST_NATS_URL: nats://127.0.0.1:4222
+      DDTE_TEST_POSTGRES_DSN: postgres://ddte@127.0.0.1:5432/ddte?sslmode=disable
+      DDTE_TEST_NATS_URL: nats://127.0.0.1:4222
     steps:
       - uses: actions/checkout@v4
       - name: Kernel and iproute2

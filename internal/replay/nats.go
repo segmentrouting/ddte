@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package replay
 
@@ -12,7 +12,7 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 
-	"github.com/segmentrouting/dsdn/internal/natsconn"
+	"github.com/segmentrouting/ddte/internal/natsconn"
 )
 
 // GoBMP publishes to a JetStream stream with these names. The replay uses the
@@ -43,7 +43,7 @@ type NATSPublisher struct {
 // DialNATS connects and makes sure the goBMP stream exists. An existing stream
 // is left as it is, so a real GoBMP deployment's settings are not overwritten.
 func DialNATS(ctx context.Context, o NATSOptions) (*NATSPublisher, error) {
-	opts := []nats.Option{nats.Name("dsdn-replay"), nats.Timeout(o.Timeout)}
+	opts := []nats.Option{nats.Name("ddte-replay"), nats.Timeout(o.Timeout)}
 	if o.TLS != nil {
 		opts = append(opts, nats.Secure(o.TLS))
 	}

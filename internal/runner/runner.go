@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 // Package runner runs a component's loops and gRPC server together, so every
 // binary stops the same way: the first failure stops the rest.

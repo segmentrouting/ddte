@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package platform
 
@@ -27,15 +27,15 @@ func TestParseConfig(t *testing.T) {
 	}{
 		{name: "flags only", args: []string{"-dev", "-policy-file", "p.yaml"},
 			want: Config{Listen: "127.0.0.1:8443", Dev: true, PolicyFile: "p.yaml"}},
-		{name: "environment", args: nil, env: map[string]string{"DSDN_PLATFORM_DEV": "true", "DSDN_PLATFORM_POLICY_FILE": "e.yaml"},
+		{name: "environment", args: nil, env: map[string]string{"DDTE_PLATFORM_DEV": "true", "DDTE_PLATFORM_POLICY_FILE": "e.yaml"},
 			want: Config{Listen: "127.0.0.1:8443", Dev: true, PolicyFile: "e.yaml"}},
 		{name: "flag beats environment beats file",
 			args: []string{"-config", "c.yaml", "-policy-file", "flag.yaml"},
-			env:  map[string]string{"DSDN_PLATFORM_POLICY_FILE": "env.yaml", "DSDN_PLATFORM_LISTEN": "127.0.0.1:9000"},
+			env:  map[string]string{"DDTE_PLATFORM_POLICY_FILE": "env.yaml", "DDTE_PLATFORM_LISTEN": "127.0.0.1:9000"},
 			file: "dev: true\npolicy-file: file.yaml\nlisten: 127.0.0.1:1\n",
 			want: Config{Listen: "127.0.0.1:9000", Dev: true, PolicyFile: "flag.yaml"}},
 		{name: "bare -dev does not swallow the next flag", args: []string{"-dev", "-listen", "[::1]:9"},
-			file: "policy-file: f.yaml\n", env: map[string]string{"DSDN_PLATFORM_CONFIG": "c.yaml"},
+			file: "policy-file: f.yaml\n", env: map[string]string{"DDTE_PLATFORM_CONFIG": "c.yaml"},
 			want: Config{Listen: "[::1]:9", Dev: true, PolicyFile: "f.yaml"}},
 		{name: "not dev mode", args: []string{"-policy-file", "p.yaml"}, wantErr: "only dev mode"},
 		{name: "dev without policy file", args: []string{"-dev"}, wantErr: "policy-file"},
@@ -48,7 +48,7 @@ func TestParseConfig(t *testing.T) {
 		{name: "unknown config file key", args: []string{"-config", "c.yaml"}, file: "dev: true\nbogus: 1\n", wantErr: "bogus"},
 		{name: "topology from the environment, retention in a file",
 			args: []string{"-dev", "-policy-file", "p", "-config", "c.yaml"}, file: "change-log-retention: 6h\nnats-url: nats://127.0.0.1:4222\n",
-			env:  map[string]string{"DSDN_PLATFORM_POSTGRES_DSN": "postgres://u@127.0.0.1/db"},
+			env:  map[string]string{"DDTE_PLATFORM_POSTGRES_DSN": "postgres://u@127.0.0.1/db"},
 			want: Config{Listen: "127.0.0.1:8443", Dev: true, PolicyFile: "p", PostgresDSN: "postgres://u@127.0.0.1/db", NATSURL: "nats://127.0.0.1:4222", ChangeLogRetention: 6 * time.Hour}},
 		{name: "nats without postgres", args: []string{"-dev", "-policy-file", "p", "-nats-url", "nats://127.0.0.1:4222"}, wantErr: "needs postgres-dsn"},
 		{name: "plaintext nats off loopback", args: []string{"-dev", "-policy-file", "p", "-postgres-dsn", "x", "-nats-url", "nats://nats.example.net:4222"}, wantErr: "no TLS"},

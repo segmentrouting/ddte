@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package slapi
 
@@ -21,7 +21,7 @@ import (
 	"google.golang.org/grpc/test/bufconn"
 	"google.golang.org/protobuf/proto"
 
-	sl "github.com/segmentrouting/dsdn/third_party/cisco-service-layer/gen/go"
+	sl "github.com/segmentrouting/ddte/third_party/cisco-service-layer/gen/go"
 )
 
 func startMsg() *sl.SLBgplsTopoNotifMsg {
@@ -461,7 +461,7 @@ func TestConfigCredentials(t *testing.T) {
 	parse := func(env map[string]string, args ...string) (Config, error) {
 		return ParseConfig(args, func(k string) string { return env[k] }, nil, io.Discard)
 	}
-	both := map[string]string{"DSDN_SLAPI_USERNAME": "lab-user", "DSDN_SLAPI_PASSWORD": "s3cret-value"}
+	both := map[string]string{"DDTE_SLAPI_USERNAME": "lab-user", "DDTE_SLAPI_PASSWORD": "s3cret-value"}
 	cases := []struct {
 		name string
 		env  map[string]string
@@ -469,7 +469,7 @@ func TestConfigCredentials(t *testing.T) {
 		want string
 	}{
 		{"credentials over TLS with skip-verify", both, []string{"-routers", "r1=10.0.0.1:57777", "-sl-tls-skip-verify", "-capture", "c"}, ""},
-		{"username alone", map[string]string{"DSDN_SLAPI_USERNAME": "u"}, []string{"-routers", "r1=10.0.0.1:1", "-capture", "c"}, "together"},
+		{"username alone", map[string]string{"DDTE_SLAPI_USERNAME": "u"}, []string{"-routers", "r1=10.0.0.1:1", "-capture", "c"}, "together"},
 		{"credentials over plaintext off loopback", both, []string{"-routers", "r1=10.0.0.1:1", "-sl-insecure", "-allow-non-loopback", "-capture", "c"}, "never sent over plaintext"},
 		{"credentials over plaintext on loopback", both, []string{"-routers", "r1=127.0.0.1:1", "-sl-insecure", "-capture", "c"}, ""},
 		{"skip-verify with plaintext", nil, []string{"-routers", "r1=127.0.0.1:1", "-sl-insecure", "-sl-tls-skip-verify", "-capture", "c"}, "conflicts"},
@@ -527,7 +527,7 @@ func TestConfig(t *testing.T) {
 }
 
 func TestConfigEnvironment(t *testing.T) {
-	env := map[string]string{"DSDN_SLAPI_ROUTERS": "r1=127.0.0.1:57777", "DSDN_SLAPI_CAPTURE": "env.jsonl", "DSDN_SLAPI_SL_INSECURE": "true"}
+	env := map[string]string{"DDTE_SLAPI_ROUTERS": "r1=127.0.0.1:57777", "DDTE_SLAPI_CAPTURE": "env.jsonl", "DDTE_SLAPI_SL_INSECURE": "true"}
 	cfg, err := ParseConfig([]string{"-capture", "flag.jsonl"}, func(k string) string { return env[k] }, nil, io.Discard)
 	if err != nil {
 		t.Fatal(err)

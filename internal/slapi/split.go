@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package slapi
 
 import (
 	"google.golang.org/protobuf/proto"
 
-	sl "github.com/segmentrouting/dsdn/third_party/cisco-service-layer/gen/go"
+	sl "github.com/segmentrouting/ddte/third_party/cisco-service-layer/gen/go"
 )
 
 // split breaks a data message whose encoding exceeds limit bytes into several

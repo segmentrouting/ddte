@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package constraints
 
@@ -12,10 +12,10 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/descriptorpb"
 
-	operatorpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/operator/v1alpha1"
+	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
 )
 
-const celPackage = "dsdn.cel"
+const celPackage = "ddte.cel"
 
 // Env is the CEL environment for constraint expressions. It is built from the
 // attribute registry, so an expression that names an unregistered attribute,
@@ -104,7 +104,7 @@ type builtinField struct {
 	repeated bool
 }
 
-// The built-in fields mirror dsdn.topology.v1alpha1 Node and Link. WP4
+// The built-in fields mirror ddte.topology.v1alpha1 Node and Link. WP4
 // completes this list and documents it in docs/cel-environment.md.
 var (
 	linkBuiltins = []builtinField{
@@ -143,7 +143,7 @@ func buildFile(nodeAttrs, linkAttrs []*operatorpb.AttributeDefinition) (*descrip
 		return nil, err
 	}
 	return &descriptorpb.FileDescriptorProto{
-		Name:    ptr("dsdn/cel/env.proto"),
+		Name:    ptr("ddte/cel/env.proto"),
 		Package: ptr(celPackage),
 		Syntax:  ptr("proto3"),
 		MessageType: []*descriptorpb.DescriptorProto{

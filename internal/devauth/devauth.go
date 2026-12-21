@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
-// Package devauth holds the dev-mode client credential shared by DSDN's
+// Package devauth holds the dev-mode client credential shared by DDTE's
 // components: a static bearer token sent with every call.
 package devauth
 

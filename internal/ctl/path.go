@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package ctl
 
@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	commonpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1"
-	endpointpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/endpoint/v1alpha1"
+	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
+	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
 )
 
 // runPath asks a WAN TE agent for a path, as an endpoint would, and prints the
@@ -45,7 +45,7 @@ func runPath(ctx context.Context, args []string, o Options) error {
 		return fmt.Errorf("%w: --source %q is not an address", errUsage, source)
 	}
 	req := &endpointpb.PathRequest{
-		RequestId:   "dsdnctl-" + strconv.FormatInt(time.Now().UnixNano(), 36),
+		RequestId:   "ddtectl-" + strconv.FormatInt(time.Now().UnixNano(), 36),
 		Destination: destination(pos[0]),
 		Profile:     &commonpb.ConstraintProfileRef{Name: profile},
 	}

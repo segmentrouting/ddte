@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package service
 
@@ -22,10 +22,10 @@ type Bus interface {
 }
 
 // ChangeSubject is where sequenced topology changes are published.
-const ChangeSubject = "dsdn.topology.changes"
+const ChangeSubject = "ddte.topology.changes"
 
 // ChangeStream is the JetStream stream that holds them.
-const ChangeStream = "DSDN_TOPOLOGY"
+const ChangeStream = "DDTE_TOPOLOGY"
 
 // Publisher sends the change log to the bus: it reads what the bus has not
 // confirmed, publishes it in order, and marks it published. The change log is

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 //go:build e2e
 
@@ -20,11 +20,11 @@ import (
 
 // The lab's containers are named by containerlab: clab-<lab>-<node>.
 const (
-	labName = "dsdn-e2e"
+	labName = "ddte-e2e"
 	// bridgeGateway is the address of the lab's management bridge on the
 	// machine running the test: where the containers reach the WAN TE agent.
 	bridgeGateway = "172.31.9.1"
-	agentBinEnv   = "DSDN_E2E_AGENT_BIN"
+	agentBinEnv   = "DDTE_E2E_AGENT_BIN"
 )
 
 // sameSet reports whether two lists hold the same strings, in any order.
@@ -37,7 +37,7 @@ func sameSet(a, b []string) bool {
 
 // agentCmdline matches the agent's command line. Matching the process name
 // would fail: the kernel keeps only 15 characters of it.
-const agentCmdline = "^dsdn-agent-linux "
+const agentCmdline = "^ddte-agent-linux "
 
 func container(node string) string { return "clab-" + labName + "-" + node }
 
@@ -122,7 +122,7 @@ func startCapture(t *testing.T, node string) *capture {
 	return c
 }
 
-// runAgent starts dsdn-agent-linux in host-a for a route file and returns a
+// runAgent starts ddte-agent-linux in host-a for a route file and returns a
 // function that stops it, which also removes the routes it installed.
 func runAgent(t *testing.T, agentAddr, routes string) (stop func()) {
 	t.Helper()
@@ -132,8 +132,8 @@ func runAgent(t *testing.T, agentAddr, routes string) (stop func()) {
 		t.Fatal(err)
 	}
 	mustDocker(t, "cp", rf, container("host-a")+":/routes.yaml")
-	mustDocker(t, "exec", "-d", "-e", "DSDN_AGENT_LINUX_TOKEN="+hostToken, container("host-a"), "sh", "-c",
-		"exec dsdn-agent-linux -dev -allow-non-loopback -agents "+agentAddr+" -routes-file /routes.yaml"+
+	mustDocker(t, "exec", "-d", "-e", "DDTE_AGENT_LINUX_TOKEN="+hostToken, container("host-a"), "sh", "-c",
+		"exec ddte-agent-linux -dev -allow-non-loopback -agents "+agentAddr+" -routes-file /routes.yaml"+
 			" -source-addresses "+HostASource+" -endpoint-name host-a -retry-interval 1s -reconnect-delay 1s >/agent.log 2>&1")
 	return func() {
 		_, _ = inNode(t, "host-a", "pkill", "-TERM", "-f", agentCmdline)
@@ -192,12 +192,12 @@ func ping(t *testing.T, watched ...*capture) {
 func TestTrafficFollowsTheInstruction(t *testing.T) {
 	bin := os.Getenv(agentBinEnv)
 	if bin == "" {
-		t.Fatalf("set %s to a linux build of dsdn-agent-linux", agentBinEnv)
+		t.Fatalf("set %s to a linux build of ddte-agent-linux", agentBinEnv)
 	}
 	if out, err := docker(t.Context(), "inspect", "-f", "{{.State.Running}}", container("host-a")); err != nil || out != "true" {
 		t.Fatalf("the lab is not running (deploy lab/e2e/topology.yaml first): %v %s", err, out)
 	}
-	mustDocker(t, "cp", bin, container("host-a")+":/usr/local/bin/dsdn-agent-linux")
+	mustDocker(t, "cp", bin, container("host-a")+":/usr/local/bin/ddte-agent-linux")
 	s := startStack(t, bridgeGateway)
 
 	// Natural routing first: with no agent, host-a reaches host-b along the

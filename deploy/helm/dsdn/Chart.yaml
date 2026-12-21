@@ -1,9 +1,0 @@
-# SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 The DSDN Authors
-
-apiVersion: v2
-name: dsdn
-description: "The DSDN v0.1 stack (dev mode): NATS, Postgres, the platform, a WAN TE agent and a dataset replay."
-type: application
-version: 0.1.0
-appVersion: "0.1.0-dev"

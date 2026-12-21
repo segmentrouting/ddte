@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 The DSDN Authors
+# Copyright 2026 The DDTE Authors
 #
 # Re-runs the independent path oracle for the TE scenarios and fails if its
 # output differs from the committed lab/datasets/srv6-labs-22/scenarios/
 # expected_paths.json. The oracle is Python and networkx, shares no code with
-# DSDN. It reads the raw ArangoDB export for srv6-labs-22 and the generated
+# DDTE. It reads the raw ArangoDB export for srv6-labs-22 and the generated
 # GoBMP files for srv6-labs-7-node-parallel. It runs when the dataset, the
 # requests or the oracle change, and weekly, so a change in networkx or Python
 # that alters its output is noticed even when nothing in the repository moved.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package slapi
 
@@ -15,8 +15,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/segmentrouting/dsdn/internal/config"
-	"github.com/segmentrouting/dsdn/internal/natsconn"
+	"github.com/segmentrouting/ddte/internal/config"
+	"github.com/segmentrouting/ddte/internal/natsconn"
 )
 
 // Router is one router to subscribe to.
@@ -26,7 +26,7 @@ type Router struct {
 }
 
 // Config is the collector's configuration. Each key can come from a flag, an
-// environment variable (DSDN_SLAPI_<KEY>) or the config file, in that order of
+// environment variable (DDTE_SLAPI_<KEY>) or the config file, in that order of
 // precedence.
 type Config struct {
 	// Routers is a comma-separated list of name=host:port. The name becomes part
@@ -46,7 +46,7 @@ type Config struct {
 	// routers present self-signed ones. The connection is still encrypted.
 	SLSkipVerify bool `yaml:"sl-tls-skip-verify"`
 	// SLUsername and SLPassword authenticate to the routers. They come only
-	// from the environment (DSDN_SLAPI_USERNAME, DSDN_SLAPI_PASSWORD), never
+	// from the environment (DDTE_SLAPI_USERNAME, DDTE_SLAPI_PASSWORD), never
 	// from flags or the config file, so they stay out of process listings and
 	// files.
 	SLUsername string `yaml:"-"`
@@ -88,15 +88,15 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 			return err
 		}},
 	}
-	err := config.Load("dsdn-collector-slapi", "DSDN_SLAPI_", keys, args, getenv, readFile, func(d *yaml.Decoder) error {
+	err := config.Load("ddte-collector-slapi", "DDTE_SLAPI_", keys, args, getenv, readFile, func(d *yaml.Decoder) error {
 		d.KnownFields(true)
 		return d.Decode(&cfg)
 	}, usageOut)
 	if err != nil {
 		return cfg, err
 	}
-	cfg.SLUsername = getenv("DSDN_SLAPI_USERNAME")
-	cfg.SLPassword = getenv("DSDN_SLAPI_PASSWORD")
+	cfg.SLUsername = getenv("DDTE_SLAPI_USERNAME")
+	cfg.SLPassword = getenv("DDTE_SLAPI_PASSWORD")
 	return cfg, cfg.Validate()
 }
 
@@ -155,7 +155,7 @@ func (c Config) Validate() error {
 		return errors.New("sl-tls-cert and sl-tls-key must be set together")
 	}
 	if (c.SLUsername == "") != (c.SLPassword == "") {
-		return errors.New("DSDN_SLAPI_USERNAME and DSDN_SLAPI_PASSWORD must be set together")
+		return errors.New("DDTE_SLAPI_USERNAME and DDTE_SLAPI_PASSWORD must be set together")
 	}
 	if c.SLSkipVerify && (c.SLInsecure || c.SLTLSCA != "") {
 		return errors.New("sl-tls-skip-verify conflicts with sl-insecure and sl-tls-ca")

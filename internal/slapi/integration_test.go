@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 //go:build integration
 
@@ -15,15 +15,15 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 	"google.golang.org/protobuf/proto"
 
-	sl "github.com/segmentrouting/dsdn/third_party/cisco-service-layer/gen/go"
+	sl "github.com/segmentrouting/ddte/third_party/cisco-service-layer/gen/go"
 )
 
 // TestPublishToJetStream sends one session through a real NATS server and
-// reads it back from the stream. It needs DSDN_TEST_NATS_URL.
+// reads it back from the stream. It needs DDTE_TEST_NATS_URL.
 func TestPublishToJetStream(t *testing.T) {
-	url := os.Getenv("DSDN_TEST_NATS_URL")
+	url := os.Getenv("DDTE_TEST_NATS_URL")
 	if url == "" {
-		t.Skip("DSDN_TEST_NATS_URL is not set")
+		t.Skip("DDTE_TEST_NATS_URL is not set")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()

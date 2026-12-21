@@ -1,4 +1,4 @@
-module github.com/segmentrouting/dsdn
+module github.com/segmentrouting/ddte
 
 go 1.27.5
 
@@ -6,7 +6,7 @@ require (
 	cel.dev/cel-go v0.33.4
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/nats-io/nats.go v1.56.0
-	github.com/segmentrouting/dsdn/api v0.0.0
+	github.com/segmentrouting/ddte/api v0.0.0
 	github.com/vishvananda/netlink v1.3.1
 	github.com/vishvananda/netns v0.0.5
 	golang.org/x/sys v0.51.0
@@ -37,4 +37,4 @@ require (
 )
 
 // The api module is developed in this repository; consume it from ./api.
-replace github.com/segmentrouting/dsdn/api => ./api
+replace github.com/segmentrouting/ddte/api => ./api

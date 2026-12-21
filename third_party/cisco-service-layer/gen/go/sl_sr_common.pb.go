@@ -2167,7 +2167,7 @@ const file_sl_sr_common_proto_rawDesc = "" +
 	"\x1cSL_SR_SEGMENT_PROTECTED_ONLY\x10\x01\x12'\n" +
 	"#SL_SR_SEGMENT_UNPROTECTED_PREFERRED\x10\x02\x12\"\n" +
 	"\x1eSL_SR_SEGMENT_UNPROTECTED_ONLY\x10\x03B\xc9\x01\n" +
-	"\x11com.service_layerB\x0fSlSrCommonProtoP\x01ZSgithub.com/segmentrouting/dsdn/third_party/cisco-service-layer/gen/go;service_layer\xa2\x02\x03SXX\xaa\x02\fServiceLayer\xca\x02\fServiceLayer\xe2\x02\x18ServiceLayer\\GPBMetadata\xea\x02\fServiceLayerb\x06proto3"
+	"\x11com.service_layerB\x0fSlSrCommonProtoP\x01ZSgithub.com/segmentrouting/ddte/third_party/cisco-service-layer/gen/go;service_layer\xa2\x02\x03SXX\xaa\x02\fServiceLayer\xca\x02\fServiceLayer\xe2\x02\x18ServiceLayer\\GPBMetadata\xea\x02\fServiceLayerb\x06proto3"
 
 var (
 	file_sl_sr_common_proto_rawDescOnce sync.Once

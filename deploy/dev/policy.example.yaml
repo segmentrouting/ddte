@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 The DSDN Authors
+# Copyright 2026 The DDTE Authors
 
-# Example dev-mode policy for dsdn-platform. Dev mode is for the lab only.
+# Example dev-mode policy for ddte-platform. Dev mode is for the lab only.
 #
 # Tokens are never stored here, only their SHA-256. To make a token and its hash:
 #   token=$(openssl rand -hex 24); printf '%s' "$token" | shasum -a 256
 # Give the agent the token and put the hash below. Run with:
-#   dsdn-platform -dev -policy-file policy.yaml
+#   ddte-platform -dev -policy-file policy.yaml
 version: 1
 principals:
   # An operator-managed Linux host.
@@ -18,7 +18,7 @@ principals:
     allowed_profiles: [low-latency]
     allowed_destination_prefixes: ["fc00:0:16::/48"]
     allowed_source_prefixes: ["fc00:0:1::/48"]
-  # The operator, for dsdnctl and the operator API.
+  # The operator, for ddtectl and the operator API.
   - id: lab-operator
     token_sha256: "0000000000000000000000000000000000000000000000000000000000000002" # replace
     tenant: platform

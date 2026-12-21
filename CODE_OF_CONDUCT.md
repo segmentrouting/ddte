@@ -1,6 +1,6 @@
 # Code of Conduct
 
-DSDN is a technical project that people join from different companies, countries and backgrounds. We want taking part to be useful and respectful for everyone.
+DDTE is a technical project that people join from different companies, countries and backgrounds. We want taking part to be useful and respectful for everyone.
 
 ## What we expect
 
@@ -19,4 +19,4 @@ Maintainers may remove, edit or reject comments, commits and issues that do not 
 
 ## Attribution
 
-Written for DSDN, in the spirit of the [Contributor Covenant](https://www.contributor-covenant.org/).
+Written for DDTE, in the spirit of the [Contributor Covenant](https://www.contributor-covenant.org/).

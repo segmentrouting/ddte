@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 The DSDN Authors
+# Copyright 2026 The DDTE Authors
 
 blank_issues_enabled: true
 contact_links:
   - name: Report a security vulnerability
-    url: https://github.com/segmentrouting/dsdn/security/advisories/new
+    url: https://github.com/segmentrouting/ddte/security/advisories/new
     about: Report privately. Do not open a public issue for a vulnerability.

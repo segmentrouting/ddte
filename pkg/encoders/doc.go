@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 // Package encoders turns an abstract path into what an endpoint programs. The
 // SRv6 uSID encoder applies the encoding rules of the v0.1 brief: the fewest

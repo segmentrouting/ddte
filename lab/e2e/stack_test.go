@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 //go:build e2e
 
@@ -27,22 +27,22 @@ import (
 	"google.golang.org/grpc/metadata"
 	"gopkg.in/yaml.v3"
 
-	commonpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/common/v1alpha1"
-	endpointpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/endpoint/v1alpha1"
-	operatorpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/operator/v1alpha1"
-	"github.com/segmentrouting/dsdn/internal/datasettest"
-	"github.com/segmentrouting/dsdn/internal/identity"
-	"github.com/segmentrouting/dsdn/internal/platform"
-	"github.com/segmentrouting/dsdn/internal/replay"
-	"github.com/segmentrouting/dsdn/internal/topology/service"
-	"github.com/segmentrouting/dsdn/internal/wante"
+	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
+	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
+	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/datasettest"
+	"github.com/segmentrouting/ddte/internal/identity"
+	"github.com/segmentrouting/ddte/internal/platform"
+	"github.com/segmentrouting/ddte/internal/replay"
+	"github.com/segmentrouting/ddte/internal/topology/service"
+	"github.com/segmentrouting/ddte/internal/wante"
 )
 
 // The tests need a Postgres and a NATS server with JetStream, as the
 // integration tests do. The lab test needs containerlab as well.
 const (
-	pgEnv   = "DSDN_TEST_POSTGRES_DSN"
-	natsEnv = "DSDN_TEST_NATS_URL"
+	pgEnv   = "DDTE_TEST_POSTGRES_DSN"
+	natsEnv = "DDTE_TEST_NATS_URL"
 
 	// Dummy tokens: they exist only for the lifetime of a test run.
 	opsToken  = "dummy-e2e-ops-token"

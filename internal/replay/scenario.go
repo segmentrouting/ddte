@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package replay
 
@@ -15,7 +15,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/segmentrouting/dsdn/internal/dataset"
+	"github.com/segmentrouting/ddte/internal/dataset"
 )
 
 // Scenario is a timed list of events played after the dataset is loaded. The

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package wante
 
@@ -7,8 +7,8 @@ import (
 	"context"
 	"time"
 
-	endpointpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/endpoint/v1alpha1"
-	"github.com/segmentrouting/dsdn/pkg/graph"
+	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
+	"github.com/segmentrouting/ddte/pkg/graph"
 )
 
 // changeTimeout bounds the work one topology change causes, so a stuck identity

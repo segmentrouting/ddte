@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package slapi
 
@@ -10,7 +10,7 @@ import (
 	"log/slog"
 	"time"
 
-	sl "github.com/segmentrouting/dsdn/third_party/cisco-service-layer/gen/go"
+	sl "github.com/segmentrouting/ddte/third_party/cisco-service-layer/gen/go"
 )
 
 // Sink receives every record a collector produces.

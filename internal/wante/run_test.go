@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package wante
 
@@ -18,12 +18,12 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
 
-	endpointpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/endpoint/v1alpha1"
-	identitypb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/identity/v1alpha1"
-	operatorpb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/operator/v1alpha1"
-	topologypb "github.com/segmentrouting/dsdn/api/gen/go/dsdn/topology/v1alpha1"
-	"github.com/segmentrouting/dsdn/internal/datasettest"
-	"github.com/segmentrouting/dsdn/internal/identity"
+	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
+	identitypb "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
+	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/datasettest"
+	"github.com/segmentrouting/ddte/internal/identity"
 )
 
 func envOf(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
@@ -54,7 +54,7 @@ func TestParseConfig(t *testing.T) {
 				return c.Listen == "127.0.0.1:8444" && c.Platform == "127.0.0.1:8443" && c.RegistryPoll == 30*time.Second && c.PlatformToken == "dummy-token"
 			}},
 		{name: "flag beats environment beats file", args: []string{"-config", "c.yaml", "-platform", "flag:1"},
-			env:  merge(map[string]string{"DSDN_WAN_TE_PLATFORM": "env:2", "DSDN_WAN_TE_REGISTRY_POLL": "5s", "DSDN_WAN_TE_DEV": "true"}),
+			env:  merge(map[string]string{"DDTE_WAN_TE_PLATFORM": "env:2", "DDTE_WAN_TE_REGISTRY_POLL": "5s", "DDTE_WAN_TE_DEV": "true"}),
 			file: "platform: file:3\nregistry-poll: 1s\nlease-duration: 2m\n",
 			check: func(c AgentConfig) bool {
 				return c.Platform == "flag:1" && c.RegistryPoll == 5*time.Second && c.LeaseDuration == 2*time.Minute
@@ -124,7 +124,7 @@ func TestLoadServices(t *testing.T) {
 
 const agentToken = "dummy-agent-operator-token"
 
-// startPlatform runs a stand-in for dsdn-platform on a loopback port: the real
+// startPlatform runs a stand-in for ddte-platform on a loopback port: the real
 // IdentityService and interceptor (so the agent's operator token is checked,
 // as in dev mode), a scripted topology, and an operator API.
 func startPlatform(t *testing.T, nt *datasettest.Net, names []string) string {
@@ -138,8 +138,8 @@ func startPlatform(t *testing.T, nt *datasettest.Net, names []string) string {
 		t.Fatal(err)
 	}
 	ic := identity.NewInterceptor(pol, identity.InterceptorOptions{
-		Public:       []string{"/dsdn.identity.v1alpha1.IdentityService/"},
-		OperatorOnly: []string{"/dsdn.operator.v1alpha1.", "/dsdn.topology.v1alpha1."},
+		Public:       []string{"/ddte.identity.v1alpha1.IdentityService/"},
+		OperatorOnly: []string{"/ddte.operator.v1alpha1.", "/ddte.topology.v1alpha1."},
 	}, quiet)
 	srv := grpc.NewServer(grpc.ChainUnaryInterceptor(ic.Unary), grpc.ChainStreamInterceptor(ic.Stream))
 	identitypb.RegisterIdentityServiceServer(srv, identity.NewService(pol, quiet))

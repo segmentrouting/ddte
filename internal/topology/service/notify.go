@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 // Package service serves the topology to apps: the TopologyService gRPC API,
 // the in-process wake-up that lets a change stream block instead of poll, and

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 package identity
 
@@ -24,7 +24,7 @@ func CallerFromContext(ctx context.Context) (Caller, bool) {
 
 // InterceptorOptions selects which services skip authentication and which
 // need the operator role. Entries are full-method prefixes such as
-// "/dsdn.operator.v1alpha1.".
+// "/ddte.operator.v1alpha1.".
 type InterceptorOptions struct {
 	// Public methods are served without a token. The internal IdentityService
 	// is listed here: its Authenticate call is how a credential is checked,

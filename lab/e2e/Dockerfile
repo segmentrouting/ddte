@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 The DSDN Authors
+# Copyright 2026 The DDTE Authors
 #
 # The image of every node in the end-to-end lab: a Linux userland with iproute2
 # (which must understand the next-csid flavor), tcpdump for the captures, and

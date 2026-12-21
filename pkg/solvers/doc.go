@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 // Package solvers holds the path solvers: shortest path, and shortest path
 // through required routers, over a graph.Topology.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 The DSDN Authors
+// Copyright 2026 The DDTE Authors
 
 // Command gendataset builds a GoBMP-format dataset from a containerlab
 // topology file, or from a synthetic ring or grid, plus a parameters file.
@@ -16,7 +16,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/segmentrouting/dsdn/lab/generator"
+	"github.com/segmentrouting/ddte/lab/generator"
 )
 
 func main() {

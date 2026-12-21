@@ -1,4 +1,4 @@
-module github.com/segmentrouting/dsdn/api
+module github.com/segmentrouting/ddte/api
 
 go 1.27.5
 
