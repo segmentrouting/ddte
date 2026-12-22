@@ -227,6 +227,81 @@ func TestUNSidsAttachToTheNodeAndUASidsToTheLink(t *testing.T) {
 	}
 }
 
+// sidMsg is an ls_srv6_sid message for a uN SID of the router at one IS-IS level.
+func sidMsg(action string, proto int, id, sid string, algo, nodeLen int) topology.Message {
+	return msg("ls_srv6_sid", `{"action":"`+action+`","domain_id":0,"igp_router_id":"`+id+`","protocol_id":`+itoa(proto)+
+		`,"srv6_sid":"`+sid+`","srv6_endpoint_behavior":{"algo":`+itoa(algo)+`,"endpoint_behavior":48},`+
+		`"srv6_sid_structure":{"locator_block_length":32,"locator_node_length":`+itoa(nodeLen)+`}}`)
+}
+
+func TestSIDAdvertisedAtBothLevelsIsWithdrawnPerLevel(t *testing.T) {
+	const id, sid = "0000.0000.0015", "fc00:0:15::"
+	n := New(nil)
+	apply1(t, n, node(id, 1, ""))
+	apply1(t, n, node(id, 2, ""))
+	apply1(t, n, sidMsg("add", 1, id, sid, 0, 16))
+	apply1(t, n, sidMsg("add", 2, id, sid, 0, 16))
+	if got := findNode(n, id).NodeSids; len(got) != 1 || got[0].Sid != sid {
+		t.Fatalf("both levels advertise it: node SIDs = %v, want just %s", got, sid)
+	}
+	cases := []struct {
+		name     string
+		withdraw int
+		keep     int
+	}{
+		{"Level 1 withdraws, Level 2 still advertises", 1, 2},
+		{"Level 2 withdraws, Level 1 still advertises", 2, 1},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			n := New(nil)
+			apply1(t, n, node(id, 1, ""))
+			apply1(t, n, node(id, 2, ""))
+			apply1(t, n, sidMsg("add", 1, id, sid, 0, 16))
+			apply1(t, n, sidMsg("add", 2, id, sid, 0, 16))
+			apply1(t, n, sidMsg("del", c.withdraw, id, sid, 0, 16))
+			if got := findNode(n, id).NodeSids; len(got) != 1 || got[0].Sid != sid {
+				t.Fatalf("node SIDs = %v, want %s to remain", got, sid)
+			}
+			apply1(t, n, sidMsg("del", c.keep, id, sid, 0, 16))
+			if got := findNode(n, id).NodeSids; len(got) != 0 {
+				t.Fatalf("both levels withdrew it: node SIDs = %v, want none", got)
+			}
+		})
+	}
+}
+
+func TestSIDAtOneLevelOnly(t *testing.T) {
+	const id, sid = "0000.0000.0017", "fc00:0:17::"
+	n := New(nil)
+	apply1(t, n, node(id, 2, ""))
+	apply1(t, n, sidMsg("add", 2, id, sid, 0, 16))
+	if got := findNode(n, id).NodeSids; len(got) != 1 {
+		t.Fatalf("node SIDs = %v", got)
+	}
+	apply1(t, n, sidMsg("del", 2, id, sid, 0, 16))
+	if got := findNode(n, id).NodeSids; len(got) != 0 {
+		t.Fatalf("withdrawn: node SIDs = %v, want none", got)
+	}
+}
+
+func TestLevel2WinsWhenTheLevelsDisagreeOnASID(t *testing.T) {
+	const id, sid = "0000.0000.0015", "fc00:0:15::"
+	for _, order := range [][]int{{1, 2}, {2, 1}} {
+		n := New(nil)
+		apply1(t, n, node(id, 1, ""))
+		apply1(t, n, node(id, 2, ""))
+		for _, p := range order {
+			// Level 1 says node length 16, Level 2 says 24.
+			apply1(t, n, sidMsg("add", p, id, sid, 0, 8*p+8))
+		}
+		got := findNode(n, id).NodeSids
+		if len(got) != 1 || got[0].Structure.LocatorNodeLength != 24 {
+			t.Fatalf("order %v: node SIDs = %v, want the Level 2 structure (node length 24)", order, got)
+		}
+	}
+}
+
 func TestPeeringAndBgpNodes(t *testing.T) {
 	n := New(nil)
 	apply1(t, n, node("0000.0000.0001", 2, `,"router_id":"10.0.0.1","asn":100`))

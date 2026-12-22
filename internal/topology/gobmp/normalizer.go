@@ -69,7 +69,7 @@ type bgpID struct {
 
 type nodeState struct {
 	recs map[int]*lsNode
-	sids map[string]*lsSID // SID + "|" + MT
+	sids map[string]*lsSID // protocol + "|" + SID + "|" + MT
 }
 
 type advertState struct {
@@ -288,7 +288,9 @@ func (n *Normalizer) applySID(r *lsSID) error {
 	}
 	key := topology.NodeKey(r.DomainID, r.IGPRouterID)
 	ns := n.nodeState(key)
-	id := fmt.Sprintf("%s|%v", r.SID, []uint32(r.MTID))
+	// A router in both IS-IS levels advertises a SID at each level, and each
+	// level withdraws its own, so the protocol is part of the identity.
+	id := fmt.Sprintf("%d|%s|%v", r.ProtocolID, r.SID, []uint32(r.MTID))
 	if r.deleted() {
 		delete(ns.sids, id)
 	} else {
