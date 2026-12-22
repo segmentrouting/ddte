@@ -16,7 +16,7 @@ Most sub-projects consume the topology service's snapshot and change stream (WP3
 
 ## Scheduled for v1.0
 
-Sub-project 1a (the Service Layer BGP-LS feed, which is WP3b of the v0.1 brief), sub-project 1b (IS-IS LSDB over gNMI) and sub-project 6 (the nightly XRd conformance job and its live comparison) are moved out of v0.1 and into v1.0. v0.1's live lab test is manual and uses GoBMP only.
+Sub-project 1a (the Service Layer BGP-LS feed, which is WP3b of the v0.1 brief), sub-project 1b (IS-IS LSDB over gNMI) and sub-project 6 (the nightly XRd conformance job and its live comparison) are moved out of v0.1 and into v1.0. v0.1's live lab test is manual and uses GoBMP only. Writing the Apache AGE graph is also v1.0: v0.1 stores plain Postgres tables and never reads a graph (`docs/decisions.md`, 2026-12-22).
 
 ## Summary
 

@@ -5,7 +5,7 @@ The v0.1 stack on one machine with Docker Compose. Dev mode only: static tokens 
 | Service | What it is | Host port |
 | --- | --- | --- |
 | `nats` | NATS with JetStream (the bus) | 4222 (mutual TLS) |
-| `postgres` | Postgres with Apache AGE (the graph store) | none |
+| `postgres` | Postgres on the Apache AGE image (v0.1 writes plain tables; the graph is v1.0) | none |
 | `platform` | `ddte-platform`: topology service, identity and policy, operator API | 8443 |
 | `te-agent` | `ddte-te-agent`: the TE agent (the Endpoint API) | 8444 |
 | `replay` | `ddte-replay`: publishes a dataset to NATS once and exits | none |

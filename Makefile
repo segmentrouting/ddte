@@ -80,8 +80,8 @@ lint:
 	golangci-lint run ./...
 	cd api && golangci-lint run ./... && buf lint
 
-# e2e runs the containerlab end-to-end tests in lab/. Until WP8 lands it runs
-# only the preflight, which checks the machine can run the lab at all.
+# e2e runs the lab preflight, which checks that the machine can run the lab at
+# all: the kernel forwards uSID and the tools are installed. The traffic test
+# itself is e2e-lab; CI runs e2e first, then e2e-lab.
 e2e:
 	lab/preflight.sh
-	@echo "e2e: no end-to-end tests yet; WP8 adds them"
