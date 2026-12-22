@@ -4,6 +4,10 @@ All notable changes to DDTE are recorded here. API changes are recorded in [api/
 
 ## Unreleased
 
+### Fixed
+
+- Operator attribute values set on prefixes are applied instead of held pending forever: the topology store now merges them into `Prefix` elements (it already did for nodes, BGP nodes, links and BGP peering links), and `RegisterAttribute` accepts `applies_to: prefix` instead of rejecting it. Tests cover all 7 BGP nodes and the IGP prefixes of srv6-labs-22. Prefix attributes are stored and published; constraint expressions still read only `node` and `link` (`docs/cel-environment.md`).
+
 ### Changed
 
 - The e2e workflow installs a pinned containerlab (0.83.0) and verifies the tarball's SHA-256 instead of piping an install script into `sudo bash`. The version is recorded in `lab/README.md`.

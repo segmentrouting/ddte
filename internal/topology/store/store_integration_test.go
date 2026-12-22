@@ -373,6 +373,20 @@ func TestOperatorValuesPendingThenApplied(t *testing.T) {
 	if a != 1 || p != 0 || len(ch) != 1 || ch[0].Element.GetBgpNode().Attributes["country"].GetStringValue() != "USA" {
 		t.Fatalf("BGP node: applied %d pending %d changes %v", a, p, ch)
 	}
+	// So does a prefix, and a value set before it arrives is held, then applied.
+	a, p, ch = set(Assignment{"pfx_x", "region", str("emea")})
+	if a != 0 || p != 1 || len(ch) != 0 {
+		t.Fatalf("prefix before arrival: applied %d pending %d changes %v", a, p, ch)
+	}
+	pfx := &topologypb.Element{Layers: []topologypb.Layer{topologypb.Layer_LAYER_IGP_V6}, Kind: &topologypb.Element_Prefix{Prefix: &topologypb.Prefix{Key: "pfx_x", Prefix: "fc00:0:1::", Length: 48}}}
+	ch = apply(t, s, up(pfx))
+	if len(ch) != 1 || ch[0].Element.GetPrefix().Attributes["region"].GetStringValue() != "emea" {
+		t.Fatalf("prefix arrival = %v", ch)
+	}
+	a, p, ch = set(Assignment{"pfx_x", "region", str("apac")})
+	if a != 1 || p != 0 || len(ch) != 1 || ch[0].Element.GetPrefix().Attributes["region"].GetStringValue() != "apac" {
+		t.Fatalf("prefix: applied %d pending %d changes %v", a, p, ch)
+	}
 }
 
 func TestMigrations(t *testing.T) {

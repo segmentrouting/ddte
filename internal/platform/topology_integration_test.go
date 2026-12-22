@@ -300,6 +300,70 @@ func TestTopologyEndToEnd(t *testing.T) {
 		t.Fatalf("node %s missing from the snapshot", nodeKey)
 	})
 
+	t.Run("operator values apply to every BGP node and IGP prefix of the dataset", func(t *testing.T) {
+		attrs := operatorpb.NewAttributeServiceClient(p.conn)
+		if _, err := attrs.RegisterAttribute(as(opsToken), &operatorpb.RegisterAttributeRequest{Definition: &operatorpb.AttributeDefinition{
+			Name: "region", Type: operatorpb.AttributeType_ATTRIBUTE_TYPE_STRING,
+			AppliesTo:       []operatorpb.ElementKind{operatorpb.ElementKind_ELEMENT_KIND_BGP_NODE, operatorpb.ElementKind_ELEMENT_KIND_PREFIX},
+			FreshnessPolicy: operatorpb.FreshnessPolicy_FRESHNESS_POLICY_FAIL_OPEN}}); err != nil {
+			t.Fatal(err)
+		}
+		_, before, err := snapshot(as(opsToken), p.conn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var keys []string
+		var bgpNodes, prefixes int
+		for _, e := range before {
+			switch k := e.GetKind().(type) {
+			case *topologypb.Element_BgpNode:
+				bgpNodes++
+				keys = append(keys, k.BgpNode.Key)
+			case *topologypb.Element_Prefix:
+				prefixes++
+				keys = append(keys, k.Prefix.Key)
+			}
+		}
+		if bgpNodes != m.Model.BGPNodes || prefixes == 0 {
+			t.Fatalf("snapshot has %d BGP nodes (want %d) and %d prefixes (want some)", bgpNodes, m.Model.BGPNodes, prefixes)
+		}
+		var assigns []*operatorpb.AttributeAssignment
+		for _, k := range keys {
+			assigns = append(assigns, &operatorpb.AttributeAssignment{ElementKey: k, Attribute: "region",
+				Value: &commonpb.AttributeValue{Value: &commonpb.AttributeValue_StringValue{StringValue: "emea"}}})
+		}
+		resp, err := attrs.SetAttributeValues(as(opsToken), &operatorpb.SetAttributeValuesRequest{Assignments: assigns})
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Applied, not held: every key names an element that exists.
+		if int(resp.Applied) != len(keys) || resp.Pending != 0 {
+			t.Fatalf("set %d values: %d applied, %d pending", len(keys), resp.Applied, resp.Pending)
+		}
+		_, after, err := snapshot(as(opsToken), p.conn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var gotBgp, gotPrefix int
+		for _, e := range after {
+			switch k := e.GetKind().(type) {
+			case *topologypb.Element_BgpNode:
+				if k.BgpNode.Attributes["region"].GetStringValue() != "emea" {
+					t.Errorf("BGP node %s carries %v, want emea", k.BgpNode.Key, k.BgpNode.Attributes)
+				}
+				gotBgp++
+			case *topologypb.Element_Prefix:
+				if k.Prefix.Attributes["region"].GetStringValue() != "emea" {
+					t.Errorf("prefix %s carries %v, want emea", k.Prefix.Key, k.Prefix.Attributes)
+				}
+				gotPrefix++
+			}
+		}
+		if gotBgp != bgpNodes || gotPrefix != prefixes {
+			t.Errorf("snapshot after has %d BGP nodes and %d prefixes, want %d and %d", gotBgp, gotPrefix, bgpNodes, prefixes)
+		}
+	})
+
 	// The values above moved the sequence; take it again before watching.
 	seq, _, err = snapshot(as(opsToken), p.conn)
 	if err != nil {
