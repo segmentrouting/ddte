@@ -2,7 +2,8 @@
 -- Copyright 2026 The DDTE Authors
 
 -- Authoritative current state, the append-only change log and operator values.
--- The AGE graph is not written in v0.1; nothing reads it.
+-- The AGE graph is not written in v0.1 (deferred to v1.0, docs/decisions.md,
+-- 2026-12-22); nothing reads it.
 
 -- One row. sequence is the last sequence assigned, incremented in the same
 -- transaction as the writes it numbers, so sequences have no gaps (a Postgres

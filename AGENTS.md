@@ -78,7 +78,7 @@ The main Go module is `github.com/segmentrouting/ddte`. It consumes the `api` mo
 | Language | Go (version pinned in `go.mod`; use the current stable release) |
 | APIs | gRPC, protobuf managed with `buf`; REST via grpc-gateway |
 | Bus | NATS JetStream (`nats.go`) |
-| Store | Postgres with Apache AGE (`pgx`) |
+| Store | Postgres (`pgx`); the Apache AGE graph is written from v1.0 |
 | Constraints | CEL (`cel-go`) |
 | Telemetry | OpenTelemetry (metrics, traces, logs); `log/slog` for structured logs |
 | Host programming | `vishvananda/netlink` (seg6, seg6local); `cilium/ebpf` |

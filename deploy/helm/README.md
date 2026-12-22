@@ -5,7 +5,7 @@ One Helm chart for the v0.1 stack, `ddte/`. Dev mode only: static tokens and pla
 | Workload | Kind | Replicas | Notes |
 | --- | --- | --- | --- |
 | `<release>-nats` | StatefulSet | 1 | JetStream; mutual TLS |
-| `<release>-postgres` | StatefulSet | 1 | Postgres with Apache AGE |
+| `<release>-postgres` | StatefulSet | 1 | Postgres on the Apache AGE image (v0.1 writes plain tables; the graph is v1.0) |
 | `<release>-platform` | Deployment | 1 | Topology service, identity and policy, operator API. One replica: two against one database and one stream have not been tested |
 | `<release>-te-agent` | Deployment | `teAgent.replicas` | Stateless; can run more than one |
 | `<release>-replay-<revision>` | Job | | Publishes the dataset at install and at each upgrade; a repeat changes nothing. The platform exits until the replay has created the bus stream, so it is a plain Job, not a hook |

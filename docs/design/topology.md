@@ -20,7 +20,7 @@ The network is modeled as many graphs, not one. The platform's graph store holds
 
 **Persistent topology view.** The analytics app keeps a view that adds new elements immediately and removes failed elements only after a hold-down period. What-if analysis and capacity planning use it, so a transient failure does not erase part of the network from planning.
 
-**Graph store.** Postgres with [Apache AGE](https://news.apache.org/foundation/entry/asf-project-spotlight-apache-age) (openCypher and SQL, Apache 2.0, ASF governance) is the default. The same database holds reservations, allocations, policy and the audit log, which keeps the number of stateful components small. A storage interface allows other adapters, such as ArcadeDB. The graph store is never on the request path: apps compute in memory. ArangoDB is excluded because its source moved to the [Business Source License](https://www.github.com/arangodb/arangodb/blob/devel/LICENSE) from version 3.12.
+**Graph store.** Postgres with [Apache AGE](https://news.apache.org/foundation/entry/asf-project-spotlight-apache-age) (openCypher and SQL, Apache 2.0, ASF governance) is the default graph store from v1.0; v0.1 keeps its state in plain Postgres tables on the same image and does not write the graph. The same database holds reservations, allocations, policy and the audit log, which keeps the number of stateful components small. A storage interface allows other adapters, such as ArcadeDB. The graph store is never on the request path: apps compute in memory. ArangoDB is excluded because its source moved to the [Business Source License](https://www.github.com/arangodb/arangodb/blob/devel/LICENSE) from version 3.12.
 
 ## Data collection
 
