@@ -183,9 +183,25 @@ func (n *Normalizer) overrideNum(key, field string, cur, next uint64) uint64 {
 
 // nodeSIDs returns the node's uN SIDs, ordered by algorithm then SID.
 func nodeSIDs(ns *nodeState) []*topologypb.Srv6Sid {
+	// The same SID may be advertised at both levels. Go through the records
+	// Level 2 first, so that when the levels disagree the Level 2 values win,
+	// as they do for the node, and map order cannot decide.
+	recs := make([]*lsSID, 0, len(ns.sids))
+	for _, s := range ns.sids {
+		recs = append(recs, s)
+	}
+	sort.Slice(recs, func(i, j int) bool {
+		if recs[i].ProtocolID != recs[j].ProtocolID {
+			return recs[i].ProtocolID > recs[j].ProtocolID
+		}
+		if recs[i].SID != recs[j].SID {
+			return recs[i].SID < recs[j].SID
+		}
+		return fmt.Sprint([]uint32(recs[i].MTID)) < fmt.Sprint([]uint32(recs[j].MTID))
+	})
 	seen := map[string]bool{}
 	var out []*topologypb.Srv6Sid
-	for _, s := range ns.sids {
+	for _, s := range recs {
 		if s.Behavior.Behavior != behaviorUN {
 			continue
 		}

@@ -29,7 +29,7 @@ DDTE does the same work in one writer (the topology service) and one transaction
 - Node key is `domain_id` + `igp_router_id`, with no protocol or area in it, so L1 and L2 records fold into one Node by construction instead of by deleting a document. The Node records both levels and both areas.
 - Fields are merged, not taken from one record. In the dataset the Level 1 records of xrd15 and xrd16 have no `router_id`; the Level 2 records do. The merged Node keeps the union, and a conflicting value for the same field is logged and the Level 2 value wins.
 - A Node exists only while at least one of its `ls_node` records exists. Withdrawing the L1 record of a two-level router removes Level 1 from the Node, not the Node.
-- SIDs come from `ls_srv6_sid` and are keyed by node + SID, carrying behavior, algorithm, flags and SID structure. uN SIDs (behavior 48) are indexed per algorithm on the Node, because the computation library looks them up by (node, algorithm) constantly.
+- SIDs come from `ls_srv6_sid` and are keyed by node + SID, carrying behavior, algorithm, flags and SID structure. uN SIDs (behavior 48) are indexed per algorithm on the Node, because the computation library looks them up by (node, algorithm) constantly. A router in both IS-IS levels advertises each SID at both levels. Jalapeno's `ls_srv6_sid` document key has no protocol, so the two collapse into one document (the later write wins); DDTE tracks each advertisement by protocol, SID and MT, so a withdrawal at one level leaves the other's SID in place, and when the levels disagree the Level 2 values win.
 - BGP-LS `protocol_id` 7 records are not discarded; they become BGP peering links (see below).
 
 ## IGP links

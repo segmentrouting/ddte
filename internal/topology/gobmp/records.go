@@ -87,6 +87,7 @@ type lsSID struct {
 	header
 	DomainID    uint32 `json:"domain_id"`
 	IGPRouterID string `json:"igp_router_id"`
+	ProtocolID  int    `json:"protocol_id"`
 	SID         string `json:"srv6_sid"`
 	MTID        mtList `json:"mt_id_tlv"`
 	Behavior    struct {
