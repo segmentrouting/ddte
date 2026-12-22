@@ -186,6 +186,22 @@ func startStack(t *testing.T, agentHost string) stack {
 	}
 	t.Cleanup(func() { _ = pconn.Close() })
 
+	// The operator's attribute and its values, through the operator API. Values
+	// for links the platform has not ingested yet stay pending, so poll until
+	// none do.
+	attrs := operatorpb.NewAttributeServiceClient(pconn)
+	assigns := CountryAssignments(nt.Elements, nt.NodeKey)
+	eventually(t, "the platform to apply the country codes", func() (bool, string) {
+		_, err := attrs.RegisterAttribute(withToken(ctx, opsToken), &operatorpb.RegisterAttributeRequest{Definition: CountryCodesDefinition()})
+		if err != nil && !strings.Contains(err.Error(), "already") {
+			return false, err.Error()
+		}
+		resp, err := attrs.SetAttributeValues(withToken(ctx, opsToken), &operatorpb.SetAttributeValuesRequest{Assignments: assigns})
+		if err != nil {
+			return false, err.Error()
+		}
+		return resp.Pending == 0 && int(resp.Applied) == len(assigns), fmt.Sprintf("%d applied, %d pending of %d", resp.Applied, resp.Pending, len(assigns))
+	})
 	cps := operatorpb.NewIntentTemplateServiceClient(pconn)
 	eventually(t, "the platform to take the intent templates", func() (bool, string) {
 		for _, p := range intentTemplates {
@@ -250,11 +266,13 @@ func (s stack) ask(t *testing.T, intentTemplate string) *commonpb.PathResult {
 }
 
 // TestTheStackAnswersWithTheExpectedCarriers needs no lab: it asks the control
-// plane for host-a's two paths and checks the instruction, so a mistake in the
+// plane for host-a's three paths and checks the instruction, so a mistake in the
 // dataset, the intent templates or the policy shows up before any traffic is sent.
 func TestTheStackAnswersWithTheExpectedCarriers(t *testing.T) {
 	s := startStack(t, "127.0.0.1")
-	for intentTemplate, carrier := range map[string]string{IntentTemplateLowDelay: CarrierLowDelay, IntentTemplateAvoidR2: CarrierAvoidR2} {
+	for intentTemplate, carrier := range map[string]string{
+		IntentTemplateLowDelay: CarrierLowDelay, IntentTemplateAvoidR2: CarrierAvoidR2, IntentTemplateAvoidBelgium: CarrierAvoidBelgium,
+	} {
 		in := s.ask(t, intentTemplate).GetPrimary()[0].GetSrv6()
 		if got := strings.Join(in.GetSegments(), ","); got != carrier {
 			t.Errorf("%s: segments %s, want %s", intentTemplate, got, carrier)
