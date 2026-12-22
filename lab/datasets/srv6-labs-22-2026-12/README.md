@@ -24,6 +24,27 @@ Compared by document key:
 
 The IGP model (17 routers, 54 + 54 directed links, 20 without delay, 4 EPE links, the SIDs, 7 BGP nodes) is the same as in `srv6-labs-22`. The 156 extra `ls_prefix` records match the 156 extra prefixes the Service Layer capture of 2026-12-21 had over `srv6-labs-22`.
 
+## Comparison with the Service Layer capture
+
+`lab/datasets/srv6-labs-22/slapi/capture-2026-12-22.jsonl` is a capture of the Service Layer stream from xrd25 started at 22:05 UTC on 2026-12-22, 47 minutes after the GoBMP messages in this export (21:18 UTC). It holds one clean dump (`start`, 465 `data` records, `end`) and no live updates. `lab/tools/slapicompare/compare.py` matches the two on natural identity (protocol, router IDs, addresses), so it needs no adapter:
+
+```sh
+python3 lab/tools/slapicompare/compare.py lab/datasets/srv6-labs-22/slapi/capture-2026-12-22.jsonl lab/datasets/srv6-labs-22-2026-12/arango
+```
+
+| Element | Service Layer | GoBMP | In both | Only one side |
+| --- | --- | --- | --- | --- |
+| Nodes | 19 | 19 | 19 | none |
+| Links (112: 108 IS-IS and 4 BGP) | 112 | 112 | 112 | none |
+| Prefixes | 273 | 273 | 273 | none |
+| SRv6 SIDs | 61 | 53 | 53 | 8 only in Service Layer |
+
+For every element in both, the compared values agree: node name and ASN; link IGP metric, delay (absent on the same links), maximum bandwidth (4-byte float in bytes per second against kilobits per second, both converted to bits per second), local and remote interface IDs and the number of adjacency SIDs; prefix metric; SID endpoint behavior, locator block length and topology.
+
+The 8 SIDs only in the Service Layer capture are the Level 1 locator SIDs (`fc00:0:`, `fc00:1:`, `fc00:2:` and `fc00:3:` for xrd15 and xrd16), as noted in `docs/open-questions.md`. GoBMP does not report them.
+
+The older capture, `capture.jsonl` (2026-12-20), has the same 19 nodes, 112 links, 273 prefixes and 61 SIDs by identity, but compared with this export the local and remote interface IDs differ on 88 of the 112 links and the delay on 4 links. Compared with `srv6-labs-22` it also differs on 156 prefixes, and on the interface IDs of 80 links and the delay of 4 links. Interface IDs and measured delays change between deployments of the lab, so a comparison is only meaningful for two feeds taken in the same session, as this one was.
+
 ## Regenerating
 
 ```sh
