@@ -15,7 +15,7 @@ The lab's transit nodes forward uSID, so the machine needs:
 
 - A Linux kernel 6.6 or later with `CONFIG_IPV6_SEG6_LWTUNNEL`. Per the maintainer, End with NEXT-C-SID arrived in 6.1 and End.X with NEXT-C-SID in 6.6.
 - An iproute2 that supports `flavors next-csid`, in the host and in the lab node images.
-- Docker, and containerlab (WP8 installs it; it is not needed for the preflight).
+- Docker, and containerlab (the e2e workflow installs a pinned version; it is not needed for the preflight). The pinned version is **0.83.0**; see "Containerlab version" below.
 - Root, or passwordless `sudo`.
 
 ## The preflight decides
@@ -46,6 +46,10 @@ Use a Linux VM instead, and let the preflight confirm it:
 2. **Lima with an Ubuntu 24.04 VM** as the fallback, which has a known kernel. Ubuntu 24.04 ships iproute2 6.1, which may be too old for `flavors next-csid`; the preflight will say so, and the fix is a newer iproute2 in the VM.
 
 Neither has been tried yet. Replace this paragraph with the working steps once one has.
+
+## Containerlab version
+
+The e2e workflow (`.github/workflows/e2e.yml`) installs containerlab **0.83.0**, the linux amd64 release tarball, and checks its SHA-256 (`1ee43b8f…08cfe2c`, from the release's `checksums.txt`) before unpacking it. To upgrade, change the version and the checksum in the workflow and the version here, in one change. On your own machine, install the same version (a different one may behave differently from CI). The XRd nightly does not install containerlab; it uses whatever is on the self-hosted runner, which should be the same version.
 
 ## The minimal lab (`e2e/`)
 
