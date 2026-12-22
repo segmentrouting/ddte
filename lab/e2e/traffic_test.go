@@ -277,6 +277,30 @@ func TestTrafficFollowsTheInstruction(t *testing.T) {
 		report(t, r1, r2, r3, r4, r5)
 	})
 
+	// The operator labelled the links through r2 as crossing Belgium, through
+	// the operator API, and this intent template excludes such links. The
+	// traffic must take the same r3-r4 path as avoid-r2, with the same carrier.
+	t.Run(IntentTemplateAvoidBelgium, func(t *testing.T) {
+		stop := runAgent(t, s.Agent, route(IntentTemplateAvoidBelgium))
+		defer stop()
+		routeShown(t, CarrierAvoidBelgium)
+		r1, r2, r3, r4, r5 := startCapture(t, "r1"), startCapture(t, "r2"), startCapture(t, "r3"), startCapture(t, "r4"), startCapture(t, "r5")
+		ping(t, r1, r2, r3, r4, r5)
+		want := map[*capture][]string{r3: {CarrierAvoidBelgium, AfterR3}, r4: {AfterR3}}
+		for c, dsts := range want {
+			eventually(t, c.node+" to see the tunnel", func() (bool, string) {
+				outer, _ := c.seen()
+				return sameSet(outer, dsts), c.text()
+			})
+		}
+		// Nothing crosses the links labelled BEL: r2 sees no echo request,
+		// tunnelled or not.
+		if outer, plain := r2.seen(); len(outer) > 0 || plain {
+			t.Errorf("r2 saw traffic that must avoid the links crossing %s: %v %v\n%s", AvoidedCountry, outer, plain, r2.text())
+		}
+		report(t, r1, r2, r3, r4, r5)
+	})
+
 	// With the agent stopped, its routes are gone and traffic is natural again.
 	t.Run("the routes are removed when the agent stops", func(t *testing.T) {
 		out, _ := inNode(t, "host-a", "ip", "-6", "route", "show", "proto", "201")

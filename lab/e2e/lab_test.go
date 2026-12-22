@@ -8,18 +8,36 @@ import (
 	"time"
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
+	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/datasettest"
 	"github.com/segmentrouting/ddte/pkg/compute"
 	"github.com/segmentrouting/ddte/pkg/constraints"
 	"github.com/segmentrouting/ddte/pkg/solvers"
 )
 
-// TestExpectedCarriersAreWhatTheLibraryComputes derives the two carriers from
+// TestExpectedCarriersAreWhatTheLibraryComputes derives the carriers from
 // the generated dataset with DDTE's own computation, and compares them with the
 // constants the traffic test looks for on the wire.
 func TestExpectedCarriersAreWhatTheLibraryComputes(t *testing.T) {
 	nt := datasettest.Load(t, "srv6-labs-5-node")
-	env, err := constraints.NewEnv(nil)
+	// Label the links as the traffic test does through the operator API.
+	assigns := CountryAssignments(nt.Elements, nt.NodeKey)
+	byKey := map[string]*commonpb.AttributeValue{}
+	for _, a := range assigns {
+		byKey[a.ElementKey] = a.Value
+	}
+	for _, e := range nt.Elements {
+		if l := e.GetLink(); l != nil && byKey[l.Key] != nil {
+			l.Attributes = map[string]*commonpb.AttributeValue{AttributeCountryCodes: byKey[l.Key]}
+		}
+	}
+	if err := nt.Graph.Load(1, nt.Elements); err != nil {
+		t.Fatal(err)
+	}
+	if len(assigns) != 20 {
+		t.Fatalf("%d link values, want 20 (five links, both directions, in two topologies)", len(assigns))
+	}
+	env, err := constraints.NewEnv([]*operatorpb.AttributeDefinition{CountryCodesDefinition()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,8 +47,9 @@ func TestExpectedCarriersAreWhatTheLibraryComputes(t *testing.T) {
 		EncapFlavors: []commonpb.EncapFlavor{commonpb.EncapFlavor_ENCAP_FLAVOR_H_ENCAPS_RED},
 	}
 	for intentTemplate, want := range map[string][]string{
-		IntentTemplateLowDelay: {CarrierLowDelay},
-		IntentTemplateAvoidR2:  {CarrierAvoidR2},
+		IntentTemplateLowDelay:     {CarrierLowDelay},
+		IntentTemplateAvoidR2:      {CarrierAvoidR2},
+		IntentTemplateAvoidBelgium: {CarrierAvoidBelgium},
 	} {
 		t.Run(intentTemplate, func(t *testing.T) {
 			var prof = IntentTemplates()
