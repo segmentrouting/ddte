@@ -2,7 +2,7 @@
 
 Formerly DSDN.
 
-DDTE is an open-source SRv6 SDN control system. Endpoints and headends request SRv6 instructions over a gRPC API, DDTE computes them against a live, multi-layer model of the network, and the endpoint programs its own forwarding. Each use case is an app, starting with WAN traffic engineering, built on a shared platform for topology collection, identity and policy, and bandwidth accounting.
+DDTE is an open-source SRv6 SDN control system. Endpoints and headends request SRv6 instructions over a gRPC API, DDTE computes them against a live, multi-layer model of the network. Each use case is an app, starting with WAN traffic engineering, built with distributed topology aware TE Agents and a shared platform for telemetry collection, identity and policy, and bandwidth accounting.
 
 **Status:** pre-release design. The repository stays private until v0.1 works end to end.
 
