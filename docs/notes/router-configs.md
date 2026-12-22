@@ -26,9 +26,21 @@ grpc
 
 ### 2. `lslib-server`
 
-A separate line, outside the `grpc` block, enables the link-state export for the Service Layer API.
+A separate top-level line, outside the `grpc` block, enables the link-state export for the Service Layer API. In the lab's configuration it sits near the end, between `lldp` and the `ssh server` lines:
 
-The exact position of the line in the configuration and any options under it are not yet recorded here; copy them from the router's running configuration when this note is next edited.
+```
+lldp
+!
+lslib-server
+!
+ssh server rate-limit 600
+ssh server session-limit 100
+ssh server v2
+ssh server vrf default
+ssh server netconf vrf default
+```
+
+It takes no options in the lab.
 
 ### Credentials
 
