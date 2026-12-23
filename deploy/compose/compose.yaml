@@ -21,6 +21,8 @@ services:
     image: nats:2.11-alpine
     # JetStream on, with the monitoring port the health check reads.
     command: ["-c", "/etc/nats/nats.conf"]
+    environment:
+      DDTE_NATS_ALLOW_PLAIN: ${DDTE_NATS_ALLOW_PLAIN:-false}
     volumes:
       - nats-data:/data
       - ./nats.conf:/etc/nats/nats.conf:ro
@@ -117,10 +119,9 @@ services:
   # UNTESTED with DDTE. The live BGP-LS collector: point your routers' BMP
   # sessions at this host's port 5000. Use it instead of replay, not with it.
   # Start with: docker compose --profile live up -d
-  # Known gap: this stack's NATS demands TLS, and goBMP's README documents no
-  # NATS TLS option. Until that is sorted out, goBMP cannot connect here. Either
-  # find its TLS settings, or (lab only) add `allow_non_tls: true` to nats.conf,
-  # which also lets the platform's plaintext peers in.
+  # goBMP connects to NATS without TLS, because it has no TLS option yet. Make
+  # the config with `gen-dev-config.sh --gobmp`, which lets NATS accept clients
+  # without a certificate. The DDTE components keep using mutual TLS.
   gobmp:
     profiles: [live]
     image: ghcr.io/sbezverk/gobmp:latest

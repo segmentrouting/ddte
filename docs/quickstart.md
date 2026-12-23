@@ -302,10 +302,10 @@ sudo containerlab destroy -t lab/e2e/topology.yaml --cleanup
 
 ## Live routers and live collection (not covered, untested)
 
-The datasets were recorded from, or generated to match, srv6-labs XRd topologies. To feed DDTE from live routers instead of replay, use goBMP (BMP from your routers) or gnmic and the gNMI adapter. Neither is tested with DDTE yet:
+The datasets were recorded from, or generated to match, srv6-labs XRd topologies. To feed DDTE from live routers instead of replay, use goBMP (BMP from your routers):
 
-- goBMP is available as an optional, untested service (`--profile live` in compose, `gobmp.enabled` in the chart). The stack's NATS requires TLS and goBMP's documentation shows no NATS TLS option, so it cannot connect without a lab-only plain listener. The chart has one (`nats.allowPlainClients`); the compose file does not yet.
-- The gNMI topology adapter (WP3b) is not built; it waits for a gnmic capture of the lab.
+- goBMP is an optional service (`--profile live` in compose, `gobmp.enabled` in the chart). It has no NATS TLS option yet, so `deploy/dev/gen-dev-config.sh --gobmp` (compose) or `gobmp.enabled` (chart) makes NATS accept clients without a certificate; the DDTE components keep mutual TLS. The v0.1 live lab test ran this way on the 22-node lab (`docs/handoffs/v0.1.md`).
+- The Service Layer topology adapter (WP3b, v1.0) is not built.
 - The XRd images and startup configurations are not redistributable and are not in this repository. `lab/datasets/srv6-labs-7-node/topology.yaml` is the containerlab topology the 7-node dataset was generated from.
 
 ## Troubleshooting

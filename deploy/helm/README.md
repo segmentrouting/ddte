@@ -9,7 +9,7 @@ One Helm chart for the v0.1 stack, `ddte/`. Dev mode only: static tokens and pla
 | `<release>-platform` | Deployment | 1 | Topology service, identity and policy, operator API. One replica: two against one database and one stream have not been tested |
 | `<release>-te-agent` | Deployment | `teAgent.replicas` | Stateless; can run more than one |
 | `<release>-replay-<revision>` | Job | | Publishes the dataset at install and at each upgrade; a repeat changes nothing. The platform exits until the replay has created the bus stream, so it is a plain Job, not a hook |
-| `<release>-gobmp` | Deployment | 1 | Off by default; **untested** with DDTE |
+| `<release>-gobmp` | Deployment | 1 | Off by default; enabling it lets NATS accept clients without a certificate |
 
 ## What the chart makes
 
@@ -47,9 +47,9 @@ The notes the install prints say how to read the tokens and reach the platform. 
 
 See `ddte/values.yaml`; every value is commented. The ones you will use: `dataset`, `images.*`, `policy.host.*`, `teAgent.replicas`, `persistence.enabled`, `replay.enabled`, `gobmp.enabled`, `nats.allowPlainClients`.
 
-## goBMP (live collection), untested
+## goBMP (live collection)
 
-`--set gobmp.enabled=true --set replay.enabled=false --set nats.allowPlainClients=true`, then point your routers' BMP sessions at the node port (30500 by default). goBMP's README documents no NATS TLS option, which is why the chart can let plain clients in (lab only; the DDTE components keep using mutual TLS). Nothing here has tested goBMP with DDTE.
+`--set gobmp.enabled=true --set replay.enabled=false`, then point your routers' BMP sessions at the node port (30500 by default). goBMP has no NATS TLS option yet, so enabling it also makes NATS accept clients without a certificate (the same as `nats.allowPlainClients=true`; the DDTE components keep using mutual TLS). The chart has not been installed with goBMP in a cluster; the v0.1 live lab test used the compose stack (`docs/handoffs/v0.1.md`).
 
 ## Plain manifests
 

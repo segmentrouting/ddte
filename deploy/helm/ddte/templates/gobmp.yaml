@@ -2,8 +2,9 @@
 # Copyright 2026 The DDTE Authors
 {{- if .Values.gobmp.enabled }}
 {{- $n := include "ddte.name" . }}
-# UNTESTED with DDTE. goBMP publishes to the NATS bus without a client
-# certificate, so set nats.allowPlainClients=true to let it in (lab only).
+# goBMP publishes to the NATS bus without a client certificate, so enabling it
+# makes the NATS server accept clients without one (lab only; the DDTE
+# components keep mutual TLS).
 apiVersion: v1
 kind: Service
 metadata:

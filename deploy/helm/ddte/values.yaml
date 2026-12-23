@@ -42,9 +42,9 @@ teAgent:
   registryPoll: 2s
 
 nats:
-  # Lab only. Lets a client without a certificate connect, which goBMP needs
-  # until its NATS TLS settings are known. The DDTE components still use mutual
-  # TLS.
+  # Lab only. Lets a client without a certificate connect. gobmp.enabled turns
+  # it on by itself, because goBMP has no NATS TLS option yet. The DDTE
+  # components still use mutual TLS.
   allowPlainClients: false
 
 # goBMP, the live BGP-LS collector. UNTESTED with DDTE. Use it instead of the

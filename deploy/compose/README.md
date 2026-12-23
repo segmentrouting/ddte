@@ -63,9 +63,16 @@ To publish the dataset again: `docker compose -f deploy/compose/compose.yaml run
 
 `deploy/compose/smoke.sh` runs the whole thing with the 5-node dataset, checks that low-delay gives `fc00:1:5::` and avoid-r2 gives `fc00:0:3:5::`, and tears the stack down. CI runs it (`compose.yml`).
 
-## goBMP (live collection), untested
+## goBMP (live collection)
 
-Use `--profile live` instead of replay, and point your routers' BMP sessions at port 5000 of this host. Nothing in this repository has tested goBMP with DDTE. One gap is known: this stack's NATS requires TLS, and goBMP's README documents no NATS TLS option. See the comment on the service in `compose.yaml`.
+goBMP has no NATS TLS option yet, so it connects to NATS without a certificate. Make the configuration with `deploy/dev/gen-dev-config.sh --gobmp`, which sets `DDTE_NATS_ALLOW_PLAIN=true` in `.env` so NATS accepts clients without a certificate on its one port (the platform and the other DDTE components still present theirs; the port is published on this host's loopback only). Without `--gobmp` NATS requires TLS from every client.
+
+```sh
+deploy/dev/gen-dev-config.sh --gobmp --dataset srv6-labs-22
+docker compose -f deploy/compose/compose.yaml --profile live up --build -d nats postgres gobmp platform te-agent
+```
+
+Use `--profile live` instead of replay, and point your routers' BMP sessions at port 5000 of this host. goBMP creates the `goBMP` stream itself, with a maximum message age of 15 minutes. The v0.1 live lab test ran this way (`docs/handoffs/v0.1.md`).
 
 ## Images
 
