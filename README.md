@@ -1,8 +1,6 @@
 # DDTE
 
-Formerly DSDN.
-
-DDTE (Decentralized Disaggregated Traffic Engineering) is an open-source SRv6 SDN control system. Endpoints and headends request SRv6 instructions over a gRPC API, and DDTE computes them against a live, multi-layer model of the network; the endpoint programs its own forwarding, or DDTE pushes the result to a headend. Each use case is an app, starting with WAN traffic engineering, built from distributed, topology-aware TE agents on a shared platform for topology and telemetry collection, identity and policy, and the bandwidth and group registries.
+DDTE (Decentralized Disaggregated Traffic Engineering) is an open-source use-case agnostic SRv6 SDN control system. Each use case can be thought of as an app. The initial use-case or application is WAN traffic engineering, built from distributed, topology-aware TE agents on a shared platform for topology and telemetry collection, identity and policy, and the bandwidth and group registries.
 
 DDTE is the open-source implementation of the DDTE architecture in [draft-sidor-spring-ddte](https://datatracker.ietf.org/doc/draft-sidor-spring-ddte/), within the OPEN framework (Observe, Plan, and Engineer SRv6 Networks) of [draft-clad-srv6ops-open](https://datatracker.ietf.org/doc/draft-clad-srv6ops-open/). The [high-level design](docs/hld.md) explains how the two fit together.
 
@@ -12,17 +10,16 @@ DDTE is the open-source implementation of the DDTE architecture in [draft-sidor-
 
 | Document | Path |
 | --- | --- |
-| Quickstart: run DDTE on one machine and send traffic over a path it computed | [docs/quickstart.md](docs/quickstart.md) |
-| High-level design | [docs/hld.md](docs/hld.md) |
-| Component designs: topology, platform services, apps, endpoint API, security, southbound, Observe and Plan, deployment | [docs/design/](docs/design/) |
-| Roadmap: all planned work, each item linked to its proposal in `docs/proposals/` | [docs/roadmap.md](docs/roadmap.md) |
-| v0.1 implementation brief and exit checklist | [docs/briefs/v0.1.md](docs/briefs/v0.1.md), [docs/v0.1-exit.md](docs/v0.1-exit.md) |
-| TE scenarios DDTE is tested against | [docs/te-scenarios.md](docs/te-scenarios.md) |
-| API (`v1alpha1` draft) and its changelog | [api/](api/), [api/CHANGELOG.md](api/CHANGELOG.md) |
+| **Quickstart**: run DDTE on one machine and send traffic over a path it computed | [docs/quickstart.md](docs/quickstart.md) |
+| **High-level design** | [docs/hld.md](docs/hld.md) |
+| **Component designs**: topology, platform services, apps, endpoint API, security, southbound, Observe and Plan, deployment | [docs/design/](docs/design/) |
+| **TE scenarios** DDTE is tested against | [docs/te-scenarios.md](docs/te-scenarios.md) |
+| **API** (`v1alpha1` draft) and its changelog | [api/](api/), [api/CHANGELOG.md](api/CHANGELOG.md) |
+| **Roadmap**: all planned work, each item linked to its proposal in `docs/proposals/` | [docs/roadmap.md](docs/roadmap.md) |
+| **Decisions and open questions** | [docs/decisions.md](docs/decisions.md), [docs/open-questions.md](docs/open-questions.md) |
+| **Lab requirements** and preflight | [lab/README.md](lab/README.md) |
 | Changelog | [CHANGELOG.md](CHANGELOG.md) |
-| Decisions and open questions | [docs/decisions.md](docs/decisions.md), [docs/open-questions.md](docs/open-questions.md) |
 | Contributing, security policy, code of conduct | [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
-| Lab requirements and preflight | [lab/README.md](lab/README.md) |
 | Instructions for coding agents | [AGENTS.md](AGENTS.md), [AGENTS-AUGMENT.md](AGENTS-AUGMENT.md) |
 
 ## Layout
@@ -32,7 +29,7 @@ DDTE is the open-source implementation of the DDTE architecture in [draft-sidor-
 | `api/` | Protobuf schemas and generated Go code; a separate Go module |
 | `cmd/` | One binary and container image per component: `ddte-platform`, `ddte-te-agent`, `ddte-agent-linux`, `ddte-replay`, `ddte-collector-slapi`, `ddtectl` |
 | `internal/`, `pkg/` | Private and public Go packages; `pkg/` holds the graph, constraints, solvers and encoders |
-| `third_party/` | Vendored third-party protos (the Cisco Service Layer API; permission in [NOTICE](NOTICE)) |
+| `third_party/` | Vendored third-party protos (the Cisco Service Layer API, others) |
 | `deploy/` | Container builds, Docker Compose and Helm charts |
 | `lab/` | Datasets, the dataset generator, containerlab topologies, end-to-end tests |
 | `docs/` | HLD and component designs, briefs, proposals, notes, handoffs, decisions, images |
@@ -55,6 +52,9 @@ You need Go (the version in `go.mod`) and, for the API, `buf`. `make tools` inst
 | `make e2e-lab` | The containerlab traffic test on the five-router lab. Linux only, with a kernel that forwards uSID; see [lab/README.md](lab/README.md) |
 
 Every commit carries a DCO `Signed-off-by` line; see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Completed items
+| v0.1 implementation brief and exit checklist | [docs/briefs/v0.1.md](docs/briefs/v0.1.md), [docs/v0.1-exit.md](docs/v0.1-exit.md) |
 
 ## License
 

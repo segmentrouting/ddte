@@ -4,7 +4,7 @@ Instructions for AI coding agents, and for the humans who work alongside them, i
 
 ## What DDTE is
 
-DDTE is an open-source SDN control system. Endpoints (headends, hosts, pods, CPEs, gateways, applications) request SRv6 instructions over a gRPC API; DDTE computes them against a live, multi-layer model of the network, and the endpoint programs its own forwarding. Operators can also push policies to headends. Each use case is an **app** (WAN TE first, MRC later) built on a shared **platform** (collection, topology, identity and policy, reservations, groups, allocation).
+DDTE is an open-source SDN control system. Endpoints (headends, hosts, pods, CPEs, gateways, applications) request SRv6 instructions over a gRPC API; DDTE computes them against a live, multi-layer model of the network, and the endpoint programs its own forwarding. Operators or TE Agents can also push policies to headends. Each use case is an **app** (WAN TE first, MRC later) built on a shared **platform** (collection, topology, identity and policy, reservations, groups, allocation).
 
 ## Sources of truth
 
