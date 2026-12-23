@@ -9,12 +9,12 @@
 dataset: srv6-labs-22-2026-12
 
 # GoBMP messages per topic: the line count of gobmp/gobmp.parsed.<topic>.jsonl.
-# 1,974 messages in total.
+# 1,982 messages in total.
 topics:
   ls_node: 19
   ls_link: 112
   ls_prefix: 273
-  ls_srv6_sid: 53
+  ls_srv6_sid: 61
   peer: 52
   unicast_prefix_v4: 412
   unicast_prefix_v6: 564
@@ -28,11 +28,13 @@ model:
     mt2: 54
   isis_links_without_delay: 20
   epe_peering_links: 4
+  # ls_srv6_sid messages per algorithm: xrd15 and xrd16 advertise each SID at
+  # both IS-IS levels, so 17 routers give 19 for algorithm 0 and 14 per Flex-Algo.
   srv6_sids_by_algorithm:
-    0: 17
-    128: 12
-    129: 12
-    130: 12
+    0: 19
+    128: 14
+    129: 14
+    130: 14
   bgp_nodes: 7
   peers:
     total: 52

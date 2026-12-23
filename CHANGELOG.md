@@ -6,6 +6,7 @@ All notable changes to DDTE are recorded here. API changes are recorded in [api/
 
 ### Fixed
 
+- `srv6-labs-22-2026-12` now holds a Jalapeno export taken after the `ls_srv6_sid` key fix: 61 SIDs, including the Level 1 copies, and 1,982 messages. Its `ls_prefix` (273) is from the earlier export, because Jalapeno's `igp-graph` deduplication deletes 156 real Level 2 prefix advertisements from the raw collection. It now matches the Service Layer capture on every node, link, prefix and SID. The README explains the two exports.
 - A SRv6 SID advertised at both IS-IS levels by a router is tracked per level in the GoBMP adapter. Before, the two advertisements shared one entry, so a withdrawal at one level removed the SID from the node while the other level still advertised it, and when the levels disagreed the last message won. Level 2 values now win, as for other node fields.
 - Operator attribute values set on prefixes are applied instead of held pending forever: the topology store now merges them into `Prefix` elements (it already did for nodes, BGP nodes, links and BGP peering links), and `RegisterAttribute` accepts `applies_to: prefix` instead of rejecting it. Tests cover all 7 BGP nodes and the IGP prefixes of srv6-labs-22. Prefix attributes are stored and published; constraint expressions still read only `node` and `link` (`docs/cel-environment.md`).
 
