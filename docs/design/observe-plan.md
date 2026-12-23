@@ -23,7 +23,7 @@ This document covers the Observe and Plan functions of OPEN in DDTE: the data co
 
 DDTE must be able to prove that traffic took the path it issued, because constraints such as sovereignty and secure path are compliance claims. The path ID on every result is the thread that ties requests, programming and measurements together.
 
-**DDTE's own telemetry.** OpenTelemetry metrics, logs and traces, with one trace per request across gateway, agent, identity and ledger. Every policy decision, allow or deny, goes to the audit log.
+**DDTE's own telemetry.** OpenTelemetry metrics, logs and traces, with one trace per request across gateway, agent, identity and bandwidth registry. Every policy decision, allow or deny, goes to the audit log.
 
 **Path verification.** In order of preference:
 

@@ -5,8 +5,8 @@ Diagrams in DDTE's documents are hand-written SVG files in this directory, built
 | File | What it shows |
 | --- | --- |
 | `ddte-diagram-kit.svg` | The kit: palette, components and flows, with the class name for each |
-| `ddte-architecture.svg` | The architecture overview: a central platform and distributed app agents (HLD, Architecture overview) |
-| `ddte-data-collection.svg` | Central collection and direct mode (Topology and data collection design) |
+| `ddte-architecture.svg` | The architecture overview: DDTE (TE agents and `ddte-registry`) and the optional platform (HLD, Architecture overview) |
+| `ddte-data-collection.svg` | TE agent feeds and the platform's central collection (Topology and data collection design) |
 
 ## Making a new diagram
 
@@ -15,7 +15,7 @@ Diagrams in DDTE's documents are hand-written SVG files in this directory, built
 3. Draw in this order: background, boundaries, components, flows, then flow labels and group labels, then the legend. Labels drawn after lines get a halo that covers the line under them.
 4. Add a legend for the flow types the diagram uses, and only those.
 5. Check it renders: `rsvg-convert -w 1600 file.svg -o /tmp/check.png`, then open the PNG. Every label should be readable, and no line should cross a label without its halo.
-6. Embed it with a relative link and alternative text: `![DDTE data collection: central collection and direct mode](./images/ddte-data-collection.svg)`.
+6. Embed it with a relative link and alternative text: `![DDTE data collection: TE agent feeds and the platform's central collection](./images/ddte-data-collection.svg)`.
 
 ## Conventions
 
@@ -28,7 +28,7 @@ Diagrams in DDTE's documents are hand-written SVG files in this directory, built
 | Navy | `#0D2040` | App agents, titles, topology flows to the platform |
 | Blue | `#0173A6` | Platform services, platform-to-agent flows |
 | Mid blue | `#4B82DA` | Topology collectors, API request flows |
-| Cyan | `#06B6F0` | Direct-mode flows, telemetry collector outlines |
+| Cyan | `#06B6F0` | Topology flows straight to agents, telemetry collector outlines |
 | Teal | `#0B5C8B` | Data stores, southbound programming, emphasized labels |
 | Slate | `#3D4656` | The bus, body text |
 | Slate grey | `#65748B` | Route reflectors and PCEs, router outlines, flows inside a boundary |
@@ -61,7 +61,7 @@ Supporting tints: `#93E4FE` (telemetry collector fill), `#0088B4` (store top), `
 | Flow | Style | Class and marker |
 | --- | --- | --- |
 | Topology to the platform | Navy, solid | `.e-central`, `#a-central` |
-| Topology straight to an agent (direct mode) | Cyan, solid, heavier | `.e-direct`, `#a-direct` |
+| Topology straight to an agent | Cyan, solid, heavier | `.e-direct`, `#a-direct` |
 | Platform to agent (snapshots, changes, attributes) | Blue, solid | `.e-platform`, `#a-platform` |
 | Telemetry | Grey, dashed | `.e-telemetry`, `#a-telemetry` |
 | Inside a boundary | Slate grey, thin | `.e-internal`, `#a-internal` |
