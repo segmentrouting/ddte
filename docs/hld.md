@@ -16,7 +16,7 @@ DDTE is an app, and it runs on its own. The platform is optional: it extends DDT
 
 | | DDTE (the app) | The platform |
 | --- | --- | --- |
-| Purpose | SRv6 traffic engineering as the DDTE draft describes it, WAN TE first | Infrastructure and data services for any SDN app, DDTE included |
+| Purpose | SRv6 traffic engineering, as the DDTE draft describes it | Infrastructure and data services for any SDN app, DDTE included |
 | Distributed components | TE agents, each taking topology straight from the network: the Service Layer API from IOS XR route reflectors, and the IS-IS link-state database over gNMI for other vendors | The agents of other apps, such as MRC |
 | Central components | `ddte-registry`: the bandwidth registry, the group registry, intent templates and the color map, and a basic policy; its Postgres database | Central topology collection (BGP and BGP-LS through BMP and GoBMP), the topology record and graph store, the attribute registry and enrichers, identity providers, tenants and security groups, the allocation service and fabric policy emitter, telemetry, analytics and what-if, a GUI |
 | Endpoint and headend interfaces | IOS XR programmer, Linux and Cilium host agents, `ddtectl` | Southbound programmers for other apps, such as fabric ACLs and MRC NICs |
@@ -39,7 +39,7 @@ This project is the open-source implementation of DDTE within the OPEN framework
 | --- | --- | --- |
 | Observe | The platform's collectors, topology service and telemetry pipeline: [Topology and data collection](design/topology.md), [Observe and Plan](design/observe-plan.md) | v0.1, v1.0 |
 | Plan | The platform's analytics app, demand matrix and what-if, with counters collected from v1.0: [Observe and Plan](design/observe-plan.md) | v2 |
-| TE agent | The WAN TE app's agent, `ddte-te-agent`: [Apps and path computation](design/apps.md) | v0.1 |
+| TE agent | DDTE's agent, `ddte-te-agent`: [Apps and path computation](design/apps.md) | v0.1 |
 | Intent template | [Apps and path computation](design/apps.md) | v0.1 |
 | Bandwidth registry, group registry | [ddte-registry](design/registry.md) | v1.0 |
 | Association group, designated TE agent | [Endpoint interaction and APIs](design/apis.md), [ddte-registry](design/registry.md) | v1.0 |
@@ -51,7 +51,7 @@ Beyond the drafts, DDTE adds the pull model with leases for hosts and other endp
 
 **Goals**
 
-- **Use-case agnostic.** WAN traffic engineering, through DDTE, is the first app. MRC, service chaining, VPC augmentation and others arrive as separate apps, using the platform where their use case needs it.
+- **Use-case agnostic.** DDTE, for SRv6 traffic engineering, is the first app. MRC, service chaining, VPC augmentation and others arrive as separate apps, using the platform where their use case needs it.
 - **Endpoint agnostic.** Any endpoint can consume DDTE's SDN services: routers, switches, TE headends, hosts, VMs, CNIs, pods, SmartNICs and DPUs, CPEs, SD-WAN edges, and cloud or Kubernetes gateways.
 - **Pull and push.** Endpoints request instructions and program them themselves (pull). DDTE can also program endpoints directly (push), driven by operator intent.
 - **Extensible constraints.** Operators add attributes such as sovereignty, carbon, cost or secure path to nodes and links without changing code.
@@ -90,10 +90,10 @@ The project ships in six stages, starting with a lab milestone (v0.1) that prove
 
 | Stage | Apps and use cases | Southbound | Platform | Exit criterion |
 | --- | --- | --- | --- | --- |
-| v0.1 lab MVP | DDTE (WAN TE): single-destination requests, intent templates with one operator-defined attribute | Linux seg6 agent | Topology from BGP-LS through GoBMP (the IOS XR Service Layer feed follows in v1.0), BGP-LS dataset and replay collector, graph store, bus, dev-mode auth | In containerlab, a Linux host requests a low-latency path that honors a custom attribute, programs seg6, and packet capture on the lab nodes confirms the path |
-| v1.0 | DDTE core (WAN TE), with no platform: TE agents with their own topology feed (the IOS XR Service Layer API; recorded feeds for labs and CI), `ddte-registry` with the bandwidth and group registries, intent templates and the color map; path diversity, guaranteed bandwidth, weighted segment lists, association groups, binding-SID delivery for tier-2 endpoints, HA | IOS-XR headends | Topology recovery for the central BMP feed, GoBMP's NATS security, the Apache AGE graph, identity providers and policy, operator API; DDTE with the platform keeps v0.1's integration working (operator attributes, the platform's topology feed) | Production-ready WAN TE for IOS-XR headends with no platform deployed |
-| v1.1 | DDTE (WAN TE) for operator-managed hosts; the IS-IS link-state database over gNMI as a TE agent feed for non-IOS-XR routers | eBPF/Cilium agent | Read-only MCP, operator topology files, agent conformance suite | WAN TE for operator-managed hosts and other vendors' route reflectors, and third-party agents verified by the conformance suite |
-| v1.2 | DDTE (WAN TE) pushing paths to a non-Cisco device | SONiC first | A southbound programmer for SONiC | WAN TE programs SRv6 paths on SONiC switches, verified in containerlab with SONiC-VS |
+| v0.1 lab MVP | DDTE: single-destination requests, intent templates with one operator-defined attribute | Linux seg6 agent | Topology from BGP-LS through GoBMP (the IOS XR Service Layer feed follows in v1.0), BGP-LS dataset and replay collector, graph store, bus, dev-mode auth | In containerlab, a Linux host requests a low-latency path that honors a custom attribute, programs seg6, and packet capture on the lab nodes confirms the path |
+| v1.0 | DDTE core, with no platform: TE agents with their own topology feed (the IOS XR Service Layer API; recorded feeds for labs and CI), `ddte-registry` with the bandwidth and group registries, intent templates and the color map; path diversity, guaranteed bandwidth, weighted segment lists, association groups, binding-SID delivery for tier-2 endpoints, HA | IOS-XR headends | Topology recovery for the central BMP feed, GoBMP's NATS security, the Apache AGE graph, identity providers and policy, operator API; DDTE with the platform keeps v0.1's integration working (operator attributes, the platform's topology feed) | Production-ready DDTE for IOS-XR headends with no platform deployed |
+| v1.1 | DDTE for operator-managed hosts; the IS-IS link-state database over gNMI as a TE agent feed for non-IOS-XR routers | eBPF/Cilium agent | Read-only MCP, operator topology files, agent conformance suite | DDTE for operator-managed hosts and other vendors' route reflectors, and third-party agents verified by the conformance suite |
+| v1.2 | DDTE pushing paths to a non-Cisco device | SONiC first | A southbound programmer for SONiC | DDTE programs SRv6 paths on SONiC switches, verified in containerlab with SONiC-VS |
 | v2 | DDTE: auto-bandwidth, tactical optimization. Platform apps: MRC; analytics (persistent topology view, path analytics, what-if) | MRC on AMD RDMA NICs (possibly NVIDIA ConnectX); fabric ACLs on SONiC; PCEP and BGP SR-policy gateway | Allocation service with DC fabric plans, fabric policy emitter, ISE and SGT integration | Multi-tenant AI fabric with tenant-managed hosts enforced in the fabric |
 | Later | Service chains with SGTs, VPC and Isovalent Private Networks augmentation, federation, metering | Additional vendors, DPUs, VPP | Digital twin, additional transports | Driven by contributors and design partners |
 
@@ -101,7 +101,7 @@ The project ships in six stages, starting with a lab milestone (v0.1) that prove
 
 DDTE's TE agents compute close to the endpoints they serve, each from its own in-memory copy of the topology taken straight from the network, and share one small central service, `ddte-registry`. The platform runs beside them: its collectors feed a central topology record, it merges operator attributes and telemetry, and it runs the shared services that extend DDTE and that other apps use. Endpoints and operators reach the apps through two gateways. Other apps, such as MRC, are distributed in the same way and use the platform where their use case needs it; the platform also supports centralized apps, such as analytics.
 
-![DDTE architecture: a central platform and distributed app agents](./images/ddte-architecture.svg)
+![DDTE architecture: DDTE and the optional platform](./images/ddte-architecture.svg)
 
 Requests flow down from endpoints through the gateways to regional app agents. Topology flows from the network straight to each agent, and separately through the platform's collectors and bus to its topology record (see [Topology and data collection](design/topology.md)). Southbound programmers apply what apps decide and report back what is actually programmed.
 
@@ -114,7 +114,7 @@ Each component has its own design in `docs/design/`, and each design lists its o
 | [Topology and data collection](design/topology.md) | Topology model, layers and portal edges, attributes, versioning and the graph store; TE agent feeds and the platform's central collection, collectors, source tracking; the message bus and schemas | v0.1 onward |
 | [ddte-registry](design/registry.md) | DDTE's central service: the bandwidth registry, the group registry, intent templates and the color map, the basic policy | v1.0 |
 | [Platform services](design/platform-services.md) | Topology service, identity and policy, allocation service and plans, fabric policy emitter | v0.1 to v2 |
-| [Apps and path computation](design/apps.md) | App contract and agents; WAN TE and its TE agent: weighted segment lists, colors and intent templates, congestion response, auto-bandwidth; MRC and analytics; the computation library and encoders | v0.1 to v2 |
+| [Apps and path computation](design/apps.md) | App contract and agents; DDTE's TE agent: weighted segment lists, colors and intent templates, congestion response, auto-bandwidth; MRC and analytics; the computation library and encoders | v0.1 to v2 |
 | [Endpoint interaction and APIs](design/apis.md) | Session lifecycle, request shapes and association groups, responses and status codes, notification at scale; API surfaces and gateways, common types, operator API, REST, MCP, CLI | v0.1 onward |
 | [Security and trust](design/security.md) | Trust tiers, authentication and authorization, data-plane enforcement, topology exposure, security groups and SGTs, debug and dev modes, platform hardening | v0.1 onward |
 | [Southbound programming](design/southbound.md) | Programmers for IOS XR, Linux, Cilium, SONiC and MRC NICs; Service Layer licensing and boundary | v0.1 to v2 |
@@ -135,7 +135,7 @@ DDTE and the platform are written in Go in a single repository for now, `github.
 | `cmd/ddte-platform/` | The platform: topology service, identity and policy, operator API; later the allocation service and fabric policy emitter | v0.1 |
 | `cmd/ddte-registry/` | DDTE's central service: bandwidth registry, group registry, intent templates and the color map | v1.0 |
 | `cmd/ddte-replay/` | Replay collector | v0.1 |
-| `cmd/ddte-te-agent/` | TE agent, the WAN TE app's agent | v0.1 |
+| `cmd/ddte-te-agent/` | DDTE's TE agent | v0.1 |
 | `cmd/ddte-agent-linux/` | Linux endpoint agent | v0.1 |
 | `cmd/ddtectl/` | Command-line tool | v0.1 |
 | `cmd/ddte-collector-slapi/`, `cmd/ddte-programmer-iosxr/` | Service Layer capture tool, which records the feed into datasets; IOS-XR programmer | v1.0 |
@@ -159,7 +159,7 @@ Separate repositories: `ddte-sdk-python` (v1.1) and `ddte-gui`, community-owned,
 
 **Plugins.** Out-of-process gRPC plugins for collectors, enrichers, southbound programmers, identity-provider adapters and global optimizers: these gain language freedom and fault isolation and are not latency-critical. In-process Go interfaces for solvers, constraint evaluation and encoders, which run on every request.
 
-**Lab and CI.** Containerlab topologies boot the stack in CI on every pull request. WAN TE starts from the [7-node XRd topology](https://github.com/segmentrouting/srv6-labs/tree/main/2-use-case-topologies/xrd) in srv6-labs, and MRC from the [2-plane 4x8 Clos](https://github.com/segmentrouting/srv6-mrc-emulator/tree/main/topologies/2p-4x8) in srv6-mrc-emulator. Those may need more memory than a laptop has, so the lab also provides a minimal topology of a few FRR or Linux nodes for day-to-day development. A BGP-LS dataset, recorded from the XRd lab (as GoBMP messages, and later as a Service Layer capture) plus a generator for larger synthetic topologies, lives in `lab/`; a replay collector publishes it onto the bus, so CI, coding agents and contributors without routers or XRd images get a full topology. Two conformance suites grow with the project: one for the Endpoint API, so agent authors can claim compatibility, and one that runs crafted carriers of every kind against every rule the fabric policy emitter produces.
+**Lab and CI.** Containerlab topologies boot the stack in CI on every pull request. DDTE starts from the [7-node XRd topology](https://github.com/segmentrouting/srv6-labs/tree/main/2-use-case-topologies/xrd) in srv6-labs, and MRC from the [2-plane 4x8 Clos](https://github.com/segmentrouting/srv6-mrc-emulator/tree/main/topologies/2p-4x8) in srv6-mrc-emulator. Those may need more memory than a laptop has, so the lab also provides a minimal topology of a few FRR or Linux nodes for day-to-day development. A BGP-LS dataset, recorded from the XRd lab (as GoBMP messages, and later as a Service Layer capture) plus a generator for larger synthetic topologies, lives in `lab/`; a replay collector publishes it onto the bus, so CI, coding agents and contributors without routers or XRd images get a full topology. Two conformance suites grow with the project: one for the Endpoint API, so agent authors can claim compatibility, and one that runs crafted carriers of every kind against every rule the fabric policy emitter produces.
 
 **Community.** Apache 2.0 is the proposed license. Changes beyond small fixes go through lightweight design proposals in `docs/proposals/`. The project starts under segmentrouting and is structured so it can move to a neutral foundation such as LF Networking or the CNCF later.
 
