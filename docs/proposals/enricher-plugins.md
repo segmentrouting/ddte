@@ -4,7 +4,7 @@ Status: scope only. Roadmap sub-project 5; target release: v1.0. `docs/roadmap.m
 
 ## Scope
 
-Out-of-process gRPC plugins that attach operator attributes from outside systems. First examples: country and sovereignty zone from an inventory system such as NetBox, carbon intensity per site from a public API, and a static cost table. The plugin interface and its trust handling (enrichers are untrusted) are part of the work.
+This is a platform sub-project; DDTE uses enriched operator attributes only when the platform is deployed. Out-of-process gRPC plugins that attach operator attributes from outside systems. First examples: country and sovereignty zone from an inventory system such as NetBox, carbon intensity per site from a public API, and a static cost table. The plugin interface and its trust handling (enrichers are untrusted) are part of the work.
 
 ## Depends on
 

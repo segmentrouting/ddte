@@ -1,6 +1,6 @@
 # Proposal: the Service Layer collector (WP3b, part 1)
 
-Status: drafted by the agent; the choices below are open to change. Scope: `cmd/ddte-collector-slapi` and `internal/slapi`. Part 1 builds the collector and its capture mode. The mapping note, the topology adapter, the store change and the replay mode (parts 2 to 4) wait for a capture of the 22-node lab. Sources: the HLD (data collection), the v0.1 brief (WP3b), and the vendored `sl_bgpls_topology.proto`.
+Status: drafted by the agent; the choices below are open to change. Scope: `cmd/ddte-collector-slapi` and `internal/slapi`. Part 1 builds the collector and its capture mode. Since the HLD's "DDTE and the platform" section, the collector is a capture tool that records the feed into datasets, not a central collector: the TE agent embeds the adapter and subscribes itself (`service-layer-feed.md`). Publishing to NATS stays as built for now. The mapping note, the topology adapter, the store change and the replay mode (parts 2 to 4) wait for a capture of the 22-node lab. Sources: the HLD (data collection), the v0.1 brief (WP3b), and the vendored `sl_bgpls_topology.proto`.
 
 ## What the collector does
 

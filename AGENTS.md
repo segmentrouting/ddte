@@ -4,7 +4,7 @@ Instructions for AI coding agents, and for the humans who work alongside them, i
 
 ## What DDTE is
 
-DDTE is an open-source SDN control system. Endpoints (headends, hosts, pods, CPEs, gateways, applications) request SRv6 instructions over a gRPC API; DDTE computes them against a live, multi-layer model of the network, and the endpoint programs its own forwarding. Operators or TE agents can also push policies to headends. Each use case is an **app** (WAN TE first, MRC later) built on a shared **platform** (collection, topology, identity and policy, bandwidth registry, group registry, allocation).
+DDTE is an open-source SDN control system. Endpoints (headends, hosts, pods, CPEs, gateways, applications) request SRv6 instructions over a gRPC API; DDTE computes them against a live, multi-layer model of the network, and the endpoint programs its own forwarding. Operators or TE agents can also push policies to headends. DDTE is itself an **app**: the SRv6 traffic engineering of the DDTE draft, built from TE agents and `ddte-registry` (bandwidth registry, group registry, intent templates and the color map, basic policy). It runs on its own. The **platform** is optional: it extends DDTE (operator attributes, identity providers, measured link utilization, central BGP tables) and hosts other apps such as MRC (central topology collection, the attribute registry and enrichers, tenants and security groups, allocation, telemetry, analytics). See "DDTE and the platform" in `docs/hld.md`.
 
 ## Sources of truth
 
@@ -31,7 +31,7 @@ Where questions and decisions go:
 | Path | Contents |
 | --- | --- |
 | `api/` | Protobuf schemas, buf configuration and generated Go code; a separate Go module (`github.com/segmentrouting/ddte/api`) |
-| `cmd/<binary>/` | One directory, binary and container image per component: `ddte-platform`, `ddte-replay`, `ddte-collector-slapi`, `ddte-te-agent`, `ddte-agent-linux`, `ddtectl` |
+| `cmd/<binary>/` | One directory, binary and container image per component: `ddte-te-agent`, `ddte-agent-linux`, `ddtectl`, `ddte-collector-slapi` (DDTE); `ddte-platform`, `ddte-replay` (the platform); `ddte-registry` is planned |
 | `internal/` | Private implementation, one package tree per component |
 | `pkg/` | Public Go packages other projects may import: graph, constraints, solvers, encoders |
 | `third_party/` | Vendored third-party protos, unmodified, with generated Go code. Today only `cisco-service-layer/` (permission in `NOTICE`); see its README for who may import it |
@@ -66,8 +66,13 @@ The main Go module is `github.com/segmentrouting/ddte`. It consumes the `api` mo
 - Code shared between components lives in `pkg/` (public) or a shared `internal/` package, never copied between components.
 - The graph database is never on the request path. Apps compute against in-memory graphs built from a snapshot plus versioned changes.
 - Agents are stateless: everything they hold is rebuilt from the topology feed and client replay.
+- **DDTE never depends on the platform.** No TE agent, `ddte-registry` or endpoint agent needs a platform service to start, compute, reserve or program, and DDTE packages never import platform packages. Topology flows from the network to the TE agents; the platform is never a step between them. Both live in this repository for now, behind a boundary that a lint rule enforces (roadmap sub-project 26). The directories:
+  - **DDTE**: `cmd/ddte-te-agent/`, `cmd/ddte-agent-linux/`, `cmd/ddtectl/`, `cmd/ddte-collector-slapi/` (a capture tool), and later `cmd/ddte-registry/`, `cmd/ddte-programmer-iosxr/` and `cmd/ddte-agent-cilium/`; `internal/teagent/`, `internal/agentlinux/`, `internal/ctl/`, `internal/slapi/`; and `pkg/`.
+  - **Platform**: `cmd/ddte-platform/`, `cmd/ddte-replay/`; `internal/platform/`, `internal/replay/`, `internal/operator/`, `internal/identity/`, `internal/topology/gobmp/`, `internal/topology/ingest/`, `internal/topology/service/`, `internal/topology/store/`.
+  - **Shared by both**: `api/`, `third_party/`, `internal/config/`, `internal/devauth/`, `internal/natsconn/`, `internal/runner/`, `internal/dataset/` and the types in `internal/topology/`.
+  - **Mixed, to be split**: `internal/operator/` (the attribute registry is the platform's, intent templates belong to `ddte-registry`), `internal/identity/` (the basic policy belongs to `ddte-registry`, identity providers to the platform) and the topology adapters (the TE agent embeds them, so they move out of the platform's tree).
 - Solvers, constraint evaluation and encoders are in-process Go interfaces. Collectors, enrichers, southbound programmers, identity-provider adapters and global optimizers are out-of-process gRPC plugins.
-- WAN TE follows natural routing first: explicit paths only when a constraint requires them. MRC never pins flows to paths.
+- DDTE follows natural routing first: explicit paths only when a constraint requires them. MRC never pins flows to paths.
 - Encoders respect the endpoint's declared maximum SID depth and return `CAPABILITY_INSUFFICIENT` rather than truncate.
 - Service Layer types stay at the edge. Only a collector, an adapter or a southbound programmer that talks to IOS XR may import `third_party/cisco-service-layer/`. They never appear in `api/`, `pkg/` or the normalized topology model; adapters convert them at the boundary.
 - Reuse ideas from Jalapeno and syd where the HLD says to, not their code structure.

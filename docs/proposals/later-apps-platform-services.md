@@ -4,7 +4,7 @@ Status: scope only. Roadmap sub-project 16; target release: v1.1 (MCP) and v2. `
 
 ## Scope
 
-Work the HLD places after v1.0: read-only MCP access (v1.1); and, in v2, the analytics app (persistent topology view, path analytics, what-if analysis), the allocation service for data-center fabrics with its plans, the fabric policy emitter, and the MRC app with its central service and per-NIC agents. DDTE allocates nothing in the WAN in v1. The bandwidth registry, the group registry and the WAN TE features of v1.0 are roadmap sub-projects 19 to 21.
+Platform work the HLD places after v1.0: read-only MCP access (v1.1); and, in v2, the analytics app (persistent topology view, path analytics, what-if analysis), the allocation service for data-center fabrics with its plans, the fabric policy emitter, and the MRC app with its central service and per-NIC agents. DDTE allocates nothing in the WAN in v1. The bandwidth registry, the group registry and DDTE's v1.0 features are roadmap sub-projects 19 to 22, and are part of DDTE, not of the platform.
 
 ## Depends on
 
