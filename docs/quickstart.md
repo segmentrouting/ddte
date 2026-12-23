@@ -136,8 +136,8 @@ bgp nodes               7
 bgp peering links       12
 links                   108
 nodes                   17
-prefix advertisements   117
-prefixes                103
+prefix advertisements   273
+prefixes                143
 ```
 
 Here `nodes` are the link-state (IS-IS) routers, and `bgp nodes` are the external BGP speakers seen in the BGP peering data. `topology show nodes`, `links` and `prefixes` list the elements, and `-o json` gives the full detail for scripts. A link with no measured delay shows `-`, never `0us`: DDTE treats a missing value as missing.
