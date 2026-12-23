@@ -1,6 +1,6 @@
 # Proposal: Scale and performance
 
-Status: not started. Roadmap sub-project 11; target release: v1.0 or v1.1. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: scope only. Roadmap sub-project 11; target release: v1.0 or v1.1. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 

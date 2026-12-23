@@ -1,6 +1,6 @@
 # Proposal: carriers that end on a uA
 
-Status: not started. Roadmap sub-project 18; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup. It was exit item 8 of the v0.1 checklist.
+Status: scope only. Roadmap sub-project 18; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup. It was exit item 8 of the v0.1 checklist.
 
 ## Scope
 

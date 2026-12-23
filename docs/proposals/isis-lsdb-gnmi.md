@@ -1,6 +1,6 @@
 # Proposal: IS-IS LSDB over gNMI (networks without BGP-LS)
 
-Status: not started. Roadmap sub-project 1b; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: scope only. Roadmap sub-project 1b; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 

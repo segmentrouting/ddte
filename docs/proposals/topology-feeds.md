@@ -1,6 +1,6 @@
 # Proposal: topology feeds, central collection and direct mode
 
-Status: draft for the maintainer's review. Scope: how topology reaches the platform and the app agents. It changes the HLD's data collection, versioning and high availability sections, adds two API changes, and is the writeup of roadmap sub-project 1c. It builds on the WP3b Service Layer collector (`docs/proposals/wp3b-slapi-collector.md`) and does not change WP3b part 1.
+Status: accepted; its design is in the HLD and `docs/design/topology.md`, and implementation has not started. Scope: how topology reaches the platform and the app agents. It changes the HLD's data collection, versioning and high availability sections, adds two API changes, and is the writeup of roadmap sub-project 1c. It builds on the WP3b Service Layer collector (`docs/proposals/wp3b-slapi-collector.md`) and does not change WP3b part 1.
 
 ## Summary
 

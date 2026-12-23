@@ -1,10 +1,10 @@
 # Proposal: Later apps and platform services
 
-Status: not started. Roadmap sub-project 16; target release: v1.0, v1.1 and v2. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: scope only. Roadmap sub-project 16; target release: v1.1 (MCP) and v2. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 
-Work the HLD places in v1.0, v1.1 and v2: the reservation ledger and group coordinator (v1.0); read-only MCP access and the analytics app, with the persistent topology view and what-if analysis (v1.1, or later if those releases are already large); the allocation service for data-center fabrics and the MRC app, with its central service and per-NIC agents (v2). DDTE allocates nothing in the WAN in v1.
+Work the HLD places after v1.0: read-only MCP access (v1.1); and, in v2, the analytics app (persistent topology view, path analytics, what-if analysis), the allocation service for data-center fabrics with its plans, the fabric policy emitter, and the MRC app with its central service and per-NIC agents. DDTE allocates nothing in the WAN in v1. The bandwidth registry, the group registry and the WAN TE features of v1.0 are roadmap sub-projects 19 to 21.
 
 ## Depends on
 
@@ -12,4 +12,4 @@ The v1.0 platform. These are likely to stay with the core team; contributors can
 
 ## Acceptance criteria
 
-Defined per service in the v1.0, v1.1 and v2 briefs.
+Defined per service in the v1.1 and v2 briefs.

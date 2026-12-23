@@ -1,10 +1,10 @@
 # Proposal: Solvers
 
-Status: not started. Roadmap sub-project 8; target release: Not scheduled. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: scope only. Roadmap sub-project 8; target release: v1.0 (min-max utilization later). `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 
-Further path computations behind the computation library's solver interface: disjoint pairs (Suurballe or Bhandari) with node, link and SRLG disjointness, k-shortest paths, and min-max utilization. Later, an out-of-process global optimizer behind the same interface.
+Further path computations behind the computation library's solver interface. In v1.0: constrained shortest path first with bandwidth (links without enough available bandwidth are excluded), disjoint pairs (Suurballe or Bhandari) with link, node and SRLG disjointness that report the diversity actually achieved, and k-shortest paths. Later: min-max utilization, and an out-of-process global optimizer behind the same interface.
 
 ## Depends on
 

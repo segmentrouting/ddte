@@ -1,6 +1,6 @@
 # Proposal: Inter-domain topology and egress steering
 
-Status: not started. Roadmap sub-project 15; target release: Not scheduled. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: scope only. Roadmap sub-project 15; target release: Not scheduled. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 

@@ -1,6 +1,6 @@
 # Proposal: XRd lab and nightly conformance
 
-Status: not started. Roadmap sub-project 6; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: scope only. Roadmap sub-project 6; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 

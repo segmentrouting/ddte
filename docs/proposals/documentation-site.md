@@ -1,6 +1,6 @@
 # Proposal: Documentation site
 
-Status: not started. Roadmap sub-project 14; target release: Not scheduled. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: scope only. Roadmap sub-project 14; target release: Not scheduled. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 
