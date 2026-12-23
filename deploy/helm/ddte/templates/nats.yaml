@@ -18,10 +18,10 @@ data:
       key_file: /certs/server.key
       ca_file: /certs/ca.crt
       verify: true
-      {{- if .Values.nats.allowPlainClients }}
-      allow_non_tls: true
-      {{- end }}
     }
+    {{- if or .Values.nats.allowPlainClients .Values.gobmp.enabled }}
+    allow_non_tls: true
+    {{- end }}
 ---
 apiVersion: v1
 kind: Service
@@ -47,7 +47,7 @@ spec:
     metadata:
       labels: {{- include "ddte.selector" (dict "root" . "name" "nats") | nindent 8 }}
       annotations:
-        checksum/config: {{ .Values.nats.allowPlainClients | toString | sha256sum }}
+        checksum/config: {{ or .Values.nats.allowPlainClients .Values.gobmp.enabled | toString | sha256sum }}
     spec:
       containers:
         - name: nats

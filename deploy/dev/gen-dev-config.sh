@@ -15,6 +15,9 @@
 #   --src PREFIX        source prefix the host principal may use (default fc00::/16)
 #   --dest PREFIX       destination prefix it may ask for (default fc00::/16)
 #   --intent-templates A,B,C    intent templates it may use (default plain,low-delay,avoid-r2)
+#   --gobmp             let NATS accept clients without a certificate, for goBMP, which
+#                       has no NATS TLS option yet (lab only; the DDTE components keep
+#                       mutual TLS)
 #   --force             overwrite an existing .env and policy.yaml
 
 set -eu
@@ -24,12 +27,14 @@ src=fc00::/16
 dest=fc00::/16
 intent_templates=plain,low-delay,avoid-r2
 force=0
+nats_plain=false
 while [ $# -gt 0 ]; do
 	case $1 in
 	--dataset) dataset=$2; shift 2 ;;
 	--src) src=$2; shift 2 ;;
 	--dest) dest=$2; shift 2 ;;
 	--intent-templates) intent_templates=$2; shift 2 ;;
+	--gobmp) nats_plain=true; shift ;;
 	--force) force=1; shift ;;
 	-h | --help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 	*) echo "unknown option $1" >&2; exit 2 ;;
@@ -87,6 +92,7 @@ DDTE_DATASET=$dataset
 DDTE_OPS_TOKEN=$ops
 DDTE_HOST_TOKEN=$host
 DDTE_PG_PASSWORD=$pg
+DDTE_NATS_ALLOW_PLAIN=$nats_plain
 ENV
 
 {
