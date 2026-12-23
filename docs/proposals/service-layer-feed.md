@@ -1,6 +1,6 @@
 # Proposal: Service Layer BGP-LS feed (WP3b, v1.0)
 
-Status: collector and capture mode built; adapter, store change and replay mode not started. Roadmap sub-project 1a; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: scope only; collector and capture mode built; adapter, store change and replay mode not started. Roadmap sub-project 1a; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 

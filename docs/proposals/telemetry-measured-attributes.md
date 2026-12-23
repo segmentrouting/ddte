@@ -1,6 +1,6 @@
 # Proposal: Telemetry and measured attributes
 
-Status: notes drafted (`srv6-traffic-accounting.md`). Roadmap sub-project 4; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: scope only; the IOS XR findings are in `docs/notes/srv6-traffic-accounting.md`. Roadmap sub-project 4; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 

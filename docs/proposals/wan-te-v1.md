@@ -1,0 +1,15 @@
+# Proposal: WAN TE v1.0 features
+
+Status: scope only. Roadmap sub-project 21; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
+
+## Scope
+
+The WAN TE features the HLD assigns to v1.0, on top of the v0.1 single-destination requests: path diversity for association groups (computed by the designated TE agent with the disjoint-pair solvers of sub-project 8); guaranteed bandwidth, reserved in the bandwidth registry; weighted segment lists, when one path lacks the capacity, with the per-link reservation derived from the weights; association groups; colors mapped to intent templates through operator configuration, so a headend that asks by color gets its intent template's constraint profile; and binding SIDs for tier-2 endpoints (and the same delivery to tier-3 endpoints, as `docs/design/security.md` describes), where the endpoint receives a binding SID and the headend or gateway holds the explicit path.
+
+## Depends on
+
+Sub-projects 19 and 20 (API and registries); 8 (solvers); 7 (southbound push, for binding SIDs on IOS XR headends); the encoder (WP4).
+
+## Acceptance criteria
+
+Each feature has TE scenarios in the brief style with expectations from an independent oracle; reservations show in the bandwidth registry; a disjoint group reports the diversity achieved; a colored request resolves to the configured intent template; the v1.0 brief defines the rest.

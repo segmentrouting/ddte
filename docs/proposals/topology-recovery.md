@@ -1,6 +1,6 @@
 # Proposal: topology recovery without full replay
 
-Status: not started. Roadmap sub-project 17; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup. It was exit item 7 of the v0.1 checklist.
+Status: scope only. Roadmap sub-project 17; target release: v1.0, the first v1.0 item. `docs/roadmap.md` tracks it; this file is its writeup. It was exit item 7 of the v0.1 checklist.
 
 ## Scope
 
