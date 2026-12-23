@@ -6,7 +6,7 @@ DDTE (Decentralized Disaggregated Traffic Engineering) is an open-source SRv6 SD
 
 DDTE is the open-source implementation of the DDTE architecture in [draft-sidor-spring-ddte](https://datatracker.ietf.org/doc/draft-sidor-spring-ddte/), within the OPEN framework (Observe, Plan, and Engineer SRv6 Networks) of [draft-clad-srv6ops-open](https://datatracker.ietf.org/doc/draft-clad-srv6ops-open/). The [high-level design](docs/hld.md) explains how the two fit together.
 
-**Status:** pre-release. The v0.1 lab milestone is built and tested in CI; the maintainer's live lab run and one design decision remain ([docs/v0.1-exit.md](docs/v0.1-exit.md)). The repository stays private until v0.1 works end to end.
+**Status:** pre-release, ready to begin building v1.0
 
 ## Documents
 
