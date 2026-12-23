@@ -66,7 +66,7 @@ DDTE does the same work in one writer (the topology service) and one transaction
 - Store every `ls_prefix` as a Prefix plus one advertisement per (node, prefix), and classify instead of dropping. The classification is a field: `loopback`, `srv6_locator`, `point_to_point`, `other`. Consumers filter by class.
 - Reason: the skipped classes are useful. Locators let the computation library check that a uN SID is routable in its algorithm; point-to-point subnets let the identity service map a source address to its first-hop node (the Q4 decision) when an endpoint sits on a routed link.
 - Keep re-advertised copies as separate advertisements with their flags (R flag, level, metric). Path computation prefers the original; inter-level leaking is visible in the data instead of hidden.
-- In the dataset: 53 locator prefixes (/48), 14 IPv4 /31 and 14 IPv6 /127, 17 IPv4 /32 and 17 IPv6 /128 loopbacks, and 2 others.
+- In the dataset: 73 locator prefixes (/48), 68 IPv4 /31 and 68 IPv6 /127, 31 IPv4 /32 and 31 IPv6 /128 loopbacks, and 2 others. The count includes Level 1 and Level 2 advertisements of the same prefix, each its own record.
 
 ## BGP nodes and peering
 
@@ -116,10 +116,10 @@ Expected counts the replay test can assert, taken from the export and the rules 
 | Directed IS-IS links, MT 0 / MT 2 | 54 / 54 |
 | IS-IS links without delay | 20 |
 | EPE peering links (BGP-LS) | 4 |
-| `ls_srv6_sid` records | 53 |
-| `ls_prefix` records | 117 |
+| `ls_srv6_sid` records (61 distinct SIDs per router and level; 17 per algorithm 0 and 12 each for 128 to 130 once a router's two levels are merged) | 61 |
+| `ls_prefix` records | 273 |
 | BGP nodes (Jalapeno's rule) | 7 |
-| `peer` records | 48 (12 iBGP) |
+| `peer` records | 52 (12 iBGP) |
 
 WP3 cross-checks against Jalapeno's derived collections only where the rules agree: node count, IGP link count per MT, link endpoints, and uA SIDs per link. Prefix and BGP counts differ by design.
 

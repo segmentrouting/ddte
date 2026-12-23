@@ -93,6 +93,8 @@ BGP unicast prefixes, L3VPN prefixes and BGP peers are not in this stream. GoBMP
 
 ## 4. Comparison with the GoBMP recording
 
+This section records the first comparison, made against the original recording of February 2026, which Jalapeno's `ls_srv6_sid` key bug affected and which `srv6-labs-22` no longer holds. `srv6-labs-22` has since been replaced with an export taken the same day as a new capture; its README gives that comparison, in which nodes, links, prefixes and SIDs match one for one.
+
 The comparison script decoded the capture's one dump and matched it against the recording by element key. The capture is from December 2026 and the recording from February 2026.
 
 | Element | Capture | Recording | Same key in both |

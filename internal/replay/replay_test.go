@@ -16,6 +16,10 @@ import (
 
 const datasetDir = "../../lab/datasets/srv6-labs-22/gobmp"
 
+// datasetMessages is the number of messages in the dataset, the sum of the
+// manifest's topic counts.
+const datasetMessages = 1982
+
 type published struct {
 	subject string
 	data    []byte
@@ -84,8 +88,8 @@ func TestPublishesEveryMessageOnItsSubjectInOrder(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if len(bus.got) != len(want) || len(want) != 1691 {
-		t.Fatalf("published %d messages, want %d (1691 in the dataset)", len(bus.got), len(want))
+	if len(bus.got) != len(want) || len(want) != datasetMessages {
+		t.Fatalf("published %d messages, want %d (%d in the dataset)", len(bus.got), len(want), datasetMessages)
 	}
 	for i := range want {
 		if bus.got[i].subject != want[i].subject || string(bus.got[i].data) != string(want[i].data) {
@@ -156,8 +160,8 @@ func TestLoops(t *testing.T) {
 	if err := run(t, bus, clock, Options{Loops: 3}); err != nil {
 		t.Fatal(err)
 	}
-	if len(bus.got) != 3*1691 {
-		t.Fatalf("published %d, want %d", len(bus.got), 3*1691)
+	if len(bus.got) != 3*datasetMessages {
+		t.Fatalf("published %d, want %d", len(bus.got), 3*datasetMessages)
 	}
 }
 

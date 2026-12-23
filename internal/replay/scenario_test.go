@@ -46,7 +46,7 @@ func TestScenarioLinkDownThenUp(t *testing.T) {
 		t.Fatal(err)
 	}
 	orig := recorded(t)
-	events := bus.got[1691:]
+	events := bus.got[datasetMessages:]
 	if len(events) != 2*len(orig) {
 		t.Fatalf("%d scenario messages, want %d", len(events), 2*len(orig))
 	}
@@ -82,7 +82,7 @@ func TestScenarioPlaysOnlyAfterTheFirstPass(t *testing.T) {
 	if err := run(t, bus, clock, Options{Loops: 2, Scenario: scn}); err != nil {
 		t.Fatal(err)
 	}
-	if want := 2*1691 + len(recorded(t)); len(bus.got) != want {
+	if want := 2*datasetMessages + len(recorded(t)); len(bus.got) != want {
 		t.Fatalf("published %d, want %d: the scenario should play once", len(bus.got), want)
 	}
 }
