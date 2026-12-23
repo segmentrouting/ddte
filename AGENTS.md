@@ -23,6 +23,7 @@ Where questions and decisions go:
 
 - **Design questions** (the answer would change the design) are listed in the Open questions section of the design document they belong to: a component design in `docs/design/`, or the project HLD for questions that cross components. When one is decided, that document's text changes to say the answer and the item is removed. Do not log design decisions anywhere else.
 - **Implementation questions** go in `docs/open-questions.md`, one row each. If one depends on a design question, link to the design item instead of repeating it.
+- **Planned work** goes in `docs/roadmap.md`, one row per item, each linked to its writeup in `docs/proposals/`. Do not record future work in briefs, handoffs or exit checklists.
 - **Settled implementation decisions** move from `docs/open-questions.md` to `docs/decisions.md`, under their area, once the maintainer decides. `docs/open-questions.md` holds only questions that are still open.
 
 ## Repository layout

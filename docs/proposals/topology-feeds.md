@@ -1,6 +1,6 @@
 # Proposal: topology feeds, central collection and direct mode
 
-Status: draft for the maintainer's review. Scope: how topology reaches the platform and the app agents. It changes the HLD's data collection, versioning and high availability sections, adds two API changes, and adds a roadmap sub-project. It builds on the WP3b Service Layer collector (`docs/proposals/wp3b-slapi-collector.md`) and does not change WP3b part 1.
+Status: draft for the maintainer's review. Scope: how topology reaches the platform and the app agents. It changes the HLD's data collection, versioning and high availability sections, adds two API changes, and is the writeup of roadmap sub-project 1c. It builds on the WP3b Service Layer collector (`docs/proposals/wp3b-slapi-collector.md`) and does not change WP3b part 1.
 
 ## Summary
 
@@ -87,7 +87,7 @@ Per source: session state, time since the last End marker, messages and elements
 | 2 | Agent feed interface; platform feed refactored onto it | v1.0 |
 | 3 | API changes 1 and 2 | v1.0, reviewed before step 4 |
 | 4 | Service Layer direct feed, with platform fallback | v1.0 |
-| 5 | IS-IS LSDB direct feed through gnmic beside the agent | Roadmap sub-project 1c, after 1b |
+| 5 | IS-IS LSDB direct feed through gnmic beside the agent | After 1b (roadmap sub-project 1b) |
 
 ## Acceptance criteria
 

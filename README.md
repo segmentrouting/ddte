@@ -15,7 +15,7 @@ DDTE is the open-source implementation of the DDTE architecture in [draft-sidor-
 | Quickstart: run DDTE on one machine and send traffic over a path it computed | [docs/quickstart.md](docs/quickstart.md) |
 | High-level design | [docs/hld.md](docs/hld.md) |
 | Component designs: topology, platform services, apps, endpoint API, security, southbound, Observe and Plan, deployment | [docs/design/](docs/design/) |
-| Roadmap: sub-projects beyond the current milestone | [docs/roadmap.md](docs/roadmap.md) |
+| Roadmap: all planned work, each item linked to its proposal in `docs/proposals/` | [docs/roadmap.md](docs/roadmap.md) |
 | v0.1 implementation brief and exit checklist | [docs/briefs/v0.1.md](docs/briefs/v0.1.md), [docs/v0.1-exit.md](docs/v0.1-exit.md) |
 | TE scenarios DDTE is tested against | [docs/te-scenarios.md](docs/te-scenarios.md) |
 | API (`v1alpha1` draft) and its changelog | [api/](api/), [api/CHANGELOG.md](api/CHANGELOG.md) |
