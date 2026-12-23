@@ -1,6 +1,6 @@
 # SRv6 traffic accounting on IOS XR: notes for the demand work
 
-Status: starting point for the v1.0 telemetry design. Ideas, not code.
+Status: starting point for the v1.0 telemetry design, part of roadmap sub-project 4 (`telemetry-measured-attributes.md`). Ideas, not code.
 
 ## The source
 
