@@ -4,7 +4,7 @@ Status: scope only; the IOS XR findings are in `docs/notes/srv6-traffic-accounti
 
 ## Scope
 
-The telemetry pipeline from the HLD: Telegraf as the reference collector (gNMI input, NATS JetStream output), gnmic as the alternative, VictoriaMetrics for storage, and a writer that turns measured delay and utilization into operator attributes through the attribute API, with source, collection time, TTL and confidence. This is the input that auto-bandwidth will use.
+This is a platform sub-project. It supplies the measured link utilization that congestion response and tactical optimization (v2) act on; DDTE alone needs no telemetry database, because its bandwidth registry admits against reservable capacity and auto-bandwidth uses the headends' own counters. The telemetry pipeline from the HLD: Telegraf as the reference collector (gNMI input, NATS JetStream output), gnmic as the alternative, VictoriaMetrics for storage, and a writer that turns measured delay and utilization into operator attributes through the attribute API, with source, collection time, TTL and confidence. This is the input that auto-bandwidth will use.
 
 ## Depends on
 

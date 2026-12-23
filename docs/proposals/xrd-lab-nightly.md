@@ -4,7 +4,7 @@ Status: scope only. Roadmap sub-project 6; target release: v1.0. `docs/roadmap.m
 
 ## Scope
 
-The 22-node srv6-labs topology as a containerlab definition with configurations, a self-hosted runner, and a nightly job that compares DDTE's computed paths with how the routers actually forward.
+Serves DDTE and the platform: the nightly job runs DDTE against XRd with no platform, and the platform's BMP feed against the same routers. The 22-node srv6-labs topology as a containerlab definition with configurations, a self-hosted runner, and a nightly job that compares DDTE's computed paths with how the routers actually forward.
 
 ## Depends on
 

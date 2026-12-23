@@ -4,12 +4,12 @@ Status: scope only. Roadmap sub-project 22; target release: v1.0. `docs/roadmap.
 
 ## Scope
 
-The failure behavior in `docs/design/deployment.md`, built and tested: agents fail over along each client's ordered agent list and rebuild from a snapshot plus client replay; Postgres replication with automatic failover, and recovery of the bandwidth registry after storage loss from client refreshes with priority arbitration; JetStream clustering, with agents reloading a snapshot after missing changes; platform services in an active-standby pair with the registries replicating synchronously to a standby; and the platform-unavailable cases for agents on the platform feed and in direct mode. Packaging for HA (the charts, VictoriaMetrics) is sub-project 13.
+DDTE's failure behavior in `docs/design/deployment.md`, built and tested: TE agents fail over along each client's ordered agent list and rebuild from their topology feed plus client replay; `ddte-registry` and its Postgres replicate synchronously to a standby with automatic failover, and losing the registry releases nothing, with agents keeping the paths they hold; after total storage loss, client refreshes rebuild the bandwidth registry with priority arbitration. DDTE's tests run with no platform. The platform's own high availability (GoBMP as a stateful set, JetStream clustering, the platform's database) is part of the platform's packaging (sub-project 13) and of topology recovery (17). Packaging for DDTE's HA (the charts) is sub-project 13.
 
 ## Depends on
 
-Sub-projects 13 and 20; 17 for topology recovery; 1c for direct mode.
+Sub-projects 13, 20 and 24 (a TE agent fed by the recorded feed makes the failure tests independent of routers).
 
 ## Acceptance criteria
 
-A failure test for every row of the failure table in `docs/design/deployment.md` passes in the Kubernetes lab; no reservation is lost or doubled across a database failover; clients that fail over replay and keep their paths without a change.
+A failure test for each DDTE row of the failure table in `docs/design/deployment.md` passes in the Kubernetes lab with no platform deployed; no reservation is lost or doubled across a database failover; clients that fail over replay and keep their paths without a change.
