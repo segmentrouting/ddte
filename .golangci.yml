@@ -12,10 +12,54 @@ run:
 linters:
   default: standard
   enable:
+    - depguard # DDTE packages never import platform packages
     - errorlint # wrap errors with %w, compare with errors.Is and errors.As
     - misspell
     - noctx # pass a context through every call that does I/O
     - revive # exported identifiers have doc comments
+  settings:
+    depguard:
+      rules:
+        # The rule of "DDTE and the platform" in docs/hld.md: DDTE never depends
+        # on the platform. Both live in this repository for now; this keeps the
+        # line from blurring until the platform moves to its own repository
+        # (docs/proposals/platform-repository.md). The directories on each side
+        # are listed in AGENTS.md. The rule covers production code. Some DDTE
+        # tests start the platform in process to test DDTE with the platform;
+        # they move out with sub-project 25 (docs/roadmap.md).
+        ddte-never-imports-the-platform:
+          files:
+            - "**/cmd/ddte-te-agent/**"
+            - "**/cmd/ddte-agent-linux/**"
+            - "**/cmd/ddtectl/**"
+            - "**/cmd/ddte-collector-slapi/**"
+            - "**/cmd/ddte-registry/**"
+            - "**/cmd/ddte-programmer-iosxr/**"
+            - "**/cmd/ddte-agent-cilium/**"
+            - "**/internal/teagent/**"
+            - "**/internal/agentlinux/**"
+            - "**/internal/ctl/**"
+            - "**/internal/slapi/**"
+            - "**/internal/registry/**"
+            - "**/pkg/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/segmentrouting/ddte/internal/platform
+              desc: DDTE never imports the platform (docs/hld.md, DDTE and the platform)
+            - pkg: github.com/segmentrouting/ddte/internal/replay
+              desc: DDTE never imports the platform
+            - pkg: github.com/segmentrouting/ddte/internal/operator
+              desc: DDTE never imports the platform; intent templates move to ddte-registry
+            - pkg: github.com/segmentrouting/ddte/internal/identity
+              desc: DDTE never imports the platform; the basic policy moves to ddte-registry
+            - pkg: github.com/segmentrouting/ddte/internal/topology/gobmp
+              desc: DDTE never imports the platform; adapters a TE agent needs move out of the platform's tree
+            - pkg: github.com/segmentrouting/ddte/internal/topology/ingest
+              desc: DDTE never imports the platform
+            - pkg: github.com/segmentrouting/ddte/internal/topology/service
+              desc: DDTE never imports the platform
+            - pkg: github.com/segmentrouting/ddte/internal/topology/store
+              desc: DDTE never imports the platform
   exclusions:
     paths:
       # Generated protobuf and gRPC code. Matches from the root and from api/.
