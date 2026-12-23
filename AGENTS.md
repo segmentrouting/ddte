@@ -4,7 +4,7 @@ Instructions for AI coding agents, and for the humans who work alongside them, i
 
 ## What DDTE is
 
-DDTE is an open-source SDN control system. Endpoints (headends, hosts, pods, CPEs, gateways, applications) request SRv6 instructions over a gRPC API; DDTE computes them against a live, multi-layer model of the network, and the endpoint programs its own forwarding. Operators or TE Agents can also push policies to headends. Each use case is an **app** (WAN TE first, MRC later) built on a shared **platform** (collection, topology, identity and policy, reservations, groups, allocation).
+DDTE is an open-source SDN control system. Endpoints (headends, hosts, pods, CPEs, gateways, applications) request SRv6 instructions over a gRPC API; DDTE computes them against a live, multi-layer model of the network, and the endpoint programs its own forwarding. Operators or TE agents can also push policies to headends. Each use case is an **app** (WAN TE first, MRC later) built on a shared **platform** (collection, topology, identity and policy, bandwidth registry, group registry, allocation).
 
 ## Sources of truth
 
@@ -12,7 +12,7 @@ When sources disagree, the earlier one wins. Never resolve a disagreement silent
 
 1. The protobuf definitions in `api/proto/`.
 2. The design: the project HLD, `docs/hld.md`, then the component designs in `docs/design/`.
-3. The brief for the current milestone: `docs/briefs/` (currently `docs/briefs/v0.1.md`).
+3. The brief for the current milestone: `docs/briefs/`. v0.1 is complete and there is no v1.0 brief yet, so `docs/roadmap.md` and the proposals plan v1.0 until one exists.
 4. Settled implementation decisions: `docs/decisions.md`.
 5. This file and `AGENTS-AUGMENT.md`.
 6. Existing code and comments.
@@ -36,8 +36,8 @@ Where questions and decisions go:
 | `pkg/` | Public Go packages other projects may import: graph, constraints, solvers, encoders |
 | `third_party/` | Vendored third-party protos, unmodified, with generated Go code. Today only `cisco-service-layer/` (permission in `NOTICE`); see its README for who may import it |
 | `deploy/` | Container builds and Helm charts |
-| `lab/` | Datasets, the dataset generator, containerlab topologies, end-to-end and conformance tests |
-| `docs/` | Project HLD, component designs (`design/`), briefs, design proposals (`proposals/`), handoffs (`handoffs/`), decisions, open questions, images |
+| `lab/` | Datasets, the dataset generator, containerlab topologies, end-to-end tests |
+| `docs/` | Project HLD, component designs (`design/`), briefs, design proposals (`proposals/`), handoffs (`handoffs/`), decisions, open questions, notes (findings about external systems), images |
 
 The main Go module is `github.com/segmentrouting/ddte`. It consumes the `api` module through a `replace` directive pointing at `./api`.
 
@@ -102,14 +102,21 @@ Ask before adding a new major dependency, even one with an allowed license.
 | --- | --- |
 | `make generate` | Runs `buf generate` in `api/` |
 | `make build` | Builds every binary in `cmd/` |
+| `make tools` | Installs the pinned `buf` and `golangci-lint` into `./bin` |
 | `make test` | Unit tests, no network, no external services |
+| `make test-integration` | Tests tagged `integration`, which need the `DDTE_TEST_*` services (Postgres, NATS) |
+| `make test-netns` | The Linux agent's kernel tests, in a network namespace; needs root and a seg6 kernel |
 | `make lint` | `golangci-lint`, `buf lint` |
-| `make e2e` | Containerlab end-to-end tests in `lab/` |
+| `make vendor-check` | Checks the vendored Service Layer protos against the pinned upstream commit; needs the network |
+| `make e2e` | The lab preflight: the machine can run the lab, the kernel forwards uSID and the tools are installed |
+| `make e2e-lab` | Deploys the five-router lab with containerlab and runs the traffic test (Linux only) |
+| `make compose-smoke` | Builds the images and smoke-tests the Docker Compose stack |
+| `make helm-smoke` | Installs the Helm chart in a throwaway kind cluster and requests two paths |
 
 - Tests are deterministic: no wall-clock sleeps, no unseeded randomness. Use table-driven tests. New behavior ships with tests; bug fixes ship with a test that fails without the fix.
 - Topology-dependent tests use the BGP-LS dataset in `lab/datasets/`, published by the replay collector. Never require a live router or XRd image in unit or CI tests.
 - API changes pass `buf lint` and `buf breaking`. Breaking changes are allowed only in `v1alpha*` packages and are noted in `api/CHANGELOG.md`.
-- CI runs only the jobs a change's paths require; the minimal FRR/Linux end-to-end test runs on every pull request once the lab exists.
+- CI runs only the jobs a change's paths require; the minimal end-to-end checks (`make e2e`, then `make e2e-lab`) run on pull requests that touch `cmd/`, `internal/`, `pkg/`, `api/`, `lab/`, the `Makefile`, `go.mod` or the workflow.
 
 ## Commits and pull requests
 
