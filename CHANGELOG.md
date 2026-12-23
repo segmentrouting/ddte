@@ -4,6 +4,10 @@ All notable changes to DDTE are recorded here. API changes are recorded in [api/
 
 ## Unreleased
 
+### Changed
+
+- The platform creates the `goBMP` JetStream stream itself, with limits retention and a maximum message age of 7 days (`nats-stream-max-age`), before GoBMP does. GoBMP's own stream uses interest retention and a 15 minute age, which discards messages published while no consumer exists and deletes read ones, so a restarted platform had nothing to replay from a real GoBMP. GoBMP finds the existing stream and only adds its subjects. A stream that GoBMP made first and is still empty is created again; one that holds messages stops the platform with an error that says how to fix it. This is the first part of roadmap sub-project 17; the sweep after a BMP peer-down is the second.
+
 ### Fixed
 
 - The Helm chart put `allow_non_tls` inside the NATS `tls` block, where NATS rejects it, so `nats.allowPlainClients=true` would have stopped NATS from starting. It is now a top-level option.
