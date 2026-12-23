@@ -99,10 +99,10 @@
   <text class="label-on-dark" x="296.0" y="526.0" text-anchor="middle" font-size="13">Identity &amp; policy</text>
   <text class="sub-on-dark" x="296.0" y="543.0" text-anchor="middle">operator API</text>
   <rect class="service" x="382" y="500" width="150" height="56" rx="8"/>
-  <text class="label-on-dark" x="457.0" y="526.0" text-anchor="middle" font-size="13">Reservation ledger</text>
+  <text class="label-on-dark" x="457.0" y="526.0" text-anchor="middle" font-size="13">Bandwidth registry</text>
   <text class="sub-on-dark" x="457.0" y="543.0" text-anchor="middle">v1.0</text>
   <rect class="service" x="543" y="500" width="150" height="56" rx="8"/>
-  <text class="label-on-dark" x="618.0" y="526.0" text-anchor="middle" font-size="13">Group coordinator</text>
+  <text class="label-on-dark" x="618.0" y="526.0" text-anchor="middle" font-size="13">Group registry</text>
   <text class="sub-on-dark" x="618.0" y="543.0" text-anchor="middle">v1.0</text>
   <rect class="service" x="704" y="500" width="150" height="56" rx="8"/>
   <text class="label-on-dark" x="779.0" y="526.0" text-anchor="middle" font-size="13">Allocation service</text>

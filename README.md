@@ -1,8 +1,11 @@
 # DDTE
 
-DDTE (Decentralized Disaggregated Traffic Engineering) is an open-source use-case agnostic SRv6 SDN control system. Each use case can be thought of as an app. The initial use-case or application is WAN traffic engineering, built from distributed, topology-aware TE agents on a shared platform for topology and telemetry collection, identity and policy, and the bandwidth and group registries.
+This repository builds two things that work together: DDTE (Decentralized Disaggregated Traffic Engineering), an open-source SRv6 traffic-engineering app, and the platform, a use-case-agnostic SDN platform that DDTE and future apps plug into. Each use case can be thought of as an app, and WAN traffic engineering is the first.
 
-DDTE is the open-source implementation of the DDTE architecture in [draft-sidor-spring-ddte](https://datatracker.ietf.org/doc/draft-sidor-spring-ddte/), within the OPEN framework (Observe, Plan, and Engineer SRv6 Networks) of [draft-clad-srv6ops-open](https://datatracker.ietf.org/doc/draft-clad-srv6ops-open/). The [high-level design](docs/hld.md) explains how the two fit together.
+- **DDTE** runs on its own. Distributed, topology-aware TE agents learn topology straight from the network and compute paths close to the headends they serve, and one central service, `ddte-registry`, holds the bandwidth and group registries and the intent templates.
+- **The platform** extends DDTE and hosts other SDN apps: central topology collection (BGP and BGP-LS through BMP), operator-defined attributes, identity and policy, telemetry and analytics. DDTE never depends on it. With it, DDTE gains, for example, constraints on operator attributes and the central BGP tables for egress and internet TE.
+
+DDTE is the open-source implementation of the DDTE architecture in [draft-sidor-spring-ddte](https://datatracker.ietf.org/doc/draft-sidor-spring-ddte/), within the OPEN framework (Observe, Plan, and Engineer SRv6 Networks) of [draft-clad-srv6ops-open](https://datatracker.ietf.org/doc/draft-clad-srv6ops-open/): DDTE is the core of Engineer, and the platform carries Observe and Plan. The [high-level design](docs/hld.md) explains how DDTE, the platform and OPEN fit together.
 
 **Status:** pre-release, ready to begin building v1.0
 
