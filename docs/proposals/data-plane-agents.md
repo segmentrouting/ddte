@@ -1,10 +1,10 @@
 # Proposal: Data-plane agents
 
-Status: scope only. Roadmap sub-project 9; target release: v1.1. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: scope only. Roadmap sub-project 9; target release: v1.2. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 
-Endpoint agents beyond the Linux reference, starting in v1.1: Cilium SRv6 or eBPF programs through cilium/ebpf, a Kubernetes DaemonSet, and later SONiC or SmartNIC agents. Each declares its real capabilities and programs only what it can.
+Endpoint agents beyond the Linux reference, starting in v1.2: Cilium SRv6 or eBPF programs through cilium/ebpf, a Kubernetes DaemonSet, and later SONiC or SmartNIC agents. Each declares its real capabilities and programs only what it can.
 
 ## Depends on
 
