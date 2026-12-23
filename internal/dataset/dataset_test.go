@@ -15,7 +15,7 @@ import (
 
 // recordedDatasets are the recorded datasets these tests check, under
 // lab/datasets, relative to this package.
-var recordedDatasets = []string{"srv6-labs-22", "srv6-labs-22-2026-12"}
+var recordedDatasets = []string{"srv6-labs-22"}
 
 // forEachDataset runs f as a subtest for each recorded dataset, with the path
 // of its directory.

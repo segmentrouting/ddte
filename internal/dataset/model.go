@@ -78,15 +78,26 @@ func ComputeModel(dir string) (ModelCounts, error) {
 		return m, err
 	}
 
+	// A router in both IS-IS levels advertises each SID at both, which is two
+	// messages and one SID, so count each (domain, router, SID) once.
+	seenSID := map[string]bool{}
 	err = EachMessage(path("ls_srv6_sid"), func(b []byte) error {
 		var s struct {
-			Behavior struct {
+			DomainID    uint32 `json:"domain_id"`
+			IGPRouterID string `json:"igp_router_id"`
+			SID         string `json:"srv6_sid"`
+			Behavior    struct {
 				Algo int `json:"algo"`
 			} `json:"srv6_endpoint_behavior"`
 		}
 		if err := json.Unmarshal(b, &s); err != nil {
 			return err
 		}
+		id := fmt.Sprintf("%d|%s|%s", s.DomainID, s.IGPRouterID, s.SID)
+		if seenSID[id] {
+			return nil
+		}
+		seenSID[id] = true
 		m.SRv6SIDsByAlgorithm[s.Behavior.Algo]++
 		return nil
 	})

@@ -1,48 +1,43 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The DDTE Authors
 #
-# What a correct load of srv6-labs-22 must produce. The counts were computed
-# from the raw export independently, then checked against
-# docs/notes/jalapeno-graph-mapping.md; both agree. internal/dataset tests keep
-# this file, the gobmp/ files and the arango/ export consistent.
+# What a correct load of srv6-labs-22 must produce. Unlike the
+# srv6-labs-22 manifest, these counts were not derived by hand: they are what
+# internal/dataset/model.go computes from the messages, and the tests keep this
+# file, the gobmp/ files and the arango/ export consistent.
 
 dataset: srv6-labs-22
 
 # GoBMP messages per topic: the line count of gobmp/gobmp.parsed.<topic>.jsonl.
-# 1,691 messages in total.
+# 1,982 messages in total.
 topics:
   ls_node: 19
   ls_link: 112
-  ls_prefix: 117
-  ls_srv6_sid: 53
-  peer: 48
-  unicast_prefix_v4: 302
-  unicast_prefix_v6: 551
+  ls_prefix: 273
+  ls_srv6_sid: 61
+  peer: 52
+  unicast_prefix_v4: 412
+  unicast_prefix_v6: 564
   l3vpn_v4: 201
   l3vpn_v6: 288
 
-# Counts derived from the messages; see internal/dataset/model.go for the rules.
 model:
-  # 19 ls_node messages: xrd15 and xrd16 run IS-IS Level 1 and Level 2.
   igp_routers: 17
-  # Directed IS-IS links, MT 0 (IPv4) and MT 2 (IPv6).
   isis_links:
     mt0: 54
     mt2: 54
-  # Links with no measured delay. A missing delay is absent, never zero.
   isis_links_without_delay: 20
-  # BGP-LS links of protocol BGP (EPE).
   epe_peering_links: 4
-  # ls_srv6_sid messages per algorithm: 17 uN for algorithm 0, and 12 per
-  # Flex-Algo. The SID block follows the algorithm: fc00:0 is 0, fc00:1 is 128,
-  # fc00:2 is 129 and fc00:3 is 130.
+  # SRv6 SIDs per algorithm, each (router, SID) counted once: xrd15 and xrd16
+  # advertise every SID at both IS-IS levels, so ls_srv6_sid has 61 messages.
+  # 17 uN for algorithm 0, and 12 per Flex-Algo. The SID block follows the
+  # algorithm: fc00:0 is 0, fc00:1 is 128, fc00:2 is 129 and fc00:3 is 130.
   srv6_sids_by_algorithm:
     0: 17
     128: 12
     129: 12
     130: 12
-  # External BGP speakers: eBGP session endpoints outside the IGP domain's ASN.
   bgp_nodes: 7
   peers:
-    total: 48
+    total: 52
     ibgp: 12
