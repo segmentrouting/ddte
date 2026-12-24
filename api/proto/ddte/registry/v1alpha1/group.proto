@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The DDTE Authors
+//
+// ddte-registry, group registry: designates one TE agent per association group
+// of related requests from different clients, so disjoint or co-routed paths
+// are computed together. Called by TE agents over the Internal API. The other
+// agents relay their members' requests to the designated agent over
+// ddte.agentinternal.v1alpha1.AssociationRelayService.
+// v1alpha1: breaking changes are allowed and must be noted in the changelog.
+
+syntax = "proto3";
+
+package ddte.registry.v1alpha1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "ddte/common/v1alpha1/common.proto";
+
+// GroupService is the group registry.
+service GroupService {
+  // Designate makes the asking agent the designated TE agent if the group has
+  // none, atomically, and otherwise returns the current designation.
+  rpc Designate(DesignateRequest) returns (DesignateResponse);
+  // Renew keeps a designation alive. If the designated agent stops renewing,
+  // the designation expires, the next agent to ask takes over, and members
+  // replay.
+  rpc Renew(RenewRequest) returns (RenewResponse);
+  rpc GetDesignation(GetDesignationRequest) returns (GetDesignationResponse);
+}
+
+// AssociationKey names an association group. The tenant comes from the
+// endpoint's identity, verified by the agent that asserts it here.
+message AssociationKey {
+  string tenant = 1;
+  ddte.common.v1alpha1.AssociationType type = 2;
+  string id = 3;
+}
+
+message DesignateRequest {
+  AssociationKey key = 1;
+  // How other agents reach the asking agent's AssociationRelayService.
+  string agent_address = 2;
+}
+
+message DesignateResponse {
+  string designated_agent_address = 1;
+  // True if the asking agent is now the designated TE agent.
+  bool designated_by_caller = 2;
+  // Renew at roughly this interval.
+  google.protobuf.Duration renew_interval = 3;
+}
+
+message RenewRequest {
+  AssociationKey key = 1;
+  string agent_address = 2;
+}
+
+message RenewResponse {
+  // False if the designation was lost (it expired and another agent took it).
+  bool held = 1;
+}
+
+message GetDesignationRequest {
+  AssociationKey key = 1;
+}
+
+message GetDesignationResponse {
+  // Unset if the group has no designated agent.
+  optional string designated_agent_address = 1;
+}
+
+// AssociationGroup is one group in the operator view.
+message AssociationGroup {
+  AssociationKey key = 1;
+  string designated_agent_address = 2;
+  google.protobuf.Timestamp designated_at = 3;
+  google.protobuf.Timestamp expires_at = 4;
+}

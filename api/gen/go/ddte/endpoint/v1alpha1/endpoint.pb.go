@@ -26,6 +26,7 @@ import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	durationpb "google.golang.org/protobuf/types/known/durationpb"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -150,6 +151,7 @@ type SessionRequest struct {
 	//	*SessionRequest_AssociationGroupRequest
 	//	*SessionRequest_Renew
 	//	*SessionRequest_Release
+	//	*SessionRequest_ReservePaths
 	Payload       isSessionRequest_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -246,6 +248,15 @@ func (x *SessionRequest) GetRelease() *Release {
 	return nil
 }
 
+func (x *SessionRequest) GetReservePaths() *ReservePaths {
+	if x != nil {
+		if x, ok := x.Payload.(*SessionRequest_ReservePaths); ok {
+			return x.ReservePaths
+		}
+	}
+	return nil
+}
+
 type isSessionRequest_Payload interface {
 	isSessionRequest_Payload()
 }
@@ -274,6 +285,10 @@ type SessionRequest_Release struct {
 	Release *Release `protobuf:"bytes,6,opt,name=release,proto3,oneof"`
 }
 
+type SessionRequest_ReservePaths struct {
+	ReservePaths *ReservePaths `protobuf:"bytes,7,opt,name=reserve_paths,json=reservePaths,proto3,oneof"`
+}
+
 func (*SessionRequest_Hello) isSessionRequest_Payload() {}
 
 func (*SessionRequest_Replay) isSessionRequest_Payload() {}
@@ -285,6 +300,8 @@ func (*SessionRequest_AssociationGroupRequest) isSessionRequest_Payload() {}
 func (*SessionRequest_Renew) isSessionRequest_Payload() {}
 
 func (*SessionRequest_Release) isSessionRequest_Payload() {}
+
+func (*SessionRequest_ReservePaths) isSessionRequest_Payload() {}
 
 type SessionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -600,9 +617,27 @@ type InstalledPath struct {
 	// The bandwidth the path was requested with, echoed so the agent can
 	// recompute a reservation-style encoding after Replay. Unset if none was
 	// requested.
-	BandwidthBps  *uint64 `protobuf:"varint,8,opt,name=bandwidth_bps,json=bandwidthBps,proto3,oneof" json:"bandwidth_bps,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	BandwidthBps *uint64 `protobuf:"varint,8,opt,name=bandwidth_bps,json=bandwidthBps,proto3,oneof" json:"bandwidth_bps,omitempty"`
+	// The request's SR Policy, priorities, names and association, echoed so the
+	// agent can recompute under the same intent after Replay. The color is in
+	// sr_policy.
+	SrPolicy                 *v1alpha1.SrPolicyKey `protobuf:"bytes,9,opt,name=sr_policy,json=srPolicy,proto3,oneof" json:"sr_policy,omitempty"`
+	ReservationSetupPriority *uint32               `protobuf:"varint,10,opt,name=reservation_setup_priority,json=reservationSetupPriority,proto3,oneof" json:"reservation_setup_priority,omitempty"`
+	ReservationHoldPriority  *uint32               `protobuf:"varint,11,opt,name=reservation_hold_priority,json=reservationHoldPriority,proto3,oneof" json:"reservation_hold_priority,omitempty"`
+	ComputationPriority      *uint32               `protobuf:"varint,12,opt,name=computation_priority,json=computationPriority,proto3,oneof" json:"computation_priority,omitempty"`
+	PolicyName               *string               `protobuf:"bytes,13,opt,name=policy_name,json=policyName,proto3,oneof" json:"policy_name,omitempty"`
+	CandidatePathName        *string               `protobuf:"bytes,14,opt,name=candidate_path_name,json=candidatePathName,proto3,oneof" json:"candidate_path_name,omitempty"`
+	Association              *v1alpha1.Association `protobuf:"bytes,15,opt,name=association,proto3,oneof" json:"association,omitempty"`
+	// The candidate path programmed for the primary and its state at the
+	// headend. A headend reports state when it replays; reservations follow it
+	// (the registry releases one for an inactive or invalid path after its
+	// cleanup timer).
+	CandidatePath            *v1alpha1.CandidatePathInfo `protobuf:"bytes,16,opt,name=candidate_path,json=candidatePath,proto3,oneof" json:"candidate_path,omitempty"`
+	CandidatePathState       v1alpha1.CandidatePathState `protobuf:"varint,17,opt,name=candidate_path_state,json=candidatePathState,proto3,enum=ddte.common.v1alpha1.CandidatePathState" json:"candidate_path_state,omitempty"`
+	BackupCandidatePath      *v1alpha1.CandidatePathInfo `protobuf:"bytes,18,opt,name=backup_candidate_path,json=backupCandidatePath,proto3,oneof" json:"backup_candidate_path,omitempty"`
+	BackupCandidatePathState v1alpha1.CandidatePathState `protobuf:"varint,19,opt,name=backup_candidate_path_state,json=backupCandidatePathState,proto3,enum=ddte.common.v1alpha1.CandidatePathState" json:"backup_candidate_path_state,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *InstalledPath) Reset() {
@@ -689,6 +724,83 @@ func (x *InstalledPath) GetBandwidthBps() uint64 {
 		return *x.BandwidthBps
 	}
 	return 0
+}
+
+func (x *InstalledPath) GetSrPolicy() *v1alpha1.SrPolicyKey {
+	if x != nil {
+		return x.SrPolicy
+	}
+	return nil
+}
+
+func (x *InstalledPath) GetReservationSetupPriority() uint32 {
+	if x != nil && x.ReservationSetupPriority != nil {
+		return *x.ReservationSetupPriority
+	}
+	return 0
+}
+
+func (x *InstalledPath) GetReservationHoldPriority() uint32 {
+	if x != nil && x.ReservationHoldPriority != nil {
+		return *x.ReservationHoldPriority
+	}
+	return 0
+}
+
+func (x *InstalledPath) GetComputationPriority() uint32 {
+	if x != nil && x.ComputationPriority != nil {
+		return *x.ComputationPriority
+	}
+	return 0
+}
+
+func (x *InstalledPath) GetPolicyName() string {
+	if x != nil && x.PolicyName != nil {
+		return *x.PolicyName
+	}
+	return ""
+}
+
+func (x *InstalledPath) GetCandidatePathName() string {
+	if x != nil && x.CandidatePathName != nil {
+		return *x.CandidatePathName
+	}
+	return ""
+}
+
+func (x *InstalledPath) GetAssociation() *v1alpha1.Association {
+	if x != nil {
+		return x.Association
+	}
+	return nil
+}
+
+func (x *InstalledPath) GetCandidatePath() *v1alpha1.CandidatePathInfo {
+	if x != nil {
+		return x.CandidatePath
+	}
+	return nil
+}
+
+func (x *InstalledPath) GetCandidatePathState() v1alpha1.CandidatePathState {
+	if x != nil {
+		return x.CandidatePathState
+	}
+	return v1alpha1.CandidatePathState(0)
+}
+
+func (x *InstalledPath) GetBackupCandidatePath() *v1alpha1.CandidatePathInfo {
+	if x != nil {
+		return x.BackupCandidatePath
+	}
+	return nil
+}
+
+func (x *InstalledPath) GetBackupCandidatePathState() v1alpha1.CandidatePathState {
+	if x != nil {
+		return x.BackupCandidatePathState
+	}
+	return v1alpha1.CandidatePathState(0)
 }
 
 // Replay reports everything the endpoint has programmed, after a restart,
@@ -795,9 +907,19 @@ func (x *ReplayResult) GetUpdates() []*PathUpdate {
 type PathRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Client-chosen ID echoed in the response.
-	RequestId      string                      `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	Destination    *v1alpha1.Destination       `protobuf:"bytes,2,opt,name=destination,proto3" json:"destination,omitempty"`
-	IntentTemplate *v1alpha1.IntentTemplateRef `protobuf:"bytes,3,opt,name=intent_template,json=intentTemplate,proto3" json:"intent_template,omitempty"`
+	RequestId   string                `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Destination *v1alpha1.Destination `protobuf:"bytes,2,opt,name=destination,proto3" json:"destination,omitempty"`
+	// A named intent template, or a color the agent maps to one through the
+	// color map. A colored request carries the SR Policy's endpoint as
+	// destination.address (null, 0.0.0.0 or ::, for color-only steering); the
+	// headend comes from the caller's identity. Color 0 is
+	// REASON_INVALID_REQUEST.
+	//
+	// Types that are valid to be assigned to Template:
+	//
+	//	*PathRequest_IntentTemplate
+	//	*PathRequest_Color
+	Template isPathRequest_Template `protobuf_oneof:"template"`
 	// Optional bandwidth; unset means none requested.
 	BandwidthBps *uint64 `protobuf:"varint,4,opt,name=bandwidth_bps,json=bandwidthBps,proto3,oneof" json:"bandwidth_bps,omitempty"`
 	// Optional security group (SGT) name; checked against policy.
@@ -808,8 +930,28 @@ type PathRequest struct {
 	// session's default (its first declared address). It must be one of the
 	// addresses declared in Hello.
 	SourceAddress string `protobuf:"bytes,8,opt,name=source_address,json=sourceAddress,proto3" json:"source_address,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// The least bandwidth worth reserving. Unset means all or nothing.
+	MinBandwidthBps *uint64 `protobuf:"varint,10,opt,name=min_bandwidth_bps,json=minBandwidthBps,proto3,oneof" json:"min_bandwidth_bps,omitempty"`
+	// Reservation priorities, 0 (highest) to 7 (lowest), as in RSVP-TE and
+	// PCEP. The setup priority decides which reservations a new one may
+	// preempt; the hold priority protects it once made. The hold priority is
+	// never weaker than the setup priority (numerically no larger), or the
+	// request is REASON_INVALID_REQUEST. Setting one sets both. Unset means the
+	// intent template's default. Unrelated to RFC 9256's computation_priority.
+	ReservationSetupPriority *uint32 `protobuf:"varint,11,opt,name=reservation_setup_priority,json=reservationSetupPriority,proto3,oneof" json:"reservation_setup_priority,omitempty"`
+	ReservationHoldPriority  *uint32 `protobuf:"varint,12,opt,name=reservation_hold_priority,json=reservationHoldPriority,proto3,oneof" json:"reservation_hold_priority,omitempty"`
+	// RFC 9256's per-policy priority, 0 to 255, lower is higher, default 128. It
+	// orders recomputation, not reservations.
+	ComputationPriority *uint32 `protobuf:"varint,13,opt,name=computation_priority,json=computationPriority,proto3,oneof" json:"computation_priority,omitempty"`
+	PolicyName          *string `protobuf:"bytes,14,opt,name=policy_name,json=policyName,proto3,oneof" json:"policy_name,omitempty"`
+	CandidatePathName   *string `protobuf:"bytes,15,opt,name=candidate_path_name,json=candidatePathName,proto3,oneof" json:"candidate_path_name,omitempty"`
+	// Groups this request with other headends' requests, so they are computed
+	// together by the group's designated TE agent.
+	Association *v1alpha1.Association `protobuf:"bytes,16,opt,name=association,proto3,oneof" json:"association,omitempty"`
+	// A router headend asks for per-segment detail (tier-1 endpoints only).
+	WantSegmentDetails bool `protobuf:"varint,17,opt,name=want_segment_details,json=wantSegmentDetails,proto3" json:"want_segment_details,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *PathRequest) Reset() {
@@ -856,11 +998,29 @@ func (x *PathRequest) GetDestination() *v1alpha1.Destination {
 	return nil
 }
 
-func (x *PathRequest) GetIntentTemplate() *v1alpha1.IntentTemplateRef {
+func (x *PathRequest) GetTemplate() isPathRequest_Template {
 	if x != nil {
-		return x.IntentTemplate
+		return x.Template
 	}
 	return nil
+}
+
+func (x *PathRequest) GetIntentTemplate() *v1alpha1.IntentTemplateRef {
+	if x != nil {
+		if x, ok := x.Template.(*PathRequest_IntentTemplate); ok {
+			return x.IntentTemplate
+		}
+	}
+	return nil
+}
+
+func (x *PathRequest) GetColor() uint32 {
+	if x != nil {
+		if x, ok := x.Template.(*PathRequest_Color); ok {
+			return x.Color
+		}
+	}
+	return 0
 }
 
 func (x *PathRequest) GetBandwidthBps() uint64 {
@@ -897,6 +1057,78 @@ func (x *PathRequest) GetSourceAddress() string {
 	}
 	return ""
 }
+
+func (x *PathRequest) GetMinBandwidthBps() uint64 {
+	if x != nil && x.MinBandwidthBps != nil {
+		return *x.MinBandwidthBps
+	}
+	return 0
+}
+
+func (x *PathRequest) GetReservationSetupPriority() uint32 {
+	if x != nil && x.ReservationSetupPriority != nil {
+		return *x.ReservationSetupPriority
+	}
+	return 0
+}
+
+func (x *PathRequest) GetReservationHoldPriority() uint32 {
+	if x != nil && x.ReservationHoldPriority != nil {
+		return *x.ReservationHoldPriority
+	}
+	return 0
+}
+
+func (x *PathRequest) GetComputationPriority() uint32 {
+	if x != nil && x.ComputationPriority != nil {
+		return *x.ComputationPriority
+	}
+	return 0
+}
+
+func (x *PathRequest) GetPolicyName() string {
+	if x != nil && x.PolicyName != nil {
+		return *x.PolicyName
+	}
+	return ""
+}
+
+func (x *PathRequest) GetCandidatePathName() string {
+	if x != nil && x.CandidatePathName != nil {
+		return *x.CandidatePathName
+	}
+	return ""
+}
+
+func (x *PathRequest) GetAssociation() *v1alpha1.Association {
+	if x != nil {
+		return x.Association
+	}
+	return nil
+}
+
+func (x *PathRequest) GetWantSegmentDetails() bool {
+	if x != nil {
+		return x.WantSegmentDetails
+	}
+	return false
+}
+
+type isPathRequest_Template interface {
+	isPathRequest_Template()
+}
+
+type PathRequest_IntentTemplate struct {
+	IntentTemplate *v1alpha1.IntentTemplateRef `protobuf:"bytes,3,opt,name=intent_template,json=intentTemplate,proto3,oneof"`
+}
+
+type PathRequest_Color struct {
+	Color uint32 `protobuf:"varint,9,opt,name=color,proto3,oneof"`
+}
+
+func (*PathRequest_IntentTemplate) isPathRequest_Template() {}
+
+func (*PathRequest_Color) isPathRequest_Template() {}
 
 type PathResponse struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
@@ -1056,8 +1288,11 @@ type AssociationGroupRequest struct {
 	Diversity      v1alpha1.Diversity          `protobuf:"varint,5,opt,name=diversity,proto3,enum=ddte.common.v1alpha1.Diversity" json:"diversity,omitempty"`
 	Sharing        Sharing                     `protobuf:"varint,6,opt,name=sharing,proto3,enum=ddte.endpoint.v1alpha1.Sharing" json:"sharing,omitempty"`
 	LeaseDuration  *durationpb.Duration        `protobuf:"bytes,7,opt,name=lease_duration,json=leaseDuration,proto3" json:"lease_duration,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The RFC 8800 disjointness requirement. When set it takes the place of
+	// diversity.
+	Disjointness  *v1alpha1.Disjointness `protobuf:"bytes,8,opt,name=disjointness,proto3,oneof" json:"disjointness,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AssociationGroupRequest) Reset() {
@@ -1135,6 +1370,13 @@ func (x *AssociationGroupRequest) GetSharing() Sharing {
 func (x *AssociationGroupRequest) GetLeaseDuration() *durationpb.Duration {
 	if x != nil {
 		return x.LeaseDuration
+	}
+	return nil
+}
+
+func (x *AssociationGroupRequest) GetDisjointness() *v1alpha1.Disjointness {
+	if x != nil {
+		return x.Disjointness
 	}
 	return nil
 }
@@ -1267,6 +1509,183 @@ func (x *AssociationGroupResponse) GetError() *v1alpha1.ErrorDetail {
 	return nil
 }
 
+// SegmentListSpec is a segment list the endpoint chose.
+type SegmentListSpec struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// SIDs or carriers, in order. The agent resolves them to links; a list
+	// that does not resolve to exactly one sequence of links, such as a node
+	// SID across equal-cost paths, is REASON_INVALID_REQUEST, because a
+	// reserved path is strict.
+	Segments []string `protobuf:"bytes,1,rep,name=segments,proto3" json:"segments,omitempty"`
+	// At least 1; 0 means unset (1).
+	Weight        uint32 `protobuf:"varint,2,opt,name=weight,proto3" json:"weight,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SegmentListSpec) Reset() {
+	*x = SegmentListSpec{}
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SegmentListSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SegmentListSpec) ProtoMessage() {}
+
+func (x *SegmentListSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SegmentListSpec.ProtoReflect.Descriptor instead.
+func (*SegmentListSpec) Descriptor() ([]byte, []int) {
+	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *SegmentListSpec) GetSegments() []string {
+	if x != nil {
+		return x.Segments
+	}
+	return nil
+}
+
+func (x *SegmentListSpec) GetWeight() uint32 {
+	if x != nil {
+		return x.Weight
+	}
+	return 0
+}
+
+// ReservePaths asks the agent to reserve bandwidth for segment lists the
+// endpoint selected. The answer is a PathResponse with the lease and
+// reserved_bps. A start_time other than unset is REASON_UNIMPLEMENTED in v1.0.
+type ReservePaths struct {
+	state                    protoimpl.MessageState `protogen:"open.v1"`
+	RequestId                string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Destination              *v1alpha1.Destination  `protobuf:"bytes,2,opt,name=destination,proto3" json:"destination,omitempty"`
+	SegmentLists             []*SegmentListSpec     `protobuf:"bytes,3,rep,name=segment_lists,json=segmentLists,proto3" json:"segment_lists,omitempty"`
+	BandwidthBps             uint64                 `protobuf:"varint,4,opt,name=bandwidth_bps,json=bandwidthBps,proto3" json:"bandwidth_bps,omitempty"`
+	ReservationSetupPriority *uint32                `protobuf:"varint,5,opt,name=reservation_setup_priority,json=reservationSetupPriority,proto3,oneof" json:"reservation_setup_priority,omitempty"`
+	ReservationHoldPriority  *uint32                `protobuf:"varint,6,opt,name=reservation_hold_priority,json=reservationHoldPriority,proto3,oneof" json:"reservation_hold_priority,omitempty"`
+	Association              *v1alpha1.Association  `protobuf:"bytes,7,opt,name=association,proto3,oneof" json:"association,omitempty"`
+	SourceAddress            string                 `protobuf:"bytes,8,opt,name=source_address,json=sourceAddress,proto3" json:"source_address,omitempty"`
+	StartTime                *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=start_time,json=startTime,proto3,oneof" json:"start_time,omitempty"`
+	EndTime                  *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=end_time,json=endTime,proto3,oneof" json:"end_time,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
+}
+
+func (x *ReservePaths) Reset() {
+	*x = ReservePaths{}
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReservePaths) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReservePaths) ProtoMessage() {}
+
+func (x *ReservePaths) ProtoReflect() protoreflect.Message {
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReservePaths.ProtoReflect.Descriptor instead.
+func (*ReservePaths) Descriptor() ([]byte, []int) {
+	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ReservePaths) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *ReservePaths) GetDestination() *v1alpha1.Destination {
+	if x != nil {
+		return x.Destination
+	}
+	return nil
+}
+
+func (x *ReservePaths) GetSegmentLists() []*SegmentListSpec {
+	if x != nil {
+		return x.SegmentLists
+	}
+	return nil
+}
+
+func (x *ReservePaths) GetBandwidthBps() uint64 {
+	if x != nil {
+		return x.BandwidthBps
+	}
+	return 0
+}
+
+func (x *ReservePaths) GetReservationSetupPriority() uint32 {
+	if x != nil && x.ReservationSetupPriority != nil {
+		return *x.ReservationSetupPriority
+	}
+	return 0
+}
+
+func (x *ReservePaths) GetReservationHoldPriority() uint32 {
+	if x != nil && x.ReservationHoldPriority != nil {
+		return *x.ReservationHoldPriority
+	}
+	return 0
+}
+
+func (x *ReservePaths) GetAssociation() *v1alpha1.Association {
+	if x != nil {
+		return x.Association
+	}
+	return nil
+}
+
+func (x *ReservePaths) GetSourceAddress() string {
+	if x != nil {
+		return x.SourceAddress
+	}
+	return ""
+}
+
+func (x *ReservePaths) GetStartTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartTime
+	}
+	return nil
+}
+
+func (x *ReservePaths) GetEndTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndTime
+	}
+	return nil
+}
+
 // LeaseRenewal renews one lease and reports observed demand.
 type LeaseRenewal struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
@@ -1279,7 +1698,7 @@ type LeaseRenewal struct {
 
 func (x *LeaseRenewal) Reset() {
 	*x = LeaseRenewal{}
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[13]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1291,7 +1710,7 @@ func (x *LeaseRenewal) String() string {
 func (*LeaseRenewal) ProtoMessage() {}
 
 func (x *LeaseRenewal) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[13]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1304,7 +1723,7 @@ func (x *LeaseRenewal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaseRenewal.ProtoReflect.Descriptor instead.
 func (*LeaseRenewal) Descriptor() ([]byte, []int) {
-	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{13}
+	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *LeaseRenewal) GetLeaseId() string {
@@ -1330,7 +1749,7 @@ type Renew struct {
 
 func (x *Renew) Reset() {
 	*x = Renew{}
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[14]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1342,7 +1761,7 @@ func (x *Renew) String() string {
 func (*Renew) ProtoMessage() {}
 
 func (x *Renew) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[14]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1355,7 +1774,7 @@ func (x *Renew) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Renew.ProtoReflect.Descriptor instead.
 func (*Renew) Descriptor() ([]byte, []int) {
-	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{14}
+	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *Renew) GetRenewals() []*LeaseRenewal {
@@ -1375,7 +1794,7 @@ type RenewResult struct {
 
 func (x *RenewResult) Reset() {
 	*x = RenewResult{}
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[15]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1387,7 +1806,7 @@ func (x *RenewResult) String() string {
 func (*RenewResult) ProtoMessage() {}
 
 func (x *RenewResult) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[15]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1400,7 +1819,7 @@ func (x *RenewResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewResult.ProtoReflect.Descriptor instead.
 func (*RenewResult) Descriptor() ([]byte, []int) {
-	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{15}
+	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RenewResult) GetRenewed() []*v1alpha1.Lease {
@@ -1428,7 +1847,7 @@ type Release struct {
 
 func (x *Release) Reset() {
 	*x = Release{}
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[16]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1440,7 +1859,7 @@ func (x *Release) String() string {
 func (*Release) ProtoMessage() {}
 
 func (x *Release) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[16]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1453,7 +1872,7 @@ func (x *Release) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Release.ProtoReflect.Descriptor instead.
 func (*Release) Descriptor() ([]byte, []int) {
-	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{16}
+	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *Release) GetLeaseIds() []string {
@@ -1494,7 +1913,7 @@ type PathUpdate struct {
 
 func (x *PathUpdate) Reset() {
 	*x = PathUpdate{}
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[17]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1506,7 +1925,7 @@ func (x *PathUpdate) String() string {
 func (*PathUpdate) ProtoMessage() {}
 
 func (x *PathUpdate) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[17]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1519,7 +1938,7 @@ func (x *PathUpdate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PathUpdate.ProtoReflect.Descriptor instead.
 func (*PathUpdate) Descriptor() ([]byte, []int) {
-	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{17}
+	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *PathUpdate) GetPathId() string {
@@ -1567,7 +1986,7 @@ type RequestPathRequest struct {
 
 func (x *RequestPathRequest) Reset() {
 	*x = RequestPathRequest{}
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[18]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1579,7 +1998,7 @@ func (x *RequestPathRequest) String() string {
 func (*RequestPathRequest) ProtoMessage() {}
 
 func (x *RequestPathRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[18]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1592,7 +2011,7 @@ func (x *RequestPathRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestPathRequest.ProtoReflect.Descriptor instead.
 func (*RequestPathRequest) Descriptor() ([]byte, []int) {
-	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{18}
+	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *RequestPathRequest) GetCapabilities() *v1alpha1.Capabilities {
@@ -1625,7 +2044,7 @@ type RequestPathResponse struct {
 
 func (x *RequestPathResponse) Reset() {
 	*x = RequestPathResponse{}
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[19]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1637,7 +2056,7 @@ func (x *RequestPathResponse) String() string {
 func (*RequestPathResponse) ProtoMessage() {}
 
 func (x *RequestPathResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[19]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1650,10 +2069,115 @@ func (x *RequestPathResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestPathResponse.ProtoReflect.Descriptor instead.
 func (*RequestPathResponse) Descriptor() ([]byte, []int) {
-	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{19}
+	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *RequestPathResponse) GetResponse() *PathResponse {
+	if x != nil {
+		return x.Response
+	}
+	return nil
+}
+
+// ReservePathsRequest is the stateless form: it carries what Hello carries.
+type ReservePathsRequest struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Capabilities    *v1alpha1.Capabilities `protobuf:"bytes,1,opt,name=capabilities,proto3" json:"capabilities,omitempty"`
+	Request         *ReservePaths          `protobuf:"bytes,2,opt,name=request,proto3" json:"request,omitempty"`
+	SourceAddresses []string               `protobuf:"bytes,3,rep,name=source_addresses,json=sourceAddresses,proto3" json:"source_addresses,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ReservePathsRequest) Reset() {
+	*x = ReservePathsRequest{}
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReservePathsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReservePathsRequest) ProtoMessage() {}
+
+func (x *ReservePathsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReservePathsRequest.ProtoReflect.Descriptor instead.
+func (*ReservePathsRequest) Descriptor() ([]byte, []int) {
+	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ReservePathsRequest) GetCapabilities() *v1alpha1.Capabilities {
+	if x != nil {
+		return x.Capabilities
+	}
+	return nil
+}
+
+func (x *ReservePathsRequest) GetRequest() *ReservePaths {
+	if x != nil {
+		return x.Request
+	}
+	return nil
+}
+
+func (x *ReservePathsRequest) GetSourceAddresses() []string {
+	if x != nil {
+		return x.SourceAddresses
+	}
+	return nil
+}
+
+type ReservePathsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Response      *PathResponse          `protobuf:"bytes,1,opt,name=response,proto3" json:"response,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReservePathsResponse) Reset() {
+	*x = ReservePathsResponse{}
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReservePathsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReservePathsResponse) ProtoMessage() {}
+
+func (x *ReservePathsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReservePathsResponse.ProtoReflect.Descriptor instead.
+func (*ReservePathsResponse) Descriptor() ([]byte, []int) {
+	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ReservePathsResponse) GetResponse() *PathResponse {
 	if x != nil {
 		return x.Response
 	}
@@ -1669,7 +2193,7 @@ type RenewLeasesRequest struct {
 
 func (x *RenewLeasesRequest) Reset() {
 	*x = RenewLeasesRequest{}
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[20]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1681,7 +2205,7 @@ func (x *RenewLeasesRequest) String() string {
 func (*RenewLeasesRequest) ProtoMessage() {}
 
 func (x *RenewLeasesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[20]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1694,7 +2218,7 @@ func (x *RenewLeasesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewLeasesRequest.ProtoReflect.Descriptor instead.
 func (*RenewLeasesRequest) Descriptor() ([]byte, []int) {
-	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{20}
+	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *RenewLeasesRequest) GetRenewals() []*LeaseRenewal {
@@ -1713,7 +2237,7 @@ type RenewLeasesResponse struct {
 
 func (x *RenewLeasesResponse) Reset() {
 	*x = RenewLeasesResponse{}
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[21]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1725,7 +2249,7 @@ func (x *RenewLeasesResponse) String() string {
 func (*RenewLeasesResponse) ProtoMessage() {}
 
 func (x *RenewLeasesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[21]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1738,7 +2262,7 @@ func (x *RenewLeasesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewLeasesResponse.ProtoReflect.Descriptor instead.
 func (*RenewLeasesResponse) Descriptor() ([]byte, []int) {
-	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{21}
+	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *RenewLeasesResponse) GetResult() *RenewResult {
@@ -1758,7 +2282,7 @@ type ReleaseLeasesRequest struct {
 
 func (x *ReleaseLeasesRequest) Reset() {
 	*x = ReleaseLeasesRequest{}
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[22]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1770,7 +2294,7 @@ func (x *ReleaseLeasesRequest) String() string {
 func (*ReleaseLeasesRequest) ProtoMessage() {}
 
 func (x *ReleaseLeasesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[22]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1783,7 +2307,7 @@ func (x *ReleaseLeasesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseLeasesRequest.ProtoReflect.Descriptor instead.
 func (*ReleaseLeasesRequest) Descriptor() ([]byte, []int) {
-	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{22}
+	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ReleaseLeasesRequest) GetLeaseIds() []string {
@@ -1808,7 +2332,7 @@ type ReleaseLeasesResponse struct {
 
 func (x *ReleaseLeasesResponse) Reset() {
 	*x = ReleaseLeasesResponse{}
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[23]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1820,7 +2344,7 @@ func (x *ReleaseLeasesResponse) String() string {
 func (*ReleaseLeasesResponse) ProtoMessage() {}
 
 func (x *ReleaseLeasesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[23]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1833,7 +2357,7 @@ func (x *ReleaseLeasesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseLeasesResponse.ProtoReflect.Descriptor instead.
 func (*ReleaseLeasesResponse) Descriptor() ([]byte, []int) {
-	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{23}
+	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{27}
 }
 
 // PollUpdates is the stateless stand-in for pushed PathUpdate messages. The
@@ -1862,7 +2386,7 @@ type PollUpdatesRequest struct {
 
 func (x *PollUpdatesRequest) Reset() {
 	*x = PollUpdatesRequest{}
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[24]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1874,7 +2398,7 @@ func (x *PollUpdatesRequest) String() string {
 func (*PollUpdatesRequest) ProtoMessage() {}
 
 func (x *PollUpdatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[24]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1887,7 +2411,7 @@ func (x *PollUpdatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PollUpdatesRequest.ProtoReflect.Descriptor instead.
 func (*PollUpdatesRequest) Descriptor() ([]byte, []int) {
-	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{24}
+	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *PollUpdatesRequest) GetPathIds() []string {
@@ -1916,7 +2440,7 @@ type PollUpdatesResponse struct {
 
 func (x *PollUpdatesResponse) Reset() {
 	*x = PollUpdatesResponse{}
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[25]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1928,7 +2452,7 @@ func (x *PollUpdatesResponse) String() string {
 func (*PollUpdatesResponse) ProtoMessage() {}
 
 func (x *PollUpdatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[25]
+	mi := &file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1941,7 +2465,7 @@ func (x *PollUpdatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PollUpdatesResponse.ProtoReflect.Descriptor instead.
 func (*PollUpdatesResponse) Descriptor() ([]byte, []int) {
-	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{25}
+	return file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *PollUpdatesResponse) GetUpdates() []*PathUpdate {
@@ -1962,14 +2486,15 @@ var File_ddte_endpoint_v1alpha1_endpoint_proto protoreflect.FileDescriptor
 
 const file_ddte_endpoint_v1alpha1_endpoint_proto_rawDesc = "" +
 	"\n" +
-	"%ddte/endpoint/v1alpha1/endpoint.proto\x12\x16ddte.endpoint.v1alpha1\x1a\x1egoogle/protobuf/duration.proto\x1a!ddte/common/v1alpha1/common.proto\"\xb9\x03\n" +
+	"%ddte/endpoint/v1alpha1/endpoint.proto\x12\x16ddte.endpoint.v1alpha1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a!ddte/common/v1alpha1/common.proto\"\x86\x04\n" +
 	"\x0eSessionRequest\x125\n" +
 	"\x05hello\x18\x01 \x01(\v2\x1d.ddte.endpoint.v1alpha1.HelloH\x00R\x05hello\x128\n" +
 	"\x06replay\x18\x02 \x01(\v2\x1e.ddte.endpoint.v1alpha1.ReplayH\x00R\x06replay\x12H\n" +
 	"\fpath_request\x18\x03 \x01(\v2#.ddte.endpoint.v1alpha1.PathRequestH\x00R\vpathRequest\x12m\n" +
 	"\x19association_group_request\x18\x04 \x01(\v2/.ddte.endpoint.v1alpha1.AssociationGroupRequestH\x00R\x17associationGroupRequest\x125\n" +
 	"\x05renew\x18\x05 \x01(\v2\x1d.ddte.endpoint.v1alpha1.RenewH\x00R\x05renew\x12;\n" +
-	"\arelease\x18\x06 \x01(\v2\x1f.ddte.endpoint.v1alpha1.ReleaseH\x00R\areleaseB\t\n" +
+	"\arelease\x18\x06 \x01(\v2\x1f.ddte.endpoint.v1alpha1.ReleaseH\x00R\arelease\x12K\n" +
+	"\rreserve_paths\x18\a \x01(\v2$.ddte.endpoint.v1alpha1.ReservePathsH\x00R\freservePathsB\t\n" +
 	"\apayload\"\xb1\x04\n" +
 	"\x0fSessionResponse\x12;\n" +
 	"\awelcome\x18\x01 \x01(\v2\x1f.ddte.endpoint.v1alpha1.WelcomeH\x00R\awelcome\x12K\n" +
@@ -1990,7 +2515,7 @@ const file_ddte_endpoint_v1alpha1_endpoint_proto_rawDesc = "" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12H\n" +
 	"\x12heartbeat_interval\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x11heartbeatInterval\x12+\n" +
-	"\x11topology_sequence\x18\x03 \x01(\x04R\x10topologySequence\"\x9b\x03\n" +
+	"\x11topology_sequence\x18\x03 \x01(\x04R\x10topologySequence\"\x86\v\n" +
 	"\rInstalledPath\x12\x17\n" +
 	"\apath_id\x18\x01 \x01(\tR\x06pathId\x12\x19\n" +
 	"\blease_id\x18\x02 \x01(\tR\aleaseId\x12E\n" +
@@ -1999,25 +2524,68 @@ const file_ddte_endpoint_v1alpha1_endpoint_proto_rawDesc = "" +
 	"\x12destination_prefix\x18\x05 \x01(\tR\x11destinationPrefix\x12P\n" +
 	"\x0fintent_template\x18\x06 \x01(\v2'.ddte.common.v1alpha1.IntentTemplateRefR\x0eintentTemplate\x12%\n" +
 	"\x0esource_address\x18\a \x01(\tR\rsourceAddress\x12(\n" +
-	"\rbandwidth_bps\x18\b \x01(\x04H\x00R\fbandwidthBps\x88\x01\x01B\x10\n" +
-	"\x0e_bandwidth_bps\"M\n" +
+	"\rbandwidth_bps\x18\b \x01(\x04H\x00R\fbandwidthBps\x88\x01\x01\x12C\n" +
+	"\tsr_policy\x18\t \x01(\v2!.ddte.common.v1alpha1.SrPolicyKeyH\x01R\bsrPolicy\x88\x01\x01\x12A\n" +
+	"\x1areservation_setup_priority\x18\n" +
+	" \x01(\rH\x02R\x18reservationSetupPriority\x88\x01\x01\x12?\n" +
+	"\x19reservation_hold_priority\x18\v \x01(\rH\x03R\x17reservationHoldPriority\x88\x01\x01\x126\n" +
+	"\x14computation_priority\x18\f \x01(\rH\x04R\x13computationPriority\x88\x01\x01\x12$\n" +
+	"\vpolicy_name\x18\r \x01(\tH\x05R\n" +
+	"policyName\x88\x01\x01\x123\n" +
+	"\x13candidate_path_name\x18\x0e \x01(\tH\x06R\x11candidatePathName\x88\x01\x01\x12H\n" +
+	"\vassociation\x18\x0f \x01(\v2!.ddte.common.v1alpha1.AssociationH\aR\vassociation\x88\x01\x01\x12S\n" +
+	"\x0ecandidate_path\x18\x10 \x01(\v2'.ddte.common.v1alpha1.CandidatePathInfoH\bR\rcandidatePath\x88\x01\x01\x12Z\n" +
+	"\x14candidate_path_state\x18\x11 \x01(\x0e2(.ddte.common.v1alpha1.CandidatePathStateR\x12candidatePathState\x12`\n" +
+	"\x15backup_candidate_path\x18\x12 \x01(\v2'.ddte.common.v1alpha1.CandidatePathInfoH\tR\x13backupCandidatePath\x88\x01\x01\x12g\n" +
+	"\x1bbackup_candidate_path_state\x18\x13 \x01(\x0e2(.ddte.common.v1alpha1.CandidatePathStateR\x18backupCandidatePathStateB\x10\n" +
+	"\x0e_bandwidth_bpsB\f\n" +
+	"\n" +
+	"_sr_policyB\x1d\n" +
+	"\x1b_reservation_setup_priorityB\x1c\n" +
+	"\x1a_reservation_hold_priorityB\x17\n" +
+	"\x15_computation_priorityB\x0e\n" +
+	"\f_policy_nameB\x16\n" +
+	"\x14_candidate_path_nameB\x0e\n" +
+	"\f_associationB\x11\n" +
+	"\x0f_candidate_pathB\x18\n" +
+	"\x16_backup_candidate_path\"M\n" +
 	"\x06Replay\x12C\n" +
 	"\tinstalled\x18\x01 \x03(\v2%.ddte.endpoint.v1alpha1.InstalledPathR\tinstalled\"p\n" +
 	"\fReplayResult\x12\"\n" +
 	"\rkept_path_ids\x18\x01 \x03(\tR\vkeptPathIds\x12<\n" +
-	"\aupdates\x18\x02 \x03(\v2\".ddte.endpoint.v1alpha1.PathUpdateR\aupdates\"\x93\x03\n" +
+	"\aupdates\x18\x02 \x03(\v2\".ddte.endpoint.v1alpha1.PathUpdateR\aupdates\"\xa1\b\n" +
 	"\vPathRequest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12C\n" +
-	"\vdestination\x18\x02 \x01(\v2!.ddte.common.v1alpha1.DestinationR\vdestination\x12P\n" +
-	"\x0fintent_template\x18\x03 \x01(\v2'.ddte.common.v1alpha1.IntentTemplateRefR\x0eintentTemplate\x12(\n" +
-	"\rbandwidth_bps\x18\x04 \x01(\x04H\x00R\fbandwidthBps\x88\x01\x01\x12%\n" +
+	"\vdestination\x18\x02 \x01(\v2!.ddte.common.v1alpha1.DestinationR\vdestination\x12R\n" +
+	"\x0fintent_template\x18\x03 \x01(\v2'.ddte.common.v1alpha1.IntentTemplateRefH\x00R\x0eintentTemplate\x12\x16\n" +
+	"\x05color\x18\t \x01(\rH\x00R\x05color\x12(\n" +
+	"\rbandwidth_bps\x18\x04 \x01(\x04H\x01R\fbandwidthBps\x88\x01\x01\x12%\n" +
 	"\x0esecurity_group\x18\x05 \x01(\tR\rsecurityGroup\x12\x1f\n" +
 	"\vwant_backup\x18\x06 \x01(\bR\n" +
 	"wantBackup\x12#\n" +
 	"\rwant_factored\x18\a \x01(\bR\fwantFactored\x12%\n" +
-	"\x0esource_address\x18\b \x01(\tR\rsourceAddressB\x10\n" +
-	"\x0e_bandwidth_bps\"\xaf\x01\n" +
+	"\x0esource_address\x18\b \x01(\tR\rsourceAddress\x12/\n" +
+	"\x11min_bandwidth_bps\x18\n" +
+	" \x01(\x04H\x02R\x0fminBandwidthBps\x88\x01\x01\x12A\n" +
+	"\x1areservation_setup_priority\x18\v \x01(\rH\x03R\x18reservationSetupPriority\x88\x01\x01\x12?\n" +
+	"\x19reservation_hold_priority\x18\f \x01(\rH\x04R\x17reservationHoldPriority\x88\x01\x01\x126\n" +
+	"\x14computation_priority\x18\r \x01(\rH\x05R\x13computationPriority\x88\x01\x01\x12$\n" +
+	"\vpolicy_name\x18\x0e \x01(\tH\x06R\n" +
+	"policyName\x88\x01\x01\x123\n" +
+	"\x13candidate_path_name\x18\x0f \x01(\tH\aR\x11candidatePathName\x88\x01\x01\x12H\n" +
+	"\vassociation\x18\x10 \x01(\v2!.ddte.common.v1alpha1.AssociationH\bR\vassociation\x88\x01\x01\x120\n" +
+	"\x14want_segment_details\x18\x11 \x01(\bR\x12wantSegmentDetailsB\n" +
+	"\n" +
+	"\btemplateB\x10\n" +
+	"\x0e_bandwidth_bpsB\x14\n" +
+	"\x12_min_bandwidth_bpsB\x1d\n" +
+	"\x1b_reservation_setup_priorityB\x1c\n" +
+	"\x1a_reservation_hold_priorityB\x17\n" +
+	"\x15_computation_priorityB\x0e\n" +
+	"\f_policy_nameB\x16\n" +
+	"\x14_candidate_path_nameB\x0e\n" +
+	"\f_association\"\xaf\x01\n" +
 	"\fPathResponse\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12:\n" +
@@ -2026,7 +2594,7 @@ const file_ddte_endpoint_v1alpha1_endpoint_proto_rawDesc = "" +
 	"\aoutcome\"O\n" +
 	"\x16AssociationGroupMember\x12\x1b\n" +
 	"\tmember_id\x18\x01 \x01(\tR\bmemberId\x12\x18\n" +
-	"\aaddress\x18\x02 \x01(\tR\aaddress\"\xb1\x03\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\"\x8f\x04\n" +
 	"\x17AssociationGroupRequest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\x1f\n" +
@@ -2036,7 +2604,9 @@ const file_ddte_endpoint_v1alpha1_endpoint_proto_rawDesc = "" +
 	"\x0fintent_template\x18\x04 \x01(\v2'.ddte.common.v1alpha1.IntentTemplateRefR\x0eintentTemplate\x12=\n" +
 	"\tdiversity\x18\x05 \x01(\x0e2\x1f.ddte.common.v1alpha1.DiversityR\tdiversity\x129\n" +
 	"\asharing\x18\x06 \x01(\x0e2\x1f.ddte.endpoint.v1alpha1.SharingR\asharing\x12@\n" +
-	"\x0elease_duration\x18\a \x01(\v2\x19.google.protobuf.DurationR\rleaseDuration\"\xa4\x01\n" +
+	"\x0elease_duration\x18\a \x01(\v2\x19.google.protobuf.DurationR\rleaseDuration\x12K\n" +
+	"\fdisjointness\x18\b \x01(\v2\".ddte.common.v1alpha1.DisjointnessH\x00R\fdisjointness\x88\x01\x01B\x0f\n" +
+	"\r_disjointness\"\xa4\x01\n" +
 	"\n" +
 	"MemberPath\x12(\n" +
 	"\x10source_member_id\x18\x01 \x01(\tR\x0esourceMemberId\x122\n" +
@@ -2048,7 +2618,29 @@ const file_ddte_endpoint_v1alpha1_endpoint_proto_rawDesc = "" +
 	"\vworkload_id\x18\x02 \x01(\tR\n" +
 	"workloadId\x128\n" +
 	"\x05paths\x18\x03 \x03(\v2\".ddte.endpoint.v1alpha1.MemberPathR\x05paths\x127\n" +
-	"\x05error\x18\x04 \x01(\v2!.ddte.common.v1alpha1.ErrorDetailR\x05error\"b\n" +
+	"\x05error\x18\x04 \x01(\v2!.ddte.common.v1alpha1.ErrorDetailR\x05error\"E\n" +
+	"\x0fSegmentListSpec\x12\x1a\n" +
+	"\bsegments\x18\x01 \x03(\tR\bsegments\x12\x16\n" +
+	"\x06weight\x18\x02 \x01(\rR\x06weight\"\xbf\x05\n" +
+	"\fReservePaths\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12C\n" +
+	"\vdestination\x18\x02 \x01(\v2!.ddte.common.v1alpha1.DestinationR\vdestination\x12L\n" +
+	"\rsegment_lists\x18\x03 \x03(\v2'.ddte.endpoint.v1alpha1.SegmentListSpecR\fsegmentLists\x12#\n" +
+	"\rbandwidth_bps\x18\x04 \x01(\x04R\fbandwidthBps\x12A\n" +
+	"\x1areservation_setup_priority\x18\x05 \x01(\rH\x00R\x18reservationSetupPriority\x88\x01\x01\x12?\n" +
+	"\x19reservation_hold_priority\x18\x06 \x01(\rH\x01R\x17reservationHoldPriority\x88\x01\x01\x12H\n" +
+	"\vassociation\x18\a \x01(\v2!.ddte.common.v1alpha1.AssociationH\x02R\vassociation\x88\x01\x01\x12%\n" +
+	"\x0esource_address\x18\b \x01(\tR\rsourceAddress\x12>\n" +
+	"\n" +
+	"start_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampH\x03R\tstartTime\x88\x01\x01\x12:\n" +
+	"\bend_time\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampH\x04R\aendTime\x88\x01\x01B\x1d\n" +
+	"\x1b_reservation_setup_priorityB\x1c\n" +
+	"\x1a_reservation_hold_priorityB\x0e\n" +
+	"\f_associationB\r\n" +
+	"\v_start_timeB\v\n" +
+	"\t_end_time\"b\n" +
 	"\fLeaseRenewal\x12\x19\n" +
 	"\blease_id\x18\x01 \x01(\tR\aleaseId\x12&\n" +
 	"\fobserved_bps\x18\x02 \x01(\x04H\x00R\vobservedBps\x88\x01\x01B\x0f\n" +
@@ -2072,6 +2664,12 @@ const file_ddte_endpoint_v1alpha1_endpoint_proto_rawDesc = "" +
 	"\arequest\x18\x02 \x01(\v2#.ddte.endpoint.v1alpha1.PathRequestR\arequest\x12)\n" +
 	"\x10source_addresses\x18\x03 \x03(\tR\x0fsourceAddresses\"W\n" +
 	"\x13RequestPathResponse\x12@\n" +
+	"\bresponse\x18\x01 \x01(\v2$.ddte.endpoint.v1alpha1.PathResponseR\bresponse\"\xc8\x01\n" +
+	"\x13ReservePathsRequest\x12F\n" +
+	"\fcapabilities\x18\x01 \x01(\v2\".ddte.common.v1alpha1.CapabilitiesR\fcapabilities\x12>\n" +
+	"\arequest\x18\x02 \x01(\v2$.ddte.endpoint.v1alpha1.ReservePathsR\arequest\x12)\n" +
+	"\x10source_addresses\x18\x03 \x03(\tR\x0fsourceAddresses\"X\n" +
+	"\x14ReservePathsResponse\x12@\n" +
 	"\bresponse\x18\x01 \x01(\v2$.ddte.endpoint.v1alpha1.PathResponseR\bresponse\"V\n" +
 	"\x12RenewLeasesRequest\x12@\n" +
 	"\brenewals\x18\x01 \x03(\v2$.ddte.endpoint.v1alpha1.LeaseRenewalR\brenewals\"R\n" +
@@ -2095,10 +2693,11 @@ const file_ddte_endpoint_v1alpha1_endpoint_proto_rawDesc = "" +
 	"UpdateKind\x12\x1b\n" +
 	"\x17UPDATE_KIND_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13UPDATE_KIND_REPLACE\x10\x01\x12\x18\n" +
-	"\x14UPDATE_KIND_WITHDRAW\x10\x022\x97\x04\n" +
+	"\x14UPDATE_KIND_WITHDRAW\x10\x022\x82\x05\n" +
 	"\x0fEndpointService\x12^\n" +
 	"\aSession\x12&.ddte.endpoint.v1alpha1.SessionRequest\x1a'.ddte.endpoint.v1alpha1.SessionResponse(\x010\x01\x12f\n" +
-	"\vRequestPath\x12*.ddte.endpoint.v1alpha1.RequestPathRequest\x1a+.ddte.endpoint.v1alpha1.RequestPathResponse\x12f\n" +
+	"\vRequestPath\x12*.ddte.endpoint.v1alpha1.RequestPathRequest\x1a+.ddte.endpoint.v1alpha1.RequestPathResponse\x12i\n" +
+	"\fReservePaths\x12+.ddte.endpoint.v1alpha1.ReservePathsRequest\x1a,.ddte.endpoint.v1alpha1.ReservePathsResponse\x12f\n" +
 	"\vRenewLeases\x12*.ddte.endpoint.v1alpha1.RenewLeasesRequest\x1a+.ddte.endpoint.v1alpha1.RenewLeasesResponse\x12l\n" +
 	"\rReleaseLeases\x12,.ddte.endpoint.v1alpha1.ReleaseLeasesRequest\x1a-.ddte.endpoint.v1alpha1.ReleaseLeasesResponse\x12f\n" +
 	"\vPollUpdates\x12*.ddte.endpoint.v1alpha1.PollUpdatesRequest\x1a+.ddte.endpoint.v1alpha1.PollUpdatesResponseB\xf8\x01\n" +
@@ -2117,7 +2716,7 @@ func file_ddte_endpoint_v1alpha1_endpoint_proto_rawDescGZIP() []byte {
 }
 
 var file_ddte_endpoint_v1alpha1_endpoint_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_ddte_endpoint_v1alpha1_endpoint_proto_goTypes = []any{
 	(Sharing)(0),                       // 0: ddte.endpoint.v1alpha1.Sharing
 	(UpdateKind)(0),                    // 1: ddte.endpoint.v1alpha1.UpdateKind
@@ -2134,88 +2733,117 @@ var file_ddte_endpoint_v1alpha1_endpoint_proto_goTypes = []any{
 	(*AssociationGroupRequest)(nil),    // 12: ddte.endpoint.v1alpha1.AssociationGroupRequest
 	(*MemberPath)(nil),                 // 13: ddte.endpoint.v1alpha1.MemberPath
 	(*AssociationGroupResponse)(nil),   // 14: ddte.endpoint.v1alpha1.AssociationGroupResponse
-	(*LeaseRenewal)(nil),               // 15: ddte.endpoint.v1alpha1.LeaseRenewal
-	(*Renew)(nil),                      // 16: ddte.endpoint.v1alpha1.Renew
-	(*RenewResult)(nil),                // 17: ddte.endpoint.v1alpha1.RenewResult
-	(*Release)(nil),                    // 18: ddte.endpoint.v1alpha1.Release
-	(*PathUpdate)(nil),                 // 19: ddte.endpoint.v1alpha1.PathUpdate
-	(*RequestPathRequest)(nil),         // 20: ddte.endpoint.v1alpha1.RequestPathRequest
-	(*RequestPathResponse)(nil),        // 21: ddte.endpoint.v1alpha1.RequestPathResponse
-	(*RenewLeasesRequest)(nil),         // 22: ddte.endpoint.v1alpha1.RenewLeasesRequest
-	(*RenewLeasesResponse)(nil),        // 23: ddte.endpoint.v1alpha1.RenewLeasesResponse
-	(*ReleaseLeasesRequest)(nil),       // 24: ddte.endpoint.v1alpha1.ReleaseLeasesRequest
-	(*ReleaseLeasesResponse)(nil),      // 25: ddte.endpoint.v1alpha1.ReleaseLeasesResponse
-	(*PollUpdatesRequest)(nil),         // 26: ddte.endpoint.v1alpha1.PollUpdatesRequest
-	(*PollUpdatesResponse)(nil),        // 27: ddte.endpoint.v1alpha1.PollUpdatesResponse
-	(*v1alpha1.ErrorDetail)(nil),       // 28: ddte.common.v1alpha1.ErrorDetail
-	(*v1alpha1.Capabilities)(nil),      // 29: ddte.common.v1alpha1.Capabilities
-	(*durationpb.Duration)(nil),        // 30: google.protobuf.Duration
-	(*v1alpha1.Instruction)(nil),       // 31: ddte.common.v1alpha1.Instruction
-	(*v1alpha1.IntentTemplateRef)(nil), // 32: ddte.common.v1alpha1.IntentTemplateRef
-	(*v1alpha1.Destination)(nil),       // 33: ddte.common.v1alpha1.Destination
-	(*v1alpha1.PathResult)(nil),        // 34: ddte.common.v1alpha1.PathResult
-	(v1alpha1.Diversity)(0),            // 35: ddte.common.v1alpha1.Diversity
-	(*v1alpha1.Lease)(nil),             // 36: ddte.common.v1alpha1.Lease
-	(v1alpha1.Reason)(0),               // 37: ddte.common.v1alpha1.Reason
+	(*SegmentListSpec)(nil),            // 15: ddte.endpoint.v1alpha1.SegmentListSpec
+	(*ReservePaths)(nil),               // 16: ddte.endpoint.v1alpha1.ReservePaths
+	(*LeaseRenewal)(nil),               // 17: ddte.endpoint.v1alpha1.LeaseRenewal
+	(*Renew)(nil),                      // 18: ddte.endpoint.v1alpha1.Renew
+	(*RenewResult)(nil),                // 19: ddte.endpoint.v1alpha1.RenewResult
+	(*Release)(nil),                    // 20: ddte.endpoint.v1alpha1.Release
+	(*PathUpdate)(nil),                 // 21: ddte.endpoint.v1alpha1.PathUpdate
+	(*RequestPathRequest)(nil),         // 22: ddte.endpoint.v1alpha1.RequestPathRequest
+	(*RequestPathResponse)(nil),        // 23: ddte.endpoint.v1alpha1.RequestPathResponse
+	(*ReservePathsRequest)(nil),        // 24: ddte.endpoint.v1alpha1.ReservePathsRequest
+	(*ReservePathsResponse)(nil),       // 25: ddte.endpoint.v1alpha1.ReservePathsResponse
+	(*RenewLeasesRequest)(nil),         // 26: ddte.endpoint.v1alpha1.RenewLeasesRequest
+	(*RenewLeasesResponse)(nil),        // 27: ddte.endpoint.v1alpha1.RenewLeasesResponse
+	(*ReleaseLeasesRequest)(nil),       // 28: ddte.endpoint.v1alpha1.ReleaseLeasesRequest
+	(*ReleaseLeasesResponse)(nil),      // 29: ddte.endpoint.v1alpha1.ReleaseLeasesResponse
+	(*PollUpdatesRequest)(nil),         // 30: ddte.endpoint.v1alpha1.PollUpdatesRequest
+	(*PollUpdatesResponse)(nil),        // 31: ddte.endpoint.v1alpha1.PollUpdatesResponse
+	(*v1alpha1.ErrorDetail)(nil),       // 32: ddte.common.v1alpha1.ErrorDetail
+	(*v1alpha1.Capabilities)(nil),      // 33: ddte.common.v1alpha1.Capabilities
+	(*durationpb.Duration)(nil),        // 34: google.protobuf.Duration
+	(*v1alpha1.Instruction)(nil),       // 35: ddte.common.v1alpha1.Instruction
+	(*v1alpha1.IntentTemplateRef)(nil), // 36: ddte.common.v1alpha1.IntentTemplateRef
+	(*v1alpha1.SrPolicyKey)(nil),       // 37: ddte.common.v1alpha1.SrPolicyKey
+	(*v1alpha1.Association)(nil),       // 38: ddte.common.v1alpha1.Association
+	(*v1alpha1.CandidatePathInfo)(nil), // 39: ddte.common.v1alpha1.CandidatePathInfo
+	(v1alpha1.CandidatePathState)(0),   // 40: ddte.common.v1alpha1.CandidatePathState
+	(*v1alpha1.Destination)(nil),       // 41: ddte.common.v1alpha1.Destination
+	(*v1alpha1.PathResult)(nil),        // 42: ddte.common.v1alpha1.PathResult
+	(v1alpha1.Diversity)(0),            // 43: ddte.common.v1alpha1.Diversity
+	(*v1alpha1.Disjointness)(nil),      // 44: ddte.common.v1alpha1.Disjointness
+	(*timestamppb.Timestamp)(nil),      // 45: google.protobuf.Timestamp
+	(*v1alpha1.Lease)(nil),             // 46: ddte.common.v1alpha1.Lease
+	(v1alpha1.Reason)(0),               // 47: ddte.common.v1alpha1.Reason
 }
 var file_ddte_endpoint_v1alpha1_endpoint_proto_depIdxs = []int32{
 	4,  // 0: ddte.endpoint.v1alpha1.SessionRequest.hello:type_name -> ddte.endpoint.v1alpha1.Hello
 	7,  // 1: ddte.endpoint.v1alpha1.SessionRequest.replay:type_name -> ddte.endpoint.v1alpha1.Replay
 	9,  // 2: ddte.endpoint.v1alpha1.SessionRequest.path_request:type_name -> ddte.endpoint.v1alpha1.PathRequest
 	12, // 3: ddte.endpoint.v1alpha1.SessionRequest.association_group_request:type_name -> ddte.endpoint.v1alpha1.AssociationGroupRequest
-	16, // 4: ddte.endpoint.v1alpha1.SessionRequest.renew:type_name -> ddte.endpoint.v1alpha1.Renew
-	18, // 5: ddte.endpoint.v1alpha1.SessionRequest.release:type_name -> ddte.endpoint.v1alpha1.Release
-	5,  // 6: ddte.endpoint.v1alpha1.SessionResponse.welcome:type_name -> ddte.endpoint.v1alpha1.Welcome
-	8,  // 7: ddte.endpoint.v1alpha1.SessionResponse.replay_result:type_name -> ddte.endpoint.v1alpha1.ReplayResult
-	10, // 8: ddte.endpoint.v1alpha1.SessionResponse.path_response:type_name -> ddte.endpoint.v1alpha1.PathResponse
-	14, // 9: ddte.endpoint.v1alpha1.SessionResponse.association_group_response:type_name -> ddte.endpoint.v1alpha1.AssociationGroupResponse
-	17, // 10: ddte.endpoint.v1alpha1.SessionResponse.renew_result:type_name -> ddte.endpoint.v1alpha1.RenewResult
-	19, // 11: ddte.endpoint.v1alpha1.SessionResponse.path_update:type_name -> ddte.endpoint.v1alpha1.PathUpdate
-	28, // 12: ddte.endpoint.v1alpha1.SessionResponse.error:type_name -> ddte.common.v1alpha1.ErrorDetail
-	29, // 13: ddte.endpoint.v1alpha1.Hello.capabilities:type_name -> ddte.common.v1alpha1.Capabilities
-	30, // 14: ddte.endpoint.v1alpha1.Welcome.heartbeat_interval:type_name -> google.protobuf.Duration
-	31, // 15: ddte.endpoint.v1alpha1.InstalledPath.instructions:type_name -> ddte.common.v1alpha1.Instruction
-	32, // 16: ddte.endpoint.v1alpha1.InstalledPath.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
-	6,  // 17: ddte.endpoint.v1alpha1.Replay.installed:type_name -> ddte.endpoint.v1alpha1.InstalledPath
-	19, // 18: ddte.endpoint.v1alpha1.ReplayResult.updates:type_name -> ddte.endpoint.v1alpha1.PathUpdate
-	33, // 19: ddte.endpoint.v1alpha1.PathRequest.destination:type_name -> ddte.common.v1alpha1.Destination
-	32, // 20: ddte.endpoint.v1alpha1.PathRequest.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
-	34, // 21: ddte.endpoint.v1alpha1.PathResponse.result:type_name -> ddte.common.v1alpha1.PathResult
-	28, // 22: ddte.endpoint.v1alpha1.PathResponse.error:type_name -> ddte.common.v1alpha1.ErrorDetail
-	11, // 23: ddte.endpoint.v1alpha1.AssociationGroupRequest.members:type_name -> ddte.endpoint.v1alpha1.AssociationGroupMember
-	32, // 24: ddte.endpoint.v1alpha1.AssociationGroupRequest.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
-	35, // 25: ddte.endpoint.v1alpha1.AssociationGroupRequest.diversity:type_name -> ddte.common.v1alpha1.Diversity
-	0,  // 26: ddte.endpoint.v1alpha1.AssociationGroupRequest.sharing:type_name -> ddte.endpoint.v1alpha1.Sharing
-	30, // 27: ddte.endpoint.v1alpha1.AssociationGroupRequest.lease_duration:type_name -> google.protobuf.Duration
-	34, // 28: ddte.endpoint.v1alpha1.MemberPath.result:type_name -> ddte.common.v1alpha1.PathResult
-	13, // 29: ddte.endpoint.v1alpha1.AssociationGroupResponse.paths:type_name -> ddte.endpoint.v1alpha1.MemberPath
-	28, // 30: ddte.endpoint.v1alpha1.AssociationGroupResponse.error:type_name -> ddte.common.v1alpha1.ErrorDetail
-	15, // 31: ddte.endpoint.v1alpha1.Renew.renewals:type_name -> ddte.endpoint.v1alpha1.LeaseRenewal
-	36, // 32: ddte.endpoint.v1alpha1.RenewResult.renewed:type_name -> ddte.common.v1alpha1.Lease
-	1,  // 33: ddte.endpoint.v1alpha1.PathUpdate.kind:type_name -> ddte.endpoint.v1alpha1.UpdateKind
-	34, // 34: ddte.endpoint.v1alpha1.PathUpdate.replacement:type_name -> ddte.common.v1alpha1.PathResult
-	37, // 35: ddte.endpoint.v1alpha1.PathUpdate.reason:type_name -> ddte.common.v1alpha1.Reason
-	29, // 36: ddte.endpoint.v1alpha1.RequestPathRequest.capabilities:type_name -> ddte.common.v1alpha1.Capabilities
-	9,  // 37: ddte.endpoint.v1alpha1.RequestPathRequest.request:type_name -> ddte.endpoint.v1alpha1.PathRequest
-	10, // 38: ddte.endpoint.v1alpha1.RequestPathResponse.response:type_name -> ddte.endpoint.v1alpha1.PathResponse
-	15, // 39: ddte.endpoint.v1alpha1.RenewLeasesRequest.renewals:type_name -> ddte.endpoint.v1alpha1.LeaseRenewal
-	17, // 40: ddte.endpoint.v1alpha1.RenewLeasesResponse.result:type_name -> ddte.endpoint.v1alpha1.RenewResult
-	19, // 41: ddte.endpoint.v1alpha1.PollUpdatesResponse.updates:type_name -> ddte.endpoint.v1alpha1.PathUpdate
-	2,  // 42: ddte.endpoint.v1alpha1.EndpointService.Session:input_type -> ddte.endpoint.v1alpha1.SessionRequest
-	20, // 43: ddte.endpoint.v1alpha1.EndpointService.RequestPath:input_type -> ddte.endpoint.v1alpha1.RequestPathRequest
-	22, // 44: ddte.endpoint.v1alpha1.EndpointService.RenewLeases:input_type -> ddte.endpoint.v1alpha1.RenewLeasesRequest
-	24, // 45: ddte.endpoint.v1alpha1.EndpointService.ReleaseLeases:input_type -> ddte.endpoint.v1alpha1.ReleaseLeasesRequest
-	26, // 46: ddte.endpoint.v1alpha1.EndpointService.PollUpdates:input_type -> ddte.endpoint.v1alpha1.PollUpdatesRequest
-	3,  // 47: ddte.endpoint.v1alpha1.EndpointService.Session:output_type -> ddte.endpoint.v1alpha1.SessionResponse
-	21, // 48: ddte.endpoint.v1alpha1.EndpointService.RequestPath:output_type -> ddte.endpoint.v1alpha1.RequestPathResponse
-	23, // 49: ddte.endpoint.v1alpha1.EndpointService.RenewLeases:output_type -> ddte.endpoint.v1alpha1.RenewLeasesResponse
-	25, // 50: ddte.endpoint.v1alpha1.EndpointService.ReleaseLeases:output_type -> ddte.endpoint.v1alpha1.ReleaseLeasesResponse
-	27, // 51: ddte.endpoint.v1alpha1.EndpointService.PollUpdates:output_type -> ddte.endpoint.v1alpha1.PollUpdatesResponse
-	47, // [47:52] is the sub-list for method output_type
-	42, // [42:47] is the sub-list for method input_type
-	42, // [42:42] is the sub-list for extension type_name
-	42, // [42:42] is the sub-list for extension extendee
-	0,  // [0:42] is the sub-list for field type_name
+	18, // 4: ddte.endpoint.v1alpha1.SessionRequest.renew:type_name -> ddte.endpoint.v1alpha1.Renew
+	20, // 5: ddte.endpoint.v1alpha1.SessionRequest.release:type_name -> ddte.endpoint.v1alpha1.Release
+	16, // 6: ddte.endpoint.v1alpha1.SessionRequest.reserve_paths:type_name -> ddte.endpoint.v1alpha1.ReservePaths
+	5,  // 7: ddte.endpoint.v1alpha1.SessionResponse.welcome:type_name -> ddte.endpoint.v1alpha1.Welcome
+	8,  // 8: ddte.endpoint.v1alpha1.SessionResponse.replay_result:type_name -> ddte.endpoint.v1alpha1.ReplayResult
+	10, // 9: ddte.endpoint.v1alpha1.SessionResponse.path_response:type_name -> ddte.endpoint.v1alpha1.PathResponse
+	14, // 10: ddte.endpoint.v1alpha1.SessionResponse.association_group_response:type_name -> ddte.endpoint.v1alpha1.AssociationGroupResponse
+	19, // 11: ddte.endpoint.v1alpha1.SessionResponse.renew_result:type_name -> ddte.endpoint.v1alpha1.RenewResult
+	21, // 12: ddte.endpoint.v1alpha1.SessionResponse.path_update:type_name -> ddte.endpoint.v1alpha1.PathUpdate
+	32, // 13: ddte.endpoint.v1alpha1.SessionResponse.error:type_name -> ddte.common.v1alpha1.ErrorDetail
+	33, // 14: ddte.endpoint.v1alpha1.Hello.capabilities:type_name -> ddte.common.v1alpha1.Capabilities
+	34, // 15: ddte.endpoint.v1alpha1.Welcome.heartbeat_interval:type_name -> google.protobuf.Duration
+	35, // 16: ddte.endpoint.v1alpha1.InstalledPath.instructions:type_name -> ddte.common.v1alpha1.Instruction
+	36, // 17: ddte.endpoint.v1alpha1.InstalledPath.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
+	37, // 18: ddte.endpoint.v1alpha1.InstalledPath.sr_policy:type_name -> ddte.common.v1alpha1.SrPolicyKey
+	38, // 19: ddte.endpoint.v1alpha1.InstalledPath.association:type_name -> ddte.common.v1alpha1.Association
+	39, // 20: ddte.endpoint.v1alpha1.InstalledPath.candidate_path:type_name -> ddte.common.v1alpha1.CandidatePathInfo
+	40, // 21: ddte.endpoint.v1alpha1.InstalledPath.candidate_path_state:type_name -> ddte.common.v1alpha1.CandidatePathState
+	39, // 22: ddte.endpoint.v1alpha1.InstalledPath.backup_candidate_path:type_name -> ddte.common.v1alpha1.CandidatePathInfo
+	40, // 23: ddte.endpoint.v1alpha1.InstalledPath.backup_candidate_path_state:type_name -> ddte.common.v1alpha1.CandidatePathState
+	6,  // 24: ddte.endpoint.v1alpha1.Replay.installed:type_name -> ddte.endpoint.v1alpha1.InstalledPath
+	21, // 25: ddte.endpoint.v1alpha1.ReplayResult.updates:type_name -> ddte.endpoint.v1alpha1.PathUpdate
+	41, // 26: ddte.endpoint.v1alpha1.PathRequest.destination:type_name -> ddte.common.v1alpha1.Destination
+	36, // 27: ddte.endpoint.v1alpha1.PathRequest.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
+	38, // 28: ddte.endpoint.v1alpha1.PathRequest.association:type_name -> ddte.common.v1alpha1.Association
+	42, // 29: ddte.endpoint.v1alpha1.PathResponse.result:type_name -> ddte.common.v1alpha1.PathResult
+	32, // 30: ddte.endpoint.v1alpha1.PathResponse.error:type_name -> ddte.common.v1alpha1.ErrorDetail
+	11, // 31: ddte.endpoint.v1alpha1.AssociationGroupRequest.members:type_name -> ddte.endpoint.v1alpha1.AssociationGroupMember
+	36, // 32: ddte.endpoint.v1alpha1.AssociationGroupRequest.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
+	43, // 33: ddte.endpoint.v1alpha1.AssociationGroupRequest.diversity:type_name -> ddte.common.v1alpha1.Diversity
+	0,  // 34: ddte.endpoint.v1alpha1.AssociationGroupRequest.sharing:type_name -> ddte.endpoint.v1alpha1.Sharing
+	34, // 35: ddte.endpoint.v1alpha1.AssociationGroupRequest.lease_duration:type_name -> google.protobuf.Duration
+	44, // 36: ddte.endpoint.v1alpha1.AssociationGroupRequest.disjointness:type_name -> ddte.common.v1alpha1.Disjointness
+	42, // 37: ddte.endpoint.v1alpha1.MemberPath.result:type_name -> ddte.common.v1alpha1.PathResult
+	13, // 38: ddte.endpoint.v1alpha1.AssociationGroupResponse.paths:type_name -> ddte.endpoint.v1alpha1.MemberPath
+	32, // 39: ddte.endpoint.v1alpha1.AssociationGroupResponse.error:type_name -> ddte.common.v1alpha1.ErrorDetail
+	41, // 40: ddte.endpoint.v1alpha1.ReservePaths.destination:type_name -> ddte.common.v1alpha1.Destination
+	15, // 41: ddte.endpoint.v1alpha1.ReservePaths.segment_lists:type_name -> ddte.endpoint.v1alpha1.SegmentListSpec
+	38, // 42: ddte.endpoint.v1alpha1.ReservePaths.association:type_name -> ddte.common.v1alpha1.Association
+	45, // 43: ddte.endpoint.v1alpha1.ReservePaths.start_time:type_name -> google.protobuf.Timestamp
+	45, // 44: ddte.endpoint.v1alpha1.ReservePaths.end_time:type_name -> google.protobuf.Timestamp
+	17, // 45: ddte.endpoint.v1alpha1.Renew.renewals:type_name -> ddte.endpoint.v1alpha1.LeaseRenewal
+	46, // 46: ddte.endpoint.v1alpha1.RenewResult.renewed:type_name -> ddte.common.v1alpha1.Lease
+	1,  // 47: ddte.endpoint.v1alpha1.PathUpdate.kind:type_name -> ddte.endpoint.v1alpha1.UpdateKind
+	42, // 48: ddte.endpoint.v1alpha1.PathUpdate.replacement:type_name -> ddte.common.v1alpha1.PathResult
+	47, // 49: ddte.endpoint.v1alpha1.PathUpdate.reason:type_name -> ddte.common.v1alpha1.Reason
+	33, // 50: ddte.endpoint.v1alpha1.RequestPathRequest.capabilities:type_name -> ddte.common.v1alpha1.Capabilities
+	9,  // 51: ddte.endpoint.v1alpha1.RequestPathRequest.request:type_name -> ddte.endpoint.v1alpha1.PathRequest
+	10, // 52: ddte.endpoint.v1alpha1.RequestPathResponse.response:type_name -> ddte.endpoint.v1alpha1.PathResponse
+	33, // 53: ddte.endpoint.v1alpha1.ReservePathsRequest.capabilities:type_name -> ddte.common.v1alpha1.Capabilities
+	16, // 54: ddte.endpoint.v1alpha1.ReservePathsRequest.request:type_name -> ddte.endpoint.v1alpha1.ReservePaths
+	10, // 55: ddte.endpoint.v1alpha1.ReservePathsResponse.response:type_name -> ddte.endpoint.v1alpha1.PathResponse
+	17, // 56: ddte.endpoint.v1alpha1.RenewLeasesRequest.renewals:type_name -> ddte.endpoint.v1alpha1.LeaseRenewal
+	19, // 57: ddte.endpoint.v1alpha1.RenewLeasesResponse.result:type_name -> ddte.endpoint.v1alpha1.RenewResult
+	21, // 58: ddte.endpoint.v1alpha1.PollUpdatesResponse.updates:type_name -> ddte.endpoint.v1alpha1.PathUpdate
+	2,  // 59: ddte.endpoint.v1alpha1.EndpointService.Session:input_type -> ddte.endpoint.v1alpha1.SessionRequest
+	22, // 60: ddte.endpoint.v1alpha1.EndpointService.RequestPath:input_type -> ddte.endpoint.v1alpha1.RequestPathRequest
+	24, // 61: ddte.endpoint.v1alpha1.EndpointService.ReservePaths:input_type -> ddte.endpoint.v1alpha1.ReservePathsRequest
+	26, // 62: ddte.endpoint.v1alpha1.EndpointService.RenewLeases:input_type -> ddte.endpoint.v1alpha1.RenewLeasesRequest
+	28, // 63: ddte.endpoint.v1alpha1.EndpointService.ReleaseLeases:input_type -> ddte.endpoint.v1alpha1.ReleaseLeasesRequest
+	30, // 64: ddte.endpoint.v1alpha1.EndpointService.PollUpdates:input_type -> ddte.endpoint.v1alpha1.PollUpdatesRequest
+	3,  // 65: ddte.endpoint.v1alpha1.EndpointService.Session:output_type -> ddte.endpoint.v1alpha1.SessionResponse
+	23, // 66: ddte.endpoint.v1alpha1.EndpointService.RequestPath:output_type -> ddte.endpoint.v1alpha1.RequestPathResponse
+	25, // 67: ddte.endpoint.v1alpha1.EndpointService.ReservePaths:output_type -> ddte.endpoint.v1alpha1.ReservePathsResponse
+	27, // 68: ddte.endpoint.v1alpha1.EndpointService.RenewLeases:output_type -> ddte.endpoint.v1alpha1.RenewLeasesResponse
+	29, // 69: ddte.endpoint.v1alpha1.EndpointService.ReleaseLeases:output_type -> ddte.endpoint.v1alpha1.ReleaseLeasesResponse
+	31, // 70: ddte.endpoint.v1alpha1.EndpointService.PollUpdates:output_type -> ddte.endpoint.v1alpha1.PollUpdatesResponse
+	65, // [65:71] is the sub-list for method output_type
+	59, // [59:65] is the sub-list for method input_type
+	59, // [59:59] is the sub-list for extension type_name
+	59, // [59:59] is the sub-list for extension extendee
+	0,  // [0:59] is the sub-list for field type_name
 }
 
 func init() { file_ddte_endpoint_v1alpha1_endpoint_proto_init() }
@@ -2230,6 +2858,7 @@ func file_ddte_endpoint_v1alpha1_endpoint_proto_init() {
 		(*SessionRequest_AssociationGroupRequest)(nil),
 		(*SessionRequest_Renew)(nil),
 		(*SessionRequest_Release)(nil),
+		(*SessionRequest_ReservePaths)(nil),
 	}
 	file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[1].OneofWrappers = []any{
 		(*SessionResponse_Welcome)(nil),
@@ -2241,19 +2870,24 @@ func file_ddte_endpoint_v1alpha1_endpoint_proto_init() {
 		(*SessionResponse_Error)(nil),
 	}
 	file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[4].OneofWrappers = []any{}
-	file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[7].OneofWrappers = []any{}
+	file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[7].OneofWrappers = []any{
+		(*PathRequest_IntentTemplate)(nil),
+		(*PathRequest_Color)(nil),
+	}
 	file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[8].OneofWrappers = []any{
 		(*PathResponse_Result)(nil),
 		(*PathResponse_Error)(nil),
 	}
-	file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[13].OneofWrappers = []any{}
+	file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[10].OneofWrappers = []any{}
+	file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[14].OneofWrappers = []any{}
+	file_ddte_endpoint_v1alpha1_endpoint_proto_msgTypes[15].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ddte_endpoint_v1alpha1_endpoint_proto_rawDesc), len(file_ddte_endpoint_v1alpha1_endpoint_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   26,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

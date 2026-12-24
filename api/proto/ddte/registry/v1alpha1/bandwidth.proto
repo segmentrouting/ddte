@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The DDTE Authors
+//
+// ddte-registry, bandwidth registry: reservable bandwidth per link and
+// priority, granted atomically across every link of a path. Called by TE
+// agents over the Internal API (mTLS between service identities). The registry
+// trusts the calling agent's identity, takes the reservation owner from the
+// request, and logs which agent made each change. It reads no topology feed
+// and never sees segment lists, weights or intents.
+// v1alpha1: breaking changes are allowed and must be noted in the changelog.
+
+syntax = "proto3";
+
+package ddte.registry.v1alpha1;
+
+import "google/protobuf/timestamp.proto";
+import "ddte/common/v1alpha1/common.proto";
+
+// BandwidthService is the bandwidth registry.
+service BandwidthService {
+  // Reserve reserves bandwidth on every link or none, in one transaction.
+  rpc Reserve(ReserveRequest) returns (ReserveResponse);
+  // Resize changes the amount on every link of a reservation, atomically.
+  rpc Resize(ResizeRequest) returns (ResizeResponse);
+  // Move is make before break: it reserves the new links under the same owner
+  // and charges links the old and new paths share once.
+  rpc Move(MoveRequest) returns (MoveResponse);
+  rpc Release(ReleaseRequest) returns (ReleaseResponse);
+  // Confirm is used after a headend replays to a new agent: the agent lists
+  // the reservations it kept, and the registry reconfirms them.
+  rpc Confirm(ConfirmRequest) returns (ConfirmResponse);
+  // WatchAvailable streams available bandwidth per link and priority: a full
+  // snapshot first, then changes.
+  rpc WatchAvailable(WatchAvailableRequest) returns (stream WatchAvailableResponse);
+  // WatchPreemptions streams preempted reservations, so the holder's agent
+  // can push a PathUpdate.
+  rpc WatchPreemptions(WatchPreemptionsRequest) returns (stream WatchPreemptionsResponse);
+}
+
+// LinkBandwidth is an amount on one link. Links are named by the topology
+// model's link key, which every feed produces identically.
+message LinkBandwidth {
+  string link_key = 1;
+  uint64 bandwidth_bps = 2;
+  // The link's maximum reservable bandwidth (BGP-LS, RFC 9552) from the
+  // reporting agent's feed. The registry keeps the latest value per link and
+  // counts every change as a metric. Unset if the agent's feed has none;
+  // never zero for unknown.
+  optional uint64 link_capacity_bps = 3;
+}
+
+// Reservation is what the registry holds for one owner.
+message Reservation {
+  ddte.common.v1alpha1.ReservationOwner owner = 1;
+  repeated LinkBandwidth links = 2;
+  // 0 (highest) to 7 (lowest). The hold priority is never weaker than the
+  // setup priority (numerically no larger).
+  uint32 setup_priority = 3;
+  uint32 hold_priority = 4;
+  // v1.0 admits only an unset start_time (immediate) and answers
+  // REASON_UNIMPLEMENTED otherwise; the schema carries time from the start.
+  optional google.protobuf.Timestamp start_time = 5;
+  optional google.protobuf.Timestamp end_time = 6;
+  // Increases with every change.
+  uint64 revision = 7;
+  // The identity of the agent that made the last change.
+  string last_changed_by = 8;
+}
+
+// LinkShortfall names a link that lacks the requested capacity.
+message LinkShortfall {
+  string link_key = 1;
+  uint64 requested_bps = 2;
+  // Available at the request's setup priority.
+  uint64 available_bps = 3;
+}
+
+// Refusal is a request the registry could not grant. Nothing was reserved.
+message Refusal {
+  repeated LinkShortfall shortfalls = 1;
+}
+
+message ReserveRequest {
+  ddte.common.v1alpha1.ReservationOwner owner = 1;
+  repeated LinkBandwidth links = 2;
+  uint32 setup_priority = 3;
+  uint32 hold_priority = 4;
+  optional google.protobuf.Timestamp start_time = 5;
+  optional google.protobuf.Timestamp end_time = 6;
+}
+
+message ReserveResponse {
+  oneof outcome {
+    Reservation reservation = 1;
+    Refusal refusal = 2;
+  }
+}
+
+message ResizeRequest {
+  ddte.common.v1alpha1.ReservationOwner owner = 1;
+  // The new amount on every link of the reservation.
+  repeated LinkBandwidth links = 2;
+}
+
+message ResizeResponse {
+  oneof outcome {
+    Reservation reservation = 1;
+    Refusal refusal = 2;
+  }
+}
+
+message MoveRequest {
+  ddte.common.v1alpha1.ReservationOwner owner = 1;
+  // The links of the new path.
+  repeated LinkBandwidth new_links = 2;
+}
+
+message MoveResponse {
+  oneof outcome {
+    Reservation reservation = 1;
+    Refusal refusal = 2;
+  }
+}
+
+message ReleaseRequest {
+  ddte.common.v1alpha1.ReservationOwner owner = 1;
+  ddte.common.v1alpha1.Reason reason = 2;
+}
+
+message ReleaseResponse {}
+
+message ConfirmRequest {
+  repeated ddte.common.v1alpha1.ReservationOwner owners = 1;
+}
+
+message ConfirmResponse {
+  repeated ddte.common.v1alpha1.ReservationOwner confirmed = 1;
+  // Owners the registry no longer holds; the agent requests them again.
+  repeated ddte.common.v1alpha1.ReservationOwner missing = 2;
+}
+
+message WatchAvailableRequest {}
+
+// LinkAvailability is the bandwidth a new reservation could get on a link.
+message LinkAvailability {
+  string link_key = 1;
+  uint64 capacity_bps = 2;
+  // Eight entries, index = setup priority 0 to 7. Entry p is the capacity
+  // minus what is held at a hold priority at least as strong as p, which a
+  // reservation with setup priority p cannot preempt.
+  repeated uint64 available_bps = 3;
+}
+
+message WatchAvailableResponse {
+  // Increases with every change.
+  uint64 version = 1;
+  // True for the first message, which lists every link; later messages list
+  // only the links that changed.
+  bool snapshot = 2;
+  repeated LinkAvailability links = 3;
+}
+
+message WatchPreemptionsRequest {}
+
+message WatchPreemptionsResponse {
+  ddte.common.v1alpha1.ReservationOwner owner = 1;
+  // The setup priority of the reservation that preempted it.
+  uint32 preempting_priority = 2;
+  repeated string link_keys = 3;
+}

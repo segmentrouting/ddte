@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The DDTE Authors
+//
+// ddte-registry, operator views: read-only lists of reservations and
+// association groups. Called by operators over the Operator API (OIDC with
+// roles), through ddtectl.
+// v1alpha1: breaking changes are allowed and must be noted in the changelog.
+
+syntax = "proto3";
+
+package ddte.registry.v1alpha1;
+
+import "ddte/common/v1alpha1/common.proto";
+import "ddte/registry/v1alpha1/bandwidth.proto";
+import "ddte/registry/v1alpha1/group.proto";
+
+// RegistryViewService lets operators see what the registry holds.
+service RegistryViewService {
+  rpc ListReservations(ListReservationsRequest) returns (ListReservationsResponse);
+  rpc ListAssociationGroups(ListAssociationGroupsRequest) returns (ListAssociationGroupsResponse);
+}
+
+message ListReservationsRequest {
+  // Each filter, when set, narrows the list.
+  optional ddte.common.v1alpha1.ReservationOwner owner = 1;
+  optional uint32 priority = 2;
+  optional string link_key = 3;
+  uint32 page_size = 4;
+  string page_token = 5;
+}
+
+message ListReservationsResponse {
+  repeated Reservation reservations = 1;
+  string next_page_token = 2;
+}
+
+message ListAssociationGroupsRequest {
+  optional string tenant = 1;
+  uint32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListAssociationGroupsResponse {
+  repeated AssociationGroup groups = 1;
+  string next_page_token = 2;
+}

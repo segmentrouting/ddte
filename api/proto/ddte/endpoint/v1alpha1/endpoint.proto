@@ -18,6 +18,7 @@ syntax = "proto3";
 package ddte.endpoint.v1alpha1;
 
 import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
 import "ddte/common/v1alpha1/common.proto";
 
 // EndpointService is the Endpoint API.
@@ -28,6 +29,9 @@ service EndpointService {
 
   // Unary forms for endpoints that cannot hold a stream.
   rpc RequestPath(RequestPathRequest) returns (RequestPathResponse);
+  // ReservePaths reserves bandwidth for segment lists the endpoint chose
+  // itself (admit-only). The endpoint never talks to the registry.
+  rpc ReservePaths(ReservePathsRequest) returns (ReservePathsResponse);
   rpc RenewLeases(RenewLeasesRequest) returns (RenewLeasesResponse);
   rpc ReleaseLeases(ReleaseLeasesRequest) returns (ReleaseLeasesResponse);
   rpc PollUpdates(PollUpdatesRequest) returns (PollUpdatesResponse);
@@ -43,6 +47,7 @@ message SessionRequest {
     AssociationGroupRequest association_group_request = 4;
     Renew renew = 5;
     Release release = 6;
+    ReservePaths reserve_paths = 7;
   }
 }
 
@@ -95,6 +100,24 @@ message InstalledPath {
   // recompute a reservation-style encoding after Replay. Unset if none was
   // requested.
   optional uint64 bandwidth_bps = 8;
+  // The request's SR Policy, priorities, names and association, echoed so the
+  // agent can recompute under the same intent after Replay. The color is in
+  // sr_policy.
+  optional ddte.common.v1alpha1.SrPolicyKey sr_policy = 9;
+  optional uint32 reservation_setup_priority = 10;
+  optional uint32 reservation_hold_priority = 11;
+  optional uint32 computation_priority = 12;
+  optional string policy_name = 13;
+  optional string candidate_path_name = 14;
+  optional ddte.common.v1alpha1.Association association = 15;
+  // The candidate path programmed for the primary and its state at the
+  // headend. A headend reports state when it replays; reservations follow it
+  // (the registry releases one for an inactive or invalid path after its
+  // cleanup timer).
+  optional ddte.common.v1alpha1.CandidatePathInfo candidate_path = 16;
+  ddte.common.v1alpha1.CandidatePathState candidate_path_state = 17;
+  optional ddte.common.v1alpha1.CandidatePathInfo backup_candidate_path = 18;
+  ddte.common.v1alpha1.CandidatePathState backup_candidate_path_state = 19;
 }
 
 // Replay reports everything the endpoint has programmed, after a restart,
@@ -115,7 +138,15 @@ message PathRequest {
   // Client-chosen ID echoed in the response.
   string request_id = 1;
   ddte.common.v1alpha1.Destination destination = 2;
-  ddte.common.v1alpha1.IntentTemplateRef intent_template = 3;
+  // A named intent template, or a color the agent maps to one through the
+  // color map. A colored request carries the SR Policy's endpoint as
+  // destination.address (null, 0.0.0.0 or ::, for color-only steering); the
+  // headend comes from the caller's identity. Color 0 is
+  // REASON_INVALID_REQUEST.
+  oneof template {
+    ddte.common.v1alpha1.IntentTemplateRef intent_template = 3;
+    uint32 color = 9;
+  }
   // Optional bandwidth; unset means none requested.
   optional uint64 bandwidth_bps = 4;
   // Optional security group (SGT) name; checked against policy.
@@ -126,6 +157,26 @@ message PathRequest {
   // session's default (its first declared address). It must be one of the
   // addresses declared in Hello.
   string source_address = 8;
+  // The least bandwidth worth reserving. Unset means all or nothing.
+  optional uint64 min_bandwidth_bps = 10;
+  // Reservation priorities, 0 (highest) to 7 (lowest), as in RSVP-TE and
+  // PCEP. The setup priority decides which reservations a new one may
+  // preempt; the hold priority protects it once made. The hold priority is
+  // never weaker than the setup priority (numerically no larger), or the
+  // request is REASON_INVALID_REQUEST. Setting one sets both. Unset means the
+  // intent template's default. Unrelated to RFC 9256's computation_priority.
+  optional uint32 reservation_setup_priority = 11;
+  optional uint32 reservation_hold_priority = 12;
+  // RFC 9256's per-policy priority, 0 to 255, lower is higher, default 128. It
+  // orders recomputation, not reservations.
+  optional uint32 computation_priority = 13;
+  optional string policy_name = 14;
+  optional string candidate_path_name = 15;
+  // Groups this request with other headends' requests, so they are computed
+  // together by the group's designated TE agent.
+  optional ddte.common.v1alpha1.Association association = 16;
+  // A router headend asks for per-segment detail (tier-1 endpoints only).
+  bool want_segment_details = 17;
 }
 
 message PathResponse {
@@ -163,6 +214,9 @@ message AssociationGroupRequest {
   ddte.common.v1alpha1.Diversity diversity = 5;
   Sharing sharing = 6;
   google.protobuf.Duration lease_duration = 7;
+  // The RFC 8800 disjointness requirement. When set it takes the place of
+  // diversity.
+  optional ddte.common.v1alpha1.Disjointness disjointness = 8;
 }
 
 message MemberPath {
@@ -176,6 +230,33 @@ message AssociationGroupResponse {
   string workload_id = 2;
   repeated MemberPath paths = 3;
   ddte.common.v1alpha1.ErrorDetail error = 4;
+}
+
+// SegmentListSpec is a segment list the endpoint chose.
+message SegmentListSpec {
+  // SIDs or carriers, in order. The agent resolves them to links; a list
+  // that does not resolve to exactly one sequence of links, such as a node
+  // SID across equal-cost paths, is REASON_INVALID_REQUEST, because a
+  // reserved path is strict.
+  repeated string segments = 1;
+  // At least 1; 0 means unset (1).
+  uint32 weight = 2;
+}
+
+// ReservePaths asks the agent to reserve bandwidth for segment lists the
+// endpoint selected. The answer is a PathResponse with the lease and
+// reserved_bps. A start_time other than unset is REASON_UNIMPLEMENTED in v1.0.
+message ReservePaths {
+  string request_id = 1;
+  ddte.common.v1alpha1.Destination destination = 2;
+  repeated SegmentListSpec segment_lists = 3;
+  uint64 bandwidth_bps = 4;
+  optional uint32 reservation_setup_priority = 5;
+  optional uint32 reservation_hold_priority = 6;
+  optional ddte.common.v1alpha1.Association association = 7;
+  string source_address = 8;
+  optional google.protobuf.Timestamp start_time = 9;
+  optional google.protobuf.Timestamp end_time = 10;
 }
 
 // LeaseRenewal renews one lease and reports observed demand.
@@ -243,6 +324,17 @@ message RequestPathRequest {
 }
 
 message RequestPathResponse {
+  PathResponse response = 1;
+}
+
+// ReservePathsRequest is the stateless form: it carries what Hello carries.
+message ReservePathsRequest {
+  ddte.common.v1alpha1.Capabilities capabilities = 1;
+  ReservePaths request = 2;
+  repeated string source_addresses = 3;
+}
+
+message ReservePathsResponse {
   PathResponse response = 1;
 }
 
