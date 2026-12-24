@@ -57,7 +57,7 @@ All additive except the weight rule below; no field number is reused.
 
 **Admit-only: `ReservePaths`.** A new RPC (unary, and a Session message) in which the endpoint sends the segment lists it chose, with weights, a destination, a bandwidth and priorities. The agent resolves each list to links, calls the registry's `Reserve`, and returns a lease and `reserved_bps`. A list that does not resolve to exactly one sequence of links, for example a node SID across equal-cost paths, is `REASON_INVALID_REQUEST`: reserved paths are strict, as the DDTE draft says (the design question on encoding reserved paths in `docs/design/apps.md` is related). The endpoint never talks to the registry.
 
-**Binding SIDs.** `BindingSidInstruction` needs no new field. The headend or PE allocates the binding SID, the programmer reports it, and the agent returns it to a tier-2 endpoint; tier-2 binding SIDs use RFC 9256's drop-upon-invalid, which the programmer sets on the policy and the endpoint never sees. What changes is timing: the agent cannot return the binding SID until the programmer has installed the policy and reported it, so a request waits for that or fails. That is listed under Questions.
+**Binding SIDs.** `BindingSidInstruction` needs no new field. The headend or PE allocates the binding SID, the programmer reports it, and the agent returns it to a tier-2 endpoint; tier-2 binding SIDs use RFC 9256's drop-upon-invalid, which the programmer sets on the policy and the endpoint never sees. What changes is timing: the agent cannot return the binding SID until the programmer has installed the policy and reported it, so a request waits for that, for a bounded time, or fails (see Decisions pending in the design documents).
 
 ## Router headends
 
