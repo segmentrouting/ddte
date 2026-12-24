@@ -32,7 +32,7 @@ Most changes are additive:
 New messages in `ddte.common.v1alpha1`:
 
 - **`SrPolicyKey { headend, color, endpoint }`** ([RFC 9256](https://www.rfc-editor.org/rfc/rfc9256) section 2.1). `headend` and `endpoint` are addresses. `color` is non-zero; 0 is rejected with `REASON_INVALID_REQUEST`. `endpoint` may be null (`0.0.0.0` or `::`), for color-only steering; what the agent computes for a null endpoint is an open design question in `docs/design/apis.md`, so v1.0 may refuse it with `REASON_NO_PATH`.
-- **`CandidatePathId { protocol_origin, originator, discriminator }`** ([RFC 9862](https://www.rfc-editor.org/rfc/rfc9862), [RFC 9256](https://www.rfc-editor.org/rfc/rfc9256) section 2.6). `originator` is `(asn, address)` and names the DDTE instance, not the agent that happens to serve the headend. `discriminator` is stable across agent failover, so a new agent's path replaces the old candidate path instead of adding a second one. The three fields map one to one onto PCEP ([RFC 9862](https://www.rfc-editor.org/rfc/rfc9862)) and BGP SR Policy ([RFC 9830](https://www.rfc-editor.org/rfc/rfc9830)).
+- **`CandidatePathId { protocol_origin, originator, discriminator }`** ([RFC 9862](https://www.rfc-editor.org/rfc/rfc9862), [RFC 9256](https://www.rfc-editor.org/rfc/rfc9256) section 2.6). `protocol_origin` carries RFC 9256's values (PCEP 10, BGP SR Policy 20, configuration 30) and one DDTE value, `APPLICATION`, for what DDTE programs through the Service Layer API, which IOS XR lists as type `A` (application-derived) in `show ip route`, not as configuration; a PCEP or BGP front end maps a candidate path to 10 or 20 when it speaks those protocols. `originator` is `(asn, address)` and names the DDTE instance, not the agent that happens to serve the headend. `discriminator` is stable across agent failover, so a new agent's path replaces the old candidate path instead of adding a second one. The three fields map one to one onto PCEP ([RFC 9862](https://www.rfc-editor.org/rfc/rfc9862)) and BGP SR Policy ([RFC 9830](https://www.rfc-editor.org/rfc/rfc9830)).
 - **`CandidatePathInfo { id, preference, name }`**: the identity, the RFC 9256 preference, and the optional candidate-path name.
 - **`CandidatePathState`**: `ACTIVE`, `BACKUP`, `INACTIVE`, `INVALID` (the state reports of [RFC 8231](https://www.rfc-editor.org/rfc/rfc8231) and the selection of RFC 9256).
 - **`ReservationOwner`**: `oneof { SrPolicyKey sr_policy; PathClassKey path_class }`. A router headend owns a reservation per SR Policy; for many hosts in one path class, the owner is the class, an opaque ID the agents derive the same way (attachment point, destination prefix, intent template). It replaces a free-form reservation ID and a headend key.
@@ -65,7 +65,7 @@ For a router headend a result is an explicit candidate path of the SR Policy. Th
 
 - **Candidate path.** `PathResult` gains `sr_policy` (`SrPolicyKey`), `candidate_path` (`CandidatePathInfo`, the primary) and `backup_candidate_path` (`CandidatePathInfo`). The backup is a second candidate path with a lower preference and its own discriminator, derived from the primary's. `PathResult.backup` still carries its segment lists.
 - **State.** `InstalledPath` reports `candidate_path_state` for each candidate path it has programmed.
-- **Segment detail.** When a router headend asks (`PathRequest.want_segment_details`), each `Srv6Instruction` may carry `repeated SegmentDetail { type, nai, sid_structure, kind, domain }`: the segment type and node or adjacency identifier ([RFC 8664](https://www.rfc-editor.org/rfc/rfc8664)), the SID structure ([RFC 9603](https://www.rfc-editor.org/rfc/rfc9603)), and a `kind` that marks a node, adjacency, EPE peer SID, or another domain's binding SID. The headend uses it to verify SIDs.
+- **Segment detail.** Tier-1 (operator-managed) endpoints are allowed to see topology; segment detail is one case. When a router headend asks (`PathRequest.want_segment_details`), each `Srv6Instruction` may carry `repeated SegmentDetail { type, nai, sid_structure, kind, domain }`: the segment type and node or adjacency identifier ([RFC 8664](https://www.rfc-editor.org/rfc/rfc8664)), the SID structure ([RFC 9603](https://www.rfc-editor.org/rfc/rfc9603)), and a `kind` that marks a node, adjacency, EPE peer SID, or another domain's binding SID. The headend uses it to verify SIDs.
 - **Future PCEP front end.** [RFC 9862](https://www.rfc-editor.org/rfc/rfc9862) carries one segment list per candidate path, so weighted segment lists over PCEP need `draft-ietf-pce-multipath`. The proposal assumes a PCEP front end depends on it.
 
 ## Registry API
@@ -127,14 +127,17 @@ The maintainer's decisions on this proposal's earlier open choices are recorded 
 
 The null-endpoint question is already in `docs/design/apis.md` under Open questions.
 
-## Questions for the maintainer
+## Decisions pending in the design documents
 
-These are new and belong in the Open questions of the design documents once the maintainer agrees; the proposal does not decide them.
+The maintainer decided these on this proposal; the design documents change to match (`docs/design/registry.md`, `docs/design/apis.md`, `docs/design/security.md`):
 
-- **Reservation for an inactive candidate path.** Does a reservation stay held while its candidate path is inactive or invalid at the headend (RFC 8231 state reports), or is it released and re-requested? Holding is stable but ties up capacity; releasing frees it but can fail to get it back.
-- **Segment detail and the topology rule.** Segment type, NAI and EPE or foreign-binding marks name nodes and peers. The proposal returns them only to operator-managed (tier-1) endpoints that ask. Does that satisfy "the Endpoint API returns instructions, never topology"?
-- **Binding-SID timing.** Does a request for a binding SID wait for the programmer to report it, or return a pending result that a later `PathUpdate` completes?
-- **Protocol origin.** `CandidatePathId.protocol_origin` carries RFC 9256's values (PCEP, BGP SR Policy, configuration). Which value does DDTE set when it pushes through the Service Layer API?
+- **Inactive candidate paths hold no reservation.** A reservation is released when its candidate path is inactive or invalid at the headend (RFC 8231 state reports), and requested again when the path becomes active.
+- **Tier-1 endpoints may see topology.** Operator-managed endpoints may receive topology detail, such as segment types, NAIs and EPE or foreign-binding marks; tier-2 and tier-3 endpoints still receive instructions only. This changes the rule "the Endpoint API returns instructions, never topology, except in debug mode" for tier 1 (also in `AGENTS.md`).
+- **Protocol origin.** DDTE sets `PROTOCOL_ORIGIN_APPLICATION`, a DDTE value outside RFC 9256's three, for paths it programs through the Service Layer API.
+
+## Question for the maintainer
+
+- **Binding-SID timing.** The programmer reports the binding SID after it installs the policy. Recommended: the request waits for the report, up to a bounded time, and fails with a typed error if the programmer does not report in time (the reservation is released); a pending result completed later by a `PathUpdate` adds a state to the frozen Endpoint API for a delay that is normally short. The failure needs a reason; none of the current ones fits, so the `api/` change would add `REASON_PROGRAMMING_FAILED` (gRPC `UNAVAILABLE`).
 
 ## Depends on
 
@@ -142,4 +145,4 @@ The HLD and `docs/design/apis.md`, `docs/design/registry.md` and `docs/design/ap
 
 ## Acceptance criteria
 
-The proposal is reviewed and merged, with its questions decided. Then the `api/` change lands in its own pull request, passing `buf lint` and `buf breaking`, with breaking changes noted in `api/CHANGELOG.md`, before any code for sub-projects 20 and 21 that uses it. The change includes a test that the same-hour Service Layer and GoBMP captures in `lab/datasets/srv6-labs-22/` produce identical link keys for every link; if they do not, the adapters are fixed, not the API.
+The proposal is reviewed and merged, with its question decided. Then the `api/` change lands in its own pull request, passing `buf lint` and `buf breaking`, with breaking changes noted in `api/CHANGELOG.md`, before any code for sub-projects 20 and 21 that uses it. The change includes a test that the same-hour Service Layer and GoBMP captures in `lab/datasets/srv6-labs-22/` produce identical link keys for every link; if they do not, the adapters are fixed, not the API.
