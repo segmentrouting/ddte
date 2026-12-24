@@ -146,6 +146,15 @@ func TestWP5Acceptance(t *testing.T) {
 		wantOutOfPolicy(t, err)
 	})
 
+	t.Run("the intent template service refuses a caller without the operator role", func(t *testing.T) {
+		// The service moved to the registry package; it must stay operator-only.
+		tpl := registrypb.NewIntentTemplateServiceClient(conn)
+		_, err := tpl.CreateIntentTemplate(as(hostToken), &registrypb.CreateIntentTemplateRequest{IntentTemplate: &registrypb.IntentTemplate{Name: "x"}})
+		wantOutOfPolicy(t, err)
+		_, err = tpl.ListIntentTemplates(as(hostToken), &registrypb.ListIntentTemplatesRequest{})
+		wantOutOfPolicy(t, err)
+	})
+
 	t.Run("operator API refuses a missing or bad token", func(t *testing.T) {
 		_, err := operatorpb.NewAttributeServiceClient(conn).ListAttributes(context.Background(), &operatorpb.ListAttributesRequest{})
 		if status.Code(err) != codes.Unauthenticated {
