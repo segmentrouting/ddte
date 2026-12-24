@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/segmentrouting/ddte/internal/topology/ingest"
-	"github.com/segmentrouting/ddte/internal/topology/sources"
 )
 
 func env(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
@@ -58,8 +57,6 @@ func TestParseConfig(t *testing.T) {
 		{name: "bad retention", args: []string{"-dev", "-policy-file", "p", "-change-log-retention", "soon"}, wantErr: "invalid"},
 		{name: "stream max age", args: []string{"-dev", "-policy-file", "p", "-nats-stream-max-age", "48h"}, want: Config{Dev: true, PolicyFile: "p", Listen: "127.0.0.1:8443", NATSStreamMaxAge: 48 * time.Hour}},
 		{name: "zero stream max age", args: []string{"-dev", "-policy-file", "p", "-nats-stream-max-age", "0s"}, wantErr: "positive"},
-		{name: "source timers", args: []string{"-dev", "-policy-file", "p", "-source-hold-down", "5s", "-source-sweep-window", "2m"}, want: Config{Dev: true, PolicyFile: "p", Listen: "127.0.0.1:8443", SourceHoldDown: 5 * time.Second, SourceSweepWindow: 2 * time.Minute}},
-		{name: "zero source hold-down", args: []string{"-dev", "-policy-file", "p", "-source-hold-down", "0s"}, wantErr: "positive"},
 		{name: "zero retention", args: []string{"-dev", "-policy-file", "p", "-change-log-retention", "0s"}, wantErr: "positive"},
 		{name: "bad bool", args: []string{"-dev=maybe"}, wantErr: "invalid"},
 	}
@@ -81,12 +78,6 @@ func TestParseConfig(t *testing.T) {
 			}
 			if want.NATSStreamMaxAge == 0 {
 				want.NATSStreamMaxAge = ingest.DefaultStreamMaxAge
-			}
-			if want.SourceHoldDown == 0 {
-				want.SourceHoldDown = sources.DefaultHoldDown
-			}
-			if want.SourceSweepWindow == 0 {
-				want.SourceSweepWindow = sources.DefaultSweepWindow
 			}
 			if want.ChangeLogRetention == 0 {
 				want.ChangeLogRetention = 24 * time.Hour

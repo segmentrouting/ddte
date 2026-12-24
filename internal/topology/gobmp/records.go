@@ -43,11 +43,6 @@ func (m *mtList) UnmarshalJSON(b []byte) error {
 type header struct {
 	Action    string `json:"action"`
 	Timestamp string `json:"timestamp"`
-	// RouterIP and PeerIP name the BMP router and the BGP peer a record was
-	// learned from. Together they are the record's source. Peer messages carry
-	// the router's address here and the peer's as remote_ip.
-	RouterIP string `json:"router_ip"`
-	PeerIP   string `json:"peer_ip"`
 }
 
 func (h header) deleted() bool { return h.Action == "del" }
@@ -179,6 +174,7 @@ type lsPrefix struct {
 
 type peer struct {
 	header
+	RouterIP    string `json:"router_ip"`
 	LocalASN    uint32 `json:"local_asn"`
 	RemoteASN   uint32 `json:"remote_asn"`
 	LocalIP     string `json:"local_ip"`

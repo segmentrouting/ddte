@@ -17,7 +17,6 @@ import (
 	"github.com/segmentrouting/ddte/internal/config"
 	"github.com/segmentrouting/ddte/internal/natsconn"
 	"github.com/segmentrouting/ddte/internal/topology/ingest"
-	"github.com/segmentrouting/ddte/internal/topology/sources"
 )
 
 // Config is ddte-platform's configuration. Each key can come from a flag, an
@@ -56,13 +55,6 @@ type Config struct {
 	TLSCA   string `yaml:"tls-ca"`
 	TLSCert string `yaml:"tls-cert"`
 	TLSKey  string `yaml:"tls-key"`
-	// SourceHoldDown is how long the elements a lost BMP peer announced stay
-	// before they are removed, so a quick reconnect does not flap the topology.
-	SourceHoldDown time.Duration `yaml:"source-hold-down"`
-	// SourceSweepWindow is how long a BMP peer that came back, or whose BMP
-	// session restarted, has to announce its elements again before the ones it
-	// did not are removed.
-	SourceSweepWindow time.Duration `yaml:"source-sweep-window"`
 	// ChangeLogRetention is how long the topology change log is kept. A
 	// consumer asking for an older sequence must take a new snapshot.
 	ChangeLogRetention time.Duration `yaml:"change-log-retention"`
@@ -70,7 +62,7 @@ type Config struct {
 
 // ParseConfig builds a Config from arguments, environment and an optional file.
 func ParseConfig(args []string, getenv func(string) string, readFile func(string) ([]byte, error), usageOut io.Writer) (Config, error) {
-	cfg := Config{Listen: "127.0.0.1:8443", NATSStream: "goBMP", NATSStreamMaxAge: ingest.DefaultStreamMaxAge, SourceHoldDown: sources.DefaultHoldDown, SourceSweepWindow: sources.DefaultSweepWindow, ChangeLogRetention: 24 * time.Hour}
+	cfg := Config{Listen: "127.0.0.1:8443", NATSStream: "goBMP", NATSStreamMaxAge: ingest.DefaultStreamMaxAge, ChangeLogRetention: 24 * time.Hour}
 	boolSet := func(p *bool) func(string) error {
 		return func(v string) (err error) { *p, err = strconv.ParseBool(v); return err }
 	}
@@ -88,14 +80,6 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 		config.Key{Name: "nats-stream", Usage: "JetStream stream GoBMP publishes to", Set: str(&cfg.NATSStream)},
 		config.Key{Name: "nats-stream-max-age", Usage: "how long to keep GoBMP messages in the stream, for example 168h", Set: func(v string) (err error) {
 			cfg.NATSStreamMaxAge, err = time.ParseDuration(v)
-			return err
-		}},
-		config.Key{Name: "source-hold-down", Usage: "how long the elements of a lost BMP peer stay, for example 30s", Set: func(v string) (err error) {
-			cfg.SourceHoldDown, err = time.ParseDuration(v)
-			return err
-		}},
-		config.Key{Name: "source-sweep-window", Usage: "how long a BMP peer that came back has to announce its elements again, for example 5m", Set: func(v string) (err error) {
-			cfg.SourceSweepWindow, err = time.ParseDuration(v)
 			return err
 		}},
 		config.Key{Name: "tls-ca", Usage: "CA certificate file for the NATS server", Set: str(&cfg.TLSCA)},
@@ -140,9 +124,6 @@ func (c Config) Validate() error {
 	}
 	if c.NATSStreamMaxAge <= 0 {
 		return errors.New("nats-stream-max-age must be positive")
-	}
-	if c.SourceHoldDown <= 0 || c.SourceSweepWindow <= 0 {
-		return errors.New("source-hold-down and source-sweep-window must be positive")
 	}
 	if c.ChangeLogRetention <= 0 {
 		return errors.New("change-log-retention must be positive")

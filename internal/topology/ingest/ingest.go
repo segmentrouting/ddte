@@ -12,8 +12,7 @@
 //
 // This relies on the feed keeping the messages that define the current
 // topology. A stream that discards old messages would rebuild a smaller
-// topology than the store holds. Sources that go away are handled by the
-// adapter's timers (Expirer), which the ingestor runs after every fetch.
+// topology than the store holds.
 package ingest
 
 import (
@@ -51,17 +50,8 @@ type Sink interface {
 	Apply(ctx context.Context, changes []topology.Change) ([]*topologypb.TopologyChange, error)
 }
 
-// Expirer is an adapter that tracks its sources over time, as the GoBMP
-// adapter does. The ingestor calls Expire regularly so a source that was lost,
-// or restarted its feed, is swept even while no messages arrive.
-type Expirer interface {
-	Expire(now time.Time) []topology.Change
-}
-
 // Options tune the ingestor. Zero values take the defaults.
 type Options struct {
-	// Now is the clock for Expire. It defaults to time.Now.
-	Now func() time.Time
 	// BatchSize is the most messages applied as one unit once caught up.
 	BatchSize int
 	// Wait is how long a fetch waits for messages.
@@ -86,9 +76,6 @@ func New(feed Feed, adapter topology.Adapter, sink Sink, log *slog.Logger, opts 
 	if opts.Wait <= 0 {
 		opts.Wait = 500 * time.Millisecond
 	}
-	if opts.Now == nil {
-		opts.Now = time.Now
-	}
 	return &Ingestor{feed: feed, adapter: adapter, sink: sink, opts: opts, log: log, ready: make(chan struct{})}
 }
 
@@ -111,19 +98,15 @@ func (i *Ingestor) Run(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if len(msgs) > 0 {
-			changes, err := i.adapter.ApplyBatch(msgs.topology())
-			if err != nil {
-				i.log.Warn("topology message rejected", "error", err)
-			}
-			if err := i.write(ctx, changes); err != nil {
-				return err
-			}
+		if len(msgs) == 0 {
+			continue
 		}
-		if ex, ok := i.adapter.(Expirer); ok {
-			if err := i.write(ctx, ex.Expire(i.opts.Now())); err != nil {
-				return err
-			}
+		changes, err := i.adapter.ApplyBatch(msgs.topology())
+		if err != nil {
+			i.log.Warn("topology message rejected", "error", err)
+		}
+		if err := i.write(ctx, changes); err != nil {
+			return err
 		}
 	}
 }

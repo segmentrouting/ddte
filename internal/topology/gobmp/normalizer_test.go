@@ -343,6 +343,25 @@ func TestPeeringAndBgpNodes(t *testing.T) {
 	}
 }
 
+// A peer-down ends the BGP session record and nothing else: the IGP topology
+// the session carried is untouched, and only ls_* del messages remove it.
+func TestPeerDownDropsOnlyTheSession(t *testing.T) {
+	n := New(nil)
+	apply1(t, n, node("0000.0000.0001", 2, `,"router_id":"10.0.0.1","asn":100`))
+	apply1(t, n, msg("peer", `{"action":"add","router_ip":"192.0.2.1","local_asn":100,"remote_asn":200,"local_ip":"10.1.1.1","remote_ip":"10.1.1.2","local_bgp_id":"10.0.0.1","remote_bgp_id":"10.2.2.2"}`))
+	// A down for the same peer address on another router changes nothing.
+	if ch := apply1(t, n, msg("peer", `{"action":"down","router_ip":"192.0.2.9","remote_ip":"10.1.1.2","remote_asn":200,"remote_bgp_id":"10.2.2.2"}`)); len(ch) != 0 {
+		t.Fatalf("down from another router produced %q", ops(ch))
+	}
+	ch := apply1(t, n, msg("peer", `{"action":"down","router_ip":"192.0.2.1","remote_ip":"10.1.1.2","remote_asn":200,"remote_bgp_id":"10.2.2.2"}`))
+	if ops(ch) != "DEL:bgpnode DEL:peering" {
+		t.Fatalf("peer-down changes = %q", ops(ch))
+	}
+	if findNode(n, "0000.0000.0001") == nil {
+		t.Fatal("peer-down removed the node")
+	}
+}
+
 func TestPrefixClassesAndReadvertisement(t *testing.T) {
 	n := New(nil)
 	apply1(t, n, node("0000.0000.0001", 2, ""))

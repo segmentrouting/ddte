@@ -87,7 +87,7 @@ func buildTopology(ctx context.Context, cfg Config, log *slog.Logger) (*topology
 		t.close()
 		return nil, err
 	}
-	ing := ingest.New(feed, gobmp.New(log, gobmp.WithSourceTimers(cfg.SourceHoldDown, cfg.SourceSweepWindow)), t.svc, log, ingest.Options{})
+	ing := ingest.New(feed, gobmp.New(log), t.svc, log, ingest.Options{})
 	pub := service.NewPublisher(t.svc, bus, log)
 	t.runners = append(t.runners, ing.Run, pub.Run)
 	return t, nil
