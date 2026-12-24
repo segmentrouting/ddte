@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/segmentrouting/ddte/internal/topology/ingest"
 )
 
 func env(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
@@ -53,6 +55,8 @@ func TestParseConfig(t *testing.T) {
 		{name: "nats without postgres", args: []string{"-dev", "-policy-file", "p", "-nats-url", "nats://127.0.0.1:4222"}, wantErr: "needs postgres-dsn"},
 		{name: "plaintext nats off loopback", args: []string{"-dev", "-policy-file", "p", "-postgres-dsn", "x", "-nats-url", "nats://nats.example.net:4222"}, wantErr: "no TLS"},
 		{name: "bad retention", args: []string{"-dev", "-policy-file", "p", "-change-log-retention", "soon"}, wantErr: "invalid"},
+		{name: "stream max age", args: []string{"-dev", "-policy-file", "p", "-nats-stream-max-age", "48h"}, want: Config{Dev: true, PolicyFile: "p", Listen: "127.0.0.1:8443", NATSStreamMaxAge: 48 * time.Hour}},
+		{name: "zero stream max age", args: []string{"-dev", "-policy-file", "p", "-nats-stream-max-age", "0s"}, wantErr: "positive"},
 		{name: "zero retention", args: []string{"-dev", "-policy-file", "p", "-change-log-retention", "0s"}, wantErr: "positive"},
 		{name: "bad bool", args: []string{"-dev=maybe"}, wantErr: "invalid"},
 	}
@@ -71,6 +75,9 @@ func TestParseConfig(t *testing.T) {
 			want := tc.want
 			if want.NATSStream == "" {
 				want.NATSStream = "goBMP"
+			}
+			if want.NATSStreamMaxAge == 0 {
+				want.NATSStreamMaxAge = ingest.DefaultStreamMaxAge
 			}
 			if want.ChangeLogRetention == 0 {
 				want.ChangeLogRetention = 24 * time.Hour

@@ -7,7 +7,7 @@ Four platform services sit between collection and the apps. All of their durable
 | Service | Responsibility | Durable state | Stage |
 | --- | --- | --- | --- |
 | Topology service | The central topology record and feed: consumes collector messages, writes the graph store, publishes versioned changes and the attribute stream, serves snapshots. DDTE's TE agents take topology from the network and can use this feed as one more source; agents of apps that need a central view build their graphs from it | Graph layers, attribute registry | v0.1 |
-| Identity and policy | Authenticates callers through identity-provider plugins; maps each identity to a tenant, trust tier, security groups (SGTs) and the intent templates it may use; denies out-of-policy requests | Tenants, bindings, operator policy, audit log | v0.1 (dev mode), v1.0 |
+| Identity and policy | Authenticates callers through identity-provider plugins; maps each identity to a tenant, trust tier, security groups (SGTs) and the intent templates it may use; denies out-of-policy requests | Tenants, bindings, operator policy, audit log | v0.1 (dev mode), v1.1 |
 | Allocation service | Allocates the identifiers DDTE owns, under per-domain allocation plans: in v2, tenant slices and carrier sets in data-center fabrics | Allocation plans and allocations | v2 |
 | Fabric policy emitter | Generates data-plane enforcement rules from allocations and trust tiers and hands them to southbound programmers | Emitted rule sets and their versions | v2 |
 

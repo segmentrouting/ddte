@@ -16,6 +16,7 @@ import (
 
 	"github.com/segmentrouting/ddte/internal/config"
 	"github.com/segmentrouting/ddte/internal/natsconn"
+	"github.com/segmentrouting/ddte/internal/topology/ingest"
 )
 
 // Config is ddte-platform's configuration. Each key can come from a flag, an
@@ -45,6 +46,11 @@ type Config struct {
 	NATSURL string `yaml:"nats-url"`
 	// NATSStream is the JetStream stream GoBMP publishes to.
 	NATSStream string `yaml:"nats-stream"`
+	// NATSStreamMaxAge is how long the platform keeps messages in that
+	// stream. The platform creates the stream, with limits retention, before
+	// GoBMP does, because GoBMP's own stream (interest retention, 15 minutes)
+	// keeps nothing for a platform that is down or restarting.
+	NATSStreamMaxAge time.Duration `yaml:"nats-stream-max-age"`
 	// TLSCA, TLSCert and TLSKey secure the NATS connection (mTLS with a cert).
 	TLSCA   string `yaml:"tls-ca"`
 	TLSCert string `yaml:"tls-cert"`
@@ -56,7 +62,7 @@ type Config struct {
 
 // ParseConfig builds a Config from arguments, environment and an optional file.
 func ParseConfig(args []string, getenv func(string) string, readFile func(string) ([]byte, error), usageOut io.Writer) (Config, error) {
-	cfg := Config{Listen: "127.0.0.1:8443", NATSStream: "goBMP", ChangeLogRetention: 24 * time.Hour}
+	cfg := Config{Listen: "127.0.0.1:8443", NATSStream: "goBMP", NATSStreamMaxAge: ingest.DefaultStreamMaxAge, ChangeLogRetention: 24 * time.Hour}
 	boolSet := func(p *bool) func(string) error {
 		return func(v string) (err error) { *p, err = strconv.ParseBool(v); return err }
 	}
@@ -72,6 +78,10 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 		config.Key{Name: "postgres-schema", Usage: "Postgres schema for the topology tables", Set: str(&cfg.PostgresSchema)},
 		config.Key{Name: "nats-url", Usage: "NATS URL; ingests the GoBMP feed and publishes topology changes", Set: str(&cfg.NATSURL)},
 		config.Key{Name: "nats-stream", Usage: "JetStream stream GoBMP publishes to", Set: str(&cfg.NATSStream)},
+		config.Key{Name: "nats-stream-max-age", Usage: "how long to keep GoBMP messages in the stream, for example 168h", Set: func(v string) (err error) {
+			cfg.NATSStreamMaxAge, err = time.ParseDuration(v)
+			return err
+		}},
 		config.Key{Name: "tls-ca", Usage: "CA certificate file for the NATS server", Set: str(&cfg.TLSCA)},
 		config.Key{Name: "tls-cert", Usage: "NATS client certificate file", Set: str(&cfg.TLSCert)},
 		config.Key{Name: "tls-key", Usage: "NATS client private key file", Set: str(&cfg.TLSKey)},
@@ -111,6 +121,9 @@ func (c Config) Validate() error {
 		if err := c.NATS().Validate(); err != nil {
 			return err
 		}
+	}
+	if c.NATSStreamMaxAge <= 0 {
+		return errors.New("nats-stream-max-age must be positive")
 	}
 	if c.ChangeLogRetention <= 0 {
 		return errors.New("change-log-retention must be positive")

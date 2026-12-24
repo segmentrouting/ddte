@@ -49,7 +49,7 @@ See `ddte/values.yaml`; every value is commented. The ones you will use: `datase
 
 ## goBMP (live collection)
 
-`--set gobmp.enabled=true --set replay.enabled=false`, then point your routers' BMP sessions at the node port (30500 by default). goBMP has no NATS TLS option yet, so enabling it also makes NATS accept clients without a certificate (the same as `nats.allowPlainClients=true`; the DDTE components keep using mutual TLS). The chart has not been installed with goBMP in a cluster; the v0.1 live lab test used the compose stack (`docs/handoffs/v0.1.md`).
+`--set gobmp.enabled=true --set replay.enabled=false`, then point your routers' BMP sessions at the node port (30500 by default). goBMP has no NATS TLS option yet, so enabling it also makes NATS accept clients without a certificate (the same as `nats.allowPlainClients=true`; the DDTE components keep using mutual TLS). The platform creates the `goBMP` stream with limits retention before goBMP does (see the compose README). The chart has not been installed with goBMP in a cluster; the v0.1 live lab test used the compose stack (`docs/handoffs/v0.1.md`).
 
 ## Plain manifests
 

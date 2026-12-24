@@ -1,6 +1,6 @@
 # Proposal: topology recovery for the platform's central BMP feed
 
-Status: scope only. Roadmap sub-project 17; target release: v1.0, the first v1.0 item. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: in progress; the platform creates the stream (built), the sweep after a BMP peer-down is not started. Roadmap sub-project 17; target release: v1.0, the first v1.0 item. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 

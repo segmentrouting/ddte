@@ -58,6 +58,6 @@ DDTE exposes three API surfaces with different callers, authentication, volume a
 
 **REST.** Each gRPC service is also served as REST through generated gateways and published OpenAPI definitions.
 
-**MCP.** Each app exposes an MCP server generated from annotations in its protobuf definitions, so the MCP tools cannot drift from the API. MCP is on the operator surface only, under the same role-based access. The first release, in v1.1, offers read and what-if operations; any change an AI agent proposes needs explicit approval.
+**MCP.** Each app exposes an MCP server generated from annotations in its protobuf definitions, so the MCP tools cannot drift from the API. MCP is on the operator surface only, under the same role-based access. The first release, in v1.2, offers read and what-if operations; any change an AI agent proposes needs explicit approval.
 
 **CLI.** `ddtectl` is one command-line tool across all apps, built on the Operator API and the Go SDK and kept in its own repository. Core commands cover DDTE's registry (intent templates, the color map, reservations and association groups) and, when it is deployed, the platform (topology, attributes, identity and policy, allocations). DDTE's commands are part of the core, and each other app ships a plugin subcommand group, in the style of kubectl plugins (`ddtectl mrc …`), so a new app needs no change to the CLI's core. A debug flag shows debug-mode fields when the server allows them.
