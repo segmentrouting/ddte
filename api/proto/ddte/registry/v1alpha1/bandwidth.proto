@@ -32,7 +32,8 @@ service BandwidthService {
   // WatchAvailable streams available bandwidth per link and priority: a full
   // snapshot first, then changes.
   rpc WatchAvailable(WatchAvailableRequest) returns (stream WatchAvailableResponse);
-  // WatchPreemptions streams preempted reservations, so the holder's agent
+  // WatchPreemptions streams reservations the registry released without the
+  // holder asking (preempted, or past their end_time), so the holder's agent
   // can push a PathUpdate.
   rpc WatchPreemptions(WatchPreemptionsRequest) returns (stream WatchPreemptionsResponse);
 }
@@ -164,7 +165,12 @@ message WatchPreemptionsRequest {}
 
 message WatchPreemptionsResponse {
   ddte.common.v1alpha1.ReservationOwner owner = 1;
-  // The setup priority of the reservation that preempted it.
+  // For REASON_PREEMPTED: the setup priority of the reservation that
+  // preempted it. Unset for REASON_LEASE_EXPIRED.
   uint32 preempting_priority = 2;
   repeated string link_keys = 3;
+  // Why the reservation was released: REASON_PREEMPTED, or
+  // REASON_LEASE_EXPIRED when its end_time passed. The holder's agent sends
+  // its client a PathUpdate with the same reason.
+  ddte.common.v1alpha1.Reason reason = 4;
 }

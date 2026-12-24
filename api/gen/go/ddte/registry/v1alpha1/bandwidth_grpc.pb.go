@@ -59,7 +59,8 @@ type BandwidthServiceClient interface {
 	// WatchAvailable streams available bandwidth per link and priority: a full
 	// snapshot first, then changes.
 	WatchAvailable(ctx context.Context, in *WatchAvailableRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[WatchAvailableResponse], error)
-	// WatchPreemptions streams preempted reservations, so the holder's agent
+	// WatchPreemptions streams reservations the registry released without the
+	// holder asking (preempted, or past their end_time), so the holder's agent
 	// can push a PathUpdate.
 	WatchPreemptions(ctx context.Context, in *WatchPreemptionsRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[WatchPreemptionsResponse], error)
 }
@@ -180,7 +181,8 @@ type BandwidthServiceServer interface {
 	// WatchAvailable streams available bandwidth per link and priority: a full
 	// snapshot first, then changes.
 	WatchAvailable(*WatchAvailableRequest, grpc.ServerStreamingServer[WatchAvailableResponse]) error
-	// WatchPreemptions streams preempted reservations, so the holder's agent
+	// WatchPreemptions streams reservations the registry released without the
+	// holder asking (preempted, or past their end_time), so the holder's agent
 	// can push a PathUpdate.
 	WatchPreemptions(*WatchPreemptionsRequest, grpc.ServerStreamingServer[WatchPreemptionsResponse]) error
 	mustEmbedUnimplementedBandwidthServiceServer()

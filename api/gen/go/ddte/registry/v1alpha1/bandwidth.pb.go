@@ -1137,11 +1137,16 @@ func (*WatchPreemptionsRequest) Descriptor() ([]byte, []int) {
 type WatchPreemptionsResponse struct {
 	state protoimpl.MessageState     `protogen:"open.v1"`
 	Owner *v1alpha1.ReservationOwner `protobuf:"bytes,1,opt,name=owner,proto3" json:"owner,omitempty"`
-	// The setup priority of the reservation that preempted it.
+	// For REASON_PREEMPTED: the setup priority of the reservation that
+	// preempted it. Unset for REASON_LEASE_EXPIRED.
 	PreemptingPriority uint32   `protobuf:"varint,2,opt,name=preempting_priority,json=preemptingPriority,proto3" json:"preempting_priority,omitempty"`
 	LinkKeys           []string `protobuf:"bytes,3,rep,name=link_keys,json=linkKeys,proto3" json:"link_keys,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Why the reservation was released: REASON_PREEMPTED, or
+	// REASON_LEASE_EXPIRED when its end_time passed. The holder's agent sends
+	// its client a PathUpdate with the same reason.
+	Reason        v1alpha1.Reason `protobuf:"varint,4,opt,name=reason,proto3,enum=ddte.common.v1alpha1.Reason" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *WatchPreemptionsResponse) Reset() {
@@ -1193,6 +1198,13 @@ func (x *WatchPreemptionsResponse) GetLinkKeys() []string {
 		return x.LinkKeys
 	}
 	return nil
+}
+
+func (x *WatchPreemptionsResponse) GetReason() v1alpha1.Reason {
+	if x != nil {
+		return x.Reason
+	}
+	return v1alpha1.Reason(0)
 }
 
 var File_ddte_registry_v1alpha1_bandwidth_proto protoreflect.FileDescriptor
@@ -1271,11 +1283,12 @@ const file_ddte_registry_v1alpha1_bandwidth_proto_rawDesc = "" +
 	"\aversion\x18\x01 \x01(\x04R\aversion\x12\x1a\n" +
 	"\bsnapshot\x18\x02 \x01(\bR\bsnapshot\x12>\n" +
 	"\x05links\x18\x03 \x03(\v2(.ddte.registry.v1alpha1.LinkAvailabilityR\x05links\"\x19\n" +
-	"\x17WatchPreemptionsRequest\"\xa6\x01\n" +
+	"\x17WatchPreemptionsRequest\"\xdc\x01\n" +
 	"\x18WatchPreemptionsResponse\x12<\n" +
 	"\x05owner\x18\x01 \x01(\v2&.ddte.common.v1alpha1.ReservationOwnerR\x05owner\x12/\n" +
 	"\x13preempting_priority\x18\x02 \x01(\rR\x12preemptingPriority\x12\x1b\n" +
-	"\tlink_keys\x18\x03 \x03(\tR\blinkKeys2\xbe\x05\n" +
+	"\tlink_keys\x18\x03 \x03(\tR\blinkKeys\x124\n" +
+	"\x06reason\x18\x04 \x01(\x0e2\x1c.ddte.common.v1alpha1.ReasonR\x06reason2\xbe\x05\n" +
 	"\x10BandwidthService\x12Z\n" +
 	"\aReserve\x12&.ddte.registry.v1alpha1.ReserveRequest\x1a'.ddte.registry.v1alpha1.ReserveResponse\x12W\n" +
 	"\x06Resize\x12%.ddte.registry.v1alpha1.ResizeRequest\x1a&.ddte.registry.v1alpha1.ResizeResponse\x12Q\n" +
@@ -1350,25 +1363,26 @@ var file_ddte_registry_v1alpha1_bandwidth_proto_depIdxs = []int32{
 	19, // 23: ddte.registry.v1alpha1.ConfirmResponse.missing:type_name -> ddte.common.v1alpha1.ReservationOwner
 	15, // 24: ddte.registry.v1alpha1.WatchAvailableResponse.links:type_name -> ddte.registry.v1alpha1.LinkAvailability
 	19, // 25: ddte.registry.v1alpha1.WatchPreemptionsResponse.owner:type_name -> ddte.common.v1alpha1.ReservationOwner
-	4,  // 26: ddte.registry.v1alpha1.BandwidthService.Reserve:input_type -> ddte.registry.v1alpha1.ReserveRequest
-	6,  // 27: ddte.registry.v1alpha1.BandwidthService.Resize:input_type -> ddte.registry.v1alpha1.ResizeRequest
-	8,  // 28: ddte.registry.v1alpha1.BandwidthService.Move:input_type -> ddte.registry.v1alpha1.MoveRequest
-	10, // 29: ddte.registry.v1alpha1.BandwidthService.Release:input_type -> ddte.registry.v1alpha1.ReleaseRequest
-	12, // 30: ddte.registry.v1alpha1.BandwidthService.Confirm:input_type -> ddte.registry.v1alpha1.ConfirmRequest
-	14, // 31: ddte.registry.v1alpha1.BandwidthService.WatchAvailable:input_type -> ddte.registry.v1alpha1.WatchAvailableRequest
-	17, // 32: ddte.registry.v1alpha1.BandwidthService.WatchPreemptions:input_type -> ddte.registry.v1alpha1.WatchPreemptionsRequest
-	5,  // 33: ddte.registry.v1alpha1.BandwidthService.Reserve:output_type -> ddte.registry.v1alpha1.ReserveResponse
-	7,  // 34: ddte.registry.v1alpha1.BandwidthService.Resize:output_type -> ddte.registry.v1alpha1.ResizeResponse
-	9,  // 35: ddte.registry.v1alpha1.BandwidthService.Move:output_type -> ddte.registry.v1alpha1.MoveResponse
-	11, // 36: ddte.registry.v1alpha1.BandwidthService.Release:output_type -> ddte.registry.v1alpha1.ReleaseResponse
-	13, // 37: ddte.registry.v1alpha1.BandwidthService.Confirm:output_type -> ddte.registry.v1alpha1.ConfirmResponse
-	16, // 38: ddte.registry.v1alpha1.BandwidthService.WatchAvailable:output_type -> ddte.registry.v1alpha1.WatchAvailableResponse
-	18, // 39: ddte.registry.v1alpha1.BandwidthService.WatchPreemptions:output_type -> ddte.registry.v1alpha1.WatchPreemptionsResponse
-	33, // [33:40] is the sub-list for method output_type
-	26, // [26:33] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	21, // 26: ddte.registry.v1alpha1.WatchPreemptionsResponse.reason:type_name -> ddte.common.v1alpha1.Reason
+	4,  // 27: ddte.registry.v1alpha1.BandwidthService.Reserve:input_type -> ddte.registry.v1alpha1.ReserveRequest
+	6,  // 28: ddte.registry.v1alpha1.BandwidthService.Resize:input_type -> ddte.registry.v1alpha1.ResizeRequest
+	8,  // 29: ddte.registry.v1alpha1.BandwidthService.Move:input_type -> ddte.registry.v1alpha1.MoveRequest
+	10, // 30: ddte.registry.v1alpha1.BandwidthService.Release:input_type -> ddte.registry.v1alpha1.ReleaseRequest
+	12, // 31: ddte.registry.v1alpha1.BandwidthService.Confirm:input_type -> ddte.registry.v1alpha1.ConfirmRequest
+	14, // 32: ddte.registry.v1alpha1.BandwidthService.WatchAvailable:input_type -> ddte.registry.v1alpha1.WatchAvailableRequest
+	17, // 33: ddte.registry.v1alpha1.BandwidthService.WatchPreemptions:input_type -> ddte.registry.v1alpha1.WatchPreemptionsRequest
+	5,  // 34: ddte.registry.v1alpha1.BandwidthService.Reserve:output_type -> ddte.registry.v1alpha1.ReserveResponse
+	7,  // 35: ddte.registry.v1alpha1.BandwidthService.Resize:output_type -> ddte.registry.v1alpha1.ResizeResponse
+	9,  // 36: ddte.registry.v1alpha1.BandwidthService.Move:output_type -> ddte.registry.v1alpha1.MoveResponse
+	11, // 37: ddte.registry.v1alpha1.BandwidthService.Release:output_type -> ddte.registry.v1alpha1.ReleaseResponse
+	13, // 38: ddte.registry.v1alpha1.BandwidthService.Confirm:output_type -> ddte.registry.v1alpha1.ConfirmResponse
+	16, // 39: ddte.registry.v1alpha1.BandwidthService.WatchAvailable:output_type -> ddte.registry.v1alpha1.WatchAvailableResponse
+	18, // 40: ddte.registry.v1alpha1.BandwidthService.WatchPreemptions:output_type -> ddte.registry.v1alpha1.WatchPreemptionsResponse
+	34, // [34:41] is the sub-list for method output_type
+	27, // [27:34] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_ddte_registry_v1alpha1_bandwidth_proto_init() }

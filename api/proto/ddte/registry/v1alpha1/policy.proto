@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The DDTE Authors
+//
+// ddte-registry, basic policy: the operator's policy file, distributed to every
+// TE agent. Each agent keeps the last policy it received and authenticates and
+// authorizes endpoints from its own copy, so a registry outage stops no new
+// session; the registry is never asked about a single request. Called by TE
+// agents over the Internal API, and only by agents: the policy holds identities
+// and permissions, so the registry refuses every other role.
+// v1alpha1: breaking changes are allowed and must be noted in the changelog.
+
+syntax = "proto3";
+
+package ddte.registry.v1alpha1;
+
+import "ddte/identity/v1alpha1/identity.proto";
+
+// PolicyService distributes the basic policy.
+service PolicyService {
+  // WatchPolicy streams the policy: the whole policy first, then the whole
+  // policy again on every change, each with a higher version. An agent applies
+  // a message only if its version is newer than the one it holds.
+  rpc WatchPolicy(WatchPolicyRequest) returns (stream WatchPolicyResponse);
+}
+
+message WatchPolicyRequest {}
+
+message WatchPolicyResponse {
+  Policy policy = 1;
+}
+
+// Policy is the whole basic policy at one version.
+message Policy {
+  // Increases with every change to the policy file.
+  uint64 version = 1;
+  repeated PolicyPrincipal principals = 2;
+}
+
+// CertificateIdentity is an identity taken from an mTLS client certificate.
+message CertificateIdentity {
+  oneof kind {
+    // The subject distinguished name, in RFC 2253 form.
+    string subject_dn = 1;
+    // A URI subject alternative name, for example a SPIFFE ID.
+    string san_uri = 2;
+    // A DNS subject alternative name.
+    string san_dns = 3;
+  }
+}
+
+// PolicyPrincipal is one principal and how it proves who it is.
+message PolicyPrincipal {
+  // What the principal may do. The agent sets policy_version from
+  // Policy.version when it resolves a caller to this principal.
+  ddte.identity.v1alpha1.Principal principal = 1;
+  // The certificate identities that resolve to this principal.
+  repeated CertificateIdentity certificates = 2;
+  // Dev mode only: hex SHA-256 hashes of static tokens. Never a token itself;
+  // an agent ignores them unless it runs in dev mode.
+  repeated string static_token_sha256 = 3;
+  // True if the principal may use the operator API.
+  bool operator = 4;
+}

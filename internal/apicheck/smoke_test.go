@@ -88,9 +88,20 @@ var packages = map[string]func(t *testing.T){
 		if got.GetOwner().GetSrPolicy().GetColor() != 100 {
 			t.Errorf("owner color = %d, want 100", got.GetOwner().GetSrPolicy().GetColor())
 		}
+		// A policy keeps a principal's certificate identities apart from its
+		// token hashes, and the operator flag survives the wire.
+		pol := roundTrip(t, &registrypb.Policy{Version: 3, Principals: []*registrypb.PolicyPrincipal{{
+			Principal:    &identityv1.Principal{PrincipalId: "agent-1"},
+			Certificates: []*registrypb.CertificateIdentity{{Kind: &registrypb.CertificateIdentity_SanUri{SanUri: "spiffe://example/agent-1"}}},
+			Operator:     true,
+		}}}, &registrypb.Policy{})
+		if !pol.GetPrincipals()[0].GetOperator() || len(pol.GetPrincipals()[0].GetStaticTokenSha256()) != 0 {
+			t.Errorf("policy principal = %v", pol.GetPrincipals()[0])
+		}
 		if registrypb.BandwidthService_ServiceDesc.ServiceName == "" ||
 			registrypb.GroupService_ServiceDesc.ServiceName == "" ||
-			registrypb.RegistryViewService_ServiceDesc.ServiceName == "" {
+			registrypb.RegistryViewService_ServiceDesc.ServiceName == "" ||
+			registrypb.PolicyService_ServiceDesc.ServiceName == "" {
 			t.Error("registry service descriptor is empty")
 		}
 	},

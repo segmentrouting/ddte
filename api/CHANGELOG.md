@@ -15,6 +15,8 @@ All notable changes to the DDTE API are recorded here. `v1alpha1` packages may c
 
 ### Added
 
+- `ddte.registry.v1alpha1.PolicyService.WatchPolicy` (`policy.proto`, with `Policy`, `PolicyPrincipal` and `CertificateIdentity`): the registry streams the basic policy to every TE agent, which authenticates and authorizes from its own copy. Agent-only. Roadmap 20, package 0.
+- `registry.WatchPreemptionsResponse.reason` (`REASON_PREEMPTED` or `REASON_LEASE_EXPIRED`): one stream carries both preemptions and expiries after an `end_time`.
 - Roadmap 19, v1.0 endpoint and registry API (`docs/proposals/endpoint-registry-api.md`). All additive except the changes above.
   - `ddte.common`: `SrPolicyKey`; `ProtocolOrigin`, `CandidatePathOriginator`, `CandidatePathId`, `CandidatePathInfo`, `CandidatePathState`; `PathClassKey` and `ReservationOwner`; `AssociationType`, `Disjointness` (RFC 8800) and `Association`; `SegmentKind` and `SegmentDetail` (`Srv6Instruction.segment_details`, tier-1 endpoints only); `Capabilities.weighted_supported` and `max_segment_lists`; `PathResult.sr_policy`, `candidate_path`, `backup_candidate_path`, `reserved_bps` and `association`; `ErrorDetail.available_bps`; `Reason.REASON_PROGRAMMING_FAILED` (12, gRPC `UNAVAILABLE`).
   - `ddte.endpoint`: `PathRequest.color`, `min_bandwidth_bps`, `reservation_setup_priority`, `reservation_hold_priority`, `computation_priority`, `policy_name`, `candidate_path_name`, `association` and `want_segment_details`; `InstalledPath` echoes of those and `candidate_path_state`; `AssociationGroupRequest.disjointness`; `ReservePaths` (a Session message and the unary `ReservePaths` RPC) for admit-only reservations.
