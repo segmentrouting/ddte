@@ -57,7 +57,7 @@ The main Go module is `github.com/segmentrouting/ddte`. It consumes the `api` mo
 - No secrets, credentials, private keys or customer data in the repository, test data included.
 - mTLS between components by default. Dev mode (static token) binds to loopback unless explicitly overridden, and logs a warning at startup.
 - Never log credentials, tokens or full certificates.
-- The Endpoint API returns instructions, never topology (no graph names, vertex or edge IDs, utilization data), except in debug mode, which the server must explicitly enable.
+- The Endpoint API returns instructions only to tier-2 and tier-3 endpoints (no graph names, vertex or edge IDs, utilization data). Tier-1 endpoints may also receive topology detail for their own paths (segment types, node and adjacency identifiers, marks on EPE peer SIDs and other domains' binding SIDs). The only other exception is debug mode, which the server must explicitly enable.
 - Tenant comes from the caller's identity, never from request fields.
 - Validate every input at the API boundary. Treat enricher and MCP-sourced data as untrusted.
 

@@ -123,7 +123,7 @@ Each component has its own design in `docs/design/`, and each design lists its o
 
 ## Security in brief
 
-Every request is authenticated and authorized, and every instruction DDTE issues is enforceable at the first operator-controlled hop. Endpoints fall into three trust tiers. Operator-managed endpoints, such as headends, write their own carriers, and data-plane rules are optional defense in depth. Tenant-managed endpoints are confined by shape rules at the first operator hop in data-center fabrics, and write only binding SIDs in the WAN. Untrusted endpoints never see a path: at most they write a binding SID that steers their traffic to a PE or gateway. The endpoint API returns instructions, never topology. The details are in [Security and trust](design/security.md).
+Every request is authenticated and authorized, and every instruction DDTE issues is enforceable at the first operator-controlled hop. Endpoints fall into three trust tiers. Operator-managed endpoints, such as headends, write their own carriers, and data-plane rules are optional defense in depth. Tenant-managed endpoints are confined by shape rules at the first operator hop in data-center fabrics, and write only binding SIDs in the WAN. Untrusted endpoints never see a path: at most they write a binding SID that steers their traffic to a PE or gateway. The endpoint API returns instructions, never topology, except that tier-1 endpoints may receive the segment types and node and adjacency identifiers of their own paths. The details are in [Security and trust](design/security.md).
 
 ## Codebase and community
 
