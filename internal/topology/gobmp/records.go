@@ -43,9 +43,18 @@ func (m *mtList) UnmarshalJSON(b []byte) error {
 type header struct {
 	Action    string `json:"action"`
 	Timestamp string `json:"timestamp"`
+	// RouterIP and PeerIP name the BMP router and the BGP peer a record was
+	// learned from. Together they are the record's source. Peer messages carry
+	// the router's address here and the peer's as remote_ip.
+	RouterIP string `json:"router_ip"`
+	PeerIP   string `json:"peer_ip"`
 }
 
 func (h header) deleted() bool { return h.Action == "del" }
+
+// down reports a BGP session that went down. GoBMP publishes it as action
+// "down" on the peer topic, with only the peer's identity and no local side.
+func (h header) down() bool { return h.Action == "down" }
 
 type lsNode struct {
 	header

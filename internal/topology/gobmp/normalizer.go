@@ -17,6 +17,7 @@ import (
 
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/topology"
+	"github.com/segmentrouting/ddte/internal/topology/sources"
 )
 
 // Source is the name this adapter puts on every change.
@@ -55,7 +56,36 @@ type Normalizer struct {
 	lastTS  time.Time // timestamp of the last message applied
 
 	batchBase map[string]*built // state at Begin, nil outside a batch
+
+	// Source tracking. A record is held by the BMP router and peer it came
+	// from, and an element lasts while any source holds it. payloads keeps
+	// the last message of each tracked record, so a record can be withdrawn
+	// when its last source lets go without a withdrawal message.
+	tracker    *sources.Tracker[string]
+	payloads   map[string]trackedRecord
+	peerByConn map[sources.ID]map[string]bool // source -> session IDs it announced
+	now        func() time.Time
 }
+
+type trackedRecord struct {
+	topic string
+	data  []byte
+}
+
+// Option changes how a Normalizer behaves.
+type Option func(*Normalizer)
+
+// WithSourceTimers sets the hold-down and the sweep window; see package
+// sources. A zero value takes the default.
+func WithSourceTimers(holdDown, sweepWindow time.Duration) Option {
+	return func(n *Normalizer) {
+		n.tracker = sources.New[string](sources.Options{HoldDown: holdDown, SweepWindow: sweepWindow})
+	}
+}
+
+// WithClock sets where the Normalizer reads the time for source events, which
+// a test replaces.
+func WithClock(now func() time.Time) Option { return func(n *Normalizer) { n.now = now } }
 
 type built struct {
 	key  string
@@ -86,11 +116,11 @@ type peeringState struct {
 }
 
 // New returns an empty Normalizer. A nil logger discards logs.
-func New(log *slog.Logger) *Normalizer {
+func New(log *slog.Logger, opts ...Option) *Normalizer {
 	if log == nil {
 		log = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
-	return &Normalizer{
+	n := &Normalizer{
 		log:           log,
 		nodes:         map[string]*nodeState{},
 		links:         map[string]map[int]*lsLink{},
@@ -107,7 +137,15 @@ func New(log *slog.Logger) *Normalizer {
 		deps:          map[string][]string{},
 		rev:           map[string]map[string]bool{},
 		dirty:         map[string]bool{},
+		tracker:       sources.New[string](sources.Options{}),
+		payloads:      map[string]trackedRecord{},
+		peerByConn:    map[sources.ID]map[string]bool{},
+		now:           time.Now,
 	}
+	for _, o := range opts {
+		o(n)
+	}
+	return n
 }
 
 var _ topology.Adapter = (*Normalizer)(nil)
@@ -121,13 +159,13 @@ func (n *Normalizer) Apply(m topology.Message) ([]topology.Change, error) {
 	)
 	switch m.Topic {
 	case "ls_node":
-		h, err = apply(m.Payload, n.applyNode)
+		h, err = applyTracked(n, m, nodeID, n.applyNode)
 	case "ls_srv6_sid":
-		h, err = apply(m.Payload, n.applySID)
+		h, err = applyTracked(n, m, sidID, n.applySID)
 	case "ls_link":
-		h, err = apply(m.Payload, n.applyLink)
+		h, err = applyTracked(n, m, linkID, n.applyLink)
 	case "ls_prefix":
-		h, err = apply(m.Payload, n.applyPrefix)
+		h, err = applyTracked(n, m, prefixID, n.applyPrefix)
 	case "peer":
 		h, err = apply(m.Payload, n.applyPeer)
 	default:
@@ -378,17 +416,44 @@ func (n *Normalizer) applyEPE(r *lsLink) error {
 }
 
 func (n *Normalizer) applyPeer(r *peer) error {
+	src := sourceOf(r.RouterIP, r.RemoteIP)
+	if r.down() || r.deleted() {
+		// The session is gone, and so is what the router learned over it, once
+		// the hold-down ends (package sources).
+		n.tracker.Down(src, n.now())
+		n.dropSessionsOf(src)
+		if r.down() || r.LocalIP == "" || r.LocalBGPID == "" || r.RemoteBGPID == "" {
+			return nil // a down message names only the peer
+		}
+	} else {
+		n.tracker.Up(src, n.now())
+	}
 	if r.LocalIP == "" || r.RemoteIP == "" || r.LocalBGPID == "" || r.RemoteBGPID == "" {
 		return errors.New("a peer message needs local and remote IPs and BGP IDs")
 	}
-	n.updateSession(r.LocalIP+"|"+r.RemoteIP, func(ps *peeringState) {
+	id := r.LocalIP + "|" + r.RemoteIP
+	n.updateSession(id, func(ps *peeringState) {
 		if r.deleted() {
 			ps.session = nil
 		} else {
 			ps.session = r
 		}
 	})
+	if src != "" && !r.deleted() {
+		if n.peerByConn[src] == nil {
+			n.peerByConn[src] = map[string]bool{}
+		}
+		n.peerByConn[src][id] = true
+	}
 	return nil
+}
+
+// dropSessionsOf removes the BGP sessions a source announced.
+func (n *Normalizer) dropSessionsOf(src sources.ID) {
+	for id := range n.peerByConn[src] {
+		n.updateSession(id, func(ps *peeringState) { ps.session = nil })
+	}
+	delete(n.peerByConn, src)
 }
 
 // updateSession applies f to a peering state and keeps the BGP node reference
@@ -635,4 +700,137 @@ func (n *Normalizer) build(id string) (key string, elem *topologypb.Element, dep
 		return n.buildPeering(strings.TrimPrefix(id, "peering/"))
 	}
 	return "", nil, nil
+}
+
+// sourceOf names the source of a record: the BMP router and the BGP peer it
+// was learned from. A record that does not say is untracked, and behaves as
+// one source that never goes away.
+func sourceOf(routerIP, peerIP string) sources.ID {
+	if routerIP == "" || peerIP == "" {
+		return ""
+	}
+	return sources.ID(routerIP + "|" + peerIP)
+}
+
+// applyTracked decodes a message and applies it, keeping track of which source
+// holds the record. identify returns the record's identity and header; an empty
+// identity means the record is not tracked (the apply function rejects or
+// ignores it). A withdrawal from one source leaves the record in place while
+// another source still holds it.
+func applyTracked[T any](n *Normalizer, m topology.Message, identify func(*T) (string, *header), f func(*T) error) (header, error) {
+	var rec T
+	if err := json.Unmarshal(m.Payload, &rec); err != nil {
+		return header{}, fmt.Errorf("decode: %w", err)
+	}
+	id, h := identify(&rec)
+	src := sourceOf(h.RouterIP, h.PeerIP)
+	if id == "" || src == "" {
+		return *h, f(&rec)
+	}
+	if h.deleted() {
+		if !n.tracker.Release(src, id) {
+			return *h, nil // another source still holds it
+		}
+		delete(n.payloads, id)
+		return *h, f(&rec)
+	}
+	if err := f(&rec); err != nil {
+		return *h, err
+	}
+	n.tracker.Hold(src, id)
+	n.payloads[id] = trackedRecord{topic: m.Topic, data: m.Payload}
+	return *h, nil
+}
+
+func nodeID(r *lsNode) (string, *header) {
+	if r.IGPRouterID == "" || r.ProtocolID == protoBGP {
+		return "", &r.header
+	}
+	return fmt.Sprintf("node|%s|%d", topology.NodeKey(r.DomainID, r.IGPRouterID), r.ProtocolID), &r.header
+}
+
+func sidID(r *lsSID) (string, *header) {
+	if r.IGPRouterID == "" || r.SID == "" {
+		return "", &r.header
+	}
+	return fmt.Sprintf("sid|%s|%d|%s|%v", topology.NodeKey(r.DomainID, r.IGPRouterID), r.ProtocolID, r.SID, []uint32(r.MTID)), &r.header
+}
+
+func linkID(r *lsLink) (string, *header) {
+	switch {
+	case r.ProtocolID == protoBGP:
+		if r.LocalIP == "" || r.RemoteIP == "" {
+			return "", &r.header
+		}
+		return "epe|" + r.LocalIP + "|" + r.RemoteIP, &r.header
+	case protocolOf(r.ProtocolID) == topologypb.Protocol_PROTOCOL_UNSPECIFIED,
+		r.IGPRouterID == "", r.RemoteIGPRouterID == "",
+		r.LocalLinkID == nil && r.LocalIP == "", r.RemoteLinkID == nil && r.RemoteIP == "":
+		return "", &r.header
+	}
+	return fmt.Sprintf("link|%s|%d", linkKey(r), r.ProtocolID), &r.header
+}
+
+func prefixID(r *lsPrefix) (string, *header) {
+	if protocolOf(r.ProtocolID) == topologypb.Protocol_PROTOCOL_UNSPECIFIED || r.IGPRouterID == "" || r.Prefix == "" {
+		return "", &r.header
+	}
+	pk := topology.PrefixKey(r.Prefix, r.PrefixLen, "")
+	nk := topology.NodeKey(r.DomainID, r.IGPRouterID)
+	return "advert|" + topology.AdvertisementKey(pk, nk, protocolLabel(r.ProtocolID)), &r.header
+}
+
+// Expire applies the source timers at now: a lost BMP peer whose hold-down has
+// ended, and a peer that came back and has not sent again some of what it held
+// within the sweep window, stop holding those records, and a record no source
+// holds is withdrawn. It returns the resulting changes. The ingestor calls it
+// regularly.
+func (n *Normalizer) Expire(now time.Time) []topology.Change {
+	gone := n.tracker.Expire(now)
+	for _, id := range gone {
+		rec, ok := n.payloads[id]
+		if !ok {
+			continue
+		}
+		delete(n.payloads, id)
+		if err := n.retire(rec); err != nil {
+			n.log.Warn("could not withdraw a record its sources dropped", "record", id, "error", err)
+		}
+	}
+	if len(gone) == 0 {
+		return nil
+	}
+	return n.flush(now)
+}
+
+// retire applies a record's last message again as a withdrawal.
+func (n *Normalizer) retire(rec trackedRecord) error {
+	switch rec.topic {
+	case "ls_node":
+		return retireAs(rec.data, n.applyNode)
+	case "ls_srv6_sid":
+		return retireAs(rec.data, n.applySID)
+	case "ls_link":
+		return retireAs(rec.data, n.applyLink)
+	case "ls_prefix":
+		return retireAs(rec.data, n.applyPrefix)
+	}
+	return fmt.Errorf("no withdrawal for topic %q", rec.topic)
+}
+
+func retireAs[T any](data []byte, f func(*T) error) error {
+	var rec map[string]json.RawMessage
+	if err := json.Unmarshal(data, &rec); err != nil {
+		return err
+	}
+	rec["action"] = json.RawMessage(`"del"`)
+	b, err := json.Marshal(rec)
+	if err != nil {
+		return err
+	}
+	var r T
+	if err := json.Unmarshal(b, &r); err != nil {
+		return err
+	}
+	return f(&r)
 }

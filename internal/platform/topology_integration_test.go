@@ -31,7 +31,9 @@ import (
 	"github.com/segmentrouting/ddte/internal/dataset"
 	"github.com/segmentrouting/ddte/internal/identity"
 	"github.com/segmentrouting/ddte/internal/replay"
+	"github.com/segmentrouting/ddte/internal/topology/ingest"
 	"github.com/segmentrouting/ddte/internal/topology/service"
+	"github.com/segmentrouting/ddte/internal/topology/sources"
 )
 
 // These tests need a Postgres and a NATS server with JetStream, given as
@@ -51,7 +53,7 @@ type platformRun struct {
 }
 
 // startTopology runs the platform against the test Postgres and NATS.
-func startTopology(t *testing.T, schema, policyPath string) *platformRun {
+func startTopology(t *testing.T, schema, policyPath string, tune ...func(*Config)) *platformRun {
 	t.Helper()
 	lis, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
 	if err != nil {
@@ -61,7 +63,11 @@ func startTopology(t *testing.T, schema, policyPath string) *platformRun {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	cfg := Config{Dev: true, PolicyFile: policyPath, PostgresDSN: os.Getenv(pgEnv), PostgresSchema: schema,
-		NATSURL: os.Getenv(natsEnv), NATSStream: replay.StreamName, ChangeLogRetention: 24 * time.Hour}
+		NATSURL: os.Getenv(natsEnv), NATSStream: replay.StreamName, NATSStreamMaxAge: ingest.DefaultStreamMaxAge,
+		SourceHoldDown: sources.DefaultHoldDown, SourceSweepWindow: sources.DefaultSweepWindow, ChangeLogRetention: 24 * time.Hour}
+	for _, f := range tune {
+		f(&cfg)
+	}
 	go func() { done <- Serve(ctx, lis, cfg, slog.New(slog.NewTextHandler(logs, nil))) }()
 	conn, err := grpc.NewClient(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
