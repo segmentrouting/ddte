@@ -17,6 +17,8 @@ This is a platform sub-project: the central BGP tables and EPE data come from th
 
  A full internet table is about a million IPv4 and a few hundred thousand IPv6 prefixes, received from several peers. Prefixes are not graph vertices at that scale: advertisements live in plain tables, the graph stays at node, exit and AS level, and agents resolve destinations with an in-memory longest-prefix-match table. Import can be limited by policy to prefixes of interest.
 
+Prefixes are stored in Postgres, keyed by prefix, with a source column naming the BMP router and BGP peer each came from; the GoBMP adapter never holds them in memory. A del message removes a prefix by key. A BMP peer-down, which BGP-LS ignores because it says nothing about the IGP topology, does carry meaning here: it comes with dels for what that peer originated, and the store also deletes by source on a peer-down, so a prefix only that peer announced goes and one another peer announces stays. The 1 GiB size cap on the `goBMP` stream (`nats-stream-max-bytes`) bounds what a restart replays; see `docs/decisions.md`, 2026-12-24.
+
 ## Depends on
 
 WP3 (BGP advertisements kept as the mapping note requires); WP4 (graph layers and encoder); sub-project 4 for measured exits; sub-project 6 for the lab. This proposal comes first, then an update to the HLD's scope and data model sections, then an `api/` change for the AS-level layer, exits, path segments with their control class, and destinations outside the domain.
