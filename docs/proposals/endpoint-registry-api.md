@@ -1,6 +1,6 @@
 # Proposal: v1.0 endpoint and registry API
 
-Status: proposed, for review. Roadmap sub-project 19; target release: v1.0, first. `docs/roadmap.md` tracks it; this file is its writeup. The maintainer's decisions on the earlier open choices are in `docs/design/registry.md` and `docs/design/apis.md`, which win where this proposal differs. Once the proposal is merged, the `api/` change follows as its own pull request, before any code for sub-projects 20 and 21 that uses it.
+Status: built (the `api/` change merged in #94); the link-key test is open and moves to sub-project 1a. Roadmap sub-project 19; target release: v1.0, first. `docs/roadmap.md` tracks it; this file is its writeup. The maintainer's decisions on the earlier open choices are in `docs/design/registry.md` and `docs/design/apis.md`, which win where this proposal differs. Once the proposal is merged, the `api/` change follows as its own pull request, before any code for sub-projects 20 and 21 that uses it.
 
 ## Scope
 
@@ -142,4 +142,4 @@ The HLD and `docs/design/apis.md`, `docs/design/registry.md` and `docs/design/ap
 
 ## Acceptance criteria
 
-The proposal is reviewed and merged, with its decisions in the design documents. Then the `api/` change lands in its own pull request, passing `buf lint` and `buf breaking`, with breaking changes noted in `api/CHANGELOG.md`, before any code for sub-projects 20 and 21 that uses it. The change includes a test that the same-hour Service Layer and GoBMP captures in `lab/datasets/srv6-labs-22/` produce identical link keys for every link; if they do not, the adapters are fixed, not the API.
+The proposal is reviewed and merged, with its decisions in the design documents. Then the `api/` change lands in its own pull request, passing `buf lint` and `buf breaking`, with breaking changes noted in `api/CHANGELOG.md`, before any code for sub-projects 20 and 21 that uses it. The link-key test, that the same-hour Service Layer and GoBMP captures in `lab/datasets/srv6-labs-22/` produce identical link keys for every link (if they do not, the adapters are fixed, not the API), cannot be written until the Service Layer adapter exists, so it is an acceptance criterion of sub-project 1a (`docs/proposals/service-layer-feed.md`).
