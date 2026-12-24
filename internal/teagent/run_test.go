@@ -140,7 +140,7 @@ func startPlatform(t *testing.T, nt *datasettest.Net, names []string) string {
 	}
 	ic := identity.NewInterceptor(pol, identity.InterceptorOptions{
 		Public:       []string{"/ddte.identity.v1alpha1.IdentityService/"},
-		OperatorOnly: []string{"/ddte.operator.v1alpha1.", "/ddte.topology.v1alpha1."},
+		OperatorOnly: []string{"/ddte.operator.v1alpha1.", "/ddte.registry.v1alpha1.", "/ddte.topology.v1alpha1."},
 	}, quiet)
 	srv := grpc.NewServer(grpc.ChainUnaryInterceptor(ic.Unary), grpc.ChainStreamInterceptor(ic.Stream))
 	identitypb.RegisterIdentityServiceServer(srv, identity.NewService(pol, quiet))
