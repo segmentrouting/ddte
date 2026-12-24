@@ -6,7 +6,11 @@ All notable changes to DDTE are recorded here. API changes are recorded in [api/
 
 ### Changed
 
-- The platform creates the `goBMP` JetStream stream itself, with limits retention and a maximum message age of 7 days (`nats-stream-max-age`), before GoBMP does. GoBMP's own stream uses interest retention and a 15 minute age, which discards messages published while no consumer exists and deletes read ones, so a restarted platform had nothing to replay from a real GoBMP. GoBMP finds the existing stream and only adds its subjects. A stream that GoBMP made first and is still empty is created again; one that holds messages stops the platform with an error that says how to fix it. This is the first part of roadmap sub-project 17; the sweep after a BMP peer-down is the second.
+- The platform creates the `goBMP` JetStream stream itself, with limits retention and a maximum message age of 7 days (`nats-stream-max-age`), before GoBMP does. GoBMP's own stream uses interest retention and a 15 minute age, which discards messages published while no consumer exists and deletes read ones, so a restarted platform had nothing to replay from a real GoBMP. GoBMP finds the existing stream and only adds its subjects. A stream that GoBMP made first and is still empty is created again; one that holds messages stops the platform with an error that says how to fix it. This is the first part of roadmap sub-project 17; the peer-down handling is the second.
+
+### Added
+
+- The GoBMP adapter accepts a peer-down message (action `down`), which it used to reject as a malformed peer message. A peer-down ends the BGP session, so the adapter removes that session record (and the BGP peering link and BGP node that only it supported). It says nothing about the IGP topology, so no BGP-LS element is removed: those leave only on their own `ls_*` del messages, as in Jalapeno. Second part of roadmap sub-project 17.
 
 ### Fixed
 

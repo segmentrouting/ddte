@@ -378,6 +378,10 @@ func (n *Normalizer) applyEPE(r *lsLink) error {
 }
 
 func (n *Normalizer) applyPeer(r *peer) error {
+	if r.down() {
+		n.dropSessions(r)
+		return nil
+	}
 	if r.LocalIP == "" || r.RemoteIP == "" || r.LocalBGPID == "" || r.RemoteBGPID == "" {
 		return errors.New("a peer message needs local and remote IPs and BGP IDs")
 	}
@@ -389,6 +393,21 @@ func (n *Normalizer) applyPeer(r *peer) error {
 		}
 	})
 	return nil
+}
+
+// dropSessions removes the BGP session record of a peer that went down. A
+// peer-down says the BGP session ended, nothing about the IGP topology the
+// session carried, so only the session record goes; BGP-LS elements are removed
+// only by their own del messages. The down message has no local side, so
+// sessions match on the router and the remote peer address.
+func (n *Normalizer) dropSessions(r *peer) {
+	for id, ps := range n.sessions {
+		s := ps.session
+		if s == nil || s.RemoteIP != r.RemoteIP || (r.RouterIP != "" && s.RouterIP != r.RouterIP) {
+			continue
+		}
+		n.updateSession(id, func(ps *peeringState) { ps.session = nil })
+	}
 }
 
 // updateSession applies f to a peering state and keeps the BGP node reference

@@ -47,6 +47,10 @@ type header struct {
 
 func (h header) deleted() bool { return h.Action == "del" }
 
+// down reports a BGP session that went down. GoBMP publishes it as action
+// "down" on the peer topic, with only the peer's identity and no local side.
+func (h header) down() bool { return h.Action == "down" }
+
 type lsNode struct {
 	header
 	DomainID    uint32   `json:"domain_id"`
@@ -170,6 +174,7 @@ type lsPrefix struct {
 
 type peer struct {
 	header
+	RouterIP    string `json:"router_ip"`
 	LocalASN    uint32 `json:"local_asn"`
 	RemoteASN   uint32 `json:"remote_asn"`
 	LocalIP     string `json:"local_ip"`
