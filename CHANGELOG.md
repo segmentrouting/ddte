@@ -10,6 +10,8 @@ All notable changes to DDTE are recorded here. API changes are recorded in [api/
 
 ### Added
 
+- The platform caps the `goBMP` stream at 1 GiB (`nats-stream-max-bytes`); JetStream discards the oldest messages at the cap. GoBMP also publishes unicast and VPN prefixes, so a new internet peer could otherwise fill the disk and slow every start. A stream that already has a size limit keeps it; one with none gets the cap.
+
 - The GoBMP adapter accepts a peer-down message (action `down`), which it used to reject as a malformed peer message. A peer-down ends the BGP session, so the adapter removes that session record (and the BGP peering link and BGP node that only it supported). It says nothing about the IGP topology, so no BGP-LS element is removed: those leave only on their own `ls_*` del messages, as in Jalapeno. Second part of roadmap sub-project 17.
 
 ### Fixed

@@ -56,6 +56,8 @@ func TestParseConfig(t *testing.T) {
 		{name: "plaintext nats off loopback", args: []string{"-dev", "-policy-file", "p", "-postgres-dsn", "x", "-nats-url", "nats://nats.example.net:4222"}, wantErr: "no TLS"},
 		{name: "bad retention", args: []string{"-dev", "-policy-file", "p", "-change-log-retention", "soon"}, wantErr: "invalid"},
 		{name: "stream max age", args: []string{"-dev", "-policy-file", "p", "-nats-stream-max-age", "48h"}, want: Config{Dev: true, PolicyFile: "p", Listen: "127.0.0.1:8443", NATSStreamMaxAge: 48 * time.Hour}},
+		{name: "stream max bytes", args: []string{"-dev", "-policy-file", "p", "-nats-stream-max-bytes", "1048576"}, want: Config{Dev: true, PolicyFile: "p", Listen: "127.0.0.1:8443", NATSStreamMaxBytes: 1 << 20}},
+		{name: "zero stream max bytes", args: []string{"-dev", "-policy-file", "p", "-nats-stream-max-bytes", "0"}, wantErr: "positive"},
 		{name: "zero stream max age", args: []string{"-dev", "-policy-file", "p", "-nats-stream-max-age", "0s"}, wantErr: "positive"},
 		{name: "zero retention", args: []string{"-dev", "-policy-file", "p", "-change-log-retention", "0s"}, wantErr: "positive"},
 		{name: "bad bool", args: []string{"-dev=maybe"}, wantErr: "invalid"},
@@ -75,6 +77,9 @@ func TestParseConfig(t *testing.T) {
 			want := tc.want
 			if want.NATSStream == "" {
 				want.NATSStream = "goBMP"
+			}
+			if want.NATSStreamMaxBytes == 0 {
+				want.NATSStreamMaxBytes = ingest.DefaultStreamMaxBytes
 			}
 			if want.NATSStreamMaxAge == 0 {
 				want.NATSStreamMaxAge = ingest.DefaultStreamMaxAge

@@ -51,6 +51,9 @@ type Config struct {
 	// GoBMP does, because GoBMP's own stream (interest retention, 15 minutes)
 	// keeps nothing for a platform that is down or restarting.
 	NATSStreamMaxAge time.Duration `yaml:"nats-stream-max-age"`
+	// NATSStreamMaxBytes caps the stream's size; the oldest messages go first.
+	// It keeps a large unicast or VPN table from filling the disk.
+	NATSStreamMaxBytes int64 `yaml:"nats-stream-max-bytes"`
 	// TLSCA, TLSCert and TLSKey secure the NATS connection (mTLS with a cert).
 	TLSCA   string `yaml:"tls-ca"`
 	TLSCert string `yaml:"tls-cert"`
@@ -62,7 +65,7 @@ type Config struct {
 
 // ParseConfig builds a Config from arguments, environment and an optional file.
 func ParseConfig(args []string, getenv func(string) string, readFile func(string) ([]byte, error), usageOut io.Writer) (Config, error) {
-	cfg := Config{Listen: "127.0.0.1:8443", NATSStream: "goBMP", NATSStreamMaxAge: ingest.DefaultStreamMaxAge, ChangeLogRetention: 24 * time.Hour}
+	cfg := Config{Listen: "127.0.0.1:8443", NATSStream: "goBMP", NATSStreamMaxAge: ingest.DefaultStreamMaxAge, NATSStreamMaxBytes: ingest.DefaultStreamMaxBytes, ChangeLogRetention: 24 * time.Hour}
 	boolSet := func(p *bool) func(string) error {
 		return func(v string) (err error) { *p, err = strconv.ParseBool(v); return err }
 	}
@@ -80,6 +83,10 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 		config.Key{Name: "nats-stream", Usage: "JetStream stream GoBMP publishes to", Set: str(&cfg.NATSStream)},
 		config.Key{Name: "nats-stream-max-age", Usage: "how long to keep GoBMP messages in the stream, for example 168h", Set: func(v string) (err error) {
 			cfg.NATSStreamMaxAge, err = time.ParseDuration(v)
+			return err
+		}},
+		config.Key{Name: "nats-stream-max-bytes", Usage: "most bytes to keep in the GoBMP stream; the oldest messages go first, for example 1073741824", Set: func(v string) (err error) {
+			cfg.NATSStreamMaxBytes, err = strconv.ParseInt(v, 10, 64)
 			return err
 		}},
 		config.Key{Name: "tls-ca", Usage: "CA certificate file for the NATS server", Set: str(&cfg.TLSCA)},
@@ -124,6 +131,9 @@ func (c Config) Validate() error {
 	}
 	if c.NATSStreamMaxAge <= 0 {
 		return errors.New("nats-stream-max-age must be positive")
+	}
+	if c.NATSStreamMaxBytes <= 0 {
+		return errors.New("nats-stream-max-bytes must be positive")
 	}
 	if c.ChangeLogRetention <= 0 {
 		return errors.New("change-log-retention must be positive")

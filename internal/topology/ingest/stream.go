@@ -25,12 +25,27 @@ var ErrWrongRetention = errors.New("feed stream has the wrong retention policy")
 // as long as the platform may be down.
 const DefaultStreamMaxAge = 7 * 24 * time.Hour
 
+// DefaultStreamMaxBytes caps the feed stream's size. GoBMP also publishes
+// unicast and VPN prefixes, so a new internet peer can send millions of
+// messages in minutes; without a cap they would fill the disk and every
+// platform start would replay them. At the cap JetStream discards the oldest
+// messages.
+const DefaultStreamMaxBytes int64 = 1 << 30
+
+// StreamLimits are the retention limits EnsureStream applies.
+type StreamLimits struct {
+	// MaxAge is how long a message is kept.
+	MaxAge time.Duration
+	// MaxBytes is the most the stream stores; the oldest messages go first.
+	MaxBytes int64
+}
+
 // streamAction is what EnsureStream does about an existing stream.
 type streamAction int
 
 const (
 	actionNone streamAction = iota
-	actionRaiseMaxAge
+	actionRaiseLimits
 	actionRecreate
 )
 
@@ -41,28 +56,30 @@ const (
 // happens when GoBMP starts before the platform. An empty stream of that kind
 // is created again with limits retention; one that holds messages is not
 // deleted behind the operator's back.
-func planStream(cfg jetstream.StreamConfig, msgs uint64, maxAge time.Duration) (streamAction, error) {
+func planStream(cfg jetstream.StreamConfig, msgs uint64, lim StreamLimits) (streamAction, error) {
 	if cfg.Retention != jetstream.LimitsPolicy {
 		if msgs == 0 {
 			return actionRecreate, nil
 		}
 		return actionNone, fmt.Errorf("%w: stream %s uses %s retention and holds %d messages; delete it so the platform can create it with limits retention (the messages are lost)", ErrWrongRetention, cfg.Name, cfg.Retention, msgs)
 	}
-	if cfg.MaxAge != 0 && cfg.MaxAge < maxAge {
-		return actionRaiseMaxAge, nil
+	if (cfg.MaxAge != 0 && cfg.MaxAge < lim.MaxAge) || cfg.MaxBytes <= 0 {
+		return actionRaiseLimits, nil
 	}
 	return actionNone, nil
 }
 
 // EnsureStream makes sure the feed stream exists and keeps what the platform
-// replays. It creates the stream with limits retention and maxAge before GoBMP
+// replays. It creates the stream with limits retention and lim before GoBMP
 // does. When GoBMP then starts, it finds the stream, adds its own subjects and
 // leaves the retention alone. An existing stream with limits retention keeps
-// its settings, except that a maximum age below maxAge is raised to it. An
+// its settings, except that a maximum age below lim.MaxAge is raised to it and
+// a stream with no size limit gets lim.MaxBytes; a size limit already set is
+// the operator's and stays. An
 // existing empty stream with another retention policy, which GoBMP creates
 // when it starts first, is created again with limits retention and the same
 // subjects; a non-empty one is an error (ErrWrongRetention).
-func EnsureStream(ctx context.Context, js jetstream.JetStream, name string, subjects []string, maxAge time.Duration) error {
+func EnsureStream(ctx context.Context, js jetstream.JetStream, name string, subjects []string, lim StreamLimits) error {
 	s, err := js.Stream(ctx, name)
 	switch {
 	case errors.Is(err, jetstream.ErrStreamNotFound):
@@ -71,7 +88,8 @@ func EnsureStream(ctx context.Context, js jetstream.JetStream, name string, subj
 			Subjects:  subjects,
 			Retention: jetstream.LimitsPolicy,
 			Storage:   jetstream.FileStorage,
-			MaxAge:    maxAge,
+			MaxAge:    lim.MaxAge,
+			MaxBytes:  lim.MaxBytes,
 		})
 		if err != nil {
 			return fmt.Errorf("create stream %s: %w", name, err)
@@ -85,21 +103,24 @@ func EnsureStream(ctx context.Context, js jetstream.JetStream, name string, subj
 		return fmt.Errorf("read stream %s: %w", name, err)
 	}
 	cfg := info.Config
-	act, err := planStream(cfg, info.State.Msgs, maxAge)
+	act, err := planStream(cfg, info.State.Msgs, lim)
 	if err != nil {
 		return err
 	}
 	switch act {
-	case actionRaiseMaxAge:
-		cfg.MaxAge = maxAge
+	case actionRaiseLimits:
+		cfg.MaxAge = max(cfg.MaxAge, lim.MaxAge)
+		if cfg.MaxBytes <= 0 {
+			cfg.MaxBytes = lim.MaxBytes
+		}
 		if _, err := js.UpdateStream(ctx, cfg); err != nil {
-			return fmt.Errorf("raise the maximum message age of stream %s: %w", name, err)
+			return fmt.Errorf("set the retention limits of stream %s: %w", name, err)
 		}
 	case actionRecreate:
 		if err := js.DeleteStream(ctx, name); err != nil {
 			return fmt.Errorf("delete the empty stream %s to create it again: %w", name, err)
 		}
-		return EnsureStream(ctx, js, name, union(cfg.Subjects, subjects), maxAge)
+		return EnsureStream(ctx, js, name, union(cfg.Subjects, subjects), lim)
 	}
 	return nil
 }

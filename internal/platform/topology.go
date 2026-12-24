@@ -73,7 +73,7 @@ func buildTopology(ctx context.Context, cfg Config, log *slog.Logger) (*topology
 		return nil, fmt.Errorf("open JetStream: %w", err)
 	}
 	// Create the stream before GoBMP does, so its retention is ours.
-	if err := ingest.EnsureStream(ctx, js, cfg.NATSStream, []string{dataset.SubjectPrefix + "*"}, cfg.NATSStreamMaxAge); err != nil {
+	if err := ingest.EnsureStream(ctx, js, cfg.NATSStream, []string{dataset.SubjectPrefix + "*"}, ingest.StreamLimits{MaxAge: cfg.NATSStreamMaxAge, MaxBytes: cfg.NATSStreamMaxBytes}); err != nil {
 		t.close()
 		return nil, err
 	}
