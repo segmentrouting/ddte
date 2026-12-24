@@ -8,7 +8,7 @@ Protobuf definitions for DDTE. Draft for review; not yet compiled or linted (WP1
 | `ddte.endpoint.v1alpha1` | `proto/ddte/endpoint/v1alpha1/endpoint.proto` | Endpoint API: session stream plus unary forms |
 | `ddte.topology.v1alpha1` | `proto/ddte/topology/v1alpha1/topology.proto` | Internal: normalized topology model, snapshots, change stream |
 | `ddte.operator.v1alpha1` | `proto/ddte/operator/v1alpha1/operator.proto` | Operator API subset: attribute registry |
-| `ddte.registry.v1alpha1` | `proto/ddte/registry/v1alpha1/{bandwidth,group,template,views}.proto` | `ddte-registry`: bandwidth registry, group registry, intent templates and the color map, operator views |
+| `ddte.registry.v1alpha1` | `proto/ddte/registry/v1alpha1/{bandwidth,group,template,policy,views}.proto` | `ddte-registry`: bandwidth registry, group registry, intent templates and the color map, basic policy distribution, operator views |
 | `ddte.agentinternal.v1alpha1` | `proto/ddte/agentinternal/v1alpha1/relay.proto` | Internal: TE agent to TE agent (association relay) |
 
 ## Build
