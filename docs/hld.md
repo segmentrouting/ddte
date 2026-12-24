@@ -173,6 +173,7 @@ DDTE's design draws on public standards and open-source projects. Each pattern b
 | Decentralized control with fate sharing between control and data planes; agents that take topology directly from the network | Krentsel et al., [A Decentralized SDN Architecture for the WAN](https://research.google/pubs/a-decentralized-sdn-architecture-for-the-wan), ACM SIGCOMM 2024 |
 | Topology collection | BGP-LS, [RFC 9552](https://www.rfc-editor.org/rfc/rfc9552); SRv6 extensions, [RFC 9514](https://www.rfc-editor.org/rfc/rfc9514) |
 | Client state replay on reconnect | PCEP state synchronization, [RFC 8231](https://www.rfc-editor.org/rfc/rfc8231) and [RFC 8232](https://www.rfc-editor.org/rfc/rfc8232) |
+| SR Policies: candidate paths, preference, binding SIDs, weighted segment lists | [RFC 9256](https://www.rfc-editor.org/rfc/rfc9256); candidate paths signaled in PCEP, [RFC 9862](https://www.rfc-editor.org/rfc/rfc9862), and in BGP, [RFC 9830](https://www.rfc-editor.org/rfc/rfc9830) |
 | Groups of related paths computed together | PCEP association groups, [RFC 8697](https://www.rfc-editor.org/rfc/rfc8697); diversity, [RFC 8800](https://www.rfc-editor.org/rfc/rfc8800) |
 | Central bandwidth accounting with atomic reservations | Stateful PCE, [RFC 8231](https://www.rfc-editor.org/rfc/rfc8231); ordinary database transactions |
 | Auto-bandwidth | [RFC 8733](https://www.rfc-editor.org/rfc/rfc8733); [SR-TE and SRv6 update draft](https://datatracker.ietf.org/doc/draft-ietf-pce-stateful-pce-autobw-update/) |
