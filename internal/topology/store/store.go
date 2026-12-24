@@ -15,17 +15,13 @@ import (
 	"crypto/sha256"
 	"embed"
 	"errors"
-	"fmt"
-	"regexp"
-	"sort"
-	"strconv"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/proto"
 
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/pgmigrate"
 )
 
 //go:embed migrations/*.sql
@@ -56,110 +52,26 @@ type Store struct {
 	now  func() time.Time
 }
 
-var schemaRE = regexp.MustCompile(`^[a-z_][a-z0-9_]{0,62}$`)
-
 // Open connects, creates the schema if asked, and applies migrations. It fails
 // if the database was migrated by a newer version of the software.
 func Open(ctx context.Context, o Options) (*Store, error) {
-	cfg, err := pgxpool.ParseConfig(o.DSN)
+	pool, err := pgmigrate.Open(ctx, o.DSN, o.Schema)
 	if err != nil {
-		return nil, fmt.Errorf("parse DSN: %w", err)
-	}
-	if o.Schema != "" {
-		if !schemaRE.MatchString(o.Schema) {
-			return nil, fmt.Errorf("schema %q is not a plain lower-case identifier", o.Schema)
-		}
-		if err := ensureSchema(ctx, o.DSN, o.Schema); err != nil {
-			return nil, err
-		}
-		if cfg.ConnConfig.RuntimeParams == nil {
-			cfg.ConnConfig.RuntimeParams = map[string]string{}
-		}
-		cfg.ConnConfig.RuntimeParams["search_path"] = o.Schema
-	}
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		return nil, fmt.Errorf("connect: %w", err)
+		return nil, err
 	}
 	now := o.Now
 	if now == nil {
 		now = time.Now
 	}
-	s := &Store{pool: pool, now: now}
-	if err := s.migrate(ctx); err != nil {
+	if err := pgmigrate.Migrate(ctx, pool, migrationFS, "migrations"); err != nil {
 		pool.Close()
 		return nil, err
 	}
-	return s, nil
-}
-
-func ensureSchema(ctx context.Context, dsn, schema string) error {
-	conn, err := pgx.Connect(ctx, dsn)
-	if err != nil {
-		return fmt.Errorf("connect: %w", err)
-	}
-	defer func() { _ = conn.Close(ctx) }() // nothing to lose on close
-	if _, err := conn.Exec(ctx, "CREATE SCHEMA IF NOT EXISTS "+pgx.Identifier{schema}.Sanitize()); err != nil {
-		return fmt.Errorf("create schema: %w", err)
-	}
-	return nil
+	return &Store{pool: pool, now: now}, nil
 }
 
 // Close releases the connections.
 func (s *Store) Close() { s.pool.Close() }
-
-func (s *Store) migrate(ctx context.Context) error {
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback(ctx) }() // a no-op after Commit
-	if _, err := tx.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (version int PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`); err != nil {
-		return fmt.Errorf("create schema_migrations: %w", err)
-	}
-	// Two instances starting together must not both migrate.
-	if _, err := tx.Exec(ctx, `LOCK TABLE schema_migrations IN EXCLUSIVE MODE`); err != nil {
-		return err
-	}
-	var current int
-	if err := tx.QueryRow(ctx, `SELECT COALESCE(max(version), 0) FROM schema_migrations`).Scan(&current); err != nil {
-		return err
-	}
-	entries, err := migrationFS.ReadDir("migrations")
-	if err != nil {
-		return err
-	}
-	var versions []int
-	files := map[int]string{}
-	for _, e := range entries {
-		v, err := strconv.Atoi(e.Name()[:3])
-		if err != nil {
-			return fmt.Errorf("migration %q: name must start with a three-digit version", e.Name())
-		}
-		versions = append(versions, v)
-		files[v] = e.Name()
-	}
-	sort.Ints(versions)
-	if current > versions[len(versions)-1] {
-		return fmt.Errorf("database is at schema version %d, newer than this software (%d)", current, versions[len(versions)-1])
-	}
-	for _, v := range versions {
-		if v <= current {
-			continue
-		}
-		sql, err := migrationFS.ReadFile("migrations/" + files[v])
-		if err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, string(sql)); err != nil {
-			return fmt.Errorf("migration %d: %w", v, err)
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO schema_migrations (version) VALUES ($1)`, v); err != nil {
-			return err
-		}
-	}
-	return tx.Commit(ctx)
-}
 
 // Sequence returns the last sequence assigned, 0 for an empty store.
 func (s *Store) Sequence(ctx context.Context) (uint64, error) {

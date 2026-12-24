@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The DDTE Authors
+
+package registry
+
+import (
+	"io"
+	"strings"
+	"testing"
+)
+
+func env(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+
+func file(content string) func(string) ([]byte, error) {
+	return func(string) ([]byte, error) { return []byte(content), nil }
+}
+
+func TestParseConfig(t *testing.T) {
+	const dsn = "postgres://u@127.0.0.1/db"
+	tests := []struct {
+		name    string
+		args    []string
+		env     map[string]string
+		file    string
+		want    Config
+		wantErr string
+	}{
+		{name: "flags only", args: []string{"-dev", "-postgres-dsn", dsn},
+			want: Config{Listen: "127.0.0.1:8444", Dev: true, PostgresDSN: dsn}},
+		{name: "environment", env: map[string]string{"DDTE_REGISTRY_DEV": "true", "DDTE_REGISTRY_POSTGRES_DSN": dsn},
+			want: Config{Listen: "127.0.0.1:8444", Dev: true, PostgresDSN: dsn}},
+		{name: "flag beats environment beats file",
+			args: []string{"-config", "c.yaml", "-postgres-schema", "flag"},
+			env:  map[string]string{"DDTE_REGISTRY_POSTGRES_SCHEMA": "env", "DDTE_REGISTRY_LISTEN": "127.0.0.1:9000"},
+			file: "dev: true\npostgres-dsn: " + dsn + "\npostgres-schema: file\nlisten: 127.0.0.1:1\n",
+			want: Config{Listen: "127.0.0.1:9000", Dev: true, PostgresDSN: dsn, PostgresSchema: "flag"}},
+		{name: "bare -dev does not swallow the next flag", args: []string{"-dev", "-listen", "[::1]:9"},
+			file: "postgres-dsn: " + dsn + "\n", env: map[string]string{"DDTE_REGISTRY_CONFIG": "c.yaml"},
+			want: Config{Listen: "[::1]:9", Dev: true, PostgresDSN: dsn}},
+		{name: "not dev mode", args: []string{"-postgres-dsn", dsn}, wantErr: "only dev mode"},
+		{name: "no database", args: []string{"-dev"}, wantErr: "postgres-dsn"},
+		{name: "non-loopback refused", args: []string{"-dev", "-postgres-dsn", dsn, "-listen", "0.0.0.0:8444"}, wantErr: "not loopback"},
+		{name: "empty host means all interfaces and is refused", args: []string{"-dev", "-postgres-dsn", dsn, "-listen", ":8444"}, wantErr: "not loopback"},
+		{name: "non-loopback allowed explicitly", args: []string{"-dev", "-postgres-dsn", dsn, "-listen", "10.0.0.1:8444", "-allow-non-loopback"},
+			want: Config{Listen: "10.0.0.1:8444", Dev: true, PostgresDSN: dsn, AllowNonLoopback: true}},
+		{name: "localhost is loopback", args: []string{"-dev", "-postgres-dsn", dsn, "-listen", "localhost:8444"},
+			want: Config{Listen: "localhost:8444", Dev: true, PostgresDSN: dsn}},
+		{name: "listen without a port", args: []string{"-dev", "-postgres-dsn", dsn, "-listen", "127.0.0.1"}, wantErr: "listen"},
+		{name: "unknown config file key", args: []string{"-config", "c.yaml"}, file: "dev: true\nbogus: 1\n", wantErr: "bogus"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := ParseConfig(tc.args, env(tc.env), file(tc.file), io.Discard)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("err = %v, want one containing %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tc.want {
+				t.Fatalf("config = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
