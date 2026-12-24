@@ -10,7 +10,7 @@ import (
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
-	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/datasettest"
 	"github.com/segmentrouting/ddte/pkg/graph"
@@ -192,7 +192,7 @@ func TestAReplacementIsPushedOnceAndSupersededCleanly(t *testing.T) {
 // setPlain replaces the "plain" intent template's node filter, as an operator would.
 func (e *env) setPlain(nodeFilter string) {
 	e.t.Helper()
-	intentTemplates := []*operatorpb.IntentTemplate{{Name: "plain", NodeFilter: nodeFilter}, {Name: "narrow-only"}}
+	intentTemplates := []*registrypb.IntentTemplate{{Name: "plain", NodeFilter: nodeFilter}, {Name: "narrow-only"}}
 	for _, p := range e.intentTemplates {
 		if p.GetName() != "plain" && p.GetName() != "narrow-only" {
 			intentTemplates = append(intentTemplates, p)

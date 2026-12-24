@@ -16,6 +16,7 @@ import (
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
 	"github.com/segmentrouting/ddte/pkg/graph"
 )
@@ -35,7 +36,7 @@ type expr struct {
 
 // Compile checks the intent template (as CheckIntentTemplate does) and prepares its
 // expressions for evaluation. It returns CheckIntentTemplate's warnings.
-func (e *Env) Compile(p *operatorpb.IntentTemplate) (*Compiled, []string, error) {
+func (e *Env) Compile(p *registrypb.IntentTemplate) (*Compiled, []string, error) {
 	warnings, err := e.CheckIntentTemplate(p)
 	if err != nil {
 		return nil, nil, err

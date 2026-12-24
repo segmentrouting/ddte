@@ -22,6 +22,7 @@ import (
 	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
 	identitypb "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/config"
 	"github.com/segmentrouting/ddte/internal/devauth"
@@ -198,7 +199,7 @@ func Run(ctx context.Context, lis net.Listener, cfg AgentConfig, readFile func(s
 		OnReload: svc.Reloaded, OnChange: svc.Changed,
 	}
 	reg := &RegistrySync{
-		Attributes: operatorpb.NewAttributeServiceClient(conn), IntentTemplates: operatorpb.NewIntentTemplateServiceClient(conn),
+		Attributes: operatorpb.NewAttributeServiceClient(conn), IntentTemplates: registrypb.NewIntentTemplateServiceClient(conn),
 		Interval: cfg.RegistryPoll, Apply: svc.SetRegistry, Log: log,
 	}
 	auth := NewAuthenticator(idc, log)

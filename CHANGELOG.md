@@ -6,6 +6,7 @@ All notable changes to DDTE are recorded here. API changes are recorded in [api/
 
 ### Changed
 
+- The intent template service is now `ddte.registry.v1alpha1.IntentTemplateService` (moved from `ddte.operator.v1alpha1`), and `PathRequest` carries its intent template in a oneof beside the new `color`. The platform, `ddtectl`, the TE agent and the tests use the new package; the wire service name changed, and the request bytes did not (`api/CHANGELOG.md`). Roadmap sub-project 19.
 - The platform creates the `goBMP` JetStream stream itself, with limits retention and a maximum message age of 7 days (`nats-stream-max-age`), before GoBMP does. GoBMP's own stream uses interest retention and a 15 minute age, which discards messages published while no consumer exists and deletes read ones, so a restarted platform had nothing to replay from a real GoBMP. GoBMP finds the existing stream and only adds its subjects. A stream that GoBMP made first and is still empty is created again; one that holds messages stops the platform with an error that says how to fix it. This is the first part of roadmap sub-project 17; the peer-down handling is the second.
 
 ### Added

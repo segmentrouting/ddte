@@ -19,6 +19,7 @@ import (
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 )
 
 // Assignment is one attribute value for one topology element.
@@ -40,7 +41,7 @@ type ValueSink interface {
 // call it is decided by the identity interceptor, not here.
 type Service struct {
 	operatorpb.UnimplementedAttributeServiceServer
-	operatorpb.UnimplementedIntentTemplateServiceServer
+	registrypb.UnimplementedIntentTemplateServiceServer
 
 	store *Store
 	sink  ValueSink
@@ -192,7 +193,7 @@ func (s *Service) withProvenance(v *commonpb.AttributeValue, def *operatorpb.Att
 
 // CreateIntentTemplate type-checks the intent template's CEL against the registry
 // and stores it. Warnings are returned in the response and also logged.
-func (s *Service) CreateIntentTemplate(_ context.Context, req *operatorpb.CreateIntentTemplateRequest) (*operatorpb.CreateIntentTemplateResponse, error) {
+func (s *Service) CreateIntentTemplate(_ context.Context, req *registrypb.CreateIntentTemplateRequest) (*registrypb.CreateIntentTemplateResponse, error) {
 	p := req.GetIntentTemplate()
 	if err := validateIntentTemplateshape(p); err != nil {
 		return nil, err
@@ -209,27 +210,27 @@ func (s *Service) CreateIntentTemplate(_ context.Context, req *operatorpb.Create
 	for _, w := range warns {
 		s.log.Warn("intent template warning", "intent_template", p.GetName(), "warning", w)
 	}
-	s.store.intentTemplates[p.GetName()] = proto.Clone(p).(*operatorpb.IntentTemplate)
+	s.store.intentTemplates[p.GetName()] = proto.Clone(p).(*registrypb.IntentTemplate)
 	s.log.Info("intent template created", "intent_template", p.GetName())
-	return &operatorpb.CreateIntentTemplateResponse{IntentTemplate: p, Warnings: warns}, nil
+	return &registrypb.CreateIntentTemplateResponse{IntentTemplate: p, Warnings: warns}, nil
 }
 
 // GetIntentTemplate returns one intent template.
-func (s *Service) GetIntentTemplate(_ context.Context, req *operatorpb.GetIntentTemplateRequest) (*operatorpb.GetIntentTemplateResponse, error) {
+func (s *Service) GetIntentTemplate(_ context.Context, req *registrypb.GetIntentTemplateRequest) (*registrypb.GetIntentTemplateResponse, error) {
 	s.store.mu.RLock()
 	defer s.store.mu.RUnlock()
 	p, ok := s.store.intentTemplates[req.GetName()]
 	if !ok {
 		return nil, status.Errorf(codes.NotFound, "intent template %q not found", req.GetName())
 	}
-	return &operatorpb.GetIntentTemplateResponse{IntentTemplate: p}, nil
+	return &registrypb.GetIntentTemplateResponse{IntentTemplate: p}, nil
 }
 
 // ListIntentTemplates returns all intent templates ordered by name.
-func (s *Service) ListIntentTemplates(context.Context, *operatorpb.ListIntentTemplatesRequest) (*operatorpb.ListIntentTemplatesResponse, error) {
+func (s *Service) ListIntentTemplates(context.Context, *registrypb.ListIntentTemplatesRequest) (*registrypb.ListIntentTemplatesResponse, error) {
 	s.store.mu.RLock()
 	defer s.store.mu.RUnlock()
-	out := &operatorpb.ListIntentTemplatesResponse{}
+	out := &registrypb.ListIntentTemplatesResponse{}
 	for _, k := range sortedKeys(s.store.intentTemplates) {
 		out.IntentTemplates = append(out.IntentTemplates, s.store.intentTemplates[k])
 	}
@@ -237,7 +238,7 @@ func (s *Service) ListIntentTemplates(context.Context, *operatorpb.ListIntentTem
 }
 
 // DeleteIntentTemplate removes an intent template.
-func (s *Service) DeleteIntentTemplate(_ context.Context, req *operatorpb.DeleteIntentTemplateRequest) (*operatorpb.DeleteIntentTemplateResponse, error) {
+func (s *Service) DeleteIntentTemplate(_ context.Context, req *registrypb.DeleteIntentTemplateRequest) (*registrypb.DeleteIntentTemplateResponse, error) {
 	s.store.mu.Lock()
 	defer s.store.mu.Unlock()
 	if _, ok := s.store.intentTemplates[req.GetName()]; !ok {
@@ -245,5 +246,5 @@ func (s *Service) DeleteIntentTemplate(_ context.Context, req *operatorpb.Delete
 	}
 	delete(s.store.intentTemplates, req.GetName())
 	s.log.Info("intent template deleted", "intent_template", req.GetName())
-	return &operatorpb.DeleteIntentTemplateResponse{}, nil
+	return &registrypb.DeleteIntentTemplateResponse{}, nil
 }

@@ -22,6 +22,7 @@ import (
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/operator"
 )
@@ -73,7 +74,7 @@ func newRig(t *testing.T) *rig {
 	}
 	srv := grpc.NewServer()
 	operatorpb.RegisterAttributeServiceServer(srv, svc)
-	operatorpb.RegisterIntentTemplateServiceServer(srv, svc)
+	registrypb.RegisterIntentTemplateServiceServer(srv, svc)
 	topologypb.RegisterTopologyServiceServer(srv, r.topo)
 	endpointpb.RegisterEndpointServiceServer(srv, r.endpoint)
 	lis := bufconn.Listen(1 << 20)

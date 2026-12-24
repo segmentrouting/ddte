@@ -320,7 +320,7 @@ func (a *Agent) expire(now time.Time) {
 
 func (a *Agent) request(r Route) *endpointpb.PathRequest {
 	req := &endpointpb.PathRequest{
-		RequestId: r.Name, IntentTemplate: &commonpb.IntentTemplateRef{Name: r.IntentTemplate},
+		RequestId: r.Name, Template: &endpointpb.PathRequest_IntentTemplate{IntentTemplate: &commonpb.IntentTemplateRef{Name: r.IntentTemplate}},
 		BandwidthBps: r.BandwidthBps, SourceAddress: r.Source,
 	}
 	switch {

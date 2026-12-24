@@ -12,7 +12,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 )
 
 // intentTemplateFile is the YAML form of an intent template for -f.
@@ -27,8 +27,8 @@ type intentTemplateFile struct {
 	Exact       bool     `yaml:"exact"`
 }
 
-func (f intentTemplateFile) proto() *operatorpb.IntentTemplate {
-	return &operatorpb.IntentTemplate{
+func (f intentTemplateFile) proto() *registrypb.IntentTemplate {
+	return &registrypb.IntentTemplate{
 		Name: f.Name, Description: f.Description, NodeFilter: f.NodeFilter, LinkFilter: f.LinkFilter,
 		Cost: f.Cost, FlexAlgo: f.FlexAlgo, WaypointNodeKeys: f.Waypoints, Exact: f.Exact,
 	}
@@ -83,8 +83,8 @@ func runIntentTemplate(ctx context.Context, args []string, o Options) error {
 		default:
 			return fmt.Errorf("%w: intent-template create takes a NAME or -f FILE", errUsage)
 		}
-		return intentTemplateCall(ctx, o, c, func(cl operatorpb.IntentTemplateServiceClient) error {
-			r, err := cl.CreateIntentTemplate(ctx, &operatorpb.CreateIntentTemplateRequest{IntentTemplate: pf.proto()})
+		return intentTemplateCall(ctx, o, c, func(cl registrypb.IntentTemplateServiceClient) error {
+			r, err := cl.CreateIntentTemplate(ctx, &registrypb.CreateIntentTemplateRequest{IntentTemplate: pf.proto()})
 			if err != nil {
 				return fmt.Errorf("create intent_template: %w", err)
 			}
@@ -108,8 +108,8 @@ func runIntentTemplate(ctx context.Context, args []string, o Options) error {
 		if len(pos) != 0 {
 			return fmt.Errorf("%w: intent-template list takes no arguments", errUsage)
 		}
-		return intentTemplateCall(ctx, o, c, func(cl operatorpb.IntentTemplateServiceClient) error {
-			r, err := cl.ListIntentTemplates(ctx, &operatorpb.ListIntentTemplatesRequest{})
+		return intentTemplateCall(ctx, o, c, func(cl registrypb.IntentTemplateServiceClient) error {
+			r, err := cl.ListIntentTemplates(ctx, &registrypb.ListIntentTemplatesRequest{})
 			if err != nil {
 				return fmt.Errorf("list intent_templates: %w", err)
 			}
@@ -133,8 +133,8 @@ func runIntentTemplate(ctx context.Context, args []string, o Options) error {
 		if len(pos) != 1 {
 			return fmt.Errorf("%w: intent-template get takes one NAME", errUsage)
 		}
-		return intentTemplateCall(ctx, o, c, func(cl operatorpb.IntentTemplateServiceClient) error {
-			r, err := cl.GetIntentTemplate(ctx, &operatorpb.GetIntentTemplateRequest{Name: pos[0]})
+		return intentTemplateCall(ctx, o, c, func(cl registrypb.IntentTemplateServiceClient) error {
+			r, err := cl.GetIntentTemplate(ctx, &registrypb.GetIntentTemplateRequest{Name: pos[0]})
 			if err != nil {
 				return fmt.Errorf("get intent_template: %w", err)
 			}
@@ -145,8 +145,8 @@ func runIntentTemplate(ctx context.Context, args []string, o Options) error {
 		if len(pos) != 1 {
 			return fmt.Errorf("%w: intent-template delete takes one NAME", errUsage)
 		}
-		return intentTemplateCall(ctx, o, c, func(cl operatorpb.IntentTemplateServiceClient) error {
-			if _, err := cl.DeleteIntentTemplate(ctx, &operatorpb.DeleteIntentTemplateRequest{Name: pos[0]}); err != nil {
+		return intentTemplateCall(ctx, o, c, func(cl registrypb.IntentTemplateServiceClient) error {
+			if _, err := cl.DeleteIntentTemplate(ctx, &registrypb.DeleteIntentTemplateRequest{Name: pos[0]}); err != nil {
 				return fmt.Errorf("delete intent_template: %w", err)
 			}
 			_, _ = fmt.Fprintf(o.Out, "intent template %s deleted\n", pos[0])
@@ -156,11 +156,11 @@ func runIntentTemplate(ctx context.Context, args []string, o Options) error {
 	return fmt.Errorf("%w: unknown intent-template verb %q", errUsage, verb)
 }
 
-func intentTemplateCall(_ context.Context, o Options, c common, f func(operatorpb.IntentTemplateServiceClient) error) error {
+func intentTemplateCall(_ context.Context, o Options, c common, f func(registrypb.IntentTemplateServiceClient) error) error {
 	conn, closeConn, err := connect(o, c, c.platform)
 	if err != nil {
 		return err
 	}
 	defer closeConn()
-	return f(operatorpb.NewIntentTemplateServiceClient(conn))
+	return f(registrypb.NewIntentTemplateServiceClient(conn))
 }

@@ -24,6 +24,7 @@ import (
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	identitypb "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/identity"
 )
 
@@ -114,7 +115,7 @@ func TestWP5Acceptance(t *testing.T) {
 
 	t.Run("operator registers an attribute, sets values and creates an intent template", func(t *testing.T) {
 		attrs := operatorpb.NewAttributeServiceClient(conn)
-		intentTemplates := operatorpb.NewIntentTemplateServiceClient(conn)
+		intentTemplates := registrypb.NewIntentTemplateServiceClient(conn)
 		ctx := as(opsToken)
 		if _, err := attrs.RegisterAttribute(ctx, &operatorpb.RegisterAttributeRequest{Definition: &operatorpb.AttributeDefinition{
 			Name: "country_codes", Type: operatorpb.AttributeType_ATTRIBUTE_TYPE_STRING,
@@ -128,12 +129,12 @@ func TestWP5Acceptance(t *testing.T) {
 		if err != nil || set.Pending != 1 || set.Applied != 0 {
 			t.Fatalf("set = %v, %v", set, err)
 		}
-		if _, err := intentTemplates.CreateIntentTemplate(ctx, &operatorpb.CreateIntentTemplateRequest{IntentTemplate: &operatorpb.IntentTemplate{
+		if _, err := intentTemplates.CreateIntentTemplate(ctx, &registrypb.CreateIntentTemplateRequest{IntentTemplate: &registrypb.IntentTemplate{
 			Name: "low-latency", LinkFilter: "link.attributes.country_codes == 'BEL'", Cost: "link.delay_us"}}); err != nil {
 			t.Fatal(err)
 		}
 		// An intent template naming an unregistered attribute is refused.
-		_, err = intentTemplates.CreateIntentTemplate(ctx, &operatorpb.CreateIntentTemplateRequest{IntentTemplate: &operatorpb.IntentTemplate{
+		_, err = intentTemplates.CreateIntentTemplate(ctx, &registrypb.CreateIntentTemplateRequest{IntentTemplate: &registrypb.IntentTemplate{
 			Name: "bad", LinkFilter: "link.attributes.unregistered == 'x'"}})
 		if status.Code(err) != codes.InvalidArgument {
 			t.Fatalf("code = %v", status.Code(err))

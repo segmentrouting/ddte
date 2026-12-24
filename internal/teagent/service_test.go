@@ -15,14 +15,14 @@ import (
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
-	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/datasettest"
 )
 
 var bothModes = &commonpb.Capabilities{UsidModes: []commonpb.UsidMode{commonpb.UsidMode_USID_MODE_UN, commonpb.UsidMode_USID_MODE_UA}}
 
-func plainIntentTemplates() []*operatorpb.IntentTemplate {
-	return []*operatorpb.IntentTemplate{{Name: "plain"}, {Name: "narrow-only"}}
+func plainIntentTemplates() []*registrypb.IntentTemplate {
+	return []*registrypb.IntentTemplate{{Name: "plain"}, {Name: "narrow-only"}}
 }
 
 func hello(router int) *endpointpb.Hello {
@@ -34,7 +34,7 @@ func toAddress(a string) *commonpb.Destination {
 }
 
 func pathReq(id string, dest *commonpb.Destination, intentTemplate string) *endpointpb.PathRequest {
-	return &endpointpb.PathRequest{RequestId: id, Destination: dest, IntentTemplate: &commonpb.IntentTemplateRef{Name: intentTemplate}}
+	return &endpointpb.PathRequest{RequestId: id, Destination: dest, Template: &endpointpb.PathRequest_IntentTemplate{IntentTemplate: &commonpb.IntentTemplateRef{Name: intentTemplate}}}
 }
 
 // ask sends a path request on a session and returns the response.
@@ -212,8 +212,8 @@ func TestPathRequests(t *testing.T) {
 		{"an unadvertised destination outside policy is denied too", otherToken, pathReq("r", toAddress("2001:db8:ffff::1"), "plain"), commonpb.Reason_REASON_OUT_OF_POLICY, "x"},
 		{"an intent template outside policy", narrowToken, pathReq("r", toAddress(loopback(4)), "plain"), commonpb.Reason_REASON_OUT_OF_POLICY, "x"},
 		{"a destination outside policy for a narrow principal", narrowToken, pathReq("r", toAddress(loopback(5)), "narrow-only"), commonpb.Reason_REASON_OUT_OF_POLICY, "x"},
-		{"a security group outside policy", hostToken, &endpointpb.PathRequest{RequestId: "r", Destination: toAddress(loopback(4)), IntentTemplate: &commonpb.IntentTemplateRef{Name: "plain"}, SecurityGroup: "db"}, commonpb.Reason_REASON_OUT_OF_POLICY, "x"},
-		{"a security group inside policy", hostToken, &endpointpb.PathRequest{RequestId: "r", Destination: toAddress(loopback(4)), IntentTemplate: &commonpb.IntentTemplateRef{Name: "plain"}, SecurityGroup: "web"}, 0, ""},
+		{"a security group outside policy", hostToken, &endpointpb.PathRequest{RequestId: "r", Destination: toAddress(loopback(4)), Template: &endpointpb.PathRequest_IntentTemplate{IntentTemplate: &commonpb.IntentTemplateRef{Name: "plain"}}, SecurityGroup: "db"}, commonpb.Reason_REASON_OUT_OF_POLICY, "x"},
+		{"a security group inside policy", hostToken, &endpointpb.PathRequest{RequestId: "r", Destination: toAddress(loopback(4)), Template: &endpointpb.PathRequest_IntentTemplate{IntentTemplate: &commonpb.IntentTemplateRef{Name: "plain"}}, SecurityGroup: "web"}, 0, ""},
 		{"a source the session did not declare", hostToken, undeclared, commonpb.Reason_REASON_OUT_OF_POLICY, "x"},
 		{"an intent template policy allows but the registry lacks", hostToken, pathReq("r", toAddress(loopback(4)), "ghost"), commonpb.Reason_REASON_INVALID_REQUEST, "unknown intent template"},
 		{"no destination", hostToken, pathReq("r", nil, "plain"), commonpb.Reason_REASON_INVALID_REQUEST, "a destination is required"},
@@ -587,7 +587,7 @@ func TestReplay(t *testing.T) {
 }
 
 func TestPollUpdates(t *testing.T) {
-	e := newEnv(t, setup{dataset: "srv6-labs-22", intentTemplates: []*operatorpb.IntentTemplate{{Name: "plain"}, {Name: "narrow-only"}}})
+	e := newEnv(t, setup{dataset: "srv6-labs-22", intentTemplates: []*registrypb.IntentTemplate{{Name: "plain"}, {Name: "narrow-only"}}})
 	unary := func(token string, ids ...string) (*endpointpb.PollUpdatesResponse, error) {
 		return e.client.PollUpdates(withToken(t.Context(), token), &endpointpb.PollUpdatesRequest{PathIds: ids})
 	}
@@ -615,8 +615,8 @@ func TestPollUpdates(t *testing.T) {
 	t.Run("a changed intent template replaces the path once", func(t *testing.T) {
 		// "plain" now avoids the router the path crosses.
 		via := e.net.NodeKey["xrd03"]
-		changed := &operatorpb.IntentTemplate{Name: "plain", NodeFilter: `node.key != "` + via + `"`}
-		if err := e.svc.SetRegistry(nil, []*operatorpb.IntentTemplate{changed, {Name: "narrow-only"}}); err != nil {
+		changed := &registrypb.IntentTemplate{Name: "plain", NodeFilter: `node.key != "` + via + `"`}
+		if err := e.svc.SetRegistry(nil, []*registrypb.IntentTemplate{changed, {Name: "narrow-only"}}); err != nil {
 			t.Fatal(err)
 		}
 		r, err := unary(hostToken, res.GetPathId())
@@ -843,7 +843,7 @@ func TestClassCache(t *testing.T) {
 
 func TestInvalidIntentTemplatesAreLeftOut(t *testing.T) {
 	e := newEnv(t, setup{dataset: "srv6-labs-22", intentTemplates: plainIntentTemplates()})
-	err := e.svc.SetRegistry(nil, []*operatorpb.IntentTemplate{{Name: "plain"}, {Name: "bad", LinkFilter: "link.nonsense > 1"}, {Name: "both", FlexAlgo: 128, Cost: "link.igp_metric"}})
+	err := e.svc.SetRegistry(nil, []*registrypb.IntentTemplate{{Name: "plain"}, {Name: "bad", LinkFilter: "link.nonsense > 1"}, {Name: "both", FlexAlgo: 128, Cost: "link.igp_metric"}})
 	if err == nil {
 		t.Fatal("no error for intent templates that do not compile")
 	}
