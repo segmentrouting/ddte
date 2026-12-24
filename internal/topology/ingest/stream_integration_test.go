@@ -68,7 +68,7 @@ func TestEnsureStreamKeepsMessagesWithNoConsumer(t *testing.T) {
 	const name, prefix = "ddteTestFeedKeeps", "ddtetest.keeps."
 	resetStream(ctx, t, js, name)
 
-	if err := EnsureStream(ctx, js, name, []string{prefix + "parsed.*"}, DefaultStreamMaxAge); err != nil {
+	if err := EnsureStream(ctx, js, name, []string{prefix + "parsed.*"}, StreamLimits{MaxAge: DefaultStreamMaxAge, MaxBytes: DefaultStreamMaxBytes}); err != nil {
 		t.Fatal(err)
 	}
 	gobmpCreates(t, nc, name, prefix)
@@ -115,13 +115,34 @@ func TestEnsureStreamRaisesAShortAge(t *testing.T) {
 	if _, err := js.CreateStream(ctx, jetstream.StreamConfig{Name: name, Subjects: []string{prefix + "parsed.*"}, Retention: jetstream.LimitsPolicy, MaxAge: time.Hour}); err != nil {
 		t.Fatal(err)
 	}
-	if err := EnsureStream(ctx, js, name, []string{prefix + "parsed.*"}, DefaultStreamMaxAge); err != nil {
+	if err := EnsureStream(ctx, js, name, []string{prefix + "parsed.*"}, StreamLimits{MaxAge: DefaultStreamMaxAge, MaxBytes: DefaultStreamMaxBytes}); err != nil {
 		t.Fatal(err)
 	}
 	s, _ := js.Stream(ctx, name)
 	info, _ := s.Info(ctx)
 	if info.Config.MaxAge != DefaultStreamMaxAge {
 		t.Fatalf("max age = %s, want %s", info.Config.MaxAge, DefaultStreamMaxAge)
+	}
+	if info.Config.MaxBytes != DefaultStreamMaxBytes {
+		t.Fatalf("max bytes = %d, want %d", info.Config.MaxBytes, DefaultStreamMaxBytes)
+	}
+}
+
+func TestEnsureStreamKeepsAnOperatorSizeLimit(t *testing.T) {
+	ctx, js, _ := testJetStream(t)
+	const name, prefix = "ddteTestFeedBytes", "ddtetest.bytes."
+	resetStream(ctx, t, js, name)
+	const operator = 64 << 20
+	if _, err := js.CreateStream(ctx, jetstream.StreamConfig{Name: name, Subjects: []string{prefix + "parsed.*"}, Retention: jetstream.LimitsPolicy, MaxAge: DefaultStreamMaxAge, MaxBytes: operator}); err != nil {
+		t.Fatal(err)
+	}
+	if err := EnsureStream(ctx, js, name, []string{prefix + "parsed.*"}, StreamLimits{MaxAge: DefaultStreamMaxAge, MaxBytes: DefaultStreamMaxBytes}); err != nil {
+		t.Fatal(err)
+	}
+	s, _ := js.Stream(ctx, name)
+	info, _ := s.Info(ctx)
+	if info.Config.MaxBytes != operator {
+		t.Fatalf("max bytes = %d, want the operator's %d", info.Config.MaxBytes, operator)
 	}
 }
 
@@ -133,7 +154,7 @@ func TestEnsureStreamRecreatesAnEmptyStreamGoBMPMade(t *testing.T) {
 	if _, err := js.CreateStream(ctx, jetstream.StreamConfig{Name: name, Subjects: []string{prefix + "parsed.*", prefix + "raw"}, Retention: jetstream.InterestPolicy, MaxAge: 15 * time.Minute}); err != nil {
 		t.Fatal(err)
 	}
-	if err := EnsureStream(ctx, js, name, []string{prefix + "parsed.*"}, DefaultStreamMaxAge); err != nil {
+	if err := EnsureStream(ctx, js, name, []string{prefix + "parsed.*"}, StreamLimits{MaxAge: DefaultStreamMaxAge, MaxBytes: DefaultStreamMaxBytes}); err != nil {
 		t.Fatal(err)
 	}
 	s, _ := js.Stream(ctx, name)
@@ -160,7 +181,7 @@ func TestEnsureStreamRefusesGoBMPsStreamWithMessages(t *testing.T) {
 	if _, err := js.Publish(ctx, prefix+"parsed.ls_node", []byte("x")); err != nil {
 		t.Fatal(err)
 	}
-	err := EnsureStream(ctx, js, name, []string{prefix + "parsed.*"}, DefaultStreamMaxAge)
+	err := EnsureStream(ctx, js, name, []string{prefix + "parsed.*"}, StreamLimits{MaxAge: DefaultStreamMaxAge, MaxBytes: DefaultStreamMaxBytes})
 	if !errors.Is(err, ErrWrongRetention) {
 		t.Fatalf("err = %v, want ErrWrongRetention", err)
 	}
