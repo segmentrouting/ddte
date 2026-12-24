@@ -133,11 +133,8 @@ The maintainer decided these on this proposal; the design documents change to ma
 
 - **Inactive candidate paths hold no reservation.** A reservation is released when its candidate path is inactive or invalid at the headend (RFC 8231 state reports), and requested again when the path becomes active.
 - **Tier-1 endpoints may see topology.** Operator-managed endpoints may receive topology detail, such as segment types, NAIs and EPE or foreign-binding marks; tier-2 and tier-3 endpoints still receive instructions only. This changes the rule "the Endpoint API returns instructions, never topology, except in debug mode" for tier 1 (also in `AGENTS.md`).
+- **Binding-SID timing.** A binding SID request waits, for a bounded time, for the programmer to report the SID the headend or PE allocated, and fails with a typed error if it does not; the reservation is released. The `api/` change adds `REASON_PROGRAMMING_FAILED` (gRPC `UNAVAILABLE`) for it. A pending result completed later by a `PathUpdate` is not used, since it would add a state to the frozen Endpoint API for a normally short delay.
 - **Protocol origin.** DDTE sets `PROTOCOL_ORIGIN_APPLICATION`, a DDTE value outside RFC 9256's three, for paths it programs through the Service Layer API.
-
-## Question for the maintainer
-
-- **Binding-SID timing.** The programmer reports the binding SID after it installs the policy. Recommended: the request waits for the report, up to a bounded time, and fails with a typed error if the programmer does not report in time (the reservation is released); a pending result completed later by a `PathUpdate` adds a state to the frozen Endpoint API for a delay that is normally short. The failure needs a reason; none of the current ones fits, so the `api/` change would add `REASON_PROGRAMMING_FAILED` (gRPC `UNAVAILABLE`).
 
 ## Depends on
 
@@ -145,4 +142,4 @@ The HLD and `docs/design/apis.md`, `docs/design/registry.md` and `docs/design/ap
 
 ## Acceptance criteria
 
-The proposal is reviewed and merged, with its question decided. Then the `api/` change lands in its own pull request, passing `buf lint` and `buf breaking`, with breaking changes noted in `api/CHANGELOG.md`, before any code for sub-projects 20 and 21 that uses it. The change includes a test that the same-hour Service Layer and GoBMP captures in `lab/datasets/srv6-labs-22/` produce identical link keys for every link; if they do not, the adapters are fixed, not the API.
+The proposal is reviewed and merged, with its decisions in the design documents. Then the `api/` change lands in its own pull request, passing `buf lint` and `buf breaking`, with breaking changes noted in `api/CHANGELOG.md`, before any code for sub-projects 20 and 21 that uses it. The change includes a test that the same-hour Service Layer and GoBMP captures in `lab/datasets/srv6-labs-22/` produce identical link keys for every link; if they do not, the adapters are fixed, not the API.
