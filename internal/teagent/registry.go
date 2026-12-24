@@ -13,6 +13,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 )
 
 // RegistrySync copies the operator's attribute registry and constraint
@@ -21,19 +22,19 @@ import (
 // Everything behind Apply is one interface, so a watch can replace the poll.
 type RegistrySync struct {
 	Attributes      operatorpb.AttributeServiceClient
-	IntentTemplates operatorpb.IntentTemplateServiceClient
+	IntentTemplates registrypb.IntentTemplateServiceClient
 	// Interval is the poll period (default 30 s).
 	Interval time.Duration
 	// Apply installs a registry; Service.SetRegistry has this shape. Its error
 	// (an intent template that does not compile) is logged, and the rest still apply.
-	Apply func([]*operatorpb.AttributeDefinition, []*operatorpb.IntentTemplate) error
+	Apply func([]*operatorpb.AttributeDefinition, []*registrypb.IntentTemplate) error
 	Log   *slog.Logger
 
 	once  sync.Once
 	ready chan struct{}
 
 	lastDefs            []*operatorpb.AttributeDefinition
-	lastIntentTemplates []*operatorpb.IntentTemplate
+	lastIntentTemplates []*registrypb.IntentTemplate
 	have                bool
 }
 
@@ -73,7 +74,7 @@ func (r *RegistrySync) SyncOnce(ctx context.Context) {
 		log.Warn("reading the attribute registry failed; keeping the last one", "error", err)
 		return
 	}
-	profs, err := r.IntentTemplates.ListIntentTemplates(ctx, &operatorpb.ListIntentTemplatesRequest{})
+	profs, err := r.IntentTemplates.ListIntentTemplates(ctx, &registrypb.ListIntentTemplatesRequest{})
 	if err != nil {
 		log.Warn("reading the intent templates failed; keeping the last ones", "error", err)
 		return

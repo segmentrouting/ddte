@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The DDTE Authors
+//
+// Agent-internal API: what TE agents call on each other. Not exposed through
+// any gateway, and it may change between releases; ddte.endpoint never imports
+// it.
+// v1alpha1: breaking changes are allowed and must be noted in the changelog.
+
+syntax = "proto3";
+
+package ddte.agentinternal.v1alpha1;
+
+import "ddte/common/v1alpha1/common.proto";
+import "ddte/endpoint/v1alpha1/endpoint.proto";
+
+// AssociationRelayService is served by every TE agent. An agent that is not
+// the designated TE agent of an association group sends its member's request
+// to the designated one and returns the answer to its own client.
+service AssociationRelayService {
+  rpc RelayMember(RelayMemberRequest) returns (RelayMemberResponse);
+}
+
+message RelayMemberRequest {
+  // The tenant, verified by the relaying agent from the endpoint's identity.
+  string tenant = 1;
+  // The headend's validated address, which the relaying agent took from the
+  // endpoint's identity.
+  string headend = 2;
+  ddte.common.v1alpha1.Capabilities capabilities = 3;
+  repeated string source_addresses = 4;
+  // The member's request. It carries the association.
+  ddte.endpoint.v1alpha1.PathRequest request = 5;
+}
+
+message RelayMemberResponse {
+  ddte.endpoint.v1alpha1.PathResponse response = 1;
+}

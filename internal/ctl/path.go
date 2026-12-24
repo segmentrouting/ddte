@@ -45,9 +45,9 @@ func runPath(ctx context.Context, args []string, o Options) error {
 		return fmt.Errorf("%w: --source %q is not an address", errUsage, source)
 	}
 	req := &endpointpb.PathRequest{
-		RequestId:      "ddtectl-" + strconv.FormatInt(time.Now().UnixNano(), 36),
-		Destination:    destination(pos[0]),
-		IntentTemplate: &commonpb.IntentTemplateRef{Name: intentTemplate},
+		RequestId:   "ddtectl-" + strconv.FormatInt(time.Now().UnixNano(), 36),
+		Destination: destination(pos[0]),
+		Template:    &endpointpb.PathRequest_IntentTemplate{IntentTemplate: &commonpb.IntentTemplateRef{Name: intentTemplate}},
 	}
 	if bandwidth > 0 {
 		req.BandwidthBps = &bandwidth

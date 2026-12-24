@@ -29,6 +29,123 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// ProtocolOrigin is how a candidate path reached the headend (RFC 9256
+// section 2.3 values, plus one for DDTE).
+type ProtocolOrigin int32
+
+const (
+	ProtocolOrigin_PROTOCOL_ORIGIN_UNSPECIFIED   ProtocolOrigin = 0
+	ProtocolOrigin_PROTOCOL_ORIGIN_PCEP          ProtocolOrigin = 10
+	ProtocolOrigin_PROTOCOL_ORIGIN_BGP_SR_POLICY ProtocolOrigin = 20
+	ProtocolOrigin_PROTOCOL_ORIGIN_CONFIGURATION ProtocolOrigin = 30
+	// What DDTE programs through the Service Layer API; IOS XR lists those
+	// routes as type A (application-derived). The value is outside RFC 9256's
+	// registry; a PCEP or BGP front end maps a candidate path to 10 or 20.
+	ProtocolOrigin_PROTOCOL_ORIGIN_APPLICATION ProtocolOrigin = 128
+)
+
+// Enum value maps for ProtocolOrigin.
+var (
+	ProtocolOrigin_name = map[int32]string{
+		0:   "PROTOCOL_ORIGIN_UNSPECIFIED",
+		10:  "PROTOCOL_ORIGIN_PCEP",
+		20:  "PROTOCOL_ORIGIN_BGP_SR_POLICY",
+		30:  "PROTOCOL_ORIGIN_CONFIGURATION",
+		128: "PROTOCOL_ORIGIN_APPLICATION",
+	}
+	ProtocolOrigin_value = map[string]int32{
+		"PROTOCOL_ORIGIN_UNSPECIFIED":   0,
+		"PROTOCOL_ORIGIN_PCEP":          10,
+		"PROTOCOL_ORIGIN_BGP_SR_POLICY": 20,
+		"PROTOCOL_ORIGIN_CONFIGURATION": 30,
+		"PROTOCOL_ORIGIN_APPLICATION":   128,
+	}
+)
+
+func (x ProtocolOrigin) Enum() *ProtocolOrigin {
+	p := new(ProtocolOrigin)
+	*p = x
+	return p
+}
+
+func (x ProtocolOrigin) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ProtocolOrigin) Descriptor() protoreflect.EnumDescriptor {
+	return file_ddte_common_v1alpha1_common_proto_enumTypes[0].Descriptor()
+}
+
+func (ProtocolOrigin) Type() protoreflect.EnumType {
+	return &file_ddte_common_v1alpha1_common_proto_enumTypes[0]
+}
+
+func (x ProtocolOrigin) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ProtocolOrigin.Descriptor instead.
+func (ProtocolOrigin) EnumDescriptor() ([]byte, []int) {
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{0}
+}
+
+// CandidatePathState is the state a headend reports for a candidate path
+// (RFC 8231 state reports; RFC 9256 selection).
+type CandidatePathState int32
+
+const (
+	CandidatePathState_CANDIDATE_PATH_STATE_UNSPECIFIED CandidatePathState = 0
+	CandidatePathState_CANDIDATE_PATH_STATE_ACTIVE      CandidatePathState = 1
+	CandidatePathState_CANDIDATE_PATH_STATE_BACKUP      CandidatePathState = 2
+	CandidatePathState_CANDIDATE_PATH_STATE_INACTIVE    CandidatePathState = 3
+	CandidatePathState_CANDIDATE_PATH_STATE_INVALID     CandidatePathState = 4
+)
+
+// Enum value maps for CandidatePathState.
+var (
+	CandidatePathState_name = map[int32]string{
+		0: "CANDIDATE_PATH_STATE_UNSPECIFIED",
+		1: "CANDIDATE_PATH_STATE_ACTIVE",
+		2: "CANDIDATE_PATH_STATE_BACKUP",
+		3: "CANDIDATE_PATH_STATE_INACTIVE",
+		4: "CANDIDATE_PATH_STATE_INVALID",
+	}
+	CandidatePathState_value = map[string]int32{
+		"CANDIDATE_PATH_STATE_UNSPECIFIED": 0,
+		"CANDIDATE_PATH_STATE_ACTIVE":      1,
+		"CANDIDATE_PATH_STATE_BACKUP":      2,
+		"CANDIDATE_PATH_STATE_INACTIVE":    3,
+		"CANDIDATE_PATH_STATE_INVALID":     4,
+	}
+)
+
+func (x CandidatePathState) Enum() *CandidatePathState {
+	p := new(CandidatePathState)
+	*p = x
+	return p
+}
+
+func (x CandidatePathState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CandidatePathState) Descriptor() protoreflect.EnumDescriptor {
+	return file_ddte_common_v1alpha1_common_proto_enumTypes[1].Descriptor()
+}
+
+func (CandidatePathState) Type() protoreflect.EnumType {
+	return &file_ddte_common_v1alpha1_common_proto_enumTypes[1]
+}
+
+func (x CandidatePathState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CandidatePathState.Descriptor instead.
+func (CandidatePathState) EnumDescriptor() ([]byte, []int) {
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{1}
+}
+
 // Diversity is the disjointness required between, or achieved by, paths.
 type Diversity int32
 
@@ -72,11 +189,11 @@ func (x Diversity) String() string {
 }
 
 func (Diversity) Descriptor() protoreflect.EnumDescriptor {
-	return file_ddte_common_v1alpha1_common_proto_enumTypes[0].Descriptor()
+	return file_ddte_common_v1alpha1_common_proto_enumTypes[2].Descriptor()
 }
 
 func (Diversity) Type() protoreflect.EnumType {
-	return &file_ddte_common_v1alpha1_common_proto_enumTypes[0]
+	return &file_ddte_common_v1alpha1_common_proto_enumTypes[2]
 }
 
 func (x Diversity) Number() protoreflect.EnumNumber {
@@ -85,7 +202,57 @@ func (x Diversity) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Diversity.Descriptor instead.
 func (Diversity) EnumDescriptor() ([]byte, []int) {
-	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{0}
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{2}
+}
+
+// AssociationType is how the members of an association group relate.
+type AssociationType int32
+
+const (
+	AssociationType_ASSOCIATION_TYPE_UNSPECIFIED AssociationType = 0
+	AssociationType_ASSOCIATION_TYPE_DISJOINT    AssociationType = 1
+	AssociationType_ASSOCIATION_TYPE_CO_ROUTED   AssociationType = 2
+)
+
+// Enum value maps for AssociationType.
+var (
+	AssociationType_name = map[int32]string{
+		0: "ASSOCIATION_TYPE_UNSPECIFIED",
+		1: "ASSOCIATION_TYPE_DISJOINT",
+		2: "ASSOCIATION_TYPE_CO_ROUTED",
+	}
+	AssociationType_value = map[string]int32{
+		"ASSOCIATION_TYPE_UNSPECIFIED": 0,
+		"ASSOCIATION_TYPE_DISJOINT":    1,
+		"ASSOCIATION_TYPE_CO_ROUTED":   2,
+	}
+)
+
+func (x AssociationType) Enum() *AssociationType {
+	p := new(AssociationType)
+	*p = x
+	return p
+}
+
+func (x AssociationType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AssociationType) Descriptor() protoreflect.EnumDescriptor {
+	return file_ddte_common_v1alpha1_common_proto_enumTypes[3].Descriptor()
+}
+
+func (AssociationType) Type() protoreflect.EnumType {
+	return &file_ddte_common_v1alpha1_common_proto_enumTypes[3]
+}
+
+func (x AssociationType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AssociationType.Descriptor instead.
+func (AssociationType) EnumDescriptor() ([]byte, []int) {
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{3}
 }
 
 // EncapFlavor is the SRv6 headend behavior used to apply an instruction.
@@ -130,11 +297,11 @@ func (x EncapFlavor) String() string {
 }
 
 func (EncapFlavor) Descriptor() protoreflect.EnumDescriptor {
-	return file_ddte_common_v1alpha1_common_proto_enumTypes[1].Descriptor()
+	return file_ddte_common_v1alpha1_common_proto_enumTypes[4].Descriptor()
 }
 
 func (EncapFlavor) Type() protoreflect.EnumType {
-	return &file_ddte_common_v1alpha1_common_proto_enumTypes[1]
+	return &file_ddte_common_v1alpha1_common_proto_enumTypes[4]
 }
 
 func (x EncapFlavor) Number() protoreflect.EnumNumber {
@@ -143,7 +310,7 @@ func (x EncapFlavor) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use EncapFlavor.Descriptor instead.
 func (EncapFlavor) EnumDescriptor() ([]byte, []int) {
-	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{1}
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{4}
 }
 
 // UsidMode is how an encoder may express a path in uSIDs.
@@ -186,11 +353,11 @@ func (x UsidMode) String() string {
 }
 
 func (UsidMode) Descriptor() protoreflect.EnumDescriptor {
-	return file_ddte_common_v1alpha1_common_proto_enumTypes[2].Descriptor()
+	return file_ddte_common_v1alpha1_common_proto_enumTypes[5].Descriptor()
 }
 
 func (UsidMode) Type() protoreflect.EnumType {
-	return &file_ddte_common_v1alpha1_common_proto_enumTypes[2]
+	return &file_ddte_common_v1alpha1_common_proto_enumTypes[5]
 }
 
 func (x UsidMode) Number() protoreflect.EnumNumber {
@@ -199,7 +366,7 @@ func (x UsidMode) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use UsidMode.Descriptor instead.
 func (UsidMode) EnumDescriptor() ([]byte, []int) {
-	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{2}
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{5}
 }
 
 // ProgrammingTarget is what installs instructions on the endpoint.
@@ -245,11 +412,11 @@ func (x ProgrammingTarget) String() string {
 }
 
 func (ProgrammingTarget) Descriptor() protoreflect.EnumDescriptor {
-	return file_ddte_common_v1alpha1_common_proto_enumTypes[3].Descriptor()
+	return file_ddte_common_v1alpha1_common_proto_enumTypes[6].Descriptor()
 }
 
 func (ProgrammingTarget) Type() protoreflect.EnumType {
-	return &file_ddte_common_v1alpha1_common_proto_enumTypes[3]
+	return &file_ddte_common_v1alpha1_common_proto_enumTypes[6]
 }
 
 func (x ProgrammingTarget) Number() protoreflect.EnumNumber {
@@ -258,7 +425,64 @@ func (x ProgrammingTarget) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ProgrammingTarget.Descriptor instead.
 func (ProgrammingTarget) EnumDescriptor() ([]byte, []int) {
-	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{3}
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{6}
+}
+
+// SegmentKind marks what a segment is.
+type SegmentKind int32
+
+const (
+	SegmentKind_SEGMENT_KIND_UNSPECIFIED SegmentKind = 0
+	SegmentKind_SEGMENT_KIND_NODE        SegmentKind = 1
+	SegmentKind_SEGMENT_KIND_ADJACENCY   SegmentKind = 2
+	SegmentKind_SEGMENT_KIND_EPE_PEER    SegmentKind = 3
+	// Another domain's binding SID.
+	SegmentKind_SEGMENT_KIND_FOREIGN_BINDING SegmentKind = 4
+)
+
+// Enum value maps for SegmentKind.
+var (
+	SegmentKind_name = map[int32]string{
+		0: "SEGMENT_KIND_UNSPECIFIED",
+		1: "SEGMENT_KIND_NODE",
+		2: "SEGMENT_KIND_ADJACENCY",
+		3: "SEGMENT_KIND_EPE_PEER",
+		4: "SEGMENT_KIND_FOREIGN_BINDING",
+	}
+	SegmentKind_value = map[string]int32{
+		"SEGMENT_KIND_UNSPECIFIED":     0,
+		"SEGMENT_KIND_NODE":            1,
+		"SEGMENT_KIND_ADJACENCY":       2,
+		"SEGMENT_KIND_EPE_PEER":        3,
+		"SEGMENT_KIND_FOREIGN_BINDING": 4,
+	}
+)
+
+func (x SegmentKind) Enum() *SegmentKind {
+	p := new(SegmentKind)
+	*p = x
+	return p
+}
+
+func (x SegmentKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SegmentKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_ddte_common_v1alpha1_common_proto_enumTypes[7].Descriptor()
+}
+
+func (SegmentKind) Type() protoreflect.EnumType {
+	return &file_ddte_common_v1alpha1_common_proto_enumTypes[7]
+}
+
+func (x SegmentKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SegmentKind.Descriptor instead.
+func (SegmentKind) EnumDescriptor() ([]byte, []int) {
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{7}
 }
 
 // Reason explains a denial, a withdrawal or a failure.
@@ -283,6 +507,9 @@ const (
 	// A quota or rate limit was reached: too many paths held, or too many
 	// requests. Not about bandwidth; that is REASON_RESERVATION_FAILED.
 	Reason_REASON_RESOURCE_EXHAUSTED Reason = 11
+	// The programmer did not install the policy, or did not report the binding
+	// SID the headend or PE allocated, in time. Any reservation is released.
+	Reason_REASON_PROGRAMMING_FAILED Reason = 12
 )
 
 // Enum value maps for Reason.
@@ -300,6 +527,7 @@ var (
 		9:  "REASON_UNIMPLEMENTED",
 		10: "REASON_INVALID_REQUEST",
 		11: "REASON_RESOURCE_EXHAUSTED",
+		12: "REASON_PROGRAMMING_FAILED",
 	}
 	Reason_value = map[string]int32{
 		"REASON_UNSPECIFIED":             0,
@@ -314,6 +542,7 @@ var (
 		"REASON_UNIMPLEMENTED":           9,
 		"REASON_INVALID_REQUEST":         10,
 		"REASON_RESOURCE_EXHAUSTED":      11,
+		"REASON_PROGRAMMING_FAILED":      12,
 	}
 )
 
@@ -328,11 +557,11 @@ func (x Reason) String() string {
 }
 
 func (Reason) Descriptor() protoreflect.EnumDescriptor {
-	return file_ddte_common_v1alpha1_common_proto_enumTypes[4].Descriptor()
+	return file_ddte_common_v1alpha1_common_proto_enumTypes[8].Descriptor()
 }
 
 func (Reason) Type() protoreflect.EnumType {
-	return &file_ddte_common_v1alpha1_common_proto_enumTypes[4]
+	return &file_ddte_common_v1alpha1_common_proto_enumTypes[8]
 }
 
 func (x Reason) Number() protoreflect.EnumNumber {
@@ -341,7 +570,7 @@ func (x Reason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Reason.Descriptor instead.
 func (Reason) EnumDescriptor() ([]byte, []int) {
-	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{4}
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{8}
 }
 
 // Destination names where traffic should go. Endpoints never name graph
@@ -493,6 +722,512 @@ func (x *IntentTemplateRef) GetName() string {
 	return ""
 }
 
+// SrPolicyKey identifies an SR Policy (RFC 9256 section 2.1).
+type SrPolicyKey struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The headend's address. For a request, the server takes it from the
+	// caller's identity (its validated source address), never from a field.
+	Headend string `protobuf:"bytes,1,opt,name=headend,proto3" json:"headend,omitempty"`
+	// Non-zero. 0 is rejected with REASON_INVALID_REQUEST.
+	Color uint32 `protobuf:"varint,2,opt,name=color,proto3" json:"color,omitempty"`
+	// The policy's endpoint address. May be null (0.0.0.0 or ::) for color-only
+	// steering; v1.0 may refuse a null endpoint with REASON_NO_PATH.
+	Endpoint      string `protobuf:"bytes,3,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SrPolicyKey) Reset() {
+	*x = SrPolicyKey{}
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SrPolicyKey) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SrPolicyKey) ProtoMessage() {}
+
+func (x *SrPolicyKey) ProtoReflect() protoreflect.Message {
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SrPolicyKey.ProtoReflect.Descriptor instead.
+func (*SrPolicyKey) Descriptor() ([]byte, []int) {
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *SrPolicyKey) GetHeadend() string {
+	if x != nil {
+		return x.Headend
+	}
+	return ""
+}
+
+func (x *SrPolicyKey) GetColor() uint32 {
+	if x != nil {
+		return x.Color
+	}
+	return 0
+}
+
+func (x *SrPolicyKey) GetEndpoint() string {
+	if x != nil {
+		return x.Endpoint
+	}
+	return ""
+}
+
+// CandidatePathOriginator names the DDTE instance that originated a candidate
+// path, not the agent that happens to serve the headend.
+type CandidatePathOriginator struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Asn           uint32                 `protobuf:"varint,1,opt,name=asn,proto3" json:"asn,omitempty"`
+	Address       string                 `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CandidatePathOriginator) Reset() {
+	*x = CandidatePathOriginator{}
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CandidatePathOriginator) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CandidatePathOriginator) ProtoMessage() {}
+
+func (x *CandidatePathOriginator) ProtoReflect() protoreflect.Message {
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CandidatePathOriginator.ProtoReflect.Descriptor instead.
+func (*CandidatePathOriginator) Descriptor() ([]byte, []int) {
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *CandidatePathOriginator) GetAsn() uint32 {
+	if x != nil {
+		return x.Asn
+	}
+	return 0
+}
+
+func (x *CandidatePathOriginator) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+// CandidatePathId identifies a candidate path within its SR Policy (RFC 9862,
+// RFC 9256 section 2.6). It maps one to one onto PCEP (RFC 9862) and BGP SR
+// Policy (RFC 9830). The discriminator is stable across agent failover, so a
+// new agent's path replaces the old candidate path instead of adding one.
+type CandidatePathId struct {
+	state          protoimpl.MessageState   `protogen:"open.v1"`
+	ProtocolOrigin ProtocolOrigin           `protobuf:"varint,1,opt,name=protocol_origin,json=protocolOrigin,proto3,enum=ddte.common.v1alpha1.ProtocolOrigin" json:"protocol_origin,omitempty"`
+	Originator     *CandidatePathOriginator `protobuf:"bytes,2,opt,name=originator,proto3" json:"originator,omitempty"`
+	Discriminator  uint32                   `protobuf:"varint,3,opt,name=discriminator,proto3" json:"discriminator,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CandidatePathId) Reset() {
+	*x = CandidatePathId{}
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CandidatePathId) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CandidatePathId) ProtoMessage() {}
+
+func (x *CandidatePathId) ProtoReflect() protoreflect.Message {
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CandidatePathId.ProtoReflect.Descriptor instead.
+func (*CandidatePathId) Descriptor() ([]byte, []int) {
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *CandidatePathId) GetProtocolOrigin() ProtocolOrigin {
+	if x != nil {
+		return x.ProtocolOrigin
+	}
+	return ProtocolOrigin_PROTOCOL_ORIGIN_UNSPECIFIED
+}
+
+func (x *CandidatePathId) GetOriginator() *CandidatePathOriginator {
+	if x != nil {
+		return x.Originator
+	}
+	return nil
+}
+
+func (x *CandidatePathId) GetDiscriminator() uint32 {
+	if x != nil {
+		return x.Discriminator
+	}
+	return 0
+}
+
+// CandidatePathInfo is a candidate path's identity and RFC 9256 preference.
+type CandidatePathInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            *CandidatePathId       `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Preference    uint32                 `protobuf:"varint,2,opt,name=preference,proto3" json:"preference,omitempty"`
+	Name          *string                `protobuf:"bytes,3,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CandidatePathInfo) Reset() {
+	*x = CandidatePathInfo{}
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CandidatePathInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CandidatePathInfo) ProtoMessage() {}
+
+func (x *CandidatePathInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CandidatePathInfo.ProtoReflect.Descriptor instead.
+func (*CandidatePathInfo) Descriptor() ([]byte, []int) {
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *CandidatePathInfo) GetId() *CandidatePathId {
+	if x != nil {
+		return x.Id
+	}
+	return nil
+}
+
+func (x *CandidatePathInfo) GetPreference() uint32 {
+	if x != nil {
+		return x.Preference
+	}
+	return 0
+}
+
+func (x *CandidatePathInfo) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+// PathClassKey names a path class, for many hosts that share attachment point,
+// destination and intent template. The ID is opaque to the registry; agents
+// derive it the same way.
+type PathClassKey struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ClassId       string                 `protobuf:"bytes,1,opt,name=class_id,json=classId,proto3" json:"class_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PathClassKey) Reset() {
+	*x = PathClassKey{}
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PathClassKey) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PathClassKey) ProtoMessage() {}
+
+func (x *PathClassKey) ProtoReflect() protoreflect.Message {
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PathClassKey.ProtoReflect.Descriptor instead.
+func (*PathClassKey) Descriptor() ([]byte, []int) {
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *PathClassKey) GetClassId() string {
+	if x != nil {
+		return x.ClassId
+	}
+	return ""
+}
+
+// ReservationOwner is whose a reservation is: an SR Policy for a router
+// headend, or a path class for many hosts. It does not belong to the agent
+// that made it.
+type ReservationOwner struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Owner:
+	//
+	//	*ReservationOwner_SrPolicy
+	//	*ReservationOwner_PathClass
+	Owner         isReservationOwner_Owner `protobuf_oneof:"owner"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReservationOwner) Reset() {
+	*x = ReservationOwner{}
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReservationOwner) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReservationOwner) ProtoMessage() {}
+
+func (x *ReservationOwner) ProtoReflect() protoreflect.Message {
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReservationOwner.ProtoReflect.Descriptor instead.
+func (*ReservationOwner) Descriptor() ([]byte, []int) {
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ReservationOwner) GetOwner() isReservationOwner_Owner {
+	if x != nil {
+		return x.Owner
+	}
+	return nil
+}
+
+func (x *ReservationOwner) GetSrPolicy() *SrPolicyKey {
+	if x != nil {
+		if x, ok := x.Owner.(*ReservationOwner_SrPolicy); ok {
+			return x.SrPolicy
+		}
+	}
+	return nil
+}
+
+func (x *ReservationOwner) GetPathClass() *PathClassKey {
+	if x != nil {
+		if x, ok := x.Owner.(*ReservationOwner_PathClass); ok {
+			return x.PathClass
+		}
+	}
+	return nil
+}
+
+type isReservationOwner_Owner interface {
+	isReservationOwner_Owner()
+}
+
+type ReservationOwner_SrPolicy struct {
+	SrPolicy *SrPolicyKey `protobuf:"bytes,1,opt,name=sr_policy,json=srPolicy,proto3,oneof"`
+}
+
+type ReservationOwner_PathClass struct {
+	PathClass *PathClassKey `protobuf:"bytes,2,opt,name=path_class,json=pathClass,proto3,oneof"`
+}
+
+func (*ReservationOwner_SrPolicy) isReservationOwner_Owner() {}
+
+func (*ReservationOwner_PathClass) isReservationOwner_Owner() {}
+
+// Disjointness is a disjointness requirement (RFC 8800).
+type Disjointness struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Link, node, SRLG, or SRLG and node.
+	Level Diversity `protobuf:"varint,1,opt,name=level,proto3,enum=ddte.common.v1alpha1.Diversity" json:"level,omitempty"`
+	// If true, no best-effort fallback: the request fails rather than return
+	// paths that are less disjoint.
+	Strict bool `protobuf:"varint,2,opt,name=strict,proto3" json:"strict,omitempty"`
+	// Prefer the shortest path over the most disjoint one (RFC 8800's
+	// shortest-path flag).
+	PreferShortestPath bool `protobuf:"varint,3,opt,name=prefer_shortest_path,json=preferShortestPath,proto3" json:"prefer_shortest_path,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *Disjointness) Reset() {
+	*x = Disjointness{}
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Disjointness) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Disjointness) ProtoMessage() {}
+
+func (x *Disjointness) ProtoReflect() protoreflect.Message {
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Disjointness.ProtoReflect.Descriptor instead.
+func (*Disjointness) Descriptor() ([]byte, []int) {
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *Disjointness) GetLevel() Diversity {
+	if x != nil {
+		return x.Level
+	}
+	return Diversity_DIVERSITY_UNSPECIFIED
+}
+
+func (x *Disjointness) GetStrict() bool {
+	if x != nil {
+		return x.Strict
+	}
+	return false
+}
+
+func (x *Disjointness) GetPreferShortestPath() bool {
+	if x != nil {
+		return x.PreferShortestPath
+	}
+	return false
+}
+
+// Association groups related requests from different headends so they are
+// computed together (RFC 8697, RFC 8800). Every request of a group carries the
+// same type and ID. The tenant is never a field; it comes from identity.
+type Association struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Type          AssociationType        `protobuf:"varint,1,opt,name=type,proto3,enum=ddte.common.v1alpha1.AssociationType" json:"type,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	Disjointness  *Disjointness          `protobuf:"bytes,3,opt,name=disjointness,proto3" json:"disjointness,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Association) Reset() {
+	*x = Association{}
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Association) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Association) ProtoMessage() {}
+
+func (x *Association) ProtoReflect() protoreflect.Message {
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Association.ProtoReflect.Descriptor instead.
+func (*Association) Descriptor() ([]byte, []int) {
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *Association) GetType() AssociationType {
+	if x != nil {
+		return x.Type
+	}
+	return AssociationType_ASSOCIATION_TYPE_UNSPECIFIED
+}
+
+func (x *Association) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Association) GetDisjointness() *Disjointness {
+	if x != nil {
+		return x.Disjointness
+	}
+	return nil
+}
+
 // SidStructure describes the bit layout of an SRv6 SID (RFC 9352 style).
 // F3216 is locator_block_length 32, locator_node_length 16.
 type SidStructure struct {
@@ -507,7 +1242,7 @@ type SidStructure struct {
 
 func (x *SidStructure) Reset() {
 	*x = SidStructure{}
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[2]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -519,7 +1254,7 @@ func (x *SidStructure) String() string {
 func (*SidStructure) ProtoMessage() {}
 
 func (x *SidStructure) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[2]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -532,7 +1267,7 @@ func (x *SidStructure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SidStructure.ProtoReflect.Descriptor instead.
 func (*SidStructure) Descriptor() ([]byte, []int) {
-	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{2}
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SidStructure) GetLocatorBlockLength() uint32 {
@@ -578,13 +1313,19 @@ type Capabilities struct {
 	ProbesSupported bool `protobuf:"varint,6,opt,name=probes_supported,json=probesSupported,proto3" json:"probes_supported,omitempty"`
 	// True if the endpoint can join factored path and destination halves.
 	FactoredSupported bool `protobuf:"varint,7,opt,name=factored_supported,json=factoredSupported,proto3" json:"factored_supported,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// True if the endpoint can spread flows over several weighted segment lists.
+	WeightedSupported bool `protobuf:"varint,8,opt,name=weighted_supported,json=weightedSupported,proto3" json:"weighted_supported,omitempty"`
+	// The most segment lists the endpoint holds per destination. 0 means one.
+	// The agent never returns more and answers REASON_CAPABILITY_INSUFFICIENT
+	// rather than truncate.
+	MaxSegmentLists uint32 `protobuf:"varint,9,opt,name=max_segment_lists,json=maxSegmentLists,proto3" json:"max_segment_lists,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Capabilities) Reset() {
 	*x = Capabilities{}
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[3]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -596,7 +1337,7 @@ func (x *Capabilities) String() string {
 func (*Capabilities) ProtoMessage() {}
 
 func (x *Capabilities) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[3]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -609,7 +1350,7 @@ func (x *Capabilities) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Capabilities.ProtoReflect.Descriptor instead.
 func (*Capabilities) Descriptor() ([]byte, []int) {
-	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{3}
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *Capabilities) GetMaxSidDepth() uint32 {
@@ -661,6 +1402,102 @@ func (x *Capabilities) GetFactoredSupported() bool {
 	return false
 }
 
+func (x *Capabilities) GetWeightedSupported() bool {
+	if x != nil {
+		return x.WeightedSupported
+	}
+	return false
+}
+
+func (x *Capabilities) GetMaxSegmentLists() uint32 {
+	if x != nil {
+		return x.MaxSegmentLists
+	}
+	return 0
+}
+
+// SegmentDetail describes one segment so a router headend can verify its SIDs
+// (RFC 8664; SID structure per RFC 9603). Only tier-1 (operator-managed)
+// endpoints that ask for it receive it; it names topology.
+type SegmentDetail struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The segment type value of RFC 8664 or RFC 9603.
+	SegmentType uint32 `protobuf:"varint,1,opt,name=segment_type,json=segmentType,proto3" json:"segment_type,omitempty"`
+	// The node or adjacency identifier, as text.
+	Nai          string        `protobuf:"bytes,2,opt,name=nai,proto3" json:"nai,omitempty"`
+	SidStructure *SidStructure `protobuf:"bytes,3,opt,name=sid_structure,json=sidStructure,proto3" json:"sid_structure,omitempty"`
+	Kind         SegmentKind   `protobuf:"varint,4,opt,name=kind,proto3,enum=ddte.common.v1alpha1.SegmentKind" json:"kind,omitempty"`
+	// For SEGMENT_KIND_FOREIGN_BINDING: the BGP-LS identifier of the domain.
+	DomainId      *uint32 `protobuf:"varint,5,opt,name=domain_id,json=domainId,proto3,oneof" json:"domain_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SegmentDetail) Reset() {
+	*x = SegmentDetail{}
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SegmentDetail) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SegmentDetail) ProtoMessage() {}
+
+func (x *SegmentDetail) ProtoReflect() protoreflect.Message {
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SegmentDetail.ProtoReflect.Descriptor instead.
+func (*SegmentDetail) Descriptor() ([]byte, []int) {
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *SegmentDetail) GetSegmentType() uint32 {
+	if x != nil {
+		return x.SegmentType
+	}
+	return 0
+}
+
+func (x *SegmentDetail) GetNai() string {
+	if x != nil {
+		return x.Nai
+	}
+	return ""
+}
+
+func (x *SegmentDetail) GetSidStructure() *SidStructure {
+	if x != nil {
+		return x.SidStructure
+	}
+	return nil
+}
+
+func (x *SegmentDetail) GetKind() SegmentKind {
+	if x != nil {
+		return x.Kind
+	}
+	return SegmentKind_SEGMENT_KIND_UNSPECIFIED
+}
+
+func (x *SegmentDetail) GetDomainId() uint32 {
+	if x != nil && x.DomainId != nil {
+		return *x.DomainId
+	}
+	return 0
+}
+
 // Srv6Instruction is ready to program: the endpoint applies it without
 // re-encoding.
 type Srv6Instruction struct {
@@ -673,15 +1510,19 @@ type Srv6Instruction struct {
 	Segments []string `protobuf:"bytes,3,rep,name=segments,proto3" json:"segments,omitempty"`
 	// RFC 8754 SRH bytes, present only when segments has more than one entry.
 	Srh []byte `protobuf:"bytes,4,opt,name=srh,proto3" json:"srh,omitempty"`
-	// Relative weight within an instruction set; 0 means equal weighting.
-	Weight        uint32 `protobuf:"varint,5,opt,name=weight,proto3" json:"weight,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Relative weight within an instruction set. A segment list's weight is at
+	// least 1 (RFC 9256 makes 0 invalid): 0 on the wire means unset and is
+	// treated as 1, and the server never sends 0 to a headend.
+	Weight uint32 `protobuf:"varint,5,opt,name=weight,proto3" json:"weight,omitempty"`
+	// One entry per segment, for a router headend that asked for them.
+	SegmentDetails []*SegmentDetail `protobuf:"bytes,6,rep,name=segment_details,json=segmentDetails,proto3" json:"segment_details,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Srv6Instruction) Reset() {
 	*x = Srv6Instruction{}
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[4]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -693,7 +1534,7 @@ func (x *Srv6Instruction) String() string {
 func (*Srv6Instruction) ProtoMessage() {}
 
 func (x *Srv6Instruction) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[4]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -706,7 +1547,7 @@ func (x *Srv6Instruction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Srv6Instruction.ProtoReflect.Descriptor instead.
 func (*Srv6Instruction) Descriptor() ([]byte, []int) {
-	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{4}
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Srv6Instruction) GetEncapFlavor() EncapFlavor {
@@ -744,6 +1585,13 @@ func (x *Srv6Instruction) GetWeight() uint32 {
 	return 0
 }
 
+func (x *Srv6Instruction) GetSegmentDetails() []*SegmentDetail {
+	if x != nil {
+		return x.SegmentDetails
+	}
+	return nil
+}
+
 // BindingSidInstruction steers traffic to a binding SID on a PE or gateway,
 // where an SR policy that DDTE programs takes over. The path behind the
 // binding SID is never exposed to the endpoint.
@@ -757,7 +1605,7 @@ type BindingSidInstruction struct {
 
 func (x *BindingSidInstruction) Reset() {
 	*x = BindingSidInstruction{}
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[5]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -769,7 +1617,7 @@ func (x *BindingSidInstruction) String() string {
 func (*BindingSidInstruction) ProtoMessage() {}
 
 func (x *BindingSidInstruction) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[5]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -782,7 +1630,7 @@ func (x *BindingSidInstruction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BindingSidInstruction.ProtoReflect.Descriptor instead.
 func (*BindingSidInstruction) Descriptor() ([]byte, []int) {
-	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{5}
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *BindingSidInstruction) GetEncapFlavor() EncapFlavor {
@@ -813,7 +1661,7 @@ type Instruction struct {
 
 func (x *Instruction) Reset() {
 	*x = Instruction{}
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[6]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -825,7 +1673,7 @@ func (x *Instruction) String() string {
 func (*Instruction) ProtoMessage() {}
 
 func (x *Instruction) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[6]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -838,7 +1686,7 @@ func (x *Instruction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Instruction.ProtoReflect.Descriptor instead.
 func (*Instruction) Descriptor() ([]byte, []int) {
-	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{6}
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Instruction) GetKind() isInstruction_Kind {
@@ -884,16 +1732,17 @@ func (*Instruction_BindingSid) isInstruction_Kind() {}
 
 // UsidSequence is an ordered list of 16-bit uSIDs (values 0x0001-0xFFFF).
 type UsidSequence struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Usids         []uint32               `protobuf:"varint,1,rep,packed,name=usids,proto3" json:"usids,omitempty"`
-	Weight        uint32                 `protobuf:"varint,2,opt,name=weight,proto3" json:"weight,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Usids []uint32               `protobuf:"varint,1,rep,packed,name=usids,proto3" json:"usids,omitempty"`
+	// As Srv6Instruction.weight: at least 1, and 0 means unset (1).
+	Weight        uint32 `protobuf:"varint,2,opt,name=weight,proto3" json:"weight,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UsidSequence) Reset() {
 	*x = UsidSequence{}
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[7]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -905,7 +1754,7 @@ func (x *UsidSequence) String() string {
 func (*UsidSequence) ProtoMessage() {}
 
 func (x *UsidSequence) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[7]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -918,7 +1767,7 @@ func (x *UsidSequence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsidSequence.ProtoReflect.Descriptor instead.
 func (*UsidSequence) Descriptor() ([]byte, []int) {
-	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{7}
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *UsidSequence) GetUsids() []uint32 {
@@ -955,7 +1804,7 @@ type FactoredInstructions struct {
 
 func (x *FactoredInstructions) Reset() {
 	*x = FactoredInstructions{}
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[8]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -967,7 +1816,7 @@ func (x *FactoredInstructions) String() string {
 func (*FactoredInstructions) ProtoMessage() {}
 
 func (x *FactoredInstructions) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[8]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -980,7 +1829,7 @@ func (x *FactoredInstructions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FactoredInstructions.ProtoReflect.Descriptor instead.
 func (*FactoredInstructions) Descriptor() ([]byte, []int) {
-	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{8}
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *FactoredInstructions) GetUsidBlock() string {
@@ -1021,7 +1870,7 @@ type TopologyVersion struct {
 
 func (x *TopologyVersion) Reset() {
 	*x = TopologyVersion{}
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[9]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1033,7 +1882,7 @@ func (x *TopologyVersion) String() string {
 func (*TopologyVersion) ProtoMessage() {}
 
 func (x *TopologyVersion) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[9]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1046,7 +1895,7 @@ func (x *TopologyVersion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopologyVersion.ProtoReflect.Descriptor instead.
 func (*TopologyVersion) Descriptor() ([]byte, []int) {
-	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{9}
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *TopologyVersion) GetSequence() uint64 {
@@ -1069,7 +1918,7 @@ type Lease struct {
 
 func (x *Lease) Reset() {
 	*x = Lease{}
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[10]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1081,7 +1930,7 @@ func (x *Lease) String() string {
 func (*Lease) ProtoMessage() {}
 
 func (x *Lease) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[10]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1094,7 +1943,7 @@ func (x *Lease) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Lease.ProtoReflect.Descriptor instead.
 func (*Lease) Descriptor() ([]byte, []int) {
-	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{10}
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *Lease) GetLeaseId() string {
@@ -1133,7 +1982,7 @@ type MetricSummary struct {
 
 func (x *MetricSummary) Reset() {
 	*x = MetricSummary{}
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[11]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1145,7 +1994,7 @@ func (x *MetricSummary) String() string {
 func (*MetricSummary) ProtoMessage() {}
 
 func (x *MetricSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[11]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1158,7 +2007,7 @@ func (x *MetricSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetricSummary.ProtoReflect.Descriptor instead.
 func (*MetricSummary) Descriptor() ([]byte, []int) {
-	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{11}
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *MetricSummary) GetIgpMetric() uint32 {
@@ -1201,7 +2050,7 @@ type DebugInfo struct {
 
 func (x *DebugInfo) Reset() {
 	*x = DebugInfo{}
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[12]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1213,7 +2062,7 @@ func (x *DebugInfo) String() string {
 func (*DebugInfo) ProtoMessage() {}
 
 func (x *DebugInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[12]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1226,7 +2075,7 @@ func (x *DebugInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DebugInfo.ProtoReflect.Descriptor instead.
 func (*DebugInfo) Descriptor() ([]byte, []int) {
-	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{12}
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *DebugInfo) GetTopologyId() string {
@@ -1273,15 +2122,27 @@ type PathResult struct {
 	IntentTemplate *IntentTemplateRef `protobuf:"bytes,10,opt,name=intent_template,json=intentTemplate,proto3" json:"intent_template,omitempty"`
 	// The endpoint source address the path was computed for; matters when an
 	// endpoint declares several.
-	SourceAddress string     `protobuf:"bytes,11,opt,name=source_address,json=sourceAddress,proto3" json:"source_address,omitempty"`
-	Debug         *DebugInfo `protobuf:"bytes,15,opt,name=debug,proto3" json:"debug,omitempty"`
+	SourceAddress string `protobuf:"bytes,11,opt,name=source_address,json=sourceAddress,proto3" json:"source_address,omitempty"`
+	// The SR Policy this result is a candidate path of, for a colored request.
+	SrPolicy *SrPolicyKey `protobuf:"bytes,12,opt,name=sr_policy,json=srPolicy,proto3,oneof" json:"sr_policy,omitempty"`
+	// The primary candidate path, for a router headend.
+	CandidatePath *CandidatePathInfo `protobuf:"bytes,13,opt,name=candidate_path,json=candidatePath,proto3,oneof" json:"candidate_path,omitempty"`
+	// The backup as a second candidate path with a lower preference and its own
+	// discriminator, derived from the primary's.
+	BackupCandidatePath *CandidatePathInfo `protobuf:"bytes,14,opt,name=backup_candidate_path,json=backupCandidatePath,proto3,oneof" json:"backup_candidate_path,omitempty"`
+	Debug               *DebugInfo         `protobuf:"bytes,15,opt,name=debug,proto3" json:"debug,omitempty"`
+	// The bandwidth reserved for the whole result; unset if none was reserved.
+	// It is less than the request's bandwidth only if min_bandwidth_bps allowed.
+	ReservedBps *uint64 `protobuf:"varint,16,opt,name=reserved_bps,json=reservedBps,proto3,oneof" json:"reserved_bps,omitempty"`
+	// The association group the request belonged to, echoed.
+	Association   *Association `protobuf:"bytes,17,opt,name=association,proto3,oneof" json:"association,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PathResult) Reset() {
 	*x = PathResult{}
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[13]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1293,7 +2154,7 @@ func (x *PathResult) String() string {
 func (*PathResult) ProtoMessage() {}
 
 func (x *PathResult) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[13]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1306,7 +2167,7 @@ func (x *PathResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PathResult.ProtoReflect.Descriptor instead.
 func (*PathResult) Descriptor() ([]byte, []int) {
-	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{13}
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *PathResult) GetPathId() string {
@@ -1386,9 +2247,44 @@ func (x *PathResult) GetSourceAddress() string {
 	return ""
 }
 
+func (x *PathResult) GetSrPolicy() *SrPolicyKey {
+	if x != nil {
+		return x.SrPolicy
+	}
+	return nil
+}
+
+func (x *PathResult) GetCandidatePath() *CandidatePathInfo {
+	if x != nil {
+		return x.CandidatePath
+	}
+	return nil
+}
+
+func (x *PathResult) GetBackupCandidatePath() *CandidatePathInfo {
+	if x != nil {
+		return x.BackupCandidatePath
+	}
+	return nil
+}
+
 func (x *PathResult) GetDebug() *DebugInfo {
 	if x != nil {
 		return x.Debug
+	}
+	return nil
+}
+
+func (x *PathResult) GetReservedBps() uint64 {
+	if x != nil && x.ReservedBps != nil {
+		return *x.ReservedBps
+	}
+	return 0
+}
+
+func (x *PathResult) GetAssociation() *Association {
+	if x != nil {
+		return x.Association
 	}
 	return nil
 }
@@ -1412,6 +2308,7 @@ func (x *PathResult) GetDebug() *DebugInfo {
 //	REASON_UNIMPLEMENTED           UNIMPLEMENTED
 //	REASON_INVALID_REQUEST         INVALID_ARGUMENT
 //	REASON_RESOURCE_EXHAUSTED      RESOURCE_EXHAUSTED
+//	REASON_PROGRAMMING_FAILED      UNAVAILABLE
 //
 // A credential that does not resolve is plain UNAUTHENTICATED with no
 // ErrorDetail. A malformed request or a reached limit carries a reason too,
@@ -1423,13 +2320,16 @@ type ErrorDetail struct {
 	Message string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
 	// For REASON_CAPABILITY_INSUFFICIENT: the SID depth the path needs.
 	RequiredSidDepth uint32 `protobuf:"varint,3,opt,name=required_sid_depth,json=requiredSidDepth,proto3" json:"required_sid_depth,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// For REASON_RESERVATION_FAILED: the most bandwidth the agent could reserve
+	// for this request at this priority. Not topology.
+	AvailableBps  *uint64 `protobuf:"varint,4,opt,name=available_bps,json=availableBps,proto3,oneof" json:"available_bps,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ErrorDetail) Reset() {
 	*x = ErrorDetail{}
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[14]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1441,7 +2341,7 @@ func (x *ErrorDetail) String() string {
 func (*ErrorDetail) ProtoMessage() {}
 
 func (x *ErrorDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[14]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1454,7 +2354,7 @@ func (x *ErrorDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ErrorDetail.ProtoReflect.Descriptor instead.
 func (*ErrorDetail) Descriptor() ([]byte, []int) {
-	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{14}
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ErrorDetail) GetReason() Reason {
@@ -1478,6 +2378,13 @@ func (x *ErrorDetail) GetRequiredSidDepth() uint32 {
 	return 0
 }
 
+func (x *ErrorDetail) GetAvailableBps() uint64 {
+	if x != nil && x.AvailableBps != nil {
+		return *x.AvailableBps
+	}
+	return 0
+}
+
 // Provenance records where an attribute value came from and how fresh it is.
 type Provenance struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
@@ -1492,7 +2399,7 @@ type Provenance struct {
 
 func (x *Provenance) Reset() {
 	*x = Provenance{}
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[15]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1504,7 +2411,7 @@ func (x *Provenance) String() string {
 func (*Provenance) ProtoMessage() {}
 
 func (x *Provenance) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[15]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1517,7 +2424,7 @@ func (x *Provenance) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Provenance.ProtoReflect.Descriptor instead.
 func (*Provenance) Descriptor() ([]byte, []int) {
-	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{15}
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *Provenance) GetSource() string {
@@ -1559,7 +2466,7 @@ type StringList struct {
 
 func (x *StringList) Reset() {
 	*x = StringList{}
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[16]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1571,7 +2478,7 @@ func (x *StringList) String() string {
 func (*StringList) ProtoMessage() {}
 
 func (x *StringList) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[16]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1584,7 +2491,7 @@ func (x *StringList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StringList.ProtoReflect.Descriptor instead.
 func (*StringList) Descriptor() ([]byte, []int) {
-	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{16}
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *StringList) GetValues() []string {
@@ -1612,7 +2519,7 @@ type AttributeValue struct {
 
 func (x *AttributeValue) Reset() {
 	*x = AttributeValue{}
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[17]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1624,7 +2531,7 @@ func (x *AttributeValue) String() string {
 func (*AttributeValue) ProtoMessage() {}
 
 func (x *AttributeValue) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[17]
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1637,7 +2544,7 @@ func (x *AttributeValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttributeValue.ProtoReflect.Descriptor instead.
 func (*AttributeValue) Descriptor() ([]byte, []int) {
-	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{17}
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *AttributeValue) GetValue() isAttributeValue_Value {
@@ -1745,12 +2652,47 @@ const file_ddte_common_v1alpha1_common_proto_rawDesc = "" +
 	"\fservice_name\x18\x03 \x01(\tH\x00R\vserviceNameB\b\n" +
 	"\x06target\"'\n" +
 	"\x11IntentTemplateRef\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"\xc2\x01\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"Y\n" +
+	"\vSrPolicyKey\x12\x18\n" +
+	"\aheadend\x18\x01 \x01(\tR\aheadend\x12\x14\n" +
+	"\x05color\x18\x02 \x01(\rR\x05color\x12\x1a\n" +
+	"\bendpoint\x18\x03 \x01(\tR\bendpoint\"E\n" +
+	"\x17CandidatePathOriginator\x12\x10\n" +
+	"\x03asn\x18\x01 \x01(\rR\x03asn\x12\x18\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\"\xd5\x01\n" +
+	"\x0fCandidatePathId\x12M\n" +
+	"\x0fprotocol_origin\x18\x01 \x01(\x0e2$.ddte.common.v1alpha1.ProtocolOriginR\x0eprotocolOrigin\x12M\n" +
+	"\n" +
+	"originator\x18\x02 \x01(\v2-.ddte.common.v1alpha1.CandidatePathOriginatorR\n" +
+	"originator\x12$\n" +
+	"\rdiscriminator\x18\x03 \x01(\rR\rdiscriminator\"\x8c\x01\n" +
+	"\x11CandidatePathInfo\x125\n" +
+	"\x02id\x18\x01 \x01(\v2%.ddte.common.v1alpha1.CandidatePathIdR\x02id\x12\x1e\n" +
+	"\n" +
+	"preference\x18\x02 \x01(\rR\n" +
+	"preference\x12\x17\n" +
+	"\x04name\x18\x03 \x01(\tH\x00R\x04name\x88\x01\x01B\a\n" +
+	"\x05_name\")\n" +
+	"\fPathClassKey\x12\x19\n" +
+	"\bclass_id\x18\x01 \x01(\tR\aclassId\"\xa2\x01\n" +
+	"\x10ReservationOwner\x12@\n" +
+	"\tsr_policy\x18\x01 \x01(\v2!.ddte.common.v1alpha1.SrPolicyKeyH\x00R\bsrPolicy\x12C\n" +
+	"\n" +
+	"path_class\x18\x02 \x01(\v2\".ddte.common.v1alpha1.PathClassKeyH\x00R\tpathClassB\a\n" +
+	"\x05owner\"\x8f\x01\n" +
+	"\fDisjointness\x125\n" +
+	"\x05level\x18\x01 \x01(\x0e2\x1f.ddte.common.v1alpha1.DiversityR\x05level\x12\x16\n" +
+	"\x06strict\x18\x02 \x01(\bR\x06strict\x120\n" +
+	"\x14prefer_shortest_path\x18\x03 \x01(\bR\x12preferShortestPath\"\xa0\x01\n" +
+	"\vAssociation\x129\n" +
+	"\x04type\x18\x01 \x01(\x0e2%.ddte.common.v1alpha1.AssociationTypeR\x04type\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12F\n" +
+	"\fdisjointness\x18\x03 \x01(\v2\".ddte.common.v1alpha1.DisjointnessR\fdisjointness\"\xc2\x01\n" +
 	"\fSidStructure\x120\n" +
 	"\x14locator_block_length\x18\x01 \x01(\rR\x12locatorBlockLength\x12.\n" +
 	"\x13locator_node_length\x18\x02 \x01(\rR\x11locatorNodeLength\x12'\n" +
 	"\x0ffunction_length\x18\x03 \x01(\rR\x0efunctionLength\x12'\n" +
-	"\x0fargument_length\x18\x04 \x01(\rR\x0eargumentLength\"\xb0\x03\n" +
+	"\x0fargument_length\x18\x04 \x01(\rR\x0eargumentLength\"\x8b\x04\n" +
 	"\fCapabilities\x12\"\n" +
 	"\rmax_sid_depth\x18\x01 \x01(\rR\vmaxSidDepth\x12F\n" +
 	"\rencap_flavors\x18\x02 \x03(\x0e2!.ddte.common.v1alpha1.EncapFlavorR\fencapFlavors\x12=\n" +
@@ -1760,13 +2702,24 @@ const file_ddte_common_v1alpha1_common_proto_rawDesc = "" +
 	"usidFormat\x12V\n" +
 	"\x12programming_target\x18\x05 \x01(\x0e2'.ddte.common.v1alpha1.ProgrammingTargetR\x11programmingTarget\x12)\n" +
 	"\x10probes_supported\x18\x06 \x01(\bR\x0fprobesSupported\x12-\n" +
-	"\x12factored_supported\x18\a \x01(\bR\x11factoredSupported\"\xca\x01\n" +
+	"\x12factored_supported\x18\a \x01(\bR\x11factoredSupported\x12-\n" +
+	"\x12weighted_supported\x18\b \x01(\bR\x11weightedSupported\x12*\n" +
+	"\x11max_segment_lists\x18\t \x01(\rR\x0fmaxSegmentLists\"\xf4\x01\n" +
+	"\rSegmentDetail\x12!\n" +
+	"\fsegment_type\x18\x01 \x01(\rR\vsegmentType\x12\x10\n" +
+	"\x03nai\x18\x02 \x01(\tR\x03nai\x12G\n" +
+	"\rsid_structure\x18\x03 \x01(\v2\".ddte.common.v1alpha1.SidStructureR\fsidStructure\x125\n" +
+	"\x04kind\x18\x04 \x01(\x0e2!.ddte.common.v1alpha1.SegmentKindR\x04kind\x12 \n" +
+	"\tdomain_id\x18\x05 \x01(\rH\x00R\bdomainId\x88\x01\x01B\f\n" +
+	"\n" +
+	"_domain_id\"\x98\x02\n" +
 	"\x0fSrv6Instruction\x12D\n" +
 	"\fencap_flavor\x18\x01 \x01(\x0e2!.ddte.common.v1alpha1.EncapFlavorR\vencapFlavor\x12+\n" +
 	"\x11outer_destination\x18\x02 \x01(\tR\x10outerDestination\x12\x1a\n" +
 	"\bsegments\x18\x03 \x03(\tR\bsegments\x12\x10\n" +
 	"\x03srh\x18\x04 \x01(\fR\x03srh\x12\x16\n" +
-	"\x06weight\x18\x05 \x01(\rR\x06weight\"~\n" +
+	"\x06weight\x18\x05 \x01(\rR\x06weight\x12L\n" +
+	"\x0fsegment_details\x18\x06 \x03(\v2#.ddte.common.v1alpha1.SegmentDetailR\x0esegmentDetails\"~\n" +
 	"\x15BindingSidInstruction\x12D\n" +
 	"\fencap_flavor\x18\x01 \x01(\x0e2!.ddte.common.v1alpha1.EncapFlavorR\vencapFlavor\x12\x1f\n" +
 	"\vbinding_sid\x18\x02 \x01(\tR\n" +
@@ -1810,7 +2763,7 @@ const file_ddte_common_v1alpha1_common_proto_rawDesc = "" +
 	"topologyId\x12\x1d\n" +
 	"\n" +
 	"vertex_ids\x18\x02 \x03(\tR\tvertexIds\x12\x19\n" +
-	"\bedge_ids\x18\x03 \x03(\tR\aedgeIds\"\xd8\x05\n" +
+	"\bedge_ids\x18\x03 \x03(\tR\aedgeIds\"\xa2\t\n" +
 	"\n" +
 	"PathResult\x12\x17\n" +
 	"\apath_id\x18\x01 \x01(\tR\x06pathId\x12P\n" +
@@ -1824,12 +2777,25 @@ const file_ddte_common_v1alpha1_common_proto_rawDesc = "" +
 	"\x12destination_prefix\x18\t \x01(\tR\x11destinationPrefix\x12P\n" +
 	"\x0fintent_template\x18\n" +
 	" \x01(\v2'.ddte.common.v1alpha1.IntentTemplateRefR\x0eintentTemplate\x12%\n" +
-	"\x0esource_address\x18\v \x01(\tR\rsourceAddress\x125\n" +
-	"\x05debug\x18\x0f \x01(\v2\x1f.ddte.common.v1alpha1.DebugInfoR\x05debug\"\x8b\x01\n" +
+	"\x0esource_address\x18\v \x01(\tR\rsourceAddress\x12C\n" +
+	"\tsr_policy\x18\f \x01(\v2!.ddte.common.v1alpha1.SrPolicyKeyH\x00R\bsrPolicy\x88\x01\x01\x12S\n" +
+	"\x0ecandidate_path\x18\r \x01(\v2'.ddte.common.v1alpha1.CandidatePathInfoH\x01R\rcandidatePath\x88\x01\x01\x12`\n" +
+	"\x15backup_candidate_path\x18\x0e \x01(\v2'.ddte.common.v1alpha1.CandidatePathInfoH\x02R\x13backupCandidatePath\x88\x01\x01\x125\n" +
+	"\x05debug\x18\x0f \x01(\v2\x1f.ddte.common.v1alpha1.DebugInfoR\x05debug\x12&\n" +
+	"\freserved_bps\x18\x10 \x01(\x04H\x03R\vreservedBps\x88\x01\x01\x12H\n" +
+	"\vassociation\x18\x11 \x01(\v2!.ddte.common.v1alpha1.AssociationH\x04R\vassociation\x88\x01\x01B\f\n" +
+	"\n" +
+	"_sr_policyB\x11\n" +
+	"\x0f_candidate_pathB\x18\n" +
+	"\x16_backup_candidate_pathB\x0f\n" +
+	"\r_reserved_bpsB\x0e\n" +
+	"\f_association\"\xc7\x01\n" +
 	"\vErrorDetail\x124\n" +
 	"\x06reason\x18\x01 \x01(\x0e2\x1c.ddte.common.v1alpha1.ReasonR\x06reason\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12,\n" +
-	"\x12required_sid_depth\x18\x03 \x01(\rR\x10requiredSidDepth\"\xb0\x01\n" +
+	"\x12required_sid_depth\x18\x03 \x01(\rR\x10requiredSidDepth\x12(\n" +
+	"\ravailable_bps\x18\x04 \x01(\x04H\x00R\favailableBps\x88\x01\x01B\x10\n" +
+	"\x0e_available_bps\"\xb0\x01\n" +
 	"\n" +
 	"Provenance\x12\x16\n" +
 	"\x06source\x18\x01 \x01(\tR\x06source\x12=\n" +
@@ -1852,14 +2818,31 @@ const file_ddte_common_v1alpha1_common_proto_rawDesc = "" +
 	"provenance\x18\n" +
 	" \x01(\v2 .ddte.common.v1alpha1.ProvenanceR\n" +
 	"provenanceB\a\n" +
-	"\x05value*\x8f\x01\n" +
+	"\x05value*\xb3\x01\n" +
+	"\x0eProtocolOrigin\x12\x1f\n" +
+	"\x1bPROTOCOL_ORIGIN_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14PROTOCOL_ORIGIN_PCEP\x10\n" +
+	"\x12!\n" +
+	"\x1dPROTOCOL_ORIGIN_BGP_SR_POLICY\x10\x14\x12!\n" +
+	"\x1dPROTOCOL_ORIGIN_CONFIGURATION\x10\x1e\x12 \n" +
+	"\x1bPROTOCOL_ORIGIN_APPLICATION\x10\x80\x01*\xc1\x01\n" +
+	"\x12CandidatePathState\x12$\n" +
+	" CANDIDATE_PATH_STATE_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bCANDIDATE_PATH_STATE_ACTIVE\x10\x01\x12\x1f\n" +
+	"\x1bCANDIDATE_PATH_STATE_BACKUP\x10\x02\x12!\n" +
+	"\x1dCANDIDATE_PATH_STATE_INACTIVE\x10\x03\x12 \n" +
+	"\x1cCANDIDATE_PATH_STATE_INVALID\x10\x04*\x8f\x01\n" +
 	"\tDiversity\x12\x19\n" +
 	"\x15DIVERSITY_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eDIVERSITY_NONE\x10\x01\x12\x12\n" +
 	"\x0eDIVERSITY_LINK\x10\x02\x12\x12\n" +
 	"\x0eDIVERSITY_NODE\x10\x03\x12\x12\n" +
 	"\x0eDIVERSITY_SRLG\x10\x04\x12\x17\n" +
-	"\x13DIVERSITY_SRLG_NODE\x10\x05*\xa5\x01\n" +
+	"\x13DIVERSITY_SRLG_NODE\x10\x05*r\n" +
+	"\x0fAssociationType\x12 \n" +
+	"\x1cASSOCIATION_TYPE_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19ASSOCIATION_TYPE_DISJOINT\x10\x01\x12\x1e\n" +
+	"\x1aASSOCIATION_TYPE_CO_ROUTED\x10\x02*\xa5\x01\n" +
 	"\vEncapFlavor\x12\x1c\n" +
 	"\x18ENCAP_FLAVOR_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15ENCAP_FLAVOR_H_ENCAPS\x10\x01\x12\x1d\n" +
@@ -1877,7 +2860,13 @@ const file_ddte_common_v1alpha1_common_proto_rawDesc = "" +
 	"\x17PROGRAMMING_TARGET_EBPF\x10\x02\x12\x1c\n" +
 	"\x18PROGRAMMING_TARGET_IOSXR\x10\x03\x12\x1f\n" +
 	"\x1bPROGRAMMING_TARGET_SMARTNIC\x10\x04\x12\x1c\n" +
-	"\x18PROGRAMMING_TARGET_OTHER\x10\x0f*\xc8\x02\n" +
+	"\x18PROGRAMMING_TARGET_OTHER\x10\x0f*\x9b\x01\n" +
+	"\vSegmentKind\x12\x1c\n" +
+	"\x18SEGMENT_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11SEGMENT_KIND_NODE\x10\x01\x12\x1a\n" +
+	"\x16SEGMENT_KIND_ADJACENCY\x10\x02\x12\x19\n" +
+	"\x15SEGMENT_KIND_EPE_PEER\x10\x03\x12 \n" +
+	"\x1cSEGMENT_KIND_FOREIGN_BINDING\x10\x04*\xe7\x02\n" +
 	"\x06Reason\x12\x16\n" +
 	"\x12REASON_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14REASON_OUT_OF_POLICY\x10\x01\x12\"\n" +
@@ -1891,7 +2880,8 @@ const file_ddte_common_v1alpha1_common_proto_rawDesc = "" +
 	"\x14REASON_UNIMPLEMENTED\x10\t\x12\x1a\n" +
 	"\x16REASON_INVALID_REQUEST\x10\n" +
 	"\x12\x1d\n" +
-	"\x19REASON_RESOURCE_EXHAUSTED\x10\vB\xe8\x01\n" +
+	"\x19REASON_RESOURCE_EXHAUSTED\x10\v\x12\x1d\n" +
+	"\x19REASON_PROGRAMMING_FAILED\x10\fB\xe8\x01\n" +
 	"\x18com.ddte.common.v1alpha1B\vCommonProtoP\x01ZMgithub.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1;commonv1alpha1\xa2\x02\x03DCX\xaa\x02\x14Ddte.Common.V1alpha1\xca\x02\x14Ddte\\Common\\V1alpha1\xe2\x02 Ddte\\Common\\V1alpha1\\GPBMetadata\xea\x02\x16Ddte::Common::V1alpha1b\x06proto3"
 
 var (
@@ -1906,70 +2896,98 @@ func file_ddte_common_v1alpha1_common_proto_rawDescGZIP() []byte {
 	return file_ddte_common_v1alpha1_common_proto_rawDescData
 }
 
-var file_ddte_common_v1alpha1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_ddte_common_v1alpha1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_ddte_common_v1alpha1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
+var file_ddte_common_v1alpha1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
 var file_ddte_common_v1alpha1_common_proto_goTypes = []any{
-	(Diversity)(0),                // 0: ddte.common.v1alpha1.Diversity
-	(EncapFlavor)(0),              // 1: ddte.common.v1alpha1.EncapFlavor
-	(UsidMode)(0),                 // 2: ddte.common.v1alpha1.UsidMode
-	(ProgrammingTarget)(0),        // 3: ddte.common.v1alpha1.ProgrammingTarget
-	(Reason)(0),                   // 4: ddte.common.v1alpha1.Reason
-	(*Destination)(nil),           // 5: ddte.common.v1alpha1.Destination
-	(*IntentTemplateRef)(nil),     // 6: ddte.common.v1alpha1.IntentTemplateRef
-	(*SidStructure)(nil),          // 7: ddte.common.v1alpha1.SidStructure
-	(*Capabilities)(nil),          // 8: ddte.common.v1alpha1.Capabilities
-	(*Srv6Instruction)(nil),       // 9: ddte.common.v1alpha1.Srv6Instruction
-	(*BindingSidInstruction)(nil), // 10: ddte.common.v1alpha1.BindingSidInstruction
-	(*Instruction)(nil),           // 11: ddte.common.v1alpha1.Instruction
-	(*UsidSequence)(nil),          // 12: ddte.common.v1alpha1.UsidSequence
-	(*FactoredInstructions)(nil),  // 13: ddte.common.v1alpha1.FactoredInstructions
-	(*TopologyVersion)(nil),       // 14: ddte.common.v1alpha1.TopologyVersion
-	(*Lease)(nil),                 // 15: ddte.common.v1alpha1.Lease
-	(*MetricSummary)(nil),         // 16: ddte.common.v1alpha1.MetricSummary
-	(*DebugInfo)(nil),             // 17: ddte.common.v1alpha1.DebugInfo
-	(*PathResult)(nil),            // 18: ddte.common.v1alpha1.PathResult
-	(*ErrorDetail)(nil),           // 19: ddte.common.v1alpha1.ErrorDetail
-	(*Provenance)(nil),            // 20: ddte.common.v1alpha1.Provenance
-	(*StringList)(nil),            // 21: ddte.common.v1alpha1.StringList
-	(*AttributeValue)(nil),        // 22: ddte.common.v1alpha1.AttributeValue
-	nil,                           // 23: ddte.common.v1alpha1.FactoredInstructions.DestinationHalvesEntry
-	(*timestamppb.Timestamp)(nil), // 24: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),   // 25: google.protobuf.Duration
+	(ProtocolOrigin)(0),             // 0: ddte.common.v1alpha1.ProtocolOrigin
+	(CandidatePathState)(0),         // 1: ddte.common.v1alpha1.CandidatePathState
+	(Diversity)(0),                  // 2: ddte.common.v1alpha1.Diversity
+	(AssociationType)(0),            // 3: ddte.common.v1alpha1.AssociationType
+	(EncapFlavor)(0),                // 4: ddte.common.v1alpha1.EncapFlavor
+	(UsidMode)(0),                   // 5: ddte.common.v1alpha1.UsidMode
+	(ProgrammingTarget)(0),          // 6: ddte.common.v1alpha1.ProgrammingTarget
+	(SegmentKind)(0),                // 7: ddte.common.v1alpha1.SegmentKind
+	(Reason)(0),                     // 8: ddte.common.v1alpha1.Reason
+	(*Destination)(nil),             // 9: ddte.common.v1alpha1.Destination
+	(*IntentTemplateRef)(nil),       // 10: ddte.common.v1alpha1.IntentTemplateRef
+	(*SrPolicyKey)(nil),             // 11: ddte.common.v1alpha1.SrPolicyKey
+	(*CandidatePathOriginator)(nil), // 12: ddte.common.v1alpha1.CandidatePathOriginator
+	(*CandidatePathId)(nil),         // 13: ddte.common.v1alpha1.CandidatePathId
+	(*CandidatePathInfo)(nil),       // 14: ddte.common.v1alpha1.CandidatePathInfo
+	(*PathClassKey)(nil),            // 15: ddte.common.v1alpha1.PathClassKey
+	(*ReservationOwner)(nil),        // 16: ddte.common.v1alpha1.ReservationOwner
+	(*Disjointness)(nil),            // 17: ddte.common.v1alpha1.Disjointness
+	(*Association)(nil),             // 18: ddte.common.v1alpha1.Association
+	(*SidStructure)(nil),            // 19: ddte.common.v1alpha1.SidStructure
+	(*Capabilities)(nil),            // 20: ddte.common.v1alpha1.Capabilities
+	(*SegmentDetail)(nil),           // 21: ddte.common.v1alpha1.SegmentDetail
+	(*Srv6Instruction)(nil),         // 22: ddte.common.v1alpha1.Srv6Instruction
+	(*BindingSidInstruction)(nil),   // 23: ddte.common.v1alpha1.BindingSidInstruction
+	(*Instruction)(nil),             // 24: ddte.common.v1alpha1.Instruction
+	(*UsidSequence)(nil),            // 25: ddte.common.v1alpha1.UsidSequence
+	(*FactoredInstructions)(nil),    // 26: ddte.common.v1alpha1.FactoredInstructions
+	(*TopologyVersion)(nil),         // 27: ddte.common.v1alpha1.TopologyVersion
+	(*Lease)(nil),                   // 28: ddte.common.v1alpha1.Lease
+	(*MetricSummary)(nil),           // 29: ddte.common.v1alpha1.MetricSummary
+	(*DebugInfo)(nil),               // 30: ddte.common.v1alpha1.DebugInfo
+	(*PathResult)(nil),              // 31: ddte.common.v1alpha1.PathResult
+	(*ErrorDetail)(nil),             // 32: ddte.common.v1alpha1.ErrorDetail
+	(*Provenance)(nil),              // 33: ddte.common.v1alpha1.Provenance
+	(*StringList)(nil),              // 34: ddte.common.v1alpha1.StringList
+	(*AttributeValue)(nil),          // 35: ddte.common.v1alpha1.AttributeValue
+	nil,                             // 36: ddte.common.v1alpha1.FactoredInstructions.DestinationHalvesEntry
+	(*timestamppb.Timestamp)(nil),   // 37: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),     // 38: google.protobuf.Duration
 }
 var file_ddte_common_v1alpha1_common_proto_depIdxs = []int32{
-	1,  // 0: ddte.common.v1alpha1.Capabilities.encap_flavors:type_name -> ddte.common.v1alpha1.EncapFlavor
-	2,  // 1: ddte.common.v1alpha1.Capabilities.usid_modes:type_name -> ddte.common.v1alpha1.UsidMode
-	7,  // 2: ddte.common.v1alpha1.Capabilities.usid_format:type_name -> ddte.common.v1alpha1.SidStructure
-	3,  // 3: ddte.common.v1alpha1.Capabilities.programming_target:type_name -> ddte.common.v1alpha1.ProgrammingTarget
-	1,  // 4: ddte.common.v1alpha1.Srv6Instruction.encap_flavor:type_name -> ddte.common.v1alpha1.EncapFlavor
-	1,  // 5: ddte.common.v1alpha1.BindingSidInstruction.encap_flavor:type_name -> ddte.common.v1alpha1.EncapFlavor
-	9,  // 6: ddte.common.v1alpha1.Instruction.srv6:type_name -> ddte.common.v1alpha1.Srv6Instruction
-	10, // 7: ddte.common.v1alpha1.Instruction.binding_sid:type_name -> ddte.common.v1alpha1.BindingSidInstruction
-	1,  // 8: ddte.common.v1alpha1.FactoredInstructions.encap_flavor:type_name -> ddte.common.v1alpha1.EncapFlavor
-	12, // 9: ddte.common.v1alpha1.FactoredInstructions.path_halves:type_name -> ddte.common.v1alpha1.UsidSequence
-	23, // 10: ddte.common.v1alpha1.FactoredInstructions.destination_halves:type_name -> ddte.common.v1alpha1.FactoredInstructions.DestinationHalvesEntry
-	24, // 11: ddte.common.v1alpha1.Lease.expires_at:type_name -> google.protobuf.Timestamp
-	25, // 12: ddte.common.v1alpha1.Lease.renew_interval:type_name -> google.protobuf.Duration
-	14, // 13: ddte.common.v1alpha1.PathResult.topology_version:type_name -> ddte.common.v1alpha1.TopologyVersion
-	15, // 14: ddte.common.v1alpha1.PathResult.lease:type_name -> ddte.common.v1alpha1.Lease
-	11, // 15: ddte.common.v1alpha1.PathResult.primary:type_name -> ddte.common.v1alpha1.Instruction
-	11, // 16: ddte.common.v1alpha1.PathResult.backup:type_name -> ddte.common.v1alpha1.Instruction
-	13, // 17: ddte.common.v1alpha1.PathResult.factored:type_name -> ddte.common.v1alpha1.FactoredInstructions
-	16, // 18: ddte.common.v1alpha1.PathResult.metrics:type_name -> ddte.common.v1alpha1.MetricSummary
-	0,  // 19: ddte.common.v1alpha1.PathResult.achieved_diversity:type_name -> ddte.common.v1alpha1.Diversity
-	6,  // 20: ddte.common.v1alpha1.PathResult.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
-	17, // 21: ddte.common.v1alpha1.PathResult.debug:type_name -> ddte.common.v1alpha1.DebugInfo
-	4,  // 22: ddte.common.v1alpha1.ErrorDetail.reason:type_name -> ddte.common.v1alpha1.Reason
-	24, // 23: ddte.common.v1alpha1.Provenance.collected_at:type_name -> google.protobuf.Timestamp
-	25, // 24: ddte.common.v1alpha1.Provenance.ttl:type_name -> google.protobuf.Duration
-	21, // 25: ddte.common.v1alpha1.AttributeValue.string_list_value:type_name -> ddte.common.v1alpha1.StringList
-	20, // 26: ddte.common.v1alpha1.AttributeValue.provenance:type_name -> ddte.common.v1alpha1.Provenance
-	12, // 27: ddte.common.v1alpha1.FactoredInstructions.DestinationHalvesEntry.value:type_name -> ddte.common.v1alpha1.UsidSequence
-	28, // [28:28] is the sub-list for method output_type
-	28, // [28:28] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	0,  // 0: ddte.common.v1alpha1.CandidatePathId.protocol_origin:type_name -> ddte.common.v1alpha1.ProtocolOrigin
+	12, // 1: ddte.common.v1alpha1.CandidatePathId.originator:type_name -> ddte.common.v1alpha1.CandidatePathOriginator
+	13, // 2: ddte.common.v1alpha1.CandidatePathInfo.id:type_name -> ddte.common.v1alpha1.CandidatePathId
+	11, // 3: ddte.common.v1alpha1.ReservationOwner.sr_policy:type_name -> ddte.common.v1alpha1.SrPolicyKey
+	15, // 4: ddte.common.v1alpha1.ReservationOwner.path_class:type_name -> ddte.common.v1alpha1.PathClassKey
+	2,  // 5: ddte.common.v1alpha1.Disjointness.level:type_name -> ddte.common.v1alpha1.Diversity
+	3,  // 6: ddte.common.v1alpha1.Association.type:type_name -> ddte.common.v1alpha1.AssociationType
+	17, // 7: ddte.common.v1alpha1.Association.disjointness:type_name -> ddte.common.v1alpha1.Disjointness
+	4,  // 8: ddte.common.v1alpha1.Capabilities.encap_flavors:type_name -> ddte.common.v1alpha1.EncapFlavor
+	5,  // 9: ddte.common.v1alpha1.Capabilities.usid_modes:type_name -> ddte.common.v1alpha1.UsidMode
+	19, // 10: ddte.common.v1alpha1.Capabilities.usid_format:type_name -> ddte.common.v1alpha1.SidStructure
+	6,  // 11: ddte.common.v1alpha1.Capabilities.programming_target:type_name -> ddte.common.v1alpha1.ProgrammingTarget
+	19, // 12: ddte.common.v1alpha1.SegmentDetail.sid_structure:type_name -> ddte.common.v1alpha1.SidStructure
+	7,  // 13: ddte.common.v1alpha1.SegmentDetail.kind:type_name -> ddte.common.v1alpha1.SegmentKind
+	4,  // 14: ddte.common.v1alpha1.Srv6Instruction.encap_flavor:type_name -> ddte.common.v1alpha1.EncapFlavor
+	21, // 15: ddte.common.v1alpha1.Srv6Instruction.segment_details:type_name -> ddte.common.v1alpha1.SegmentDetail
+	4,  // 16: ddte.common.v1alpha1.BindingSidInstruction.encap_flavor:type_name -> ddte.common.v1alpha1.EncapFlavor
+	22, // 17: ddte.common.v1alpha1.Instruction.srv6:type_name -> ddte.common.v1alpha1.Srv6Instruction
+	23, // 18: ddte.common.v1alpha1.Instruction.binding_sid:type_name -> ddte.common.v1alpha1.BindingSidInstruction
+	4,  // 19: ddte.common.v1alpha1.FactoredInstructions.encap_flavor:type_name -> ddte.common.v1alpha1.EncapFlavor
+	25, // 20: ddte.common.v1alpha1.FactoredInstructions.path_halves:type_name -> ddte.common.v1alpha1.UsidSequence
+	36, // 21: ddte.common.v1alpha1.FactoredInstructions.destination_halves:type_name -> ddte.common.v1alpha1.FactoredInstructions.DestinationHalvesEntry
+	37, // 22: ddte.common.v1alpha1.Lease.expires_at:type_name -> google.protobuf.Timestamp
+	38, // 23: ddte.common.v1alpha1.Lease.renew_interval:type_name -> google.protobuf.Duration
+	27, // 24: ddte.common.v1alpha1.PathResult.topology_version:type_name -> ddte.common.v1alpha1.TopologyVersion
+	28, // 25: ddte.common.v1alpha1.PathResult.lease:type_name -> ddte.common.v1alpha1.Lease
+	24, // 26: ddte.common.v1alpha1.PathResult.primary:type_name -> ddte.common.v1alpha1.Instruction
+	24, // 27: ddte.common.v1alpha1.PathResult.backup:type_name -> ddte.common.v1alpha1.Instruction
+	26, // 28: ddte.common.v1alpha1.PathResult.factored:type_name -> ddte.common.v1alpha1.FactoredInstructions
+	29, // 29: ddte.common.v1alpha1.PathResult.metrics:type_name -> ddte.common.v1alpha1.MetricSummary
+	2,  // 30: ddte.common.v1alpha1.PathResult.achieved_diversity:type_name -> ddte.common.v1alpha1.Diversity
+	10, // 31: ddte.common.v1alpha1.PathResult.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
+	11, // 32: ddte.common.v1alpha1.PathResult.sr_policy:type_name -> ddte.common.v1alpha1.SrPolicyKey
+	14, // 33: ddte.common.v1alpha1.PathResult.candidate_path:type_name -> ddte.common.v1alpha1.CandidatePathInfo
+	14, // 34: ddte.common.v1alpha1.PathResult.backup_candidate_path:type_name -> ddte.common.v1alpha1.CandidatePathInfo
+	30, // 35: ddte.common.v1alpha1.PathResult.debug:type_name -> ddte.common.v1alpha1.DebugInfo
+	18, // 36: ddte.common.v1alpha1.PathResult.association:type_name -> ddte.common.v1alpha1.Association
+	8,  // 37: ddte.common.v1alpha1.ErrorDetail.reason:type_name -> ddte.common.v1alpha1.Reason
+	37, // 38: ddte.common.v1alpha1.Provenance.collected_at:type_name -> google.protobuf.Timestamp
+	38, // 39: ddte.common.v1alpha1.Provenance.ttl:type_name -> google.protobuf.Duration
+	34, // 40: ddte.common.v1alpha1.AttributeValue.string_list_value:type_name -> ddte.common.v1alpha1.StringList
+	33, // 41: ddte.common.v1alpha1.AttributeValue.provenance:type_name -> ddte.common.v1alpha1.Provenance
+	25, // 42: ddte.common.v1alpha1.FactoredInstructions.DestinationHalvesEntry.value:type_name -> ddte.common.v1alpha1.UsidSequence
+	43, // [43:43] is the sub-list for method output_type
+	43, // [43:43] is the sub-list for method input_type
+	43, // [43:43] is the sub-list for extension type_name
+	43, // [43:43] is the sub-list for extension extendee
+	0,  // [0:43] is the sub-list for field type_name
 }
 
 func init() { file_ddte_common_v1alpha1_common_proto_init() }
@@ -1982,12 +3000,20 @@ func file_ddte_common_v1alpha1_common_proto_init() {
 		(*Destination_Prefix)(nil),
 		(*Destination_ServiceName)(nil),
 	}
-	file_ddte_common_v1alpha1_common_proto_msgTypes[6].OneofWrappers = []any{
+	file_ddte_common_v1alpha1_common_proto_msgTypes[5].OneofWrappers = []any{}
+	file_ddte_common_v1alpha1_common_proto_msgTypes[7].OneofWrappers = []any{
+		(*ReservationOwner_SrPolicy)(nil),
+		(*ReservationOwner_PathClass)(nil),
+	}
+	file_ddte_common_v1alpha1_common_proto_msgTypes[12].OneofWrappers = []any{}
+	file_ddte_common_v1alpha1_common_proto_msgTypes[15].OneofWrappers = []any{
 		(*Instruction_Srv6)(nil),
 		(*Instruction_BindingSid)(nil),
 	}
-	file_ddte_common_v1alpha1_common_proto_msgTypes[11].OneofWrappers = []any{}
-	file_ddte_common_v1alpha1_common_proto_msgTypes[17].OneofWrappers = []any{
+	file_ddte_common_v1alpha1_common_proto_msgTypes[20].OneofWrappers = []any{}
+	file_ddte_common_v1alpha1_common_proto_msgTypes[22].OneofWrappers = []any{}
+	file_ddte_common_v1alpha1_common_proto_msgTypes[23].OneofWrappers = []any{}
+	file_ddte_common_v1alpha1_common_proto_msgTypes[26].OneofWrappers = []any{
 		(*AttributeValue_StringValue)(nil),
 		(*AttributeValue_IntValue)(nil),
 		(*AttributeValue_DoubleValue)(nil),
@@ -1999,8 +3025,8 @@ func file_ddte_common_v1alpha1_common_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ddte_common_v1alpha1_common_proto_rawDesc), len(file_ddte_common_v1alpha1_common_proto_rawDesc)),
-			NumEnums:      5,
-			NumMessages:   19,
+			NumEnums:      9,
+			NumMessages:   28,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

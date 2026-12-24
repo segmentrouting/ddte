@@ -36,6 +36,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	EndpointService_Session_FullMethodName       = "/ddte.endpoint.v1alpha1.EndpointService/Session"
 	EndpointService_RequestPath_FullMethodName   = "/ddte.endpoint.v1alpha1.EndpointService/RequestPath"
+	EndpointService_ReservePaths_FullMethodName  = "/ddte.endpoint.v1alpha1.EndpointService/ReservePaths"
 	EndpointService_RenewLeases_FullMethodName   = "/ddte.endpoint.v1alpha1.EndpointService/RenewLeases"
 	EndpointService_ReleaseLeases_FullMethodName = "/ddte.endpoint.v1alpha1.EndpointService/ReleaseLeases"
 	EndpointService_PollUpdates_FullMethodName   = "/ddte.endpoint.v1alpha1.EndpointService/PollUpdates"
@@ -52,6 +53,9 @@ type EndpointServiceClient interface {
 	Session(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[SessionRequest, SessionResponse], error)
 	// Unary forms for endpoints that cannot hold a stream.
 	RequestPath(ctx context.Context, in *RequestPathRequest, opts ...grpc.CallOption) (*RequestPathResponse, error)
+	// ReservePaths reserves bandwidth for segment lists the endpoint chose
+	// itself (admit-only). The endpoint never talks to the registry.
+	ReservePaths(ctx context.Context, in *ReservePathsRequest, opts ...grpc.CallOption) (*ReservePathsResponse, error)
 	RenewLeases(ctx context.Context, in *RenewLeasesRequest, opts ...grpc.CallOption) (*RenewLeasesResponse, error)
 	ReleaseLeases(ctx context.Context, in *ReleaseLeasesRequest, opts ...grpc.CallOption) (*ReleaseLeasesResponse, error)
 	PollUpdates(ctx context.Context, in *PollUpdatesRequest, opts ...grpc.CallOption) (*PollUpdatesResponse, error)
@@ -82,6 +86,16 @@ func (c *endpointServiceClient) RequestPath(ctx context.Context, in *RequestPath
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RequestPathResponse)
 	err := c.cc.Invoke(ctx, EndpointService_RequestPath_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *endpointServiceClient) ReservePaths(ctx context.Context, in *ReservePathsRequest, opts ...grpc.CallOption) (*ReservePathsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReservePathsResponse)
+	err := c.cc.Invoke(ctx, EndpointService_ReservePaths_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -129,6 +143,9 @@ type EndpointServiceServer interface {
 	Session(grpc.BidiStreamingServer[SessionRequest, SessionResponse]) error
 	// Unary forms for endpoints that cannot hold a stream.
 	RequestPath(context.Context, *RequestPathRequest) (*RequestPathResponse, error)
+	// ReservePaths reserves bandwidth for segment lists the endpoint chose
+	// itself (admit-only). The endpoint never talks to the registry.
+	ReservePaths(context.Context, *ReservePathsRequest) (*ReservePathsResponse, error)
 	RenewLeases(context.Context, *RenewLeasesRequest) (*RenewLeasesResponse, error)
 	ReleaseLeases(context.Context, *ReleaseLeasesRequest) (*ReleaseLeasesResponse, error)
 	PollUpdates(context.Context, *PollUpdatesRequest) (*PollUpdatesResponse, error)
@@ -147,6 +164,9 @@ func (UnimplementedEndpointServiceServer) Session(grpc.BidiStreamingServer[Sessi
 }
 func (UnimplementedEndpointServiceServer) RequestPath(context.Context, *RequestPathRequest) (*RequestPathResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RequestPath not implemented")
+}
+func (UnimplementedEndpointServiceServer) ReservePaths(context.Context, *ReservePathsRequest) (*ReservePathsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReservePaths not implemented")
 }
 func (UnimplementedEndpointServiceServer) RenewLeases(context.Context, *RenewLeasesRequest) (*RenewLeasesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RenewLeases not implemented")
@@ -199,6 +219,24 @@ func _EndpointService_RequestPath_Handler(srv interface{}, ctx context.Context, 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(EndpointServiceServer).RequestPath(ctx, req.(*RequestPathRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _EndpointService_ReservePaths_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReservePathsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EndpointServiceServer).ReservePaths(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EndpointService_ReservePaths_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EndpointServiceServer).ReservePaths(ctx, req.(*ReservePathsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -267,6 +305,10 @@ var EndpointService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RequestPath",
 			Handler:    _EndpointService_RequestPath_Handler,
+		},
+		{
+			MethodName: "ReservePaths",
+			Handler:    _EndpointService_ReservePaths_Handler,
 		},
 		{
 			MethodName: "RenewLeases",

@@ -15,7 +15,7 @@ import (
 	"time"
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
-	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	"github.com/segmentrouting/ddte/pkg/constraints"
 	"github.com/segmentrouting/ddte/pkg/encoders"
 	"github.com/segmentrouting/ddte/pkg/graph"
@@ -42,12 +42,12 @@ type Engine struct {
 
 // Prepared is an intent template compiled once and used for many requests.
 type Prepared struct {
-	intentTemplate *operatorpb.IntentTemplate
+	intentTemplate *registrypb.IntentTemplate
 	compiled       *constraints.Compiled
 }
 
 // Prepare compiles an intent template. Warnings are CheckIntentTemplate's.
-func (e *Engine) Prepare(p *operatorpb.IntentTemplate) (*Prepared, []string, error) {
+func (e *Engine) Prepare(p *registrypb.IntentTemplate) (*Prepared, []string, error) {
 	c, warnings, err := e.Env.Compile(p)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %w", ErrInvalid, err)

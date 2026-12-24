@@ -12,6 +12,7 @@ package e2e
 import (
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
 )
 
@@ -40,8 +41,8 @@ const (
 )
 
 // IntentTemplates returns the intent templates the test registers.
-func IntentTemplates() []*operatorpb.IntentTemplate {
-	return []*operatorpb.IntentTemplate{
+func IntentTemplates() []*registrypb.IntentTemplate {
+	return []*registrypb.IntentTemplate{
 		// Flex-Algo 128 minimizes delay, so the intent template is only a Flex-Algo
 		// selection and the path is r1-r3-r4-r5 (1.5 ms) over r1-r2-r5 (10 ms).
 		{Name: IntentTemplateLowDelay, FlexAlgo: 128},

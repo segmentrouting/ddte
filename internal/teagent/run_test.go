@@ -21,6 +21,7 @@ import (
 	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
 	identitypb "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/datasettest"
 	"github.com/segmentrouting/ddte/internal/identity"
@@ -144,14 +145,14 @@ func startPlatform(t *testing.T, nt *datasettest.Net, names []string) string {
 	srv := grpc.NewServer(grpc.ChainUnaryInterceptor(ic.Unary), grpc.ChainStreamInterceptor(ic.Stream))
 	identitypb.RegisterIdentityServiceServer(srv, identity.NewService(pol, quiet))
 	topologypb.RegisterTopologyServiceServer(srv, &fakeTopology{snapshots: []fakeSnapshot{{seq: 7, chunks: [][]*topologypb.Element{nt.Elements}}}})
-	var intentTemplates []*operatorpb.IntentTemplate
+	var intentTemplates []*registrypb.IntentTemplate
 	for _, n := range names {
-		intentTemplates = append(intentTemplates, &operatorpb.IntentTemplate{Name: n})
+		intentTemplates = append(intentTemplates, &registrypb.IntentTemplate{Name: n})
 	}
 	op := &fakeOperator{}
 	op.set(nil, intentTemplates, false)
 	operatorpb.RegisterAttributeServiceServer(srv, op)
-	operatorpb.RegisterIntentTemplateServiceServer(srv, op)
+	registrypb.RegisterIntentTemplateServiceServer(srv, op)
 
 	lis, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {

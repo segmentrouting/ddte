@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The DDTE Authors
+//
+// ddte-registry, intent templates and the color map: the operator's intent
+// templates and the mapping from SR Policy color to template, served to every
+// TE agent so that every agent applies the same template for a color. Operators
+// manage them over the Operator API (OIDC with roles), through ddtectl; agents
+// watch them over the Internal API. IntentTemplateService moved here from
+// ddte.operator.v1alpha1.
+// v1alpha1: breaking changes are allowed and must be noted in the changelog.
+
+syntax = "proto3";
+
+package ddte.registry.v1alpha1;
+
+import "ddte/common/v1alpha1/common.proto";
+
+// IntentTemplateService manages named intent templates and the color map.
+service IntentTemplateService {
+  rpc CreateIntentTemplate(CreateIntentTemplateRequest) returns (CreateIntentTemplateResponse);
+  rpc GetIntentTemplate(GetIntentTemplateRequest) returns (GetIntentTemplateResponse);
+  rpc ListIntentTemplates(ListIntentTemplatesRequest) returns (ListIntentTemplatesResponse);
+  rpc DeleteIntentTemplate(DeleteIntentTemplateRequest) returns (DeleteIntentTemplateResponse);
+  // SetColor maps a non-zero SR Policy color to a template, creating or
+  // replacing the entry.
+  rpc SetColor(SetColorRequest) returns (SetColorResponse);
+  rpc GetColor(GetColorRequest) returns (GetColorResponse);
+  rpc ListColors(ListColorsRequest) returns (ListColorsResponse);
+  rpc DeleteColor(DeleteColorRequest) returns (DeleteColorResponse);
+  // WatchTemplates streams every template and color entry with a version, a
+  // full snapshot on each change. TE agents call it and cache the result.
+  rpc WatchTemplates(WatchTemplatesRequest) returns (stream WatchTemplatesResponse);
+}
+
+// IntentTemplate is a named set of CEL expressions over built-in fields and
+// registered attributes. Expressions see the element as `node` or `link`.
+//
+// Example: link_filter = "link.attributes.sovereignty_zone == 'eu'",
+//          cost = "link.delay_us".
+message IntentTemplate {
+  string name = 1;
+  string description = 2;
+  // Boolean CEL expression; nodes for which it is false are excluded.
+  string node_filter = 3;
+  // Boolean CEL expression; links for which it is false are excluded.
+  string link_filter = 4;
+  // Numeric CEL expression used as the link cost; empty means IGP metric.
+  string cost = 5;
+  // If set and no filter or cost is given, use this Flex-Algo's paths
+  // (natural routing) instead of an explicit path.
+  uint32 flex_algo = 6;
+  ddte.common.v1alpha1.Diversity default_diversity = 7;
+  // Nodes the path must traverse, in order (topology Node keys). Avoiding a
+  // node is expressed with node_filter instead.
+  repeated string waypoint_node_keys = 8;
+  // If true, the path must be enforced hop by hop, as a compliance constraint
+  // such as sovereignty requires: a uN is used only where the path is the only
+  // shortest path between its ends, and a uA is the unprotected one, because a
+  // repair detour could break the constraint. A request with a bandwidth
+  // reservation is exact in the same way (with the protected uA) without this
+  // field.
+  bool exact = 9;
+}
+
+message CreateIntentTemplateRequest {
+  IntentTemplate intent_template = 1;
+}
+
+message CreateIntentTemplateResponse {
+  IntentTemplate intent_template = 1;
+  // Advisory messages; the intent template was created. For example, an expression
+  // reads a fail-open attribute without has(), so a missing or stale value
+  // excludes the element instead of being ignored.
+  repeated string warnings = 2;
+}
+
+message GetIntentTemplateRequest {
+  string name = 1;
+}
+
+message GetIntentTemplateResponse {
+  IntentTemplate intent_template = 1;
+}
+
+message ListIntentTemplatesRequest {}
+
+message ListIntentTemplatesResponse {
+  repeated IntentTemplate intent_templates = 1;
+}
+
+message DeleteIntentTemplateRequest {
+  string name = 1;
+}
+
+message DeleteIntentTemplateResponse {}
+
+// ColorEntry maps an SR Policy color to an intent template and the default
+// parameters a request of that color may override.
+message ColorEntry {
+  // Non-zero; 0 is rejected.
+  uint32 color = 1;
+  // The name of an existing intent template.
+  string template_name = 2;
+  // Reservation priorities, 0 to 7 (hold never weaker than setup).
+  optional uint32 default_reservation_setup_priority = 3;
+  optional uint32 default_reservation_hold_priority = 4;
+  optional uint64 default_bandwidth_bps = 5;
+  ddte.common.v1alpha1.AssociationType default_association_type = 6;
+}
+
+message SetColorRequest {
+  ColorEntry entry = 1;
+}
+
+message SetColorResponse {
+  ColorEntry entry = 1;
+}
+
+message GetColorRequest {
+  uint32 color = 1;
+}
+
+message GetColorResponse {
+  ColorEntry entry = 1;
+}
+
+message ListColorsRequest {}
+
+message ListColorsResponse {
+  repeated ColorEntry entries = 1;
+}
+
+message DeleteColorRequest {
+  uint32 color = 1;
+}
+
+message DeleteColorResponse {}
+
+message WatchTemplatesRequest {}
+
+message WatchTemplatesResponse {
+  // Increases with every change to a template or a color entry.
+  uint64 version = 1;
+  repeated IntentTemplate intent_templates = 2;
+  repeated ColorEntry colors = 3;
+}

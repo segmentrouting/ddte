@@ -18,6 +18,7 @@ import (
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 )
 
 var fixedNow = time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
@@ -272,42 +273,42 @@ func TestSetAttributeValues(t *testing.T) {
 
 func TestIntentTemplates(t *testing.T) {
 	ctx := context.Background()
-	create := func(s *Service, p *operatorpb.IntentTemplate) error {
-		_, err := s.CreateIntentTemplate(ctx, &operatorpb.CreateIntentTemplateRequest{IntentTemplate: p})
+	create := func(s *Service, p *registrypb.IntentTemplate) error {
+		_, err := s.CreateIntentTemplate(ctx, &registrypb.CreateIntentTemplateRequest{IntentTemplate: p})
 		return err
 	}
 
 	t.Run("create, get, list, delete", func(t *testing.T) {
 		s := newSvc(t)
 		register(t, s, countryAttr())
-		p := &operatorpb.IntentTemplate{Name: "eu-only", LinkFilter: "link.attributes.country_codes == 'BEL'", Cost: "link.delay_us"}
+		p := &registrypb.IntentTemplate{Name: "eu-only", LinkFilter: "link.attributes.country_codes == 'BEL'", Cost: "link.delay_us"}
 		if err := create(s, p); err != nil {
 			t.Fatal(err)
 		}
-		g, err := s.GetIntentTemplate(ctx, &operatorpb.GetIntentTemplateRequest{Name: "eu-only"})
+		g, err := s.GetIntentTemplate(ctx, &registrypb.GetIntentTemplateRequest{Name: "eu-only"})
 		if err != nil || g.IntentTemplate.LinkFilter != p.LinkFilter {
 			t.Fatalf("get = %v, %v", g, err)
 		}
-		if err := create(s, &operatorpb.IntentTemplate{Name: "another"}); err != nil {
+		if err := create(s, &registrypb.IntentTemplate{Name: "another"}); err != nil {
 			t.Fatal(err)
 		}
-		l, _ := s.ListIntentTemplates(ctx, &operatorpb.ListIntentTemplatesRequest{})
+		l, _ := s.ListIntentTemplates(ctx, &registrypb.ListIntentTemplatesRequest{})
 		if len(l.IntentTemplates) != 2 || l.IntentTemplates[0].Name != "another" {
 			t.Fatalf("list = %v", l.IntentTemplates)
 		}
 		wantCode(t, create(s, p), codes.AlreadyExists)
-		if _, err := s.DeleteIntentTemplate(ctx, &operatorpb.DeleteIntentTemplateRequest{Name: "eu-only"}); err != nil {
+		if _, err := s.DeleteIntentTemplate(ctx, &registrypb.DeleteIntentTemplateRequest{Name: "eu-only"}); err != nil {
 			t.Fatal(err)
 		}
-		_, err = s.GetIntentTemplate(ctx, &operatorpb.GetIntentTemplateRequest{Name: "eu-only"})
+		_, err = s.GetIntentTemplate(ctx, &registrypb.GetIntentTemplateRequest{Name: "eu-only"})
 		wantCode(t, err, codes.NotFound)
-		_, err = s.DeleteIntentTemplate(ctx, &operatorpb.DeleteIntentTemplateRequest{Name: "eu-only"})
+		_, err = s.DeleteIntentTemplate(ctx, &registrypb.DeleteIntentTemplateRequest{Name: "eu-only"})
 		wantCode(t, err, codes.NotFound)
 	})
 
 	t.Run("an intent template can use an attribute only after it is registered", func(t *testing.T) {
 		s := newSvc(t)
-		p := &operatorpb.IntentTemplate{Name: "p", LinkFilter: "link.attributes.country_codes == 'BEL'"}
+		p := &registrypb.IntentTemplate{Name: "p", LinkFilter: "link.attributes.country_codes == 'BEL'"}
 		wantCode(t, create(s, p), codes.InvalidArgument)
 		register(t, s, countryAttr())
 		if err := create(s, p); err != nil {
@@ -315,7 +316,7 @@ func TestIntentTemplates(t *testing.T) {
 		}
 	})
 
-	bad := map[string]*operatorpb.IntentTemplate{
+	bad := map[string]*registrypb.IntentTemplate{
 		"nil":                nil,
 		"bad name":           {Name: "Has Space"},
 		"empty name":         {},
@@ -342,12 +343,12 @@ func TestIntentTemplates(t *testing.T) {
 		carbon.Name, carbon.Type = "carbon", operatorpb.AttributeType_ATTRIBUTE_TYPE_DOUBLE
 		carbon.FreshnessPolicy = operatorpb.FreshnessPolicy_FRESHNESS_POLICY_FAIL_OPEN
 		register(t, s, carbon)
-		r, err := s.CreateIntentTemplate(ctx, &operatorpb.CreateIntentTemplateRequest{IntentTemplate: &operatorpb.IntentTemplate{
+		r, err := s.CreateIntentTemplate(ctx, &registrypb.CreateIntentTemplateRequest{IntentTemplate: &registrypb.IntentTemplate{
 			Name: "green", Cost: "link.attributes.carbon"}})
 		if err != nil || len(r.Warnings) != 1 || !strings.Contains(r.Warnings[0], "carbon") {
 			t.Fatalf("resp = %v, err = %v", r, err)
 		}
-		r, err = s.CreateIntentTemplate(ctx, &operatorpb.CreateIntentTemplateRequest{IntentTemplate: &operatorpb.IntentTemplate{
+		r, err = s.CreateIntentTemplate(ctx, &registrypb.CreateIntentTemplateRequest{IntentTemplate: &registrypb.IntentTemplate{
 			Name: "green-guarded", Cost: "has(link.attributes.carbon) ? link.attributes.carbon : 0.0"}})
 		if err != nil || len(r.Warnings) != 0 {
 			t.Fatalf("resp = %v, err = %v", r, err)
@@ -356,19 +357,19 @@ func TestIntentTemplates(t *testing.T) {
 
 	t.Run("accepts flex-algo and waypoints", func(t *testing.T) {
 		s := newSvc(t)
-		if err := create(s, &operatorpb.IntentTemplate{Name: "p", FlexAlgo: 128, WaypointNodeKeys: []string{"n1", "n2"}}); err != nil {
+		if err := create(s, &registrypb.IntentTemplate{Name: "p", FlexAlgo: 128, WaypointNodeKeys: []string{"n1", "n2"}}); err != nil {
 			t.Fatal(err)
 		}
 	})
 
 	t.Run("stored intent template is not aliased to the caller's message", func(t *testing.T) {
 		s := newSvc(t)
-		p := &operatorpb.IntentTemplate{Name: "p", Description: "before"}
+		p := &registrypb.IntentTemplate{Name: "p", Description: "before"}
 		if err := create(s, p); err != nil {
 			t.Fatal(err)
 		}
 		p.Description = "after"
-		g, _ := s.GetIntentTemplate(ctx, &operatorpb.GetIntentTemplateRequest{Name: "p"})
+		g, _ := s.GetIntentTemplate(ctx, &registrypb.GetIntentTemplateRequest{Name: "p"})
 		if g.IntentTemplate.Description != "before" {
 			t.Fatalf("description = %q", g.IntentTemplate.Description)
 		}

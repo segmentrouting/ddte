@@ -13,6 +13,7 @@ import (
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 )
 
 // Input limits, enforced at the API boundary.
@@ -126,7 +127,7 @@ func valueMatches(v *commonpb.AttributeValue, t operatorpb.AttributeType) bool {
 }
 
 // validateIntentTemplateshape checks everything except the CEL expressions.
-func validateIntentTemplateshape(p *operatorpb.IntentTemplate) error {
+func validateIntentTemplateshape(p *registrypb.IntentTemplate) error {
 	switch {
 	case p == nil:
 		return invalid("intent template is required")

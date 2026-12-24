@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The DDTE Authors
 //
-// Operator API, v0.1 subset: the attribute registry and intent templates.
-// Policy, allocation and reservation services are added in later versions.
+// Operator API, v0.1 subset: the attribute registry. Intent templates and the
+// color map are served by ddte-registry (ddte.registry.v1alpha1). Policy and
+// allocation services are added in later versions.
 // v1alpha1: breaking changes are allowed and must be noted in the changelog.
 
 syntax = "proto3";
@@ -17,14 +18,6 @@ service AttributeService {
   rpc RegisterAttribute(RegisterAttributeRequest) returns (RegisterAttributeResponse);
   rpc ListAttributes(ListAttributesRequest) returns (ListAttributesResponse);
   rpc SetAttributeValues(SetAttributeValuesRequest) returns (SetAttributeValuesResponse);
-}
-
-// IntentTemplateService manages named intent templates.
-service IntentTemplateService {
-  rpc CreateIntentTemplate(CreateIntentTemplateRequest) returns (CreateIntentTemplateResponse);
-  rpc GetIntentTemplate(GetIntentTemplateRequest) returns (GetIntentTemplateResponse);
-  rpc ListIntentTemplates(ListIntentTemplatesRequest) returns (ListIntentTemplatesResponse);
-  rpc DeleteIntentTemplate(DeleteIntentTemplateRequest) returns (DeleteIntentTemplateResponse);
 }
 
 // --- Attributes ----------------------------------------------------------------
@@ -102,67 +95,3 @@ message SetAttributeValuesResponse {
   // pending, which is how a mistyped key shows up.
   uint32 pending = 2;
 }
-
-// --- Intent templates ---------------------------------------------------------
-
-// IntentTemplate is a named set of CEL expressions over built-in fields and
-// registered attributes. Expressions see the element as `node` or `link`.
-//
-// Example: link_filter = "link.attributes.sovereignty_zone == 'eu'",
-//          cost = "link.delay_us".
-message IntentTemplate {
-  string name = 1;
-  string description = 2;
-  // Boolean CEL expression; nodes for which it is false are excluded.
-  string node_filter = 3;
-  // Boolean CEL expression; links for which it is false are excluded.
-  string link_filter = 4;
-  // Numeric CEL expression used as the link cost; empty means IGP metric.
-  string cost = 5;
-  // If set and no filter or cost is given, use this Flex-Algo's paths
-  // (natural routing) instead of an explicit path.
-  uint32 flex_algo = 6;
-  ddte.common.v1alpha1.Diversity default_diversity = 7;
-  // Nodes the path must traverse, in order (topology Node keys). Avoiding a
-  // node is expressed with node_filter instead.
-  repeated string waypoint_node_keys = 8;
-  // If true, the path must be enforced hop by hop, as a compliance constraint
-  // such as sovereignty requires: a uN is used only where the path is the only
-  // shortest path between its ends, and a uA is the unprotected one, because a
-  // repair detour could break the constraint. A request with a bandwidth
-  // reservation is exact in the same way (with the protected uA) without this
-  // field.
-  bool exact = 9;
-}
-
-message CreateIntentTemplateRequest {
-  IntentTemplate intent_template = 1;
-}
-
-message CreateIntentTemplateResponse {
-  IntentTemplate intent_template = 1;
-  // Advisory messages; the intent template was created. For example, an expression
-  // reads a fail-open attribute without has(), so a missing or stale value
-  // excludes the element instead of being ignored.
-  repeated string warnings = 2;
-}
-
-message GetIntentTemplateRequest {
-  string name = 1;
-}
-
-message GetIntentTemplateResponse {
-  IntentTemplate intent_template = 1;
-}
-
-message ListIntentTemplatesRequest {}
-
-message ListIntentTemplatesResponse {
-  repeated IntentTemplate intent_templates = 1;
-}
-
-message DeleteIntentTemplateRequest {
-  string name = 1;
-}
-
-message DeleteIntentTemplateResponse {}

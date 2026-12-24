@@ -32,6 +32,82 @@ message IntentTemplateRef {
   string name = 1;
 }
 
+// SrPolicyKey identifies an SR Policy (RFC 9256 section 2.1).
+message SrPolicyKey {
+  // The headend's address. For a request, the server takes it from the
+  // caller's identity (its validated source address), never from a field.
+  string headend = 1;
+  // Non-zero. 0 is rejected with REASON_INVALID_REQUEST.
+  uint32 color = 2;
+  // The policy's endpoint address. May be null (0.0.0.0 or ::) for color-only
+  // steering; v1.0 may refuse a null endpoint with REASON_NO_PATH.
+  string endpoint = 3;
+}
+
+// ProtocolOrigin is how a candidate path reached the headend (RFC 9256
+// section 2.3 values, plus one for DDTE).
+enum ProtocolOrigin {
+  PROTOCOL_ORIGIN_UNSPECIFIED = 0;
+  PROTOCOL_ORIGIN_PCEP = 10;
+  PROTOCOL_ORIGIN_BGP_SR_POLICY = 20;
+  PROTOCOL_ORIGIN_CONFIGURATION = 30;
+  // What DDTE programs through the Service Layer API; IOS XR lists those
+  // routes as type A (application-derived). The value is outside RFC 9256's
+  // registry; a PCEP or BGP front end maps a candidate path to 10 or 20.
+  PROTOCOL_ORIGIN_APPLICATION = 128;
+}
+
+// CandidatePathOriginator names the DDTE instance that originated a candidate
+// path, not the agent that happens to serve the headend.
+message CandidatePathOriginator {
+  uint32 asn = 1;
+  string address = 2;
+}
+
+// CandidatePathId identifies a candidate path within its SR Policy (RFC 9862,
+// RFC 9256 section 2.6). It maps one to one onto PCEP (RFC 9862) and BGP SR
+// Policy (RFC 9830). The discriminator is stable across agent failover, so a
+// new agent's path replaces the old candidate path instead of adding one.
+message CandidatePathId {
+  ProtocolOrigin protocol_origin = 1;
+  CandidatePathOriginator originator = 2;
+  uint32 discriminator = 3;
+}
+
+// CandidatePathInfo is a candidate path's identity and RFC 9256 preference.
+message CandidatePathInfo {
+  CandidatePathId id = 1;
+  uint32 preference = 2;
+  optional string name = 3;
+}
+
+// CandidatePathState is the state a headend reports for a candidate path
+// (RFC 8231 state reports; RFC 9256 selection).
+enum CandidatePathState {
+  CANDIDATE_PATH_STATE_UNSPECIFIED = 0;
+  CANDIDATE_PATH_STATE_ACTIVE = 1;
+  CANDIDATE_PATH_STATE_BACKUP = 2;
+  CANDIDATE_PATH_STATE_INACTIVE = 3;
+  CANDIDATE_PATH_STATE_INVALID = 4;
+}
+
+// PathClassKey names a path class, for many hosts that share attachment point,
+// destination and intent template. The ID is opaque to the registry; agents
+// derive it the same way.
+message PathClassKey {
+  string class_id = 1;
+}
+
+// ReservationOwner is whose a reservation is: an SR Policy for a router
+// headend, or a path class for many hosts. It does not belong to the agent
+// that made it.
+message ReservationOwner {
+  oneof owner {
+    SrPolicyKey sr_policy = 1;
+    PathClassKey path_class = 2;
+  }
+}
+
 // Diversity is the disjointness required between, or achieved by, paths.
 enum Diversity {
   DIVERSITY_UNSPECIFIED = 0;
@@ -40,6 +116,34 @@ enum Diversity {
   DIVERSITY_NODE = 3;
   DIVERSITY_SRLG = 4;
   DIVERSITY_SRLG_NODE = 5;
+}
+
+// AssociationType is how the members of an association group relate.
+enum AssociationType {
+  ASSOCIATION_TYPE_UNSPECIFIED = 0;
+  ASSOCIATION_TYPE_DISJOINT = 1;
+  ASSOCIATION_TYPE_CO_ROUTED = 2;
+}
+
+// Disjointness is a disjointness requirement (RFC 8800).
+message Disjointness {
+  // Link, node, SRLG, or SRLG and node.
+  Diversity level = 1;
+  // If true, no best-effort fallback: the request fails rather than return
+  // paths that are less disjoint.
+  bool strict = 2;
+  // Prefer the shortest path over the most disjoint one (RFC 8800's
+  // shortest-path flag).
+  bool prefer_shortest_path = 3;
+}
+
+// Association groups related requests from different headends so they are
+// computed together (RFC 8697, RFC 8800). Every request of a group carries the
+// same type and ID. The tenant is never a field; it comes from identity.
+message Association {
+  AssociationType type = 1;
+  string id = 2;
+  Disjointness disjointness = 3;
 }
 
 // --- Endpoint capabilities ---------------------------------------------------
@@ -99,9 +203,39 @@ message Capabilities {
   bool probes_supported = 6;
   // True if the endpoint can join factored path and destination halves.
   bool factored_supported = 7;
+  // True if the endpoint can spread flows over several weighted segment lists.
+  bool weighted_supported = 8;
+  // The most segment lists the endpoint holds per destination. 0 means one.
+  // The agent never returns more and answers REASON_CAPABILITY_INSUFFICIENT
+  // rather than truncate.
+  uint32 max_segment_lists = 9;
 }
 
 // --- Instructions ------------------------------------------------------------
+
+// SegmentKind marks what a segment is.
+enum SegmentKind {
+  SEGMENT_KIND_UNSPECIFIED = 0;
+  SEGMENT_KIND_NODE = 1;
+  SEGMENT_KIND_ADJACENCY = 2;
+  SEGMENT_KIND_EPE_PEER = 3;
+  // Another domain's binding SID.
+  SEGMENT_KIND_FOREIGN_BINDING = 4;
+}
+
+// SegmentDetail describes one segment so a router headend can verify its SIDs
+// (RFC 8664; SID structure per RFC 9603). Only tier-1 (operator-managed)
+// endpoints that ask for it receive it; it names topology.
+message SegmentDetail {
+  // The segment type value of RFC 8664 or RFC 9603.
+  uint32 segment_type = 1;
+  // The node or adjacency identifier, as text.
+  string nai = 2;
+  SidStructure sid_structure = 3;
+  SegmentKind kind = 4;
+  // For SEGMENT_KIND_FOREIGN_BINDING: the BGP-LS identifier of the domain.
+  optional uint32 domain_id = 5;
+}
 
 // Srv6Instruction is ready to program: the endpoint applies it without
 // re-encoding.
@@ -114,8 +248,12 @@ message Srv6Instruction {
   repeated string segments = 3;
   // RFC 8754 SRH bytes, present only when segments has more than one entry.
   bytes srh = 4;
-  // Relative weight within an instruction set; 0 means equal weighting.
+  // Relative weight within an instruction set. A segment list's weight is at
+  // least 1 (RFC 9256 makes 0 invalid): 0 on the wire means unset and is
+  // treated as 1, and the server never sends 0 to a headend.
   uint32 weight = 5;
+  // One entry per segment, for a router headend that asked for them.
+  repeated SegmentDetail segment_details = 6;
 }
 
 // BindingSidInstruction steers traffic to a binding SID on a PE or gateway,
@@ -137,6 +275,7 @@ message Instruction {
 // UsidSequence is an ordered list of 16-bit uSIDs (values 0x0001-0xFFFF).
 message UsidSequence {
   repeated uint32 usids = 1;
+  // As Srv6Instruction.weight: at least 1, and 0 means unset (1).
   uint32 weight = 2;
 }
 
@@ -210,7 +349,19 @@ message PathResult {
   // The endpoint source address the path was computed for; matters when an
   // endpoint declares several.
   string source_address = 11;
+  // The SR Policy this result is a candidate path of, for a colored request.
+  optional SrPolicyKey sr_policy = 12;
+  // The primary candidate path, for a router headend.
+  optional CandidatePathInfo candidate_path = 13;
+  // The backup as a second candidate path with a lower preference and its own
+  // discriminator, derived from the primary's.
+  optional CandidatePathInfo backup_candidate_path = 14;
   DebugInfo debug = 15;
+  // The bandwidth reserved for the whole result; unset if none was reserved.
+  // It is less than the request's bandwidth only if min_bandwidth_bps allowed.
+  optional uint64 reserved_bps = 16;
+  // The association group the request belonged to, echoed.
+  optional Association association = 17;
 }
 
 // --- Errors --------------------------------------------------------------------
@@ -235,6 +386,9 @@ enum Reason {
   // A quota or rate limit was reached: too many paths held, or too many
   // requests. Not about bandwidth; that is REASON_RESERVATION_FAILED.
   REASON_RESOURCE_EXHAUSTED = 11;
+  // The programmer did not install the policy, or did not report the binding
+  // SID the headend or PE allocated, in time. Any reservation is released.
+  REASON_PROGRAMMING_FAILED = 12;
 }
 
 // ErrorDetail is carried in gRPC status details and in response messages.
@@ -256,6 +410,7 @@ enum Reason {
 //   REASON_UNIMPLEMENTED           UNIMPLEMENTED
 //   REASON_INVALID_REQUEST         INVALID_ARGUMENT
 //   REASON_RESOURCE_EXHAUSTED      RESOURCE_EXHAUSTED
+//   REASON_PROGRAMMING_FAILED      UNAVAILABLE
 //
 // A credential that does not resolve is plain UNAUTHENTICATED with no
 // ErrorDetail. A malformed request or a reached limit carries a reason too,
@@ -266,6 +421,9 @@ message ErrorDetail {
   string message = 2;
   // For REASON_CAPABILITY_INSUFFICIENT: the SID depth the path needs.
   uint32 required_sid_depth = 3;
+  // For REASON_RESERVATION_FAILED: the most bandwidth the agent could reserve
+  // for this request at this priority. Not topology.
+  optional uint64 available_bps = 4;
 }
 
 // --- Attributes ----------------------------------------------------------------

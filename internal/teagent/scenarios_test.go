@@ -56,9 +56,9 @@ func TestScenariosThroughAPI(t *testing.T) {
 			for _, sc := range e.net.Scenarios(t) {
 				want := byID[sc.ID]
 				req := &endpointpb.PathRequest{
-					RequestId:      sc.ID,
-					Destination:    &commonpb.Destination{Target: &commonpb.Destination_Address{Address: loopback(routerNumber(t, sc.Dest))}},
-					IntentTemplate: &commonpb.IntentTemplateRef{Name: sc.ID},
+					RequestId:   sc.ID,
+					Destination: &commonpb.Destination{Target: &commonpb.Destination_Address{Address: loopback(routerNumber(t, sc.Dest))}},
+					Template:    &endpointpb.PathRequest_IntentTemplate{IntentTemplate: &commonpb.IntentTemplateRef{Name: sc.ID}},
 				}
 				if sc.Exactness() == 1 { // reservation: asked for with a bandwidth
 					bw := uint64(1_000_000)

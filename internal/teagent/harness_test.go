@@ -22,6 +22,7 @@ import (
 	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
 	identitypb "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/datasettest"
 	"github.com/segmentrouting/ddte/internal/identity"
@@ -119,14 +120,14 @@ type env struct {
 
 	cfg             Config
 	defs            []*operatorpb.AttributeDefinition
-	intentTemplates []*operatorpb.IntentTemplate
+	intentTemplates []*registrypb.IntentTemplate
 	services        map[string]netip.Prefix
 }
 
 type setup struct {
 	dataset         string
 	cfg             Config
-	intentTemplates []*operatorpb.IntentTemplate
+	intentTemplates []*registrypb.IntentTemplate
 	// services is the static service map.
 	services map[string]string
 }
@@ -185,7 +186,7 @@ func newEnv(t *testing.T, s setup) *env {
 	nt := datasettest.Load(t, s.dataset)
 	defs := nt.LoadScenarioAttributes(t)
 	var names []string
-	intentTemplates := append([]*operatorpb.IntentTemplate(nil), s.intentTemplates...)
+	intentTemplates := append([]*registrypb.IntentTemplate(nil), s.intentTemplates...)
 	for _, sc := range nt.Scenarios(t) {
 		intentTemplates = append(intentTemplates, sc.IntentTemplate(nt))
 	}

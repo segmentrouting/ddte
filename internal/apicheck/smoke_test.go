@@ -12,10 +12,12 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	agentinternalv1 "github.com/segmentrouting/ddte/api/gen/go/ddte/agentinternal/v1alpha1"
 	commonv1 "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	endpointv1 "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
 	identityv1 "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
 	operatorv1 "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	topologyv1 "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
 )
 
@@ -64,11 +66,40 @@ var packages = map[string]func(t *testing.T){
 		}
 	},
 	"ddte/operator/v1alpha1": func(t *testing.T) {
-		roundTrip(t, &operatorv1.IntentTemplate{Name: "low-latency", Cost: "link.delay_us"},
-			&operatorv1.IntentTemplate{})
+		roundTrip(t, &registrypb.IntentTemplate{Name: "low-latency", Cost: "link.delay_us"},
+			&registrypb.IntentTemplate{})
 		if operatorv1.AttributeService_ServiceDesc.ServiceName == "" ||
-			operatorv1.IntentTemplateService_ServiceDesc.ServiceName == "" {
+			registrypb.IntentTemplateService_ServiceDesc.ServiceName == "" {
 			t.Error("operator service descriptor is empty")
+		}
+	},
+	"ddte/registry/v1alpha1": func(t *testing.T) {
+		// A link whose feed has no reservable capacity must not come back with
+		// capacity 0: unknown is not zero.
+		got := roundTrip(t, &registrypb.ReserveRequest{
+			Owner: &commonv1.ReservationOwner{Owner: &commonv1.ReservationOwner_SrPolicy{
+				SrPolicy: &commonv1.SrPolicyKey{Headend: "2001:db8::1", Color: 100, Endpoint: "2001:db8::2"}}},
+			Links:         []*registrypb.LinkBandwidth{{LinkKey: "l1", BandwidthBps: 1_000_000}},
+			SetupPriority: 3, HoldPriority: 2,
+		}, &registrypb.ReserveRequest{})
+		if got.GetLinks()[0].LinkCapacityBps != nil {
+			t.Errorf("unset link_capacity_bps came back set: %v", got.GetLinks()[0].LinkCapacityBps)
+		}
+		if got.GetOwner().GetSrPolicy().GetColor() != 100 {
+			t.Errorf("owner color = %d, want 100", got.GetOwner().GetSrPolicy().GetColor())
+		}
+		if registrypb.BandwidthService_ServiceDesc.ServiceName == "" ||
+			registrypb.GroupService_ServiceDesc.ServiceName == "" ||
+			registrypb.RegistryViewService_ServiceDesc.ServiceName == "" {
+			t.Error("registry service descriptor is empty")
+		}
+	},
+	"ddte/agentinternal/v1alpha1": func(t *testing.T) {
+		roundTrip(t, &agentinternalv1.RelayMemberRequest{Tenant: "t", Headend: "2001:db8::1",
+			Request: &endpointv1.PathRequest{RequestId: "r", Template: &endpointv1.PathRequest_Color{Color: 7}}},
+			&agentinternalv1.RelayMemberRequest{})
+		if agentinternalv1.AssociationRelayService_ServiceDesc.ServiceName == "" {
+			t.Error("AssociationRelayService descriptor is empty")
 		}
 	},
 	"ddte/topology/v1alpha1": func(t *testing.T) {
@@ -81,6 +112,20 @@ var packages = map[string]func(t *testing.T){
 			t.Error("TopologyService descriptor is empty")
 		}
 	},
+}
+
+// TestPathRequestTemplateWireFormat checks that moving intent_template into a
+// oneof left field 3 where it was: a v0.1 client's bytes still decode.
+func TestPathRequestTemplateWireFormat(t *testing.T) {
+	// Field 3, length-delimited, holding IntentTemplateRef{name: "p"}.
+	old := []byte{0x1a, 0x03, 0x0a, 0x01, 'p'}
+	var got endpointv1.PathRequest
+	if err := proto.Unmarshal(old, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.GetIntentTemplate().GetName() != "p" || got.GetColor() != 0 {
+		t.Fatalf("decoded template = %v, color %d", got.GetIntentTemplate(), got.GetColor())
+	}
 }
 
 func TestGeneratedPackagesAreUsable(t *testing.T) {

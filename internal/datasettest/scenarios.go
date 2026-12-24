@@ -13,6 +13,7 @@ import (
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	"github.com/segmentrouting/ddte/pkg/encoders"
 )
 
@@ -84,8 +85,8 @@ func (s Scenario) Capabilities() *commonpb.Capabilities {
 
 // IntentTemplate writes the scenario's intent template as the operator's
 // intent template. A compliance scenario sets the intent template's exact flag.
-func (s Scenario) IntentTemplate(n *Net) *operatorpb.IntentTemplate {
-	p := &operatorpb.IntentTemplate{Name: s.ID, FlexAlgo: s.Template.Algorithm, Exact: s.Template.Exact == "compliance"}
+func (s Scenario) IntentTemplate(n *Net) *registrypb.IntentTemplate {
+	p := &registrypb.IntentTemplate{Name: s.ID, FlexAlgo: s.Template.Algorithm, Exact: s.Template.Exact == "compliance"}
 	if s.Template.Metric == "delay" && s.Template.Algorithm == 0 {
 		p.Cost = "link.delay_us"
 	}

@@ -10,6 +10,7 @@ import (
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 )
 
 // valueKey identifies one operator-assigned value. Values live apart from
@@ -22,7 +23,7 @@ type valueKey struct{ element, attribute string }
 type Store struct {
 	mu              sync.RWMutex
 	attrs           map[string]*operatorpb.AttributeDefinition
-	intentTemplates map[string]*operatorpb.IntentTemplate
+	intentTemplates map[string]*registrypb.IntentTemplate
 	values          map[valueKey]*commonpb.AttributeValue
 }
 
@@ -30,7 +31,7 @@ type Store struct {
 func NewStore() *Store {
 	return &Store{
 		attrs:           map[string]*operatorpb.AttributeDefinition{},
-		intentTemplates: map[string]*operatorpb.IntentTemplate{},
+		intentTemplates: map[string]*registrypb.IntentTemplate{},
 		values:          map[valueKey]*commonpb.AttributeValue{},
 	}
 }

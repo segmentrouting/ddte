@@ -25,6 +25,7 @@ import (
 	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
 	identitypb "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	"github.com/segmentrouting/ddte/pkg/compute"
 	"github.com/segmentrouting/ddte/pkg/constraints"
 	"github.com/segmentrouting/ddte/pkg/graph"
@@ -128,7 +129,7 @@ func randomID(prefix string) string {
 // intent template that does not compile is left out and its error returned alongside;
 // the rest take effect. Requests under a changed intent template are recomputed on next
 // use, because the class cache starts empty.
-func (s *Service) SetRegistry(defs []*operatorpb.AttributeDefinition, intentTemplates []*operatorpb.IntentTemplate) error {
+func (s *Service) SetRegistry(defs []*operatorpb.AttributeDefinition, intentTemplates []*registrypb.IntentTemplate) error {
 	env, err := constraints.NewEnv(defs)
 	if err != nil {
 		return fmt.Errorf("attribute registry: %w", err)

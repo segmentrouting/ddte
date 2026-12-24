@@ -30,6 +30,7 @@ import (
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/datasettest"
 	"github.com/segmentrouting/ddte/internal/identity"
 	"github.com/segmentrouting/ddte/internal/platform"
@@ -202,10 +203,10 @@ func startStack(t *testing.T, agentHost string) stack {
 		}
 		return resp.Pending == 0 && int(resp.Applied) == len(assigns), fmt.Sprintf("%d applied, %d pending of %d", resp.Applied, resp.Pending, len(assigns))
 	})
-	cps := operatorpb.NewIntentTemplateServiceClient(pconn)
+	cps := registrypb.NewIntentTemplateServiceClient(pconn)
 	eventually(t, "the platform to take the intent templates", func() (bool, string) {
 		for _, p := range intentTemplates {
-			_, err := cps.CreateIntentTemplate(withToken(ctx, opsToken), &operatorpb.CreateIntentTemplateRequest{IntentTemplate: p})
+			_, err := cps.CreateIntentTemplate(withToken(ctx, opsToken), &registrypb.CreateIntentTemplateRequest{IntentTemplate: p})
 			if err != nil && !strings.Contains(err.Error(), "already") {
 				return false, err.Error()
 			}
@@ -249,9 +250,9 @@ func (s stack) ask(t *testing.T, intentTemplate string) *commonpb.PathResult {
 			Capabilities:    &commonpb.Capabilities{MaxSidDepth: 8, UsidModes: []commonpb.UsidMode{commonpb.UsidMode_USID_MODE_UN, commonpb.UsidMode_USID_MODE_UA}},
 			SourceAddresses: []string{HostASource},
 			Request: &endpointpb.PathRequest{
-				RequestId:      "e2e-" + intentTemplate,
-				Destination:    &commonpb.Destination{Target: &commonpb.Destination_Address{Address: HostBAddr}},
-				IntentTemplate: &commonpb.IntentTemplateRef{Name: intentTemplate},
+				RequestId:   "e2e-" + intentTemplate,
+				Destination: &commonpb.Destination{Target: &commonpb.Destination_Address{Address: HostBAddr}},
+				Template:    &endpointpb.PathRequest_IntentTemplate{IntentTemplate: &commonpb.IntentTemplateRef{Name: intentTemplate}},
 			},
 		})
 		if err != nil {

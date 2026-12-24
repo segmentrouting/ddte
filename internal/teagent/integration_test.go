@@ -32,6 +32,7 @@ import (
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/dataset"
 	"github.com/segmentrouting/ddte/internal/datasettest"
@@ -192,7 +193,7 @@ func agentAgainstThePlatform(t *testing.T, set string) {
 	nt := datasettest.Load(t, set)
 	defs := nt.LoadScenarioAttributes(t)
 	scenarios := nt.Scenarios(t)
-	var intentTemplates []*operatorpb.IntentTemplate
+	var intentTemplates []*registrypb.IntentTemplate
 	names := []string{}
 	for _, sc := range scenarios {
 		p := sc.IntentTemplate(nt)
@@ -261,9 +262,9 @@ func agentAgainstThePlatform(t *testing.T, set string) {
 		}
 		return resp.Pending == 0, fmt.Sprintf("%d applied, %d pending", resp.Applied, resp.Pending)
 	})
-	cps := operatorpb.NewIntentTemplateServiceClient(pconn)
+	cps := registrypb.NewIntentTemplateServiceClient(pconn)
 	for _, p := range intentTemplates {
-		if _, err := cps.CreateIntentTemplate(opsCtx(ctx), &operatorpb.CreateIntentTemplateRequest{IntentTemplate: p}); err != nil {
+		if _, err := cps.CreateIntentTemplate(opsCtx(ctx), &registrypb.CreateIntentTemplateRequest{IntentTemplate: p}); err != nil {
 			t.Fatalf("create intent template %s: %v", p.GetName(), err)
 		}
 	}

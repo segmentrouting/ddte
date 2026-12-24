@@ -12,7 +12,7 @@ import (
 	"cel.dev/cel-go/common/ast"
 	"cel.dev/cel-go/common/types"
 
-	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 )
 
 // CheckIntentTemplate compiles the intent template's CEL expressions against the registry and
@@ -23,7 +23,7 @@ import (
 // without testing has() on it. When the value is missing or stale the element
 // is then excluded by an evaluation error instead of being treated as
 // "no information", which is rarely what the operator meant.
-func (e *Env) CheckIntentTemplate(p *operatorpb.IntentTemplate) (warnings []string, err error) {
+func (e *Env) CheckIntentTemplate(p *registrypb.IntentTemplate) (warnings []string, err error) {
 	checks := []struct {
 		field, expr string
 		env         *cel.Env
