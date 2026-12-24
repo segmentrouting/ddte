@@ -1,6 +1,6 @@
 # Proposal: DDTE and platform boundary lint rule
 
-Status: scope only. Roadmap sub-project 26; target release: now. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: built (the depguard rule covers production code; DDTE tests that start the platform move out with sub-project 25). Roadmap sub-project 26; target release: now. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 
