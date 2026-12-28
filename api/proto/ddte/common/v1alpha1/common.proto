@@ -455,3 +455,41 @@ message AttributeValue {
   }
   Provenance provenance = 10;
 }
+
+// --- Identity ------------------------------------------------------------------
+
+// TrustTier is the endpoint's trust tier from the HLD's security model.
+enum TrustTier {
+  TRUST_TIER_UNSPECIFIED = 0;
+  // Tier 1: a DDTE agent or device the operator controls writes the carrier.
+  TRUST_TIER_OPERATOR_MANAGED = 1;
+  // Tier 2: the tenant holds root and writes the carrier.
+  TRUST_TIER_TENANT_MANAGED = 2;
+  // Tier 3: never receives a path, only a binding SID.
+  TRUST_TIER_UNTRUSTED = 3;
+}
+
+// Principal is the authenticated caller and what policy lets it do.
+message Principal {
+  // Stable opaque identifier, safe to log and to use as a cache key.
+  string principal_id = 1;
+  string tenant_id = 2;
+  TrustTier trust_tier = 3;
+  // Security group (SGT) names the principal may request; the server maps each
+  // name to its SGT.
+  repeated string security_groups = 4;
+  // Intent template names the principal may use.
+  repeated string allowed_intent_templates = 5;
+  // Destination prefixes (CIDR) the principal may request paths to.
+  repeated string allowed_destination_prefixes = 6;
+  // Source prefixes (CIDR) the principal may declare as data-plane source
+  // addresses. If empty, declared addresses must instead resolve to the
+  // principal's attachment node.
+  repeated string allowed_source_prefixes = 7;
+  // Topology Node key of the principal's first-hop node. If non-empty it
+  // overrides the longest-prefix match on the source address; if empty, the
+  // agent derives the node from the source address.
+  string attachment_node_key = 8;
+  // Version of the policy this principal was resolved against.
+  uint64 policy_version = 9;
+}

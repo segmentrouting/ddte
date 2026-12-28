@@ -14,6 +14,8 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
+	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
+
 	identitypb "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
 )
 
@@ -108,8 +110,8 @@ func bearerToken(ctx context.Context) string {
 // callerOf returns the principal the interceptor authenticated. A call that
 // reaches a handler without one means the interceptor is missing, which is a
 // wiring error and is refused.
-func (s *Service) callerOf(ctx context.Context) (*identitypb.Principal, error) {
-	p, ok := ctx.Value(principalKey{}).(*identitypb.Principal)
+func (s *Service) callerOf(ctx context.Context) (*commonpb.Principal, error) {
+	p, ok := ctx.Value(principalKey{}).(*commonpb.Principal)
 	if !ok || p == nil {
 		return nil, status.Error(codes.Unauthenticated, "not authenticated")
 	}

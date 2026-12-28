@@ -224,7 +224,7 @@ func (s *Service) result(l lease, p *planned) *commonpb.PathResult {
 // capabilities. The response carries the result or the error; the error is
 // also returned, for the unary forms, which report a failure without a reason
 // code as a gRPC status.
-func (s *Service) requestPath(ctx context.Context, caller *identitypb.Principal, caps *commonpb.Capabilities, sources []netip.Addr, req *endpointpb.PathRequest, sessionID string) (*endpointpb.PathResponse, *apiError) {
+func (s *Service) requestPath(ctx context.Context, caller *commonpb.Principal, caps *commonpb.Capabilities, sources []netip.Addr, req *endpointpb.PathRequest, sessionID string) (*endpointpb.PathResponse, *apiError) {
 	out := &endpointpb.PathResponse{RequestId: req.GetRequestId()}
 	res, aerr := s.tryRequest(ctx, caller, caps, sources, req, sessionID)
 	if aerr != nil {
@@ -235,7 +235,7 @@ func (s *Service) requestPath(ctx context.Context, caller *identitypb.Principal,
 	return out, nil
 }
 
-func (s *Service) tryRequest(ctx context.Context, caller *identitypb.Principal, caps *commonpb.Capabilities, sources []netip.Addr, req *endpointpb.PathRequest, sessionID string) (*commonpb.PathResult, *apiError) {
+func (s *Service) tryRequest(ctx context.Context, caller *commonpb.Principal, caps *commonpb.Capabilities, sources []netip.Addr, req *endpointpb.PathRequest, sessionID string) (*commonpb.PathResult, *apiError) {
 	sp, aerr := validatePathRequest(caller, caps, sources, req)
 	if aerr != nil {
 		return nil, aerr
@@ -248,7 +248,7 @@ func (s *Service) tryRequest(ctx context.Context, caller *identitypb.Principal, 
 }
 
 // validatePathRequest checks a request at the boundary and picks its source.
-func validatePathRequest(caller *identitypb.Principal, caps *commonpb.Capabilities, sources []netip.Addr, req *endpointpb.PathRequest) (pathSpec, *apiError) {
+func validatePathRequest(caller *commonpb.Principal, caps *commonpb.Capabilities, sources []netip.Addr, req *endpointpb.PathRequest) (pathSpec, *apiError) {
 	if !validName(req.GetRequestId(), maxIDLen) {
 		return pathSpec{}, invalid("request_id is too long or not printable")
 	}
@@ -325,7 +325,7 @@ func parseSources(in []string) ([]netip.Addr, *apiError) {
 }
 
 // authorizeSession checks declared source addresses against policy.
-func (s *Service) authorizeSession(ctx context.Context, caller *identitypb.Principal, sources []netip.Addr) *apiError {
+func (s *Service) authorizeSession(ctx context.Context, caller *commonpb.Principal, sources []netip.Addr) *apiError {
 	var addrs []string
 	for _, a := range sources {
 		addrs = append(addrs, a.String())
@@ -430,7 +430,7 @@ func replace(oldPath string, res *commonpb.PathResult) *endpointpb.PathUpdate {
 }
 
 // replay handles an endpoint's report of what it has installed.
-func (s *Service) replay(ctx context.Context, caller *identitypb.Principal, caps *commonpb.Capabilities, sources []netip.Addr, sessionID string, in *endpointpb.Replay) (*endpointpb.ReplayResult, *apiError) {
+func (s *Service) replay(ctx context.Context, caller *commonpb.Principal, caps *commonpb.Capabilities, sources []netip.Addr, sessionID string, in *endpointpb.Replay) (*endpointpb.ReplayResult, *apiError) {
 	if len(in.GetInstalled()) > s.cfg.MaxReplay {
 		return nil, invalid("too many installed paths in one replay")
 	}
@@ -481,7 +481,7 @@ func (s *Service) replaceFresh(ctx context.Context, l lease, sessionID string) *
 // replaySpec rebuilds the spec of an installed path from what the endpoint
 // echoed. The destination is the resolved prefix; the source must be one the
 // session declared.
-func replaySpec(caller *identitypb.Principal, caps *commonpb.Capabilities, sources []netip.Addr, ip *endpointpb.InstalledPath) (pathSpec, *apiError) {
+func replaySpec(caller *commonpb.Principal, caps *commonpb.Capabilities, sources []netip.Addr, ip *endpointpb.InstalledPath) (pathSpec, *apiError) {
 	if _, err := netip.ParsePrefix(ip.GetDestinationPrefix()); err != nil {
 		return pathSpec{}, invalid("an installed path has no valid destination_prefix")
 	}

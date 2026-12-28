@@ -15,7 +15,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	identitypb "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
+	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 )
 
 // PolicyFile is the dev-mode static policy. Tokens are stored as SHA-256
@@ -78,7 +78,7 @@ type Policy struct {
 }
 
 type entry struct {
-	principal       *identitypb.Principal
+	principal       *commonpb.Principal
 	operator        bool
 	dest, src       []netip.Prefix
 	intentTemplates map[string]bool
@@ -120,7 +120,7 @@ func newEntry(s PrincipalSpec, version uint64) (*entry, error) {
 		operator:        s.Operator,
 		intentTemplates: set(s.IntentTemplates),
 		securityGroups:  set(s.SecurityGroups),
-		principal: &identitypb.Principal{
+		principal: &commonpb.Principal{
 			PrincipalId: s.ID, TenantId: s.Tenant, TrustTier: tier,
 			SecurityGroups: s.SecurityGroups, AllowedIntentTemplates: s.IntentTemplates,
 			AllowedDestinationPrefixes: s.DestPrefix, AllowedSourcePrefixes: s.SrcPrefix,
@@ -136,14 +136,14 @@ func newEntry(s PrincipalSpec, version uint64) (*entry, error) {
 	return e, nil
 }
 
-func parseTier(s string) (identitypb.TrustTier, error) {
+func parseTier(s string) (commonpb.TrustTier, error) {
 	switch s {
 	case "operator_managed":
-		return identitypb.TrustTier_TRUST_TIER_OPERATOR_MANAGED, nil
+		return commonpb.TrustTier_TRUST_TIER_OPERATOR_MANAGED, nil
 	case "tenant_managed":
-		return identitypb.TrustTier_TRUST_TIER_TENANT_MANAGED, nil
+		return commonpb.TrustTier_TRUST_TIER_TENANT_MANAGED, nil
 	case "untrusted":
-		return identitypb.TrustTier_TRUST_TIER_UNTRUSTED, nil
+		return commonpb.TrustTier_TRUST_TIER_UNTRUSTED, nil
 	}
 	return 0, fmt.Errorf("tier %q: want operator_managed, tenant_managed or untrusted", s)
 }

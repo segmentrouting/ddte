@@ -6,6 +6,10 @@
 // ddte-platform.
 // v1alpha1: breaking changes are allowed and must be noted in the changelog.
 //
+// Principal and TrustTier live in ddte.common, so the DDTE APIs (the registry
+// serves the basic policy) can use them without importing this platform
+// package.
+//
 // This package is internal-only. ddte.common and ddte.endpoint never import
 // it, and no API gateway exposes it. In v1 the Envoy endpoint gateway
 // supplies a verified identity, and an agent then skips Authenticate and
@@ -24,7 +28,7 @@ import "ddte/common/v1alpha1/common.proto";
 
 // IdentityService maps credentials to principals and decides requests.
 service IdentityService {
-  // Authenticate resolves a credential to a Principal. An agent calls it once
+  // Authenticate resolves a credential to a ddte.common.v1alpha1.Principal. An agent calls it once
   // per session, on Hello or stream open, and caches the result. A credential
   // that does not resolve fails with gRPC status UNAUTHENTICATED.
   rpc Authenticate(AuthenticateRequest) returns (AuthenticateResponse);
@@ -35,17 +39,6 @@ service IdentityService {
   rpc Authorize(AuthorizeRequest) returns (AuthorizeResponse);
 }
 
-// TrustTier is the endpoint's trust tier from the HLD's security model.
-enum TrustTier {
-  TRUST_TIER_UNSPECIFIED = 0;
-  // Tier 1: a DDTE agent or device the operator controls writes the carrier.
-  TRUST_TIER_OPERATOR_MANAGED = 1;
-  // Tier 2: the tenant holds root and writes the carrier.
-  TRUST_TIER_TENANT_MANAGED = 2;
-  // Tier 3: never receives a path, only a binding SID.
-  TRUST_TIER_UNTRUSTED = 3;
-}
-
 // Credential is what a caller presents. Never log it.
 message Credential {
   oneof kind {
@@ -54,37 +47,12 @@ message Credential {
   }
 }
 
-// Principal is the authenticated caller and what policy lets it do.
-message Principal {
-  // Stable opaque identifier, safe to log and to use as a cache key.
-  string principal_id = 1;
-  string tenant_id = 2;
-  TrustTier trust_tier = 3;
-  // Security group (SGT) names the principal may request; the server maps each
-  // name to its SGT.
-  repeated string security_groups = 4;
-  // Intent template names the principal may use.
-  repeated string allowed_intent_templates = 5;
-  // Destination prefixes (CIDR) the principal may request paths to.
-  repeated string allowed_destination_prefixes = 6;
-  // Source prefixes (CIDR) the principal may declare as data-plane source
-  // addresses. If empty, declared addresses must instead resolve to the
-  // principal's attachment node.
-  repeated string allowed_source_prefixes = 7;
-  // Topology Node key of the principal's first-hop node. If non-empty it
-  // overrides the longest-prefix match on the source address; if empty, the
-  // agent derives the node from the source address.
-  string attachment_node_key = 8;
-  // Version of the policy this principal was resolved against.
-  uint64 policy_version = 9;
-}
-
 message AuthenticateRequest {
   Credential credential = 1;
 }
 
 message AuthenticateResponse {
-  Principal principal = 1;
+  ddte.common.v1alpha1.Principal principal = 1;
 }
 
 // SessionAuthorization asks whether a session may use its declared

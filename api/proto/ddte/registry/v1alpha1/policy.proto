@@ -13,7 +13,7 @@ syntax = "proto3";
 
 package ddte.registry.v1alpha1;
 
-import "ddte/identity/v1alpha1/identity.proto";
+import "ddte/common/v1alpha1/common.proto";
 
 // PolicyService distributes the basic policy.
 service PolicyService {
@@ -52,7 +52,7 @@ message CertificateIdentity {
 message PolicyPrincipal {
   // What the principal may do. The agent sets policy_version from
   // Policy.version when it resolves a caller to this principal.
-  ddte.identity.v1alpha1.Principal principal = 1;
+  ddte.common.v1alpha1.Principal principal = 1;
   // The certificate identities that resolve to this principal.
   repeated CertificateIdentity certificates = 2;
   // Dev mode only: hex SHA-256 hashes of static tokens. Never a token itself;

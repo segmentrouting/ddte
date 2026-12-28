@@ -19,6 +19,7 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/test/bufconn"
 
+	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
 	identitypb "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
@@ -95,7 +96,7 @@ func (f *flaky) Authenticate(ctx context.Context, in *identitypb.AuthenticateReq
 		return nil, fmt.Errorf("identity is down")
 	}
 	if f.isEmpty() {
-		return &identitypb.AuthenticateResponse{Principal: &identitypb.Principal{}}, nil
+		return &identitypb.AuthenticateResponse{Principal: &commonpb.Principal{}}, nil
 	}
 	return f.IdentityServiceClient.Authenticate(ctx, in, o...)
 }

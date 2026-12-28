@@ -6,6 +6,10 @@
 // ddte-platform.
 // v1alpha1: breaking changes are allowed and must be noted in the changelog.
 //
+// Principal and TrustTier live in ddte.common, so the DDTE APIs (the registry
+// serves the basic policy) can use them without importing this platform
+// package.
+//
 // This package is internal-only. ddte.common and ddte.endpoint never import
 // it, and no API gateway exposes it. In v1 the Envoy endpoint gateway
 // supplies a verified identity, and an agent then skips Authenticate and
@@ -39,62 +43,6 @@ const (
 	// Verify that runtime/protoimpl is sufficiently up-to-date.
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
-
-// TrustTier is the endpoint's trust tier from the HLD's security model.
-type TrustTier int32
-
-const (
-	TrustTier_TRUST_TIER_UNSPECIFIED TrustTier = 0
-	// Tier 1: a DDTE agent or device the operator controls writes the carrier.
-	TrustTier_TRUST_TIER_OPERATOR_MANAGED TrustTier = 1
-	// Tier 2: the tenant holds root and writes the carrier.
-	TrustTier_TRUST_TIER_TENANT_MANAGED TrustTier = 2
-	// Tier 3: never receives a path, only a binding SID.
-	TrustTier_TRUST_TIER_UNTRUSTED TrustTier = 3
-)
-
-// Enum value maps for TrustTier.
-var (
-	TrustTier_name = map[int32]string{
-		0: "TRUST_TIER_UNSPECIFIED",
-		1: "TRUST_TIER_OPERATOR_MANAGED",
-		2: "TRUST_TIER_TENANT_MANAGED",
-		3: "TRUST_TIER_UNTRUSTED",
-	}
-	TrustTier_value = map[string]int32{
-		"TRUST_TIER_UNSPECIFIED":      0,
-		"TRUST_TIER_OPERATOR_MANAGED": 1,
-		"TRUST_TIER_TENANT_MANAGED":   2,
-		"TRUST_TIER_UNTRUSTED":        3,
-	}
-)
-
-func (x TrustTier) Enum() *TrustTier {
-	p := new(TrustTier)
-	*p = x
-	return p
-}
-
-func (x TrustTier) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (TrustTier) Descriptor() protoreflect.EnumDescriptor {
-	return file_ddte_identity_v1alpha1_identity_proto_enumTypes[0].Descriptor()
-}
-
-func (TrustTier) Type() protoreflect.EnumType {
-	return &file_ddte_identity_v1alpha1_identity_proto_enumTypes[0]
-}
-
-func (x TrustTier) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use TrustTier.Descriptor instead.
-func (TrustTier) EnumDescriptor() ([]byte, []int) {
-	return file_ddte_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{0}
-}
 
 // Credential is what a caller presents. Never log it.
 type Credential struct {
@@ -164,127 +112,6 @@ type Credential_StaticToken struct {
 
 func (*Credential_StaticToken) isCredential_Kind() {}
 
-// Principal is the authenticated caller and what policy lets it do.
-type Principal struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Stable opaque identifier, safe to log and to use as a cache key.
-	PrincipalId string    `protobuf:"bytes,1,opt,name=principal_id,json=principalId,proto3" json:"principal_id,omitempty"`
-	TenantId    string    `protobuf:"bytes,2,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
-	TrustTier   TrustTier `protobuf:"varint,3,opt,name=trust_tier,json=trustTier,proto3,enum=ddte.identity.v1alpha1.TrustTier" json:"trust_tier,omitempty"`
-	// Security group (SGT) names the principal may request; the server maps each
-	// name to its SGT.
-	SecurityGroups []string `protobuf:"bytes,4,rep,name=security_groups,json=securityGroups,proto3" json:"security_groups,omitempty"`
-	// Intent template names the principal may use.
-	AllowedIntentTemplates []string `protobuf:"bytes,5,rep,name=allowed_intent_templates,json=allowedIntentTemplates,proto3" json:"allowed_intent_templates,omitempty"`
-	// Destination prefixes (CIDR) the principal may request paths to.
-	AllowedDestinationPrefixes []string `protobuf:"bytes,6,rep,name=allowed_destination_prefixes,json=allowedDestinationPrefixes,proto3" json:"allowed_destination_prefixes,omitempty"`
-	// Source prefixes (CIDR) the principal may declare as data-plane source
-	// addresses. If empty, declared addresses must instead resolve to the
-	// principal's attachment node.
-	AllowedSourcePrefixes []string `protobuf:"bytes,7,rep,name=allowed_source_prefixes,json=allowedSourcePrefixes,proto3" json:"allowed_source_prefixes,omitempty"`
-	// Topology Node key of the principal's first-hop node. If non-empty it
-	// overrides the longest-prefix match on the source address; if empty, the
-	// agent derives the node from the source address.
-	AttachmentNodeKey string `protobuf:"bytes,8,opt,name=attachment_node_key,json=attachmentNodeKey,proto3" json:"attachment_node_key,omitempty"`
-	// Version of the policy this principal was resolved against.
-	PolicyVersion uint64 `protobuf:"varint,9,opt,name=policy_version,json=policyVersion,proto3" json:"policy_version,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Principal) Reset() {
-	*x = Principal{}
-	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Principal) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Principal) ProtoMessage() {}
-
-func (x *Principal) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Principal.ProtoReflect.Descriptor instead.
-func (*Principal) Descriptor() ([]byte, []int) {
-	return file_ddte_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *Principal) GetPrincipalId() string {
-	if x != nil {
-		return x.PrincipalId
-	}
-	return ""
-}
-
-func (x *Principal) GetTenantId() string {
-	if x != nil {
-		return x.TenantId
-	}
-	return ""
-}
-
-func (x *Principal) GetTrustTier() TrustTier {
-	if x != nil {
-		return x.TrustTier
-	}
-	return TrustTier_TRUST_TIER_UNSPECIFIED
-}
-
-func (x *Principal) GetSecurityGroups() []string {
-	if x != nil {
-		return x.SecurityGroups
-	}
-	return nil
-}
-
-func (x *Principal) GetAllowedIntentTemplates() []string {
-	if x != nil {
-		return x.AllowedIntentTemplates
-	}
-	return nil
-}
-
-func (x *Principal) GetAllowedDestinationPrefixes() []string {
-	if x != nil {
-		return x.AllowedDestinationPrefixes
-	}
-	return nil
-}
-
-func (x *Principal) GetAllowedSourcePrefixes() []string {
-	if x != nil {
-		return x.AllowedSourcePrefixes
-	}
-	return nil
-}
-
-func (x *Principal) GetAttachmentNodeKey() string {
-	if x != nil {
-		return x.AttachmentNodeKey
-	}
-	return ""
-}
-
-func (x *Principal) GetPolicyVersion() uint64 {
-	if x != nil {
-		return x.PolicyVersion
-	}
-	return 0
-}
-
 type AuthenticateRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Credential    *Credential            `protobuf:"bytes,1,opt,name=credential,proto3" json:"credential,omitempty"`
@@ -294,7 +121,7 @@ type AuthenticateRequest struct {
 
 func (x *AuthenticateRequest) Reset() {
 	*x = AuthenticateRequest{}
-	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[2]
+	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -306,7 +133,7 @@ func (x *AuthenticateRequest) String() string {
 func (*AuthenticateRequest) ProtoMessage() {}
 
 func (x *AuthenticateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[2]
+	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -319,7 +146,7 @@ func (x *AuthenticateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthenticateRequest.ProtoReflect.Descriptor instead.
 func (*AuthenticateRequest) Descriptor() ([]byte, []int) {
-	return file_ddte_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{2}
+	return file_ddte_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *AuthenticateRequest) GetCredential() *Credential {
@@ -331,14 +158,14 @@ func (x *AuthenticateRequest) GetCredential() *Credential {
 
 type AuthenticateResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Principal     *Principal             `protobuf:"bytes,1,opt,name=principal,proto3" json:"principal,omitempty"`
+	Principal     *v1alpha1.Principal    `protobuf:"bytes,1,opt,name=principal,proto3" json:"principal,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AuthenticateResponse) Reset() {
 	*x = AuthenticateResponse{}
-	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[3]
+	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -350,7 +177,7 @@ func (x *AuthenticateResponse) String() string {
 func (*AuthenticateResponse) ProtoMessage() {}
 
 func (x *AuthenticateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[3]
+	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -363,10 +190,10 @@ func (x *AuthenticateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthenticateResponse.ProtoReflect.Descriptor instead.
 func (*AuthenticateResponse) Descriptor() ([]byte, []int) {
-	return file_ddte_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{3}
+	return file_ddte_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *AuthenticateResponse) GetPrincipal() *Principal {
+func (x *AuthenticateResponse) GetPrincipal() *v1alpha1.Principal {
 	if x != nil {
 		return x.Principal
 	}
@@ -384,7 +211,7 @@ type SessionAuthorization struct {
 
 func (x *SessionAuthorization) Reset() {
 	*x = SessionAuthorization{}
-	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[4]
+	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -396,7 +223,7 @@ func (x *SessionAuthorization) String() string {
 func (*SessionAuthorization) ProtoMessage() {}
 
 func (x *SessionAuthorization) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[4]
+	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -409,7 +236,7 @@ func (x *SessionAuthorization) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionAuthorization.ProtoReflect.Descriptor instead.
 func (*SessionAuthorization) Descriptor() ([]byte, []int) {
-	return file_ddte_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{4}
+	return file_ddte_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *SessionAuthorization) GetSourceAddresses() []string {
@@ -440,7 +267,7 @@ type PathAuthorization struct {
 
 func (x *PathAuthorization) Reset() {
 	*x = PathAuthorization{}
-	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[5]
+	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -452,7 +279,7 @@ func (x *PathAuthorization) String() string {
 func (*PathAuthorization) ProtoMessage() {}
 
 func (x *PathAuthorization) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[5]
+	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -465,7 +292,7 @@ func (x *PathAuthorization) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PathAuthorization.ProtoReflect.Descriptor instead.
 func (*PathAuthorization) Descriptor() ([]byte, []int) {
-	return file_ddte_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{5}
+	return file_ddte_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *PathAuthorization) GetIntentTemplate() *v1alpha1.IntentTemplateRef {
@@ -523,7 +350,7 @@ type AssociationGroupAuthorization struct {
 
 func (x *AssociationGroupAuthorization) Reset() {
 	*x = AssociationGroupAuthorization{}
-	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[6]
+	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -535,7 +362,7 @@ func (x *AssociationGroupAuthorization) String() string {
 func (*AssociationGroupAuthorization) ProtoMessage() {}
 
 func (x *AssociationGroupAuthorization) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[6]
+	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -548,7 +375,7 @@ func (x *AssociationGroupAuthorization) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssociationGroupAuthorization.ProtoReflect.Descriptor instead.
 func (*AssociationGroupAuthorization) Descriptor() ([]byte, []int) {
-	return file_ddte_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{6}
+	return file_ddte_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *AssociationGroupAuthorization) GetWorkloadId() string {
@@ -588,7 +415,7 @@ type AuthorizeRequest struct {
 
 func (x *AuthorizeRequest) Reset() {
 	*x = AuthorizeRequest{}
-	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[7]
+	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -600,7 +427,7 @@ func (x *AuthorizeRequest) String() string {
 func (*AuthorizeRequest) ProtoMessage() {}
 
 func (x *AuthorizeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[7]
+	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -613,7 +440,7 @@ func (x *AuthorizeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthorizeRequest.ProtoReflect.Descriptor instead.
 func (*AuthorizeRequest) Descriptor() ([]byte, []int) {
-	return file_ddte_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{7}
+	return file_ddte_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *AuthorizeRequest) GetPrincipalId() string {
@@ -695,7 +522,7 @@ type AuthorizeResponse struct {
 
 func (x *AuthorizeResponse) Reset() {
 	*x = AuthorizeResponse{}
-	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[8]
+	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -707,7 +534,7 @@ func (x *AuthorizeResponse) String() string {
 func (*AuthorizeResponse) ProtoMessage() {}
 
 func (x *AuthorizeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[8]
+	mi := &file_ddte_identity_v1alpha1_identity_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -720,7 +547,7 @@ func (x *AuthorizeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthorizeResponse.ProtoReflect.Descriptor instead.
 func (*AuthorizeResponse) Descriptor() ([]byte, []int) {
-	return file_ddte_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{8}
+	return file_ddte_identity_v1alpha1_identity_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *AuthorizeResponse) GetAllowed() bool {
@@ -752,24 +579,13 @@ const file_ddte_identity_v1alpha1_identity_proto_rawDesc = "" +
 	"\n" +
 	"Credential\x12#\n" +
 	"\fstatic_token\x18\x01 \x01(\tH\x00R\vstaticTokenB\x06\n" +
-	"\x04kind\"\xc1\x03\n" +
-	"\tPrincipal\x12!\n" +
-	"\fprincipal_id\x18\x01 \x01(\tR\vprincipalId\x12\x1b\n" +
-	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12@\n" +
-	"\n" +
-	"trust_tier\x18\x03 \x01(\x0e2!.ddte.identity.v1alpha1.TrustTierR\ttrustTier\x12'\n" +
-	"\x0fsecurity_groups\x18\x04 \x03(\tR\x0esecurityGroups\x128\n" +
-	"\x18allowed_intent_templates\x18\x05 \x03(\tR\x16allowedIntentTemplates\x12@\n" +
-	"\x1callowed_destination_prefixes\x18\x06 \x03(\tR\x1aallowedDestinationPrefixes\x126\n" +
-	"\x17allowed_source_prefixes\x18\a \x03(\tR\x15allowedSourcePrefixes\x12.\n" +
-	"\x13attachment_node_key\x18\b \x01(\tR\x11attachmentNodeKey\x12%\n" +
-	"\x0epolicy_version\x18\t \x01(\x04R\rpolicyVersion\"Y\n" +
+	"\x04kind\"Y\n" +
 	"\x13AuthenticateRequest\x12B\n" +
 	"\n" +
 	"credential\x18\x01 \x01(\v2\".ddte.identity.v1alpha1.CredentialR\n" +
-	"credential\"W\n" +
-	"\x14AuthenticateResponse\x12?\n" +
-	"\tprincipal\x18\x01 \x01(\v2!.ddte.identity.v1alpha1.PrincipalR\tprincipal\"A\n" +
+	"credential\"U\n" +
+	"\x14AuthenticateResponse\x12=\n" +
+	"\tprincipal\x18\x01 \x01(\v2\x1f.ddte.common.v1alpha1.PrincipalR\tprincipal\"A\n" +
 	"\x14SessionAuthorization\x12)\n" +
 	"\x10source_addresses\x18\x01 \x03(\tR\x0fsourceAddresses\"\xf4\x02\n" +
 	"\x11PathAuthorization\x12P\n" +
@@ -794,12 +610,7 @@ const file_ddte_identity_v1alpha1_identity_proto_rawDesc = "" +
 	"\x11AuthorizeResponse\x12\x18\n" +
 	"\aallowed\x18\x01 \x01(\bR\aallowed\x124\n" +
 	"\x06reason\x18\x02 \x01(\x0e2\x1c.ddte.common.v1alpha1.ReasonR\x06reason\x12%\n" +
-	"\x0epolicy_version\x18\x03 \x01(\x04R\rpolicyVersion*\x81\x01\n" +
-	"\tTrustTier\x12\x1a\n" +
-	"\x16TRUST_TIER_UNSPECIFIED\x10\x00\x12\x1f\n" +
-	"\x1bTRUST_TIER_OPERATOR_MANAGED\x10\x01\x12\x1d\n" +
-	"\x19TRUST_TIER_TENANT_MANAGED\x10\x02\x12\x18\n" +
-	"\x14TRUST_TIER_UNTRUSTED\x10\x032\xde\x01\n" +
+	"\x0epolicy_version\x18\x03 \x01(\x04R\rpolicyVersion2\xde\x01\n" +
 	"\x0fIdentityService\x12i\n" +
 	"\fAuthenticate\x12+.ddte.identity.v1alpha1.AuthenticateRequest\x1a,.ddte.identity.v1alpha1.AuthenticateResponse\x12`\n" +
 	"\tAuthorize\x12(.ddte.identity.v1alpha1.AuthorizeRequest\x1a).ddte.identity.v1alpha1.AuthorizeResponseB\xf8\x01\n" +
@@ -817,43 +628,40 @@ func file_ddte_identity_v1alpha1_identity_proto_rawDescGZIP() []byte {
 	return file_ddte_identity_v1alpha1_identity_proto_rawDescData
 }
 
-var file_ddte_identity_v1alpha1_identity_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_ddte_identity_v1alpha1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_ddte_identity_v1alpha1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_ddte_identity_v1alpha1_identity_proto_goTypes = []any{
-	(TrustTier)(0),                        // 0: ddte.identity.v1alpha1.TrustTier
-	(*Credential)(nil),                    // 1: ddte.identity.v1alpha1.Credential
-	(*Principal)(nil),                     // 2: ddte.identity.v1alpha1.Principal
-	(*AuthenticateRequest)(nil),           // 3: ddte.identity.v1alpha1.AuthenticateRequest
-	(*AuthenticateResponse)(nil),          // 4: ddte.identity.v1alpha1.AuthenticateResponse
-	(*SessionAuthorization)(nil),          // 5: ddte.identity.v1alpha1.SessionAuthorization
-	(*PathAuthorization)(nil),             // 6: ddte.identity.v1alpha1.PathAuthorization
-	(*AssociationGroupAuthorization)(nil), // 7: ddte.identity.v1alpha1.AssociationGroupAuthorization
-	(*AuthorizeRequest)(nil),              // 8: ddte.identity.v1alpha1.AuthorizeRequest
-	(*AuthorizeResponse)(nil),             // 9: ddte.identity.v1alpha1.AuthorizeResponse
-	(*v1alpha1.IntentTemplateRef)(nil),    // 10: ddte.common.v1alpha1.IntentTemplateRef
-	(*v1alpha1.Destination)(nil),          // 11: ddte.common.v1alpha1.Destination
-	(v1alpha1.Reason)(0),                  // 12: ddte.common.v1alpha1.Reason
+	(*Credential)(nil),                    // 0: ddte.identity.v1alpha1.Credential
+	(*AuthenticateRequest)(nil),           // 1: ddte.identity.v1alpha1.AuthenticateRequest
+	(*AuthenticateResponse)(nil),          // 2: ddte.identity.v1alpha1.AuthenticateResponse
+	(*SessionAuthorization)(nil),          // 3: ddte.identity.v1alpha1.SessionAuthorization
+	(*PathAuthorization)(nil),             // 4: ddte.identity.v1alpha1.PathAuthorization
+	(*AssociationGroupAuthorization)(nil), // 5: ddte.identity.v1alpha1.AssociationGroupAuthorization
+	(*AuthorizeRequest)(nil),              // 6: ddte.identity.v1alpha1.AuthorizeRequest
+	(*AuthorizeResponse)(nil),             // 7: ddte.identity.v1alpha1.AuthorizeResponse
+	(*v1alpha1.Principal)(nil),            // 8: ddte.common.v1alpha1.Principal
+	(*v1alpha1.IntentTemplateRef)(nil),    // 9: ddte.common.v1alpha1.IntentTemplateRef
+	(*v1alpha1.Destination)(nil),          // 10: ddte.common.v1alpha1.Destination
+	(v1alpha1.Reason)(0),                  // 11: ddte.common.v1alpha1.Reason
 }
 var file_ddte_identity_v1alpha1_identity_proto_depIdxs = []int32{
-	0,  // 0: ddte.identity.v1alpha1.Principal.trust_tier:type_name -> ddte.identity.v1alpha1.TrustTier
-	1,  // 1: ddte.identity.v1alpha1.AuthenticateRequest.credential:type_name -> ddte.identity.v1alpha1.Credential
-	2,  // 2: ddte.identity.v1alpha1.AuthenticateResponse.principal:type_name -> ddte.identity.v1alpha1.Principal
-	10, // 3: ddte.identity.v1alpha1.PathAuthorization.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
-	11, // 4: ddte.identity.v1alpha1.PathAuthorization.destination:type_name -> ddte.common.v1alpha1.Destination
-	10, // 5: ddte.identity.v1alpha1.AssociationGroupAuthorization.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
-	5,  // 6: ddte.identity.v1alpha1.AuthorizeRequest.session:type_name -> ddte.identity.v1alpha1.SessionAuthorization
-	6,  // 7: ddte.identity.v1alpha1.AuthorizeRequest.path:type_name -> ddte.identity.v1alpha1.PathAuthorization
-	7,  // 8: ddte.identity.v1alpha1.AuthorizeRequest.association_group:type_name -> ddte.identity.v1alpha1.AssociationGroupAuthorization
-	12, // 9: ddte.identity.v1alpha1.AuthorizeResponse.reason:type_name -> ddte.common.v1alpha1.Reason
-	3,  // 10: ddte.identity.v1alpha1.IdentityService.Authenticate:input_type -> ddte.identity.v1alpha1.AuthenticateRequest
-	8,  // 11: ddte.identity.v1alpha1.IdentityService.Authorize:input_type -> ddte.identity.v1alpha1.AuthorizeRequest
-	4,  // 12: ddte.identity.v1alpha1.IdentityService.Authenticate:output_type -> ddte.identity.v1alpha1.AuthenticateResponse
-	9,  // 13: ddte.identity.v1alpha1.IdentityService.Authorize:output_type -> ddte.identity.v1alpha1.AuthorizeResponse
-	12, // [12:14] is the sub-list for method output_type
-	10, // [10:12] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	0,  // 0: ddte.identity.v1alpha1.AuthenticateRequest.credential:type_name -> ddte.identity.v1alpha1.Credential
+	8,  // 1: ddte.identity.v1alpha1.AuthenticateResponse.principal:type_name -> ddte.common.v1alpha1.Principal
+	9,  // 2: ddte.identity.v1alpha1.PathAuthorization.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
+	10, // 3: ddte.identity.v1alpha1.PathAuthorization.destination:type_name -> ddte.common.v1alpha1.Destination
+	9,  // 4: ddte.identity.v1alpha1.AssociationGroupAuthorization.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
+	3,  // 5: ddte.identity.v1alpha1.AuthorizeRequest.session:type_name -> ddte.identity.v1alpha1.SessionAuthorization
+	4,  // 6: ddte.identity.v1alpha1.AuthorizeRequest.path:type_name -> ddte.identity.v1alpha1.PathAuthorization
+	5,  // 7: ddte.identity.v1alpha1.AuthorizeRequest.association_group:type_name -> ddte.identity.v1alpha1.AssociationGroupAuthorization
+	11, // 8: ddte.identity.v1alpha1.AuthorizeResponse.reason:type_name -> ddte.common.v1alpha1.Reason
+	1,  // 9: ddte.identity.v1alpha1.IdentityService.Authenticate:input_type -> ddte.identity.v1alpha1.AuthenticateRequest
+	6,  // 10: ddte.identity.v1alpha1.IdentityService.Authorize:input_type -> ddte.identity.v1alpha1.AuthorizeRequest
+	2,  // 11: ddte.identity.v1alpha1.IdentityService.Authenticate:output_type -> ddte.identity.v1alpha1.AuthenticateResponse
+	7,  // 12: ddte.identity.v1alpha1.IdentityService.Authorize:output_type -> ddte.identity.v1alpha1.AuthorizeResponse
+	11, // [11:13] is the sub-list for method output_type
+	9,  // [9:11] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_ddte_identity_v1alpha1_identity_proto_init() }
@@ -864,8 +672,8 @@ func file_ddte_identity_v1alpha1_identity_proto_init() {
 	file_ddte_identity_v1alpha1_identity_proto_msgTypes[0].OneofWrappers = []any{
 		(*Credential_StaticToken)(nil),
 	}
-	file_ddte_identity_v1alpha1_identity_proto_msgTypes[5].OneofWrappers = []any{}
-	file_ddte_identity_v1alpha1_identity_proto_msgTypes[7].OneofWrappers = []any{
+	file_ddte_identity_v1alpha1_identity_proto_msgTypes[4].OneofWrappers = []any{}
+	file_ddte_identity_v1alpha1_identity_proto_msgTypes[6].OneofWrappers = []any{
 		(*AuthorizeRequest_Session)(nil),
 		(*AuthorizeRequest_Path)(nil),
 		(*AuthorizeRequest_AssociationGroup)(nil),
@@ -875,14 +683,13 @@ func file_ddte_identity_v1alpha1_identity_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ddte_identity_v1alpha1_identity_proto_rawDesc), len(file_ddte_identity_v1alpha1_identity_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   9,
+			NumEnums:      0,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_ddte_identity_v1alpha1_identity_proto_goTypes,
 		DependencyIndexes: file_ddte_identity_v1alpha1_identity_proto_depIdxs,
-		EnumInfos:         file_ddte_identity_v1alpha1_identity_proto_enumTypes,
 		MessageInfos:      file_ddte_identity_v1alpha1_identity_proto_msgTypes,
 	}.Build()
 	File_ddte_identity_v1alpha1_identity_proto = out.File
