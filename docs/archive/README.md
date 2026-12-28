@@ -1,0 +1,7 @@
+# Archive
+
+Notes from finished milestones, kept for history and for the few places that still point at them. Nothing here describes how DDTE works today; the HLD, the component designs in `docs/design/` and the code do.
+
+- `v0.1-handoffs/`: the handoff each v0.1 work package (WP0 to WP9) wrote when it ended: what was built, what the work found, what was left. `docs/decisions.md` links to three of them for detail: `wp2.md` (the generator schema and the TE scenario encoding rules), `wp3a.md` (the topology element keys) and `wp5.md` (the policy file schema).
+
+The live lab result of v0.1 is not archived: it is `docs/handoffs/v0.1.md`. When a milestone ships, move its handoffs here and keep in `docs/handoffs/` only the ones still in use, such as a live lab checklist.

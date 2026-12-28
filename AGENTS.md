@@ -37,7 +37,7 @@ Where questions and decisions go:
 | `third_party/` | Vendored third-party protos, unmodified, with generated Go code. Today only `cisco-service-layer/` (permission in `NOTICE`); see its README for who may import it |
 | `deploy/` | Container builds and Helm charts |
 | `lab/` | Datasets, the dataset generator, containerlab topologies, end-to-end tests |
-| `docs/` | Project HLD, component designs (`design/`), briefs, design proposals (`proposals/`), handoffs (`handoffs/`), decisions, open questions, notes (findings about external systems), images |
+| `docs/` | Project HLD, component designs (`design/`), briefs, design proposals (`proposals/`), handoffs (`handoffs/`, with those of finished milestones in `archive/`), decisions, open questions, notes (findings about external systems), images |
 
 The main Go module is `github.com/segmentrouting/ddte`. It consumes the `api` module through a `replace` directive pointing at `./api`.
 
