@@ -54,7 +54,7 @@ jobs:
       DDTE_TEST_POSTGRES_DSN: postgres://ddte@127.0.0.1:5432/ddte?sslmode=disable
       DDTE_TEST_NATS_URL: nats://127.0.0.1:4222
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Kernel and iproute2
         run: |
           uname -r

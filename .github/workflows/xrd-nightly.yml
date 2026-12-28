@@ -29,7 +29,7 @@ jobs:
     runs-on: [self-hosted, ddte-xrd]
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: lab/preflight.sh
       # The topology file lives on the runner, not in the repository: the XRd
       # image and its startup configurations are not redistributable. Set the
