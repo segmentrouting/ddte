@@ -55,7 +55,7 @@ A CI check, `dco (signed-off-by)` (`.github/workflows/dco.yml`), fails a pull re
 
 ## Using AI coding tools
 
-You may use them. You remain the author: read and understand what you submit, make sure it meets the rules above, and sign off the commits yourself. A tool or another person never adds your sign-off for you.
+You may use them. You remain the author: read and understand what you submit, make sure it meets the rules above, and sign off the commits yourself. A tool or another person never adds your sign-off on its own. You may tell a tool to add it, after you have reviewed the change; the sign-off is still your certification, and the commit's author must be you.
 
 ## Reporting security problems
 

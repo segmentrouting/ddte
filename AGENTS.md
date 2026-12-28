@@ -128,7 +128,7 @@ Ask before adding a new major dependency, even one with an allowed license.
 
 - One logical change per pull request; keep them small enough to review in one sitting.
 - Commit messages: imperative subject under 72 characters, then a body explaining why.
-- Contributions use the Developer Certificate of Origin: every commit carries a `Signed-off-by` line from its author. Never add a sign-off on someone else's behalf.
+- Contributions use the Developer Certificate of Origin: every commit carries a `Signed-off-by` line from its author. An agent never adds a sign-off on its own. Before it commits, it shows the human who will be the author what changed and how it was tested, and asks whether to sign off; it adds the line (`git commit -s`) only if that person says yes, for that pull request, in the conversation. If the person says no, or the agent adds commits later, it asks again. The pull request description says the sign-off was added at the author's request.
 - Changes beyond small fixes reference a design proposal in `docs/proposals/`.
 - The PR description lists what changed, how it was tested, and any open questions.
 
