@@ -58,7 +58,7 @@ jobs:
           else
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
-          if grep -Eq '^api/|^third_party/|^Makefile$|^\.github/workflows/ci\.yml$' <<<"$files"; then
+          if grep -Eq '^api/|^third_party/|^Makefile$|^\.github/workflows/ci\.yml$|^\.github/actions/' <<<"$files"; then
             echo "api=true" >> "$GITHUB_OUTPUT"
           else
             echo "api=false" >> "$GITHUB_OUTPUT"
@@ -74,7 +74,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: make tools
+      - uses: ./.github/actions/tools
       - name: go mod tidy is clean
         run: |
           go mod tidy
@@ -141,7 +141,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: api/go.mod
-      - run: make tools
+      - uses: ./.github/actions/tools
       - name: buf lint
         run: cd api && ../bin/buf lint
       - name: Generated code is up to date
