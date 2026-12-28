@@ -20,6 +20,13 @@ concurrency:
 jobs:
   dco:
     name: dco (signed-off-by)
+    # Dependabot's pull requests are skipped: a bot cannot certify the DCO, and
+    # its commits are authored by dependabot[bot]. A skipped required check
+    # passes. This keys on who opened the pull request, which only Dependabot
+    # can be; the commit author's email would not do, since anyone can write any
+    # email into a commit. A person who pushes to a Dependabot branch is skipped
+    # too, so review those pull requests before merging them.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

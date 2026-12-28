@@ -47,7 +47,7 @@ git commit -s
 
 The line reads `Signed-off-by: Your Name <you@example.com>` and must match the commit's author. To add it to commits you already made: `git rebase --signoff main`, then force-push your branch.
 
-A CI check, `dco (signed-off-by)` (`.github/workflows/dco.yml`), fails a pull request if any of its commits lacks a `Signed-off-by` line naming that commit's author. Merge commits are skipped. A line quoted in the middle of a message does not count: it must be in the trailer block at the end. To run the same check before you push:
+A CI check, `dco (signed-off-by)` (`.github/workflows/dco.yml`), fails a pull request if any of its commits lacks a `Signed-off-by` line naming that commit's author. Merge commits are skipped, and so are pull requests opened by Dependabot. A line quoted in the middle of a message does not count: it must be in the trailer block at the end. To run the same check before you push:
 
 ```
 .github/scripts/check-dco.sh main HEAD
