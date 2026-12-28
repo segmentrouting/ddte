@@ -60,7 +60,7 @@ jobs:
           uname -r
           ip -V
       - run: make e2e
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: Start NATS with JetStream
