@@ -27,6 +27,7 @@ All notable changes to DDTE are recorded here. API changes are recorded in [api/
 
 ### Fixed
 
+- `deploy/helm/smoke.sh` failed at its NATS access check on every run: `kubectl port-forward` ends when a connection through it fails, and the no-certificate check fails on purpose, so the next check found no forward ("no servers available"). Each check now starts its own forward. On failure the script also prints the NATS log and the forward's output.
 - `make test-integration` runs packages one at a time. The platform and TE agent integration tests delete and recreate the same `goBMP` stream on the one NATS server, so in parallel the platform test failed with "consumer deleted" (CI only ran it once the repository was public).
 - The dev-mode platform left the intent template service open to any authenticated caller after it moved to `ddte.registry.v1alpha1`: only the old operator package was listed as operator-only. A non-operator token could create, list or delete intent templates. The registry package is now operator-only, with a test.
 - The Helm chart put `allow_non_tls` inside the NATS `tls` block, where NATS rejects it, so `nats.allowPlainClients=true` would have stopped NATS from starting. It is now a top-level option.

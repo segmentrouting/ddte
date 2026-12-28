@@ -28,7 +28,7 @@ cleanup() {
 	status=$?
 	if [ "$status" -ne 0 ]; then
 		# NATS and the port forward are the two things natscheck depends on.
-		echo "== port forward (still running: $(kill -0 "$pf" 2>/dev/null && echo yes || echo no))"
+		echo "== port forward (still running: $([ -n "$pf" ] && kill -0 "$pf" 2>/dev/null && echo yes || echo no))"
 		cat "$work/pf.log" 2>/dev/null || true
 		echo "== nats"; kubectl -n "$ns" logs "statefulset/$rel-nats" --tail 40 || true
 	fi
@@ -100,15 +100,27 @@ cert "$rel-nats-tls" 'tls\.crt' client.pem
 cert "$rel-nats-tls" 'tls\.key' client.key
 cert "$rel-gobmp-tls" 'tls\.crt' gobmp.pem
 cert "$rel-gobmp-tls" 'tls\.key' gobmp.key
-kubectl -n "$ns" port-forward "svc/$rel-nats" 24222:4222 >"$work/pf.log" 2>&1 &
-pf=$!
-i=0
-until nc -z 127.0.0.1 24222 2>/dev/null; do
-	i=$((i + 1))
-	[ "$i" -lt 30 ] || { echo "the port forward to NATS never opened" >&2; exit 1; }
-	sleep 1
-done
-natscheck() { go run ./lab/tools/natscheck -url tls://127.0.0.1:24222 -ca "$work/ca.pem" "$@"; }
+# kubectl port-forward ends when a connection through it fails ("lost connection
+# to pod"), and the no-certificate check ends that way on purpose. So each check
+# gets its own forward, started and stopped around it, and the script waits for
+# the "Forwarding from" line, not for a probe connection that would use it up.
+natscheck() {
+	: >"$work/pf.log"
+	kubectl -n "$ns" port-forward "svc/$rel-nats" 24222:4222 >"$work/pf.log" 2>&1 &
+	pf=$!
+	i=0
+	until grep -q 'Forwarding from 127.0.0.1:24222' "$work/pf.log"; do
+		i=$((i + 1))
+		[ "$i" -lt 30 ] || { echo "the port forward to NATS never opened" >&2; return 1; }
+		sleep 1
+	done
+	rc=0
+	go run ./lab/tools/natscheck -url tls://127.0.0.1:24222 -ca "$work/ca.pem" "$@" || rc=$?
+	kill "$pf" 2>/dev/null || true
+	wait "$pf" 2>/dev/null || true
+	pf=""
+	return "$rc"
+}
 natscheck -check no-certificate
 natscheck -cert "$work/client.pem" -key "$work/client.key" -gobmp-cert "$work/gobmp.pem" -gobmp-key "$work/gobmp.key" \
 	-stream-subject gobmp.raw -check gobmp
