@@ -25,7 +25,7 @@
 - **The proto has no field for preempted owners in a response**, so they are in `reservation_events` and in the log only. No API change was made.
 - **The caller's identity is dev-mode**: the `x-ddte-agent` metadata value, trusted as stated, `dev` if absent. Nothing is authenticated until package 6.
 - **Metrics are plain counters** (`Service.Metrics().Snapshot()`), not exported, with provisional names. See the open question in `docs/open-questions.md`.
-- **Capacity below what is held** is flagged, not corrected (open question).
+- **Capacity below what is held** is flagged, not corrected: new and larger reservations on the link are refused and nothing is preempted. The design (`docs/design/registry.md`, link capacity) now says the registry preempts after the lower capacity has been reported continuously for a configurable hold-down (5 minutes by default), weakest first and newest first among equals, with notice to the holders. That is not built; it belongs in package 3 with the expiry sweep.
 - Capacity reports and amounts above 2^50 are refused; a reported capacity of 0 is allowed and means nothing can be reserved.
 
 ## Tests
