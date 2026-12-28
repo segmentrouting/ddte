@@ -1,6 +1,6 @@
 # deploy/compose
 
-The v0.1 stack on one machine with Docker Compose. Dev mode only: static tokens and plaintext gRPC between the DDTE components, bound to loopback on the host. NATS runs with mutual TLS, because the platform and the replay collector refuse a non-loopback NATS without it.
+The v0.1 stack on one machine with Docker Compose. Dev mode only: static tokens and plaintext gRPC between the DDTE components, bound to loopback on the host. NATS requires mutual TLS from every client, goBMP included.
 
 | Service | What it is | Host port |
 | --- | --- | --- |
@@ -65,14 +65,18 @@ To publish the dataset again: `docker compose -f deploy/compose/compose.yaml run
 
 ## goBMP (live collection)
 
-goBMP has no NATS TLS option yet, so it connects to NATS without a certificate. Make the configuration with `deploy/dev/gen-dev-config.sh --gobmp`, which sets `DDTE_NATS_ALLOW_PLAIN=true` in `.env` so NATS accepts clients without a certificate on its one port (the platform and the other DDTE components still present theirs; the port is published on this host's loopback only). Without `--gobmp` NATS requires TLS from every client.
+goBMP connects to NATS over mutual TLS like every other component. `deploy/dev/gen-dev-config.sh` issues it its own certificate (`certs/gobmp.pem`, subject `CN=ddte-dev-gobmp`), and the `gobmp` service gets only that certificate and the CA, not the key the DDTE components share. NATS maps each certificate's subject to a user (`nats.conf`). The goBMP user may publish under `gobmp.>` and call the JetStream create, info and update APIs on the `goBMP` stream, which is how goBMP adds its subjects to the stream; it may subscribe only to its own reply inbox. A client with no certificate, or with a certificate that `nats.conf` does not list, is refused. The smoke test checks both (`lab/tools/natscheck`).
 
 ```sh
-deploy/dev/gen-dev-config.sh --gobmp --dataset srv6-labs-22
+deploy/dev/gen-dev-config.sh --dataset srv6-labs-22
 docker compose -f deploy/compose/compose.yaml --profile live up --build -d nats postgres gobmp platform te-agent
 ```
 
-Use `--profile live` instead of replay, and point your routers' BMP sessions at port 5000 of this host. The platform creates the `goBMP` stream when it starts, with limits retention and a maximum message age of 7 days (`nats-stream-max-age`) and a size cap of 1 GiB (`nats-stream-max-bytes`, the oldest messages go first), so a restarted platform replays it from the first message; goBMP then adds its own subjects to it and leaves the retention alone. goBMP's own default (interest retention, 15 minutes) keeps nothing for a platform that is down. If goBMP starts first and the stream is still empty, the platform creates it again; if it already holds messages, the platform stops with an error, and `nats stream rm goBMP` followed by a restart fixes it (the messages are lost). The v0.1 live lab test ran with goBMP's own stream (`docs/handoffs/v0.1.md`).
+Use `--profile live` instead of replay, and point your routers' BMP sessions at port 5000 of this host. Never run both: replay creates the `goBMP` stream with the subject `gobmp.>`, which this goBMP cannot add its own subjects to, so it exits at start with `subject "gobmp.>" overlaps with "gobmp.parsed.*"`. The platform creates the `goBMP` stream when it starts, with limits retention and a maximum message age of 7 days (`nats-stream-max-age`) and a size cap of 1 GiB (`nats-stream-max-bytes`, the oldest messages go first), so a restarted platform replays it from the first message; goBMP then adds its own subjects to it and leaves the retention alone. goBMP's own default (interest retention, 15 minutes) keeps nothing for a platform that is down. If goBMP starts first and the stream is still empty, the platform creates it again; if it already holds messages, the platform stops with an error, and `nats stream rm goBMP` followed by a restart fixes it (the messages are lost). The BMP port is published on the host as 5000; set `DDTE_BMP_PORT` to use another (macOS uses 5000 for AirPlay Receiver). The v0.1 live lab test ran with goBMP's own stream and a plaintext NATS listener, which no longer exists (`docs/handoffs/v0.1.md`; the mutual TLS re-run is in `docs/handoffs/gobmp-nats-mtls.md`).
+
+### goBMP image
+
+goBMP is built and published by its maintainer, so the compose file pins it by digest and never uses `:latest`: `ghcr.io/sbezverk/gobmp@sha256:27aafcaf19fd9f63230c19f88a42e5fdf7e47ea3e20112f47bac059053dd8707`. It is the image of `ghcr.io/sbezverk/gobmp:latest` built on 2026-12-26 at 06:00 UTC, after the upstream merge of NATS and Kafka mutual TLS (pull request 608, 2026-12-25). The image carries no version or revision label, and the binary does not record one. The digest is the index digest; the image is linux/amd64 only, so it runs under emulation on an arm64 host. Options it takes for NATS: `--nats-server=tls://host:4222 --enable-tls --server-ca --client-cert --client-key`. The Docker Hub image `sbezverk/gobmp:latest` was older (2026-11-06) and has no TLS options. To change the pin, pull the new image, check `-h` for the options above, run the compose and Helm smoke tests, and change the digest in `compose.yaml`, `deploy/helm/ddte/values.yaml` and here together; `internal/repocheck` fails the build for a tag or a missing digest.
 
 ## Images
 

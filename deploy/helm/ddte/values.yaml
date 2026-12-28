@@ -16,7 +16,9 @@ images:
   pullPolicy: IfNotPresent
   nats: nats:2.11-alpine
   postgres: apache/age:release_PG18_1.7.0
-  gobmp: ghcr.io/sbezverk/gobmp:latest
+  # Pinned by digest, never :latest. See "goBMP image" in the README before
+  # changing it.
+  gobmp: ghcr.io/sbezverk/gobmp@sha256:27aafcaf19fd9f63230c19f88a42e5fdf7e47ea3e20112f47bac059053dd8707
 
 # The dataset the replay job publishes: srv6-labs-5-node, srv6-labs-7-node,
 # srv6-labs-7-node-parallel or srv6-labs-22.
@@ -41,14 +43,9 @@ teAgent:
   replicas: 1
   registryPoll: 2s
 
-nats:
-  # Lab only. Lets a client without a certificate connect. gobmp.enabled turns
-  # it on by itself, because goBMP has no NATS TLS option yet. The DDTE
-  # components still use mutual TLS.
-  allowPlainClients: false
-
-# goBMP, the live BGP-LS collector. UNTESTED with DDTE. Use it instead of the
-# replay job: set dataset-replay off with replay.enabled=false.
+# goBMP, the live BGP-LS collector. It connects to NATS over mutual TLS with its
+# own certificate, which NATS limits to publishing under gobmp.>. Use it instead
+# of the replay job: set replay off with replay.enabled=false.
 gobmp:
   enabled: false
   # A NodePort so routers outside the cluster can reach its BMP port.

@@ -3,27 +3,35 @@
 # Copyright 2026 The DDTE Authors
 #
 # Brings the compose stack up with the 5-node dataset, asks it for the two paths
-# the lab test uses through ddtectl, checks the carriers, and tears it down.
-# Needs Docker with compose and openssl. Run from anywhere:
+# the lab test uses through ddtectl, checks the carriers, then starts goBMP over
+# mutual TLS without replay, checks NATS's access rules (a client without a
+# certificate is refused, goBMP may publish only under gobmp.>), and tears it
+# down.
+# Needs Docker with compose, openssl and Go. Run from anywhere:
 #   deploy/compose/smoke.sh
 
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here"
 compose="docker compose -f compose.yaml"
-
 if [ -e .env ] || [ -e policy.yaml ]; then
 	echo "deploy/compose already has a .env or policy.yaml; move them aside first (this test makes its own)" >&2
 	exit 1
 fi
 
+# goBMP's BMP port is published on the host; a port nothing else uses keeps the
+# test from colliding with a local listener (macOS uses 5000 for AirPlay).
+export DDTE_BMP_PORT=${DDTE_BMP_PORT:-15000}
+# The profile that includes goBMP, so cleaning up removes it too.
+live="$compose --profile live"
+
 cleanup() {
 	status=$?
 	if [ "$status" -ne 0 ]; then
-		$compose ps -a || true
-		$compose logs --tail 40 platform te-agent replay nats || true
+		$live ps -a || true
+		$live logs --tail 40 platform te-agent replay nats gobmp || true
 	fi
-	$compose down -v >/dev/null 2>&1 || true
+	$live down -v >/dev/null 2>&1 || true
 	rm -rf .env policy.yaml certs
 	exit "$status"
 }
@@ -68,4 +76,24 @@ ask() {
 }
 ask low-delay fc00:1:5::
 ask avoid-r2 fc00:0:3:5::
+
+# goBMP connects to NATS over mutual TLS with its own certificate. The replay
+# collector creates the goBMP stream with a subject goBMP cannot extend, and
+# goBMP is used instead of replay, so this part starts again without it: the
+# platform creates the stream, and goBMP adds its own subject to it.
+echo "== goBMP over mutual TLS"
+$live down -v >/dev/null
+$live up -d nats postgres platform gobmp
+i=0
+until $live logs gobmp 2>&1 | grep -q 'NATS publisher has been successfully initialized'; do
+	i=$((i + 1))
+	[ "$i" -lt 30 ] || { echo "goBMP never connected to NATS" >&2; exit 1; }
+	sleep 2
+done
+[ "$($live ps gobmp --format '{{.State}}')" = running ] || { echo "goBMP is not running" >&2; exit 1; }
+natscheck() { (cd ../.. && go run ./lab/tools/natscheck -url tls://127.0.0.1:4222 -ca deploy/compose/certs/ca.pem "$@"); }
+natscheck -check no-certificate
+natscheck -cert deploy/compose/certs/client.pem -key deploy/compose/certs/client.key \
+	-gobmp-cert deploy/compose/certs/gobmp.pem -gobmp-key deploy/compose/certs/gobmp.key \
+	-stream-subject gobmp.raw -check gobmp
 echo "compose smoke test passed"

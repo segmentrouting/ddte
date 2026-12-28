@@ -6,10 +6,12 @@ All notable changes to DDTE are recorded here. API changes are recorded in [api/
 
 ### Added
 
+- `lab/tools/natscheck`, which the compose and Helm smoke tests run to show that a client without a certificate is refused and that goBMP's certificate may only publish under `gobmp.>` and update the `goBMP` stream. Both smoke tests now run with goBMP on over mutual TLS (without the replay job, which creates a stream goBMP cannot extend).
 - `ddte-registry` skeleton (roadmap 20, package 1): `cmd/ddte-registry`, its configuration (`DDTE_REGISTRY_*`), a dev-mode loopback listener with a startup warning, its own Postgres database with migration 001 (reservations, links, association groups, intent templates, the color map), and the standard gRPC health check, which reports `NOT_SERVING` when the database does not answer. It serves no registry methods yet.
 
 ### Changed
 
+- goBMP connects to NATS over mutual TLS with its own certificate (roadmap 23). `gen-dev-config.sh` issues it (`certs/gobmp.pem`), the chart makes it in the `<release>-gobmp-tls` secret that only its pod mounts, and NATS maps each certificate to a user (`verify_and_map`): goBMP's user may publish under `gobmp.>`, call the JetStream create, info and update APIs on the `goBMP` stream, and subscribe to its reply inbox, nothing else. The goBMP image is pinned by digest in the compose file and the chart (`internal/repocheck` fails on `:latest` or a goBMP image without a digest). Upgrading a Helm release made before this replaces its NATS certificates; restart the workloads afterward. The compose BMP port can be changed with `DDTE_BMP_PORT`.
 - The Postgres schema setup and numbered migrations are now one shared package (`internal/pgmigrate`) used by the topology store and the registry's. Instances starting together now take a lock before creating the migrations table, which fixes a race where two of them failed on a fresh schema.
 
 - The intent template service is now `ddte.registry.v1alpha1.IntentTemplateService` (moved from `ddte.operator.v1alpha1`), and `PathRequest` carries its intent template in a oneof beside the new `color`. The platform, `ddtectl`, the TE agent and the tests use the new package; the wire service name changed, and the request bytes did not (`api/CHANGELOG.md`). Roadmap sub-project 19.
@@ -31,7 +33,7 @@ All notable changes to DDTE are recorded here. API changes are recorded in [api/
 
 ### Changed
 
-- goBMP connects to NATS without TLS by default: `deploy/dev/gen-dev-config.sh --gobmp` (compose) and `gobmp.enabled` (chart) make NATS accept clients without a certificate; the DDTE components keep mutual TLS, and the stack without goBMP requires TLS from every client. The v0.1 live lab test ran this way (`docs/handoffs/v0.1.md`).
+- Removed the plain-client path for goBMP (`allow_non_tls`, `DDTE_NATS_ALLOW_PLAIN`, `nats.allowPlainClients` and `gen-dev-config.sh --gobmp`). NATS requires a client certificate from every client, whether or not goBMP is enabled. The 2026-12-23 decision is superseded (`docs/decisions.md`).
 - The e2e workflow installs a pinned containerlab (0.83.0) and verifies the tarball's SHA-256 instead of piping an install script into `sudo bash`. The version is recorded in `lab/README.md`.
 - Code names follow the draft further: the group of related requests is now the association group (`AssociationGroupRequest` and related types), and the endpoint group is now the security group (SGT) (`security_groups` in the policy file, `security_group` on requests). See `api/CHANGELOG.md`.
 - Code names follow draft-sidor-spring-ddte: constraint profile is now intent template (`ddtectl intent-template`, `--intent-template`, `ConstraintProfileService` to `IntentTemplateService`), and the WAN TE agent is now the TE agent (`ddte-wan-te` to `ddte-te-agent`, `internal/wante` to `internal/teagent`, `DDTE_WAN_TE_*` to `DDTE_TE_AGENT_*`, Helm `wanTe` to `teAgent`). WAN TE remains the name of the app. See `api/CHANGELOG.md` for the API changes.

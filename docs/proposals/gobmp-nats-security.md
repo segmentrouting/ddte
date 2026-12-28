@@ -1,15 +1,17 @@
-# Proposal: GoBMP connection to NATS without TLS
+# Proposal: GoBMP connection to NATS over mutual TLS
 
-Status: scope only. Roadmap sub-project 23; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: built. Roadmap sub-project 23; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup. The decision is in `docs/decisions.md` (2026-12-28), and the handoff, with the live lab checklist, is `docs/handoffs/gobmp-nats-mtls.md`.
 
 ## Scope
 
-GoBMP connects to NATS without TLS by default today, so the compose stack and the Helm chart set `allow_non_tls` when GoBMP is enabled (`docs/decisions.md`, 2026-12-23). That leaves the platform's NATS accepting plaintext clients on the bus. v1.0 closes it with one of two changes: TLS in GoBMP's NATS client, made upstream with GoBMP's maintainer (tracked in `docs/open-questions.md`); or a NATS account for GoBMP that may only publish to `gobmp.>`, so a plaintext client can never read or write anything else. The account route needs a check first: GoBMP creates the `goBMP` stream itself, so the account may also need the JetStream permissions to do that, or DDTE creates the stream and GoBMP only publishes.
+GoBMP's NATS client gained TLS and mutual TLS options upstream (`--enable-tls`, `--server-ca`, `--client-cert`, `--client-key`; pull request 608, merged 2026-12-25). The compose stack and the Helm chart now start GoBMP with its own client certificate, like every other component, and the plain-client path is removed: no `allow_non_tls`, no `DDTE_NATS_ALLOW_PLAIN`, no `nats.allowPlainClients`, and no plain option in `gen-dev-config.sh`.
+
+As defense in depth, NATS maps each client certificate's subject to a user (`verify_and_map`), and GoBMP's user may only publish under `gobmp.>`, call the JetStream create, info and update APIs on the `goBMP` stream (the calls GoBMP makes to add its subjects to the stream) and subscribe to its reply inbox. A certificate that no user names is refused. The goBMP image is pinned by digest, never `:latest`, and `internal/repocheck` enforces it.
 
 ## Depends on
 
-GoBMP upstream for the TLS route; none for the account route.
+GoBMP upstream (done).
 
 ## Acceptance criteria
 
-With the chosen change, NATS requires TLS for every DDTE component, and the GoBMP connection is either TLS or confined to publishing on `gobmp.>`; a test shows a plaintext client cannot read other subjects or publish outside `gobmp.>`; the compose stack and chart no longer enable plaintext for the whole server.
+NATS requires a client certificate from every client, GoBMP included. The compose and Helm smoke tests run with GoBMP enabled over mutual TLS and show that a client without a certificate is refused, that GoBMP's certificate may publish under `gobmp.>` and read the `goBMP` stream, and that it is refused everything else (`lab/tools/natscheck`). The maintainer re-runs the live lab test with GoBMP over mutual TLS (the checklist is in the handoff).
