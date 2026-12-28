@@ -26,6 +26,12 @@ work=$(mktemp -d)
 pf=""
 cleanup() {
 	status=$?
+	if [ "$status" -ne 0 ]; then
+		# NATS and the port forward are the two things natscheck depends on.
+		echo "== port forward (still running: $(kill -0 "$pf" 2>/dev/null && echo yes || echo no))"
+		cat "$work/pf.log" 2>/dev/null || true
+		echo "== nats"; kubectl -n "$ns" logs "statefulset/$rel-nats" --tail 40 || true
+	fi
 	[ -z "$pf" ] || kill "$pf" 2>/dev/null || true
 	rm -rf "$work"
 	if [ "$status" -ne 0 ]; then
@@ -94,7 +100,7 @@ cert "$rel-nats-tls" 'tls\.crt' client.pem
 cert "$rel-nats-tls" 'tls\.key' client.key
 cert "$rel-gobmp-tls" 'tls\.crt' gobmp.pem
 cert "$rel-gobmp-tls" 'tls\.key' gobmp.key
-kubectl -n "$ns" port-forward "svc/$rel-nats" 24222:4222 >/dev/null 2>&1 &
+kubectl -n "$ns" port-forward "svc/$rel-nats" 24222:4222 >"$work/pf.log" 2>&1 &
 pf=$!
 i=0
 until nc -z 127.0.0.1 24222 2>/dev/null; do
