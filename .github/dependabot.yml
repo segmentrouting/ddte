@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DDTE Authors
+#
+# Weekly dependency updates, grouped so a week's minor and patch updates make
+# one pull request per ecosystem. Security updates are not limited by this file:
+# they arrive as soon as GitHub has an advisory.
+#
+# Major versions of Go modules and the Docker base image are left to a person
+# (they can change a license or an API, and AGENTS.md asks before a new major
+# dependency). GitHub Actions are pinned by major tag, so their major updates
+# (v4 to v5) do arrive, as their own pull requests. The goBMP image is pinned by
+# digest on purpose (docs/decisions.md) and is not updated here.
+
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directories: ["/", "/api"]
+    schedule: {interval: weekly, day: monday}
+    open-pull-requests-limit: 3
+    groups:
+      go-minor-and-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    commit-message: {prefix: "deps"}
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule: {interval: weekly, day: monday}
+    open-pull-requests-limit: 2
+    groups:
+      actions:
+        update-types: ["minor", "patch"]
+    commit-message: {prefix: "ci"}
+
+  - package-ecosystem: docker
+    directory: "/deploy/docker"
+    schedule: {interval: weekly, day: monday}
+    open-pull-requests-limit: 2
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    commit-message: {prefix: "deps"}
