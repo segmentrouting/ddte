@@ -1,6 +1,6 @@
 # Proposal: ddte-registry
 
-Status: in progress. Packages 1 (skeleton and store) and 2 (bandwidth core) are built; packages 0 and 3 to 7 are not. The API it serves is merged (sub-project 19). Roadmap sub-project 20; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: in progress. Packages 0 (API additions), 1 (skeleton and store) and 2 (bandwidth core) are built; packages 3 to 7 are not. The API it serves is merged (sub-project 19). Roadmap sub-project 20; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 
