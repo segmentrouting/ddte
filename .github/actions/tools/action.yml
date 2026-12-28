@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DDTE Authors
+#
+# Installs the pinned buf and golangci-lint into ./bin (make tools). Building
+# them from source took about 110 seconds of every run, so ./bin is cached,
+# keyed on the Go version and on the two pins in the Makefile: changing either
+# makes a new key and a fresh build. Run it after actions/setup-go.
+
+name: tools
+description: Install the pinned buf and golangci-lint, from a cache when possible.
+
+runs:
+  using: composite
+  steps:
+    - id: key
+      shell: bash
+      run: |
+        pins=$(grep -E '^(BUF|GOLANGCI_LINT)_VERSION' Makefile | tr -d ' ' | tr ':=\n' '--')
+        echo "key=tools-${RUNNER_OS}-$(go env GOVERSION)-${pins}" >> "$GITHUB_OUTPUT"
+    - id: cache
+      uses: actions/cache@v4
+      with:
+        path: bin
+        key: ${{ steps.key.outputs.key }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: make tools
