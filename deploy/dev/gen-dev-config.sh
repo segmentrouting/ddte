@@ -4,9 +4,10 @@
 #
 # Makes the dev-mode secrets and policy for the compose stack, so none are ever
 # committed: random tokens, a random database password, a policy file that
-# holds only the tokens' SHA-256 hashes, and a throwaway CA with a server and a
-# client certificate for NATS (the platform and the replay collector refuse a
-# non-loopback NATS without TLS). Output goes to deploy/compose/.env,
+# holds only the tokens' SHA-256 hashes, and a throwaway CA with a server
+# certificate and two client certificates for NATS: one shared by the DDTE
+# components and one for goBMP, which NATS limits to publishing under gobmp.>
+# (deploy/compose/nats.conf). Output goes to deploy/compose/.env,
 # policy.yaml and certs/, all ignored by git. Needs openssl. Dev mode is for
 # the lab.
 #
@@ -15,9 +16,6 @@
 #   --src PREFIX        source prefix the host principal may use (default fc00::/16)
 #   --dest PREFIX       destination prefix it may ask for (default fc00::/16)
 #   --intent-templates A,B,C    intent templates it may use (default plain,low-delay,avoid-r2)
-#   --gobmp             let NATS accept clients without a certificate, for goBMP, which
-#                       has no NATS TLS option yet (lab only; the DDTE components keep
-#                       mutual TLS)
 #   --force             overwrite an existing .env and policy.yaml
 
 set -eu
@@ -27,14 +25,12 @@ src=fc00::/16
 dest=fc00::/16
 intent_templates=plain,low-delay,avoid-r2
 force=0
-nats_plain=false
 while [ $# -gt 0 ]; do
 	case $1 in
 	--dataset) dataset=$2; shift 2 ;;
 	--src) src=$2; shift 2 ;;
 	--dest) dest=$2; shift 2 ;;
 	--intent-templates) intent_templates=$2; shift 2 ;;
-	--gobmp) nats_plain=true; shift ;;
 	--force) force=1; shift ;;
 	-h | --help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 	*) echo "unknown option $1" >&2; exit 2 ;;
@@ -72,7 +68,7 @@ mkdir -p "$certs"
 	cd "$certs"
 	openssl ecparam -name prime256v1 -genkey -noout -out ca.key
 	openssl req -x509 -new -key ca.key -sha256 -days 30 -subj "/CN=ddte-dev-ca" -out ca.pem
-	for who in server client; do
+	for who in server client gobmp; do
 		openssl ecparam -name prime256v1 -genkey -noout -out "$who.key"
 		openssl req -new -key "$who.key" -subj "/CN=ddte-dev-$who" -out "$who.csr"
 	done
@@ -80,6 +76,7 @@ mkdir -p "$certs"
 	printf 'extendedKeyUsage=clientAuth\n' >client.ext
 	openssl x509 -req -in server.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 30 -sha256 -extfile server.ext -out server.pem 2>/dev/null
 	openssl x509 -req -in client.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 30 -sha256 -extfile client.ext -out client.pem 2>/dev/null
+	openssl x509 -req -in gobmp.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 30 -sha256 -extfile client.ext -out gobmp.pem 2>/dev/null
 	rm -f ca.key ca.srl *.csr *.ext
 	chmod 755 .
 	chmod 644 ./*
@@ -92,7 +89,6 @@ DDTE_DATASET=$dataset
 DDTE_OPS_TOKEN=$ops
 DDTE_HOST_TOKEN=$host
 DDTE_PG_PASSWORD=$pg
-DDTE_NATS_ALLOW_PLAIN=$nats_plain
 ENV
 
 {

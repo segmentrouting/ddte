@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DDTE Authors
+{{- $n := include "ddte.name" . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $n }}-nats
+  labels: {{- include "ddte.labels" . | nindent 4 }}
+data:
+  nats.conf: |
+    port: 4222
+    http: 8222
+    jetstream {
+      store_dir: /data
+    }
+    tls {
+      cert_file: /certs/server.crt
+      key_file: /certs/server.key
+      ca_file: /certs/ca.crt
+      verify: true
+      verify_and_map: true
+    }
+    # Every client must present a certificate, and the certificate names it: one
+    # that is not listed here is refused. goBMP may publish under gobmp.> and
+    # nothing else; the three JetStream calls are the ones it makes at start to
+    # add its subjects to the goBMP stream, and the inbox is where NATS sends
+    # the replies and the acknowledgements.
+    authorization {
+      users = [
+        {user: "CN=ddte-client"}
+        {
+          user: "CN=ddte-gobmp"
+          permissions: {
+            publish: {
+              allow: [
+                "gobmp.>",
+                "$JS.API.STREAM.CREATE.goBMP",
+                "$JS.API.STREAM.INFO.goBMP",
+                "$JS.API.STREAM.UPDATE.goBMP"
+              ]
+            }
+            subscribe: {allow: ["_INBOX.>"]}
+          }
+        }
+      ]
+    }

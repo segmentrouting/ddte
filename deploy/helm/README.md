@@ -9,7 +9,7 @@ One Helm chart for the v0.1 stack, `ddte/`. Dev mode only: static tokens and pla
 | `<release>-platform` | Deployment | 1 | Topology service, identity and policy, operator API. One replica: two against one database and one stream have not been tested |
 | `<release>-te-agent` | Deployment | `teAgent.replicas` | Stateless; can run more than one |
 | `<release>-replay-<revision>` | Job | | Publishes the dataset at install and at each upgrade; a repeat changes nothing. The platform exits until the replay has created the bus stream, so it is a plain Job, not a hook |
-| `<release>-gobmp` | Deployment | 1 | Off by default; enabling it lets NATS accept clients without a certificate |
+| `<release>-gobmp` | Deployment | 1 | Off by default; connects to NATS over mutual TLS with its own certificate |
 
 ## What the chart makes
 
@@ -45,11 +45,11 @@ The notes the install prints say how to read the tokens and reach the platform. 
 
 ## Values
 
-See `ddte/values.yaml`; every value is commented. The ones you will use: `dataset`, `images.*`, `policy.host.*`, `teAgent.replicas`, `persistence.enabled`, `replay.enabled`, `gobmp.enabled`, `nats.allowPlainClients`.
+See `ddte/values.yaml`; every value is commented. The ones you will use: `dataset`, `images.*`, `policy.host.*`, `teAgent.replicas`, `persistence.enabled`, `replay.enabled`, `gobmp.enabled`.
 
 ## goBMP (live collection)
 
-`--set gobmp.enabled=true --set replay.enabled=false`, then point your routers' BMP sessions at the node port (30500 by default). goBMP has no NATS TLS option yet, so enabling it also makes NATS accept clients without a certificate (the same as `nats.allowPlainClients=true`; the DDTE components keep using mutual TLS). The platform creates the `goBMP` stream with limits retention before goBMP does (see the compose README). The chart has not been installed with goBMP in a cluster; the v0.1 live lab test used the compose stack (`docs/handoffs/v0.1.md`).
+`--set gobmp.enabled=true --set replay.enabled=false` (never both: the replay job creates the `goBMP` stream with the subject `gobmp.>`, which goBMP cannot add its own subjects to, so it exits at start), then point your routers' BMP sessions at the node port (30500 by default). goBMP connects to NATS over mutual TLS with its own certificate (the `<release>-gobmp-tls` secret, which only its pod mounts). NATS maps each certificate's subject to a user (`templates/nats-config.yaml`): the DDTE components share `CN=ddte-client`, and the goBMP user may publish under `gobmp.>` and call the JetStream create, info and update APIs on the `goBMP` stream, and may subscribe only to its reply inbox. A client with no certificate, or an unlisted one, is refused. The image is pinned by digest (`images.gobmp`); see "goBMP image" in the compose README for the record and how to change it. The platform creates the `goBMP` stream with limits retention before goBMP does (see the compose README). The smoke test installs the chart with goBMP on and checks that it connects, that a client without a certificate is refused and that goBMP's certificate is limited as above. Upgrading a release made before this change replaces the NATS certificates (the chart cannot sign a new one without the CA key it does not keep), so restart the workloads after the upgrade: `kubectl rollout restart deployment,statefulset -n <namespace>`.
 
 ## Plain manifests
 

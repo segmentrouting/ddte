@@ -21,8 +21,6 @@ services:
     image: nats:2.11-alpine
     # JetStream on, with the monitoring port the health check reads.
     command: ["-c", "/etc/nats/nats.conf"]
-    environment:
-      DDTE_NATS_ALLOW_PLAIN: ${DDTE_NATS_ALLOW_PLAIN:-false}
     volumes:
       - nats-data:/data
       - ./nats.conf:/etc/nats/nats.conf:ro
@@ -116,20 +114,33 @@ services:
       DDTE_CTL_ALLOW_NON_LOOPBACK: "true"
       DDTE_CTL_TOKEN: ${DDTE_OPS_TOKEN:?}
 
-  # UNTESTED with DDTE. The live BGP-LS collector: point your routers' BMP
-  # sessions at this host's port 5000. Use it instead of replay, not with it.
-  # Start with: docker compose --profile live up -d
-  # goBMP connects to NATS without TLS, because it has no TLS option yet. Make
-  # the config with `gen-dev-config.sh --gobmp`, which lets NATS accept clients
-  # without a certificate. The DDTE components keep using mutual TLS.
+  # The live BGP-LS collector: point your routers' BMP sessions at this host's
+  # port 5000. Use it instead of replay, not with it. Start with:
+  #   docker compose --profile live up -d
+  # goBMP connects to NATS over mutual TLS with its own certificate, which NATS
+  # limits to publishing under gobmp.> (nats.conf). It is given only its own
+  # certificate and the CA, not the key the DDTE components share. The image is
+  # pinned by digest; see "goBMP image" in the README before changing it.
   gobmp:
     profiles: [live]
-    image: ghcr.io/sbezverk/gobmp:latest
+    image: ghcr.io/sbezverk/gobmp@sha256:27aafcaf19fd9f63230c19f88a42e5fdf7e47ea3e20112f47bac059053dd8707
     depends_on:
       nats: {condition: service_healthy}
-    command: ["--source-port=5000", "--nats-server=nats://nats:4222"]
+    command:
+      - --source-port=5000
+      - --nats-server=tls://nats:4222
+      - --enable-tls
+      - --server-ca=/certs/ca.pem
+      - --client-cert=/certs/gobmp.pem
+      - --client-key=/certs/gobmp.key
+    volumes:
+      - ./certs/ca.pem:/certs/ca.pem:ro
+      - ./certs/gobmp.pem:/certs/gobmp.pem:ro
+      - ./certs/gobmp.key:/certs/gobmp.key:ro
+    # The host port is 5000 unless DDTE_BMP_PORT says otherwise (macOS uses 5000
+    # for AirPlay Receiver).
     ports:
-      - "5000:5000"
+      - "${DDTE_BMP_PORT:-5000}:5000"
     restart: on-failure
 
 volumes:

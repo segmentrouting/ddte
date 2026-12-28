@@ -2,7 +2,7 @@
 # Copyright 2026 The DDTE Authors
 #
 # Lints the Helm chart, then installs it in a throwaway kind cluster and asks it
-# for two paths through ddtectl.
+# for two paths through ddtectl, with goBMP on over mutual TLS.
 
 name: helm
 
@@ -15,6 +15,7 @@ on:
       - 'pkg/**'
       - 'api/**'
       - 'lab/datasets/**'
+      - 'lab/tools/natscheck/**'
       - 'go.mod'
       - '.github/workflows/helm.yml'
   push:
@@ -46,5 +47,5 @@ jobs:
           kind version
       - run: helm lint deploy/helm/ddte
       - name: Lint with the optional parts on
-        run: helm lint deploy/helm/ddte --set persistence.enabled=true --set gobmp.enabled=true --set nats.allowPlainClients=true --set replay.enabled=false
+        run: helm lint deploy/helm/ddte --set persistence.enabled=true --set gobmp.enabled=true --set replay.enabled=false
       - run: deploy/helm/smoke.sh

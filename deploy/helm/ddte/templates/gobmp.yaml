@@ -2,9 +2,9 @@
 # Copyright 2026 The DDTE Authors
 {{- if .Values.gobmp.enabled }}
 {{- $n := include "ddte.name" . }}
-# goBMP publishes to the NATS bus without a client certificate, so enabling it
-# makes the NATS server accept clients without one (lab only; the DDTE
-# components keep mutual TLS).
+# goBMP connects to NATS over mutual TLS with its own certificate, from the
+# <release>-gobmp-tls secret (secrets.yaml). NATS limits that certificate to
+# publishing under gobmp.> (nats-config.yaml).
 apiVersion: v1
 kind: Service
 metadata:
@@ -34,7 +34,16 @@ spec:
           image: {{ .Values.images.gobmp }}
           args:
             - --source-port=5000
-            - --nats-server=nats://{{ $n }}-nats:4222
+            - --nats-server={{ include "ddte.natsUrl" . }}
+            - --enable-tls
+            - --server-ca=/certs/ca.crt
+            - --client-cert=/certs/tls.crt
+            - --client-key=/certs/tls.key
           ports:
             - {name: bmp, containerPort: 5000}
+          volumeMounts:
+            - {name: certs, mountPath: /certs, readOnly: true}
+      volumes:
+        - name: certs
+          secret: {secretName: {{ $n }}-gobmp-tls}
 {{- end }}

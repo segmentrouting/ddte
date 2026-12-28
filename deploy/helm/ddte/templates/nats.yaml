@@ -2,28 +2,6 @@
 # Copyright 2026 The DDTE Authors
 {{- $n := include "ddte.name" . }}
 apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: {{ $n }}-nats
-  labels: {{- include "ddte.labels" . | nindent 4 }}
-data:
-  nats.conf: |
-    port: 4222
-    http: 8222
-    jetstream {
-      store_dir: /data
-    }
-    tls {
-      cert_file: /certs/server.crt
-      key_file: /certs/server.key
-      ca_file: /certs/ca.crt
-      verify: true
-    }
-    {{- if or .Values.nats.allowPlainClients .Values.gobmp.enabled }}
-    allow_non_tls: true
-    {{- end }}
----
-apiVersion: v1
 kind: Service
 metadata:
   name: {{ $n }}-nats
@@ -47,7 +25,7 @@ spec:
     metadata:
       labels: {{- include "ddte.selector" (dict "root" . "name" "nats") | nindent 8 }}
       annotations:
-        checksum/config: {{ or .Values.nats.allowPlainClients .Values.gobmp.enabled | toString | sha256sum }}
+        checksum/config: {{ include (print $.Template.BasePath "/nats-config.yaml") . | sha256sum }}
     spec:
       containers:
         - name: nats

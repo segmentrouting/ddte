@@ -3,7 +3,7 @@
 #
 # Builds the images and runs the compose stack's smoke test: the platform, the
 # TE agent and a replay of the 5-node dataset, asked for two paths through
-# ddtectl.
+# ddtectl; then goBMP over mutual TLS and NATS's access rules.
 
 name: compose
 
@@ -16,6 +16,7 @@ on:
       - 'pkg/**'
       - 'api/**'
       - 'lab/datasets/**'
+      - 'lab/tools/natscheck/**'
       - 'go.mod'
       - '.github/workflows/compose.yml'
   push:
@@ -35,4 +36,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
       - run: deploy/compose/smoke.sh

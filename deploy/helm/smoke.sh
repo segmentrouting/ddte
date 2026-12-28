@@ -2,9 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The DDTE Authors
 #
-# Builds the images, makes a throwaway kind cluster, installs the chart with the
-# 5-node dataset, asks for the two lab paths through ddtectl, and deletes the
-# cluster. Needs Docker, kind, kubectl and helm. Run from anywhere:
+# Builds the images, makes a throwaway kind cluster, installs the chart with
+# goBMP on (mutual TLS to NATS) and then the 5-node dataset, checks NATS's
+# access rules (a client without a certificate is refused, goBMP may publish
+# only under gobmp.>), asks for the two lab paths through ddtectl, and deletes
+# the cluster. Needs Docker, kind, kubectl, helm and Go. Run from anywhere:
 #   deploy/helm/smoke.sh
 
 set -eu
@@ -20,12 +22,16 @@ if kind get clusters 2>/dev/null | grep -qx "$cluster"; then
 	exit 1
 fi
 
+work=$(mktemp -d)
+pf=""
 cleanup() {
 	status=$?
+	[ -z "$pf" ] || kill "$pf" 2>/dev/null || true
+	rm -rf "$work"
 	if [ "$status" -ne 0 ]; then
 		kubectl -n "$ns" get pods -o wide || true
 		kubectl -n "$ns" describe pods | tail -60 || true
-		for d in platform te-agent; do
+		for d in platform te-agent gobmp; do
 			echo "== $d"; kubectl -n "$ns" logs "deploy/$rel-$d" --tail 30 || true
 		done
 		echo "== replay"; kubectl -n "$ns" logs -l app.kubernetes.io/name=replay --tail 20 || true
@@ -48,9 +54,14 @@ echo "== creating the cluster"
 kind create cluster --name "$cluster" --wait 120s
 kind load docker-image --name "$cluster" ddte/platform:dev ddte/te-agent:dev ddte/replay:dev ddte/ctl:dev
 
-echo "== installing the chart"
+# goBMP is used instead of the replay job: the replay job creates the goBMP
+# stream with a subject goBMP cannot extend, and goBMP then fails. So the chart
+# goes in with goBMP only, and the dataset is published after the checks below;
+# by then the platform has created the stream and goBMP has added its subject.
+echo "== installing the chart with goBMP"
 helm upgrade --install "$rel" deploy/helm/ddte --namespace "$ns" --create-namespace --wait --timeout 5m \
 	--set dataset=srv6-labs-5-node \
+	--set gobmp.enabled=true --set replay.enabled=false \
 	--set 'policy.host.sourcePrefixes={2001:db8:aa::/64}' \
 	--set 'policy.host.destinationPrefixes={2001:db8:bb::/64}'
 
@@ -67,6 +78,37 @@ ctl() {
 		--env=DDTE_CTL_PLATFORM="$rel-platform:8443" --env=DDTE_CTL_AGENT="$rel-te-agent:8444" \
 		--env=DDTE_CTL_ALLOW_NON_LOOPBACK=true --env=DDTE_CTL_TOKEN="$token" -- "$@"
 }
+
+echo "== NATS access rules"
+i=0
+until kubectl -n "$ns" logs "deploy/$rel-gobmp" 2>&1 | grep -q 'NATS publisher has been successfully initialized'; do
+	i=$((i + 1))
+	[ "$i" -lt 30 ] || { echo "goBMP never connected to NATS" >&2; exit 1; }
+	sleep 2
+done
+# The certificates are in the chart's secrets; NATS is reached through a port
+# forward, and its certificate names localhost.
+cert() { kubectl -n "$ns" get secret "$1" -o jsonpath="{.data.$2}" | base64 -d >"$work/$3"; }
+cert "$rel-nats-tls" 'ca\.crt' ca.pem
+cert "$rel-nats-tls" 'tls\.crt' client.pem
+cert "$rel-nats-tls" 'tls\.key' client.key
+cert "$rel-gobmp-tls" 'tls\.crt' gobmp.pem
+cert "$rel-gobmp-tls" 'tls\.key' gobmp.key
+kubectl -n "$ns" port-forward "svc/$rel-nats" 24222:4222 >/dev/null 2>&1 &
+pf=$!
+i=0
+until nc -z 127.0.0.1 24222 2>/dev/null; do
+	i=$((i + 1))
+	[ "$i" -lt 30 ] || { echo "the port forward to NATS never opened" >&2; exit 1; }
+	sleep 1
+done
+natscheck() { go run ./lab/tools/natscheck -url tls://127.0.0.1:24222 -ca "$work/ca.pem" "$@"; }
+natscheck -check no-certificate
+natscheck -cert "$work/client.pem" -key "$work/client.key" -gobmp-cert "$work/gobmp.pem" -gobmp-key "$work/gobmp.key" \
+	-stream-subject gobmp.raw -check gobmp
+
+echo "== publishing the dataset"
+helm upgrade "$rel" deploy/helm/ddte --namespace "$ns" --wait --timeout 5m --reuse-values --set replay.enabled=true
 
 echo "== waiting for the platform to hold the dataset"
 i=0
@@ -101,7 +143,7 @@ ask() {
 ask low-delay fc00:1:5::
 ask avoid-r2 fc00:0:3:5::
 
-# A second install of the same release keeps its secrets: the tokens still work.
+# Another upgrade of the same release keeps its secrets: the tokens still work.
 helm upgrade "$rel" deploy/helm/ddte --namespace "$ns" --wait --timeout 5m --reuse-values
 [ "$(secret operator-token)" = "$ops" ] || { echo "an upgrade changed the operator token" >&2; exit 1; }
 echo "helm smoke test passed"
