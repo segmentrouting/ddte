@@ -46,9 +46,11 @@ test:
 # for example nats://127.0.0.1:14222 (docker run -p 127.0.0.1:14222:4222
 # nats:2.11 -js). Each test works in its own schema and drops it afterwards;
 # the platform test also deletes and recreates the goBMP and DDTE_TOPOLOGY
-# streams, so point it only at a throwaway NATS.
+# streams, so point it only at a throwaway NATS. The platform and TE agent
+# tests share those streams, so the packages run one at a time (-p 1);
+# in parallel one deletes the stream the other is reading.
 test-integration:
-	go test -count=1 -tags integration ./...
+	go test -p 1 -count=1 -tags integration ./...
 
 # test-netns runs the Linux agent's kernel tests: they program real seg6 routes
 # in a network namespace of their own, so they need root and a kernel built
