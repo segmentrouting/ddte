@@ -18,7 +18,7 @@
 package registryv1alpha1
 
 import (
-	v1alpha1 "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
+	v1alpha1 "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -348,7 +348,7 @@ var File_ddte_registry_v1alpha1_policy_proto protoreflect.FileDescriptor
 
 const file_ddte_registry_v1alpha1_policy_proto_rawDesc = "" +
 	"\n" +
-	"#ddte/registry/v1alpha1/policy.proto\x12\x16ddte.registry.v1alpha1\x1a%ddte/identity/v1alpha1/identity.proto\"\x14\n" +
+	"#ddte/registry/v1alpha1/policy.proto\x12\x16ddte.registry.v1alpha1\x1a!ddte/common/v1alpha1/common.proto\"\x14\n" +
 	"\x12WatchPolicyRequest\"M\n" +
 	"\x13WatchPolicyResponse\x126\n" +
 	"\x06policy\x18\x01 \x01(\v2\x1e.ddte.registry.v1alpha1.PolicyR\x06policy\"k\n" +
@@ -362,9 +362,9 @@ const file_ddte_registry_v1alpha1_policy_proto_rawDesc = "" +
 	"subject_dn\x18\x01 \x01(\tH\x00R\tsubjectDn\x12\x19\n" +
 	"\asan_uri\x18\x02 \x01(\tH\x00R\x06sanUri\x12\x19\n" +
 	"\asan_dns\x18\x03 \x01(\tH\x00R\x06sanDnsB\x06\n" +
-	"\x04kind\"\xef\x01\n" +
-	"\x0fPolicyPrincipal\x12?\n" +
-	"\tprincipal\x18\x01 \x01(\v2!.ddte.identity.v1alpha1.PrincipalR\tprincipal\x12O\n" +
+	"\x04kind\"\xed\x01\n" +
+	"\x0fPolicyPrincipal\x12=\n" +
+	"\tprincipal\x18\x01 \x01(\v2\x1f.ddte.common.v1alpha1.PrincipalR\tprincipal\x12O\n" +
 	"\fcertificates\x18\x02 \x03(\v2+.ddte.registry.v1alpha1.CertificateIdentityR\fcertificates\x12.\n" +
 	"\x13static_token_sha256\x18\x03 \x03(\tR\x11staticTokenSha256\x12\x1a\n" +
 	"\boperator\x18\x04 \x01(\bR\boperator2y\n" +
@@ -391,12 +391,12 @@ var file_ddte_registry_v1alpha1_policy_proto_goTypes = []any{
 	(*Policy)(nil),              // 2: ddte.registry.v1alpha1.Policy
 	(*CertificateIdentity)(nil), // 3: ddte.registry.v1alpha1.CertificateIdentity
 	(*PolicyPrincipal)(nil),     // 4: ddte.registry.v1alpha1.PolicyPrincipal
-	(*v1alpha1.Principal)(nil),  // 5: ddte.identity.v1alpha1.Principal
+	(*v1alpha1.Principal)(nil),  // 5: ddte.common.v1alpha1.Principal
 }
 var file_ddte_registry_v1alpha1_policy_proto_depIdxs = []int32{
 	2, // 0: ddte.registry.v1alpha1.WatchPolicyResponse.policy:type_name -> ddte.registry.v1alpha1.Policy
 	4, // 1: ddte.registry.v1alpha1.Policy.principals:type_name -> ddte.registry.v1alpha1.PolicyPrincipal
-	5, // 2: ddte.registry.v1alpha1.PolicyPrincipal.principal:type_name -> ddte.identity.v1alpha1.Principal
+	5, // 2: ddte.registry.v1alpha1.PolicyPrincipal.principal:type_name -> ddte.common.v1alpha1.Principal
 	3, // 3: ddte.registry.v1alpha1.PolicyPrincipal.certificates:type_name -> ddte.registry.v1alpha1.CertificateIdentity
 	0, // 4: ddte.registry.v1alpha1.PolicyService.WatchPolicy:input_type -> ddte.registry.v1alpha1.WatchPolicyRequest
 	1, // 5: ddte.registry.v1alpha1.PolicyService.WatchPolicy:output_type -> ddte.registry.v1alpha1.WatchPolicyResponse

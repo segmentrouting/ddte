@@ -127,7 +127,7 @@ func TestAuthenticate(t *testing.T) {
 	}
 	p := resp.GetPrincipal()
 	if p.GetPrincipalId() != "host-a" || p.GetTenantId() != "acme" || p.GetPolicyVersion() != 7 ||
-		p.GetTrustTier() != identitypb.TrustTier_TRUST_TIER_OPERATOR_MANAGED {
+		p.GetTrustTier() != commonpb.TrustTier_TRUST_TIER_OPERATOR_MANAGED {
 		t.Fatalf("unexpected principal: %v", p)
 	}
 	for _, tok := range []string{"", "wrong", strings.ToUpper(hostToken)} {

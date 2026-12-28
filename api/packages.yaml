@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DDTE Authors
+#
+# Which side of the DDTE and platform boundary each API package is on, named
+# without the version (ddte.common stands for ddte.common.v1alpha1). This file
+# is the one place the classification is written; `make lint` runs
+# lab/tools/protodeps, which reads it. AGENTS.md explains the rule.
+#
+# A platform package may import a DDTE package, never the reverse: a DDTE
+# package never imports a platform or a mixed one, so the API stays usable
+# when the platform moves to its own repository.
+
+# DDTE: the endpoint API, the registry, the agents' internal API and what they share.
+ddte:
+  - ddte.common
+  - ddte.endpoint
+  - ddte.registry
+  - ddte.agentinternal
+
+# Platform: the operator API and the identity service.
+platform:
+  - ddte.operator
+  - ddte.identity
+
+# Mixed: the normalized model types are DDTE's, TopologyService is the
+# platform's. It splits when the platform moves to its own repository.
+mixed:
+  - ddte.topology

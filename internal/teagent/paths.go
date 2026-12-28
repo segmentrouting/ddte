@@ -25,7 +25,7 @@ import (
 // pathSpec is everything that decides a path, so it can be recomputed later
 // (a Replay, a poll) without the original request.
 type pathSpec struct {
-	Principal      *identitypb.Principal
+	Principal      *commonpb.Principal
 	Caps           *commonpb.Capabilities
 	Source         netip.Addr
 	Dest           *commonpb.Destination
@@ -51,7 +51,7 @@ type planned struct {
 // topology (whether a destination exists, whether an intent template exists) is
 // revealed to a caller before policy has allowed the request.
 func (s *Service) plan(ctx context.Context, sp pathSpec) (*planned, *apiError) {
-	if sp.Principal.GetTrustTier() == identitypb.TrustTier_TRUST_TIER_UNTRUSTED {
+	if sp.Principal.GetTrustTier() == commonpb.TrustTier_TRUST_TIER_UNTRUSTED {
 		// A tier-3 endpoint gets a binding SID installed on its PE, which needs
 		// the southbound push that v0.1 does not have.
 		return nil, reasoned(commonpb.Reason_REASON_UNIMPLEMENTED, codes.Unimplemented, "paths for untrusted endpoints are not implemented")

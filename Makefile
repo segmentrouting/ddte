@@ -79,6 +79,7 @@ helm-smoke:
 lint:
 	golangci-lint run ./...
 	cd api && golangci-lint run ./... && buf lint
+	go run ./lab/tools/protodeps
 
 # e2e runs the lab preflight, which checks that the machine can run the lab at
 # all: the kernel forwards uSID and the tools are installed. The traffic test

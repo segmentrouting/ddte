@@ -18,13 +18,12 @@ import (
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
-	identitypb "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
 )
 
 // session is one open Session stream.
 type session struct {
 	id        string
-	principal *identitypb.Principal
+	principal *commonpb.Principal
 	caps      *commonpb.Capabilities
 	sources   []netip.Addr
 
@@ -223,7 +222,7 @@ func (s *Service) handle(ctx context.Context, sess *session, m *endpointpb.Sessi
 }
 
 // open validates Hello and registers the session.
-func (s *Service) open(ctx context.Context, caller *identitypb.Principal, h *endpointpb.Hello) (*session, error) {
+func (s *Service) open(ctx context.Context, caller *commonpb.Principal, h *endpointpb.Hello) (*session, error) {
 	if aerr := validateCaps(h.GetCapabilities()); aerr != nil {
 		return nil, aerr.status()
 	}

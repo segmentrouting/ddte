@@ -18,7 +18,7 @@ import (
 // Caller is an authenticated caller: the principal plus whether it may use the
 // operator API.
 type Caller struct {
-	Principal *identitypb.Principal
+	Principal *commonpb.Principal
 	Operator  bool
 }
 

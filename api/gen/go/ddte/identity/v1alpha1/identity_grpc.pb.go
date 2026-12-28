@@ -6,6 +6,10 @@
 // ddte-platform.
 // v1alpha1: breaking changes are allowed and must be noted in the changelog.
 //
+// Principal and TrustTier live in ddte.common, so the DDTE APIs (the registry
+// serves the basic policy) can use them without importing this platform
+// package.
+//
 // This package is internal-only. ddte.common and ddte.endpoint never import
 // it, and no API gateway exposes it. In v1 the Envoy endpoint gateway
 // supplies a verified identity, and an agent then skips Authenticate and
@@ -47,7 +51,7 @@ const (
 //
 // IdentityService maps credentials to principals and decides requests.
 type IdentityServiceClient interface {
-	// Authenticate resolves a credential to a Principal. An agent calls it once
+	// Authenticate resolves a credential to a ddte.common.v1alpha1.Principal. An agent calls it once
 	// per session, on Hello or stream open, and caches the result. A credential
 	// that does not resolve fails with gRPC status UNAUTHENTICATED.
 	Authenticate(ctx context.Context, in *AuthenticateRequest, opts ...grpc.CallOption) (*AuthenticateResponse, error)
@@ -91,7 +95,7 @@ func (c *identityServiceClient) Authorize(ctx context.Context, in *AuthorizeRequ
 //
 // IdentityService maps credentials to principals and decides requests.
 type IdentityServiceServer interface {
-	// Authenticate resolves a credential to a Principal. An agent calls it once
+	// Authenticate resolves a credential to a ddte.common.v1alpha1.Principal. An agent calls it once
 	// per session, on Hello or stream open, and caches the result. A credential
 	// that does not resolve fails with gRPC status UNAUTHENTICATED.
 	Authenticate(context.Context, *AuthenticateRequest) (*AuthenticateResponse, error)

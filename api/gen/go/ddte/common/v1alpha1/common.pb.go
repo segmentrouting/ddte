@@ -573,6 +573,62 @@ func (Reason) EnumDescriptor() ([]byte, []int) {
 	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{8}
 }
 
+// TrustTier is the endpoint's trust tier from the HLD's security model.
+type TrustTier int32
+
+const (
+	TrustTier_TRUST_TIER_UNSPECIFIED TrustTier = 0
+	// Tier 1: a DDTE agent or device the operator controls writes the carrier.
+	TrustTier_TRUST_TIER_OPERATOR_MANAGED TrustTier = 1
+	// Tier 2: the tenant holds root and writes the carrier.
+	TrustTier_TRUST_TIER_TENANT_MANAGED TrustTier = 2
+	// Tier 3: never receives a path, only a binding SID.
+	TrustTier_TRUST_TIER_UNTRUSTED TrustTier = 3
+)
+
+// Enum value maps for TrustTier.
+var (
+	TrustTier_name = map[int32]string{
+		0: "TRUST_TIER_UNSPECIFIED",
+		1: "TRUST_TIER_OPERATOR_MANAGED",
+		2: "TRUST_TIER_TENANT_MANAGED",
+		3: "TRUST_TIER_UNTRUSTED",
+	}
+	TrustTier_value = map[string]int32{
+		"TRUST_TIER_UNSPECIFIED":      0,
+		"TRUST_TIER_OPERATOR_MANAGED": 1,
+		"TRUST_TIER_TENANT_MANAGED":   2,
+		"TRUST_TIER_UNTRUSTED":        3,
+	}
+)
+
+func (x TrustTier) Enum() *TrustTier {
+	p := new(TrustTier)
+	*p = x
+	return p
+}
+
+func (x TrustTier) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TrustTier) Descriptor() protoreflect.EnumDescriptor {
+	return file_ddte_common_v1alpha1_common_proto_enumTypes[9].Descriptor()
+}
+
+func (TrustTier) Type() protoreflect.EnumType {
+	return &file_ddte_common_v1alpha1_common_proto_enumTypes[9]
+}
+
+func (x TrustTier) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TrustTier.Descriptor instead.
+func (TrustTier) EnumDescriptor() ([]byte, []int) {
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{9}
+}
+
 // Destination names where traffic should go. Endpoints never name graph
 // vertices; the server resolves the destination against the topology.
 type Destination struct {
@@ -2641,6 +2697,127 @@ func (*AttributeValue_BoolValue) isAttributeValue_Value() {}
 
 func (*AttributeValue_StringListValue) isAttributeValue_Value() {}
 
+// Principal is the authenticated caller and what policy lets it do.
+type Principal struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Stable opaque identifier, safe to log and to use as a cache key.
+	PrincipalId string    `protobuf:"bytes,1,opt,name=principal_id,json=principalId,proto3" json:"principal_id,omitempty"`
+	TenantId    string    `protobuf:"bytes,2,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	TrustTier   TrustTier `protobuf:"varint,3,opt,name=trust_tier,json=trustTier,proto3,enum=ddte.common.v1alpha1.TrustTier" json:"trust_tier,omitempty"`
+	// Security group (SGT) names the principal may request; the server maps each
+	// name to its SGT.
+	SecurityGroups []string `protobuf:"bytes,4,rep,name=security_groups,json=securityGroups,proto3" json:"security_groups,omitempty"`
+	// Intent template names the principal may use.
+	AllowedIntentTemplates []string `protobuf:"bytes,5,rep,name=allowed_intent_templates,json=allowedIntentTemplates,proto3" json:"allowed_intent_templates,omitempty"`
+	// Destination prefixes (CIDR) the principal may request paths to.
+	AllowedDestinationPrefixes []string `protobuf:"bytes,6,rep,name=allowed_destination_prefixes,json=allowedDestinationPrefixes,proto3" json:"allowed_destination_prefixes,omitempty"`
+	// Source prefixes (CIDR) the principal may declare as data-plane source
+	// addresses. If empty, declared addresses must instead resolve to the
+	// principal's attachment node.
+	AllowedSourcePrefixes []string `protobuf:"bytes,7,rep,name=allowed_source_prefixes,json=allowedSourcePrefixes,proto3" json:"allowed_source_prefixes,omitempty"`
+	// Topology Node key of the principal's first-hop node. If non-empty it
+	// overrides the longest-prefix match on the source address; if empty, the
+	// agent derives the node from the source address.
+	AttachmentNodeKey string `protobuf:"bytes,8,opt,name=attachment_node_key,json=attachmentNodeKey,proto3" json:"attachment_node_key,omitempty"`
+	// Version of the policy this principal was resolved against.
+	PolicyVersion uint64 `protobuf:"varint,9,opt,name=policy_version,json=policyVersion,proto3" json:"policy_version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Principal) Reset() {
+	*x = Principal{}
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Principal) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Principal) ProtoMessage() {}
+
+func (x *Principal) ProtoReflect() protoreflect.Message {
+	mi := &file_ddte_common_v1alpha1_common_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Principal.ProtoReflect.Descriptor instead.
+func (*Principal) Descriptor() ([]byte, []int) {
+	return file_ddte_common_v1alpha1_common_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *Principal) GetPrincipalId() string {
+	if x != nil {
+		return x.PrincipalId
+	}
+	return ""
+}
+
+func (x *Principal) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *Principal) GetTrustTier() TrustTier {
+	if x != nil {
+		return x.TrustTier
+	}
+	return TrustTier_TRUST_TIER_UNSPECIFIED
+}
+
+func (x *Principal) GetSecurityGroups() []string {
+	if x != nil {
+		return x.SecurityGroups
+	}
+	return nil
+}
+
+func (x *Principal) GetAllowedIntentTemplates() []string {
+	if x != nil {
+		return x.AllowedIntentTemplates
+	}
+	return nil
+}
+
+func (x *Principal) GetAllowedDestinationPrefixes() []string {
+	if x != nil {
+		return x.AllowedDestinationPrefixes
+	}
+	return nil
+}
+
+func (x *Principal) GetAllowedSourcePrefixes() []string {
+	if x != nil {
+		return x.AllowedSourcePrefixes
+	}
+	return nil
+}
+
+func (x *Principal) GetAttachmentNodeKey() string {
+	if x != nil {
+		return x.AttachmentNodeKey
+	}
+	return ""
+}
+
+func (x *Principal) GetPolicyVersion() uint64 {
+	if x != nil {
+		return x.PolicyVersion
+	}
+	return 0
+}
+
 var File_ddte_common_v1alpha1_common_proto protoreflect.FileDescriptor
 
 const file_ddte_common_v1alpha1_common_proto_rawDesc = "" +
@@ -2818,7 +2995,18 @@ const file_ddte_common_v1alpha1_common_proto_rawDesc = "" +
 	"provenance\x18\n" +
 	" \x01(\v2 .ddte.common.v1alpha1.ProvenanceR\n" +
 	"provenanceB\a\n" +
-	"\x05value*\xb3\x01\n" +
+	"\x05value\"\xbf\x03\n" +
+	"\tPrincipal\x12!\n" +
+	"\fprincipal_id\x18\x01 \x01(\tR\vprincipalId\x12\x1b\n" +
+	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12>\n" +
+	"\n" +
+	"trust_tier\x18\x03 \x01(\x0e2\x1f.ddte.common.v1alpha1.TrustTierR\ttrustTier\x12'\n" +
+	"\x0fsecurity_groups\x18\x04 \x03(\tR\x0esecurityGroups\x128\n" +
+	"\x18allowed_intent_templates\x18\x05 \x03(\tR\x16allowedIntentTemplates\x12@\n" +
+	"\x1callowed_destination_prefixes\x18\x06 \x03(\tR\x1aallowedDestinationPrefixes\x126\n" +
+	"\x17allowed_source_prefixes\x18\a \x03(\tR\x15allowedSourcePrefixes\x12.\n" +
+	"\x13attachment_node_key\x18\b \x01(\tR\x11attachmentNodeKey\x12%\n" +
+	"\x0epolicy_version\x18\t \x01(\x04R\rpolicyVersion*\xb3\x01\n" +
 	"\x0eProtocolOrigin\x12\x1f\n" +
 	"\x1bPROTOCOL_ORIGIN_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14PROTOCOL_ORIGIN_PCEP\x10\n" +
@@ -2881,7 +3069,12 @@ const file_ddte_common_v1alpha1_common_proto_rawDesc = "" +
 	"\x16REASON_INVALID_REQUEST\x10\n" +
 	"\x12\x1d\n" +
 	"\x19REASON_RESOURCE_EXHAUSTED\x10\v\x12\x1d\n" +
-	"\x19REASON_PROGRAMMING_FAILED\x10\fB\xe8\x01\n" +
+	"\x19REASON_PROGRAMMING_FAILED\x10\f*\x81\x01\n" +
+	"\tTrustTier\x12\x1a\n" +
+	"\x16TRUST_TIER_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bTRUST_TIER_OPERATOR_MANAGED\x10\x01\x12\x1d\n" +
+	"\x19TRUST_TIER_TENANT_MANAGED\x10\x02\x12\x18\n" +
+	"\x14TRUST_TIER_UNTRUSTED\x10\x03B\xe8\x01\n" +
 	"\x18com.ddte.common.v1alpha1B\vCommonProtoP\x01ZMgithub.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1;commonv1alpha1\xa2\x02\x03DCX\xaa\x02\x14Ddte.Common.V1alpha1\xca\x02\x14Ddte\\Common\\V1alpha1\xe2\x02 Ddte\\Common\\V1alpha1\\GPBMetadata\xea\x02\x16Ddte::Common::V1alpha1b\x06proto3"
 
 var (
@@ -2896,8 +3089,8 @@ func file_ddte_common_v1alpha1_common_proto_rawDescGZIP() []byte {
 	return file_ddte_common_v1alpha1_common_proto_rawDescData
 }
 
-var file_ddte_common_v1alpha1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
-var file_ddte_common_v1alpha1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_ddte_common_v1alpha1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 10)
+var file_ddte_common_v1alpha1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_ddte_common_v1alpha1_common_proto_goTypes = []any{
 	(ProtocolOrigin)(0),             // 0: ddte.common.v1alpha1.ProtocolOrigin
 	(CandidatePathState)(0),         // 1: ddte.common.v1alpha1.CandidatePathState
@@ -2908,86 +3101,89 @@ var file_ddte_common_v1alpha1_common_proto_goTypes = []any{
 	(ProgrammingTarget)(0),          // 6: ddte.common.v1alpha1.ProgrammingTarget
 	(SegmentKind)(0),                // 7: ddte.common.v1alpha1.SegmentKind
 	(Reason)(0),                     // 8: ddte.common.v1alpha1.Reason
-	(*Destination)(nil),             // 9: ddte.common.v1alpha1.Destination
-	(*IntentTemplateRef)(nil),       // 10: ddte.common.v1alpha1.IntentTemplateRef
-	(*SrPolicyKey)(nil),             // 11: ddte.common.v1alpha1.SrPolicyKey
-	(*CandidatePathOriginator)(nil), // 12: ddte.common.v1alpha1.CandidatePathOriginator
-	(*CandidatePathId)(nil),         // 13: ddte.common.v1alpha1.CandidatePathId
-	(*CandidatePathInfo)(nil),       // 14: ddte.common.v1alpha1.CandidatePathInfo
-	(*PathClassKey)(nil),            // 15: ddte.common.v1alpha1.PathClassKey
-	(*ReservationOwner)(nil),        // 16: ddte.common.v1alpha1.ReservationOwner
-	(*Disjointness)(nil),            // 17: ddte.common.v1alpha1.Disjointness
-	(*Association)(nil),             // 18: ddte.common.v1alpha1.Association
-	(*SidStructure)(nil),            // 19: ddte.common.v1alpha1.SidStructure
-	(*Capabilities)(nil),            // 20: ddte.common.v1alpha1.Capabilities
-	(*SegmentDetail)(nil),           // 21: ddte.common.v1alpha1.SegmentDetail
-	(*Srv6Instruction)(nil),         // 22: ddte.common.v1alpha1.Srv6Instruction
-	(*BindingSidInstruction)(nil),   // 23: ddte.common.v1alpha1.BindingSidInstruction
-	(*Instruction)(nil),             // 24: ddte.common.v1alpha1.Instruction
-	(*UsidSequence)(nil),            // 25: ddte.common.v1alpha1.UsidSequence
-	(*FactoredInstructions)(nil),    // 26: ddte.common.v1alpha1.FactoredInstructions
-	(*TopologyVersion)(nil),         // 27: ddte.common.v1alpha1.TopologyVersion
-	(*Lease)(nil),                   // 28: ddte.common.v1alpha1.Lease
-	(*MetricSummary)(nil),           // 29: ddte.common.v1alpha1.MetricSummary
-	(*DebugInfo)(nil),               // 30: ddte.common.v1alpha1.DebugInfo
-	(*PathResult)(nil),              // 31: ddte.common.v1alpha1.PathResult
-	(*ErrorDetail)(nil),             // 32: ddte.common.v1alpha1.ErrorDetail
-	(*Provenance)(nil),              // 33: ddte.common.v1alpha1.Provenance
-	(*StringList)(nil),              // 34: ddte.common.v1alpha1.StringList
-	(*AttributeValue)(nil),          // 35: ddte.common.v1alpha1.AttributeValue
-	nil,                             // 36: ddte.common.v1alpha1.FactoredInstructions.DestinationHalvesEntry
-	(*timestamppb.Timestamp)(nil),   // 37: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),     // 38: google.protobuf.Duration
+	(TrustTier)(0),                  // 9: ddte.common.v1alpha1.TrustTier
+	(*Destination)(nil),             // 10: ddte.common.v1alpha1.Destination
+	(*IntentTemplateRef)(nil),       // 11: ddte.common.v1alpha1.IntentTemplateRef
+	(*SrPolicyKey)(nil),             // 12: ddte.common.v1alpha1.SrPolicyKey
+	(*CandidatePathOriginator)(nil), // 13: ddte.common.v1alpha1.CandidatePathOriginator
+	(*CandidatePathId)(nil),         // 14: ddte.common.v1alpha1.CandidatePathId
+	(*CandidatePathInfo)(nil),       // 15: ddte.common.v1alpha1.CandidatePathInfo
+	(*PathClassKey)(nil),            // 16: ddte.common.v1alpha1.PathClassKey
+	(*ReservationOwner)(nil),        // 17: ddte.common.v1alpha1.ReservationOwner
+	(*Disjointness)(nil),            // 18: ddte.common.v1alpha1.Disjointness
+	(*Association)(nil),             // 19: ddte.common.v1alpha1.Association
+	(*SidStructure)(nil),            // 20: ddte.common.v1alpha1.SidStructure
+	(*Capabilities)(nil),            // 21: ddte.common.v1alpha1.Capabilities
+	(*SegmentDetail)(nil),           // 22: ddte.common.v1alpha1.SegmentDetail
+	(*Srv6Instruction)(nil),         // 23: ddte.common.v1alpha1.Srv6Instruction
+	(*BindingSidInstruction)(nil),   // 24: ddte.common.v1alpha1.BindingSidInstruction
+	(*Instruction)(nil),             // 25: ddte.common.v1alpha1.Instruction
+	(*UsidSequence)(nil),            // 26: ddte.common.v1alpha1.UsidSequence
+	(*FactoredInstructions)(nil),    // 27: ddte.common.v1alpha1.FactoredInstructions
+	(*TopologyVersion)(nil),         // 28: ddte.common.v1alpha1.TopologyVersion
+	(*Lease)(nil),                   // 29: ddte.common.v1alpha1.Lease
+	(*MetricSummary)(nil),           // 30: ddte.common.v1alpha1.MetricSummary
+	(*DebugInfo)(nil),               // 31: ddte.common.v1alpha1.DebugInfo
+	(*PathResult)(nil),              // 32: ddte.common.v1alpha1.PathResult
+	(*ErrorDetail)(nil),             // 33: ddte.common.v1alpha1.ErrorDetail
+	(*Provenance)(nil),              // 34: ddte.common.v1alpha1.Provenance
+	(*StringList)(nil),              // 35: ddte.common.v1alpha1.StringList
+	(*AttributeValue)(nil),          // 36: ddte.common.v1alpha1.AttributeValue
+	(*Principal)(nil),               // 37: ddte.common.v1alpha1.Principal
+	nil,                             // 38: ddte.common.v1alpha1.FactoredInstructions.DestinationHalvesEntry
+	(*timestamppb.Timestamp)(nil),   // 39: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),     // 40: google.protobuf.Duration
 }
 var file_ddte_common_v1alpha1_common_proto_depIdxs = []int32{
 	0,  // 0: ddte.common.v1alpha1.CandidatePathId.protocol_origin:type_name -> ddte.common.v1alpha1.ProtocolOrigin
-	12, // 1: ddte.common.v1alpha1.CandidatePathId.originator:type_name -> ddte.common.v1alpha1.CandidatePathOriginator
-	13, // 2: ddte.common.v1alpha1.CandidatePathInfo.id:type_name -> ddte.common.v1alpha1.CandidatePathId
-	11, // 3: ddte.common.v1alpha1.ReservationOwner.sr_policy:type_name -> ddte.common.v1alpha1.SrPolicyKey
-	15, // 4: ddte.common.v1alpha1.ReservationOwner.path_class:type_name -> ddte.common.v1alpha1.PathClassKey
+	13, // 1: ddte.common.v1alpha1.CandidatePathId.originator:type_name -> ddte.common.v1alpha1.CandidatePathOriginator
+	14, // 2: ddte.common.v1alpha1.CandidatePathInfo.id:type_name -> ddte.common.v1alpha1.CandidatePathId
+	12, // 3: ddte.common.v1alpha1.ReservationOwner.sr_policy:type_name -> ddte.common.v1alpha1.SrPolicyKey
+	16, // 4: ddte.common.v1alpha1.ReservationOwner.path_class:type_name -> ddte.common.v1alpha1.PathClassKey
 	2,  // 5: ddte.common.v1alpha1.Disjointness.level:type_name -> ddte.common.v1alpha1.Diversity
 	3,  // 6: ddte.common.v1alpha1.Association.type:type_name -> ddte.common.v1alpha1.AssociationType
-	17, // 7: ddte.common.v1alpha1.Association.disjointness:type_name -> ddte.common.v1alpha1.Disjointness
+	18, // 7: ddte.common.v1alpha1.Association.disjointness:type_name -> ddte.common.v1alpha1.Disjointness
 	4,  // 8: ddte.common.v1alpha1.Capabilities.encap_flavors:type_name -> ddte.common.v1alpha1.EncapFlavor
 	5,  // 9: ddte.common.v1alpha1.Capabilities.usid_modes:type_name -> ddte.common.v1alpha1.UsidMode
-	19, // 10: ddte.common.v1alpha1.Capabilities.usid_format:type_name -> ddte.common.v1alpha1.SidStructure
+	20, // 10: ddte.common.v1alpha1.Capabilities.usid_format:type_name -> ddte.common.v1alpha1.SidStructure
 	6,  // 11: ddte.common.v1alpha1.Capabilities.programming_target:type_name -> ddte.common.v1alpha1.ProgrammingTarget
-	19, // 12: ddte.common.v1alpha1.SegmentDetail.sid_structure:type_name -> ddte.common.v1alpha1.SidStructure
+	20, // 12: ddte.common.v1alpha1.SegmentDetail.sid_structure:type_name -> ddte.common.v1alpha1.SidStructure
 	7,  // 13: ddte.common.v1alpha1.SegmentDetail.kind:type_name -> ddte.common.v1alpha1.SegmentKind
 	4,  // 14: ddte.common.v1alpha1.Srv6Instruction.encap_flavor:type_name -> ddte.common.v1alpha1.EncapFlavor
-	21, // 15: ddte.common.v1alpha1.Srv6Instruction.segment_details:type_name -> ddte.common.v1alpha1.SegmentDetail
+	22, // 15: ddte.common.v1alpha1.Srv6Instruction.segment_details:type_name -> ddte.common.v1alpha1.SegmentDetail
 	4,  // 16: ddte.common.v1alpha1.BindingSidInstruction.encap_flavor:type_name -> ddte.common.v1alpha1.EncapFlavor
-	22, // 17: ddte.common.v1alpha1.Instruction.srv6:type_name -> ddte.common.v1alpha1.Srv6Instruction
-	23, // 18: ddte.common.v1alpha1.Instruction.binding_sid:type_name -> ddte.common.v1alpha1.BindingSidInstruction
+	23, // 17: ddte.common.v1alpha1.Instruction.srv6:type_name -> ddte.common.v1alpha1.Srv6Instruction
+	24, // 18: ddte.common.v1alpha1.Instruction.binding_sid:type_name -> ddte.common.v1alpha1.BindingSidInstruction
 	4,  // 19: ddte.common.v1alpha1.FactoredInstructions.encap_flavor:type_name -> ddte.common.v1alpha1.EncapFlavor
-	25, // 20: ddte.common.v1alpha1.FactoredInstructions.path_halves:type_name -> ddte.common.v1alpha1.UsidSequence
-	36, // 21: ddte.common.v1alpha1.FactoredInstructions.destination_halves:type_name -> ddte.common.v1alpha1.FactoredInstructions.DestinationHalvesEntry
-	37, // 22: ddte.common.v1alpha1.Lease.expires_at:type_name -> google.protobuf.Timestamp
-	38, // 23: ddte.common.v1alpha1.Lease.renew_interval:type_name -> google.protobuf.Duration
-	27, // 24: ddte.common.v1alpha1.PathResult.topology_version:type_name -> ddte.common.v1alpha1.TopologyVersion
-	28, // 25: ddte.common.v1alpha1.PathResult.lease:type_name -> ddte.common.v1alpha1.Lease
-	24, // 26: ddte.common.v1alpha1.PathResult.primary:type_name -> ddte.common.v1alpha1.Instruction
-	24, // 27: ddte.common.v1alpha1.PathResult.backup:type_name -> ddte.common.v1alpha1.Instruction
-	26, // 28: ddte.common.v1alpha1.PathResult.factored:type_name -> ddte.common.v1alpha1.FactoredInstructions
-	29, // 29: ddte.common.v1alpha1.PathResult.metrics:type_name -> ddte.common.v1alpha1.MetricSummary
+	26, // 20: ddte.common.v1alpha1.FactoredInstructions.path_halves:type_name -> ddte.common.v1alpha1.UsidSequence
+	38, // 21: ddte.common.v1alpha1.FactoredInstructions.destination_halves:type_name -> ddte.common.v1alpha1.FactoredInstructions.DestinationHalvesEntry
+	39, // 22: ddte.common.v1alpha1.Lease.expires_at:type_name -> google.protobuf.Timestamp
+	40, // 23: ddte.common.v1alpha1.Lease.renew_interval:type_name -> google.protobuf.Duration
+	28, // 24: ddte.common.v1alpha1.PathResult.topology_version:type_name -> ddte.common.v1alpha1.TopologyVersion
+	29, // 25: ddte.common.v1alpha1.PathResult.lease:type_name -> ddte.common.v1alpha1.Lease
+	25, // 26: ddte.common.v1alpha1.PathResult.primary:type_name -> ddte.common.v1alpha1.Instruction
+	25, // 27: ddte.common.v1alpha1.PathResult.backup:type_name -> ddte.common.v1alpha1.Instruction
+	27, // 28: ddte.common.v1alpha1.PathResult.factored:type_name -> ddte.common.v1alpha1.FactoredInstructions
+	30, // 29: ddte.common.v1alpha1.PathResult.metrics:type_name -> ddte.common.v1alpha1.MetricSummary
 	2,  // 30: ddte.common.v1alpha1.PathResult.achieved_diversity:type_name -> ddte.common.v1alpha1.Diversity
-	10, // 31: ddte.common.v1alpha1.PathResult.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
-	11, // 32: ddte.common.v1alpha1.PathResult.sr_policy:type_name -> ddte.common.v1alpha1.SrPolicyKey
-	14, // 33: ddte.common.v1alpha1.PathResult.candidate_path:type_name -> ddte.common.v1alpha1.CandidatePathInfo
-	14, // 34: ddte.common.v1alpha1.PathResult.backup_candidate_path:type_name -> ddte.common.v1alpha1.CandidatePathInfo
-	30, // 35: ddte.common.v1alpha1.PathResult.debug:type_name -> ddte.common.v1alpha1.DebugInfo
-	18, // 36: ddte.common.v1alpha1.PathResult.association:type_name -> ddte.common.v1alpha1.Association
+	11, // 31: ddte.common.v1alpha1.PathResult.intent_template:type_name -> ddte.common.v1alpha1.IntentTemplateRef
+	12, // 32: ddte.common.v1alpha1.PathResult.sr_policy:type_name -> ddte.common.v1alpha1.SrPolicyKey
+	15, // 33: ddte.common.v1alpha1.PathResult.candidate_path:type_name -> ddte.common.v1alpha1.CandidatePathInfo
+	15, // 34: ddte.common.v1alpha1.PathResult.backup_candidate_path:type_name -> ddte.common.v1alpha1.CandidatePathInfo
+	31, // 35: ddte.common.v1alpha1.PathResult.debug:type_name -> ddte.common.v1alpha1.DebugInfo
+	19, // 36: ddte.common.v1alpha1.PathResult.association:type_name -> ddte.common.v1alpha1.Association
 	8,  // 37: ddte.common.v1alpha1.ErrorDetail.reason:type_name -> ddte.common.v1alpha1.Reason
-	37, // 38: ddte.common.v1alpha1.Provenance.collected_at:type_name -> google.protobuf.Timestamp
-	38, // 39: ddte.common.v1alpha1.Provenance.ttl:type_name -> google.protobuf.Duration
-	34, // 40: ddte.common.v1alpha1.AttributeValue.string_list_value:type_name -> ddte.common.v1alpha1.StringList
-	33, // 41: ddte.common.v1alpha1.AttributeValue.provenance:type_name -> ddte.common.v1alpha1.Provenance
-	25, // 42: ddte.common.v1alpha1.FactoredInstructions.DestinationHalvesEntry.value:type_name -> ddte.common.v1alpha1.UsidSequence
-	43, // [43:43] is the sub-list for method output_type
-	43, // [43:43] is the sub-list for method input_type
-	43, // [43:43] is the sub-list for extension type_name
-	43, // [43:43] is the sub-list for extension extendee
-	0,  // [0:43] is the sub-list for field type_name
+	39, // 38: ddte.common.v1alpha1.Provenance.collected_at:type_name -> google.protobuf.Timestamp
+	40, // 39: ddte.common.v1alpha1.Provenance.ttl:type_name -> google.protobuf.Duration
+	35, // 40: ddte.common.v1alpha1.AttributeValue.string_list_value:type_name -> ddte.common.v1alpha1.StringList
+	34, // 41: ddte.common.v1alpha1.AttributeValue.provenance:type_name -> ddte.common.v1alpha1.Provenance
+	9,  // 42: ddte.common.v1alpha1.Principal.trust_tier:type_name -> ddte.common.v1alpha1.TrustTier
+	26, // 43: ddte.common.v1alpha1.FactoredInstructions.DestinationHalvesEntry.value:type_name -> ddte.common.v1alpha1.UsidSequence
+	44, // [44:44] is the sub-list for method output_type
+	44, // [44:44] is the sub-list for method input_type
+	44, // [44:44] is the sub-list for extension type_name
+	44, // [44:44] is the sub-list for extension extendee
+	0,  // [0:44] is the sub-list for field type_name
 }
 
 func init() { file_ddte_common_v1alpha1_common_proto_init() }
@@ -3025,8 +3221,8 @@ func file_ddte_common_v1alpha1_common_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ddte_common_v1alpha1_common_proto_rawDesc), len(file_ddte_common_v1alpha1_common_proto_rawDesc)),
-			NumEnums:      9,
-			NumMessages:   28,
+			NumEnums:      10,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
