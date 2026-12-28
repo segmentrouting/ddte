@@ -10,7 +10,7 @@ A Jalapeno ArangoDB export of the 22-node srv6-labs XRd topology (17 IS-IS route
 | `scenarios/` | The TE scenarios, the independent oracle that computes their paths, and the hand-derived carriers. See `scenarios/README.md`. |
 | `manifest.yaml` | Message counts per topic and the expected model counts: routers, links per MT, links without delay, EPE links, SIDs per algorithm, BGP nodes and peers. |
 
-Lab values: the ASNs are unallocated; the IPv4 lab prefixes in 6.6.0.0, 9.9.0.0 and 96.1.0.0 fall in allocated address space and are kept for now. Revisit before the repository goes public. See `docs/briefs/v0.1.md` for the processing rules.
+Lab values: the ASNs are unallocated; the IPv4 lab prefixes in 6.6.0.0, 9.9.0.0 and 96.1.0.0 fall in allocated address space and are kept as recorded (decided 2026-12-28). They may belong to other entities; DDTE's tests and lab use them purely for testing, and nothing announces or routes them on the internet. See `docs/briefs/v0.1.md` for the processing rules.
 
 ## Regenerating `gobmp/`
 
