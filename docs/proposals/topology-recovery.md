@@ -4,7 +4,7 @@ Status: built (the platform creates the stream; the adapter handles a BMP peer-d
 
 ## Scope
 
-The platform's central topology feed is BMP through GoBMP into NATS JetStream. On every start the topology service replays the `goBMP` stream from its first message, and a stored element that the replay no longer produces is never removed (`docs/handoffs/wp3c-service.md`). The v0.1 live lab test and a check of GoBMP's source show why that fails against a real GoBMP: GoBMP creates the stream with interest-based retention and a 15-minute maximum age, so messages published while no consumer exists are discarded, read messages are deleted, and a restarted platform has nothing to replay (`docs/handoffs/v0.1.md`).
+The platform's central topology feed is BMP through GoBMP into NATS JetStream. On every start the topology service replays the `goBMP` stream from its first message, and a stored element that the replay no longer produces is never removed (`docs/archive/v0.1-handoffs/wp3c-service.md`). The v0.1 live lab test and a check of GoBMP's source show why that fails against a real GoBMP: GoBMP creates the stream with interest-based retention and a 15-minute maximum age, so messages published while no consumer exists are discarded, read messages are deleted, and a restarted platform has nothing to replay (`docs/handoffs/v0.1.md`).
 
 The work has two parts, both in the platform:
 

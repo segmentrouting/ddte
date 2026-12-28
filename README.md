@@ -57,7 +57,8 @@ You need Go (the version in `go.mod`) and, for the API, `buf`. `make tools` inst
 Every commit carries a DCO `Signed-off-by` line; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Completed items
-| v0.1 implementation brief and exit checklist | [docs/briefs/v0.1.md](docs/briefs/v0.1.md), [docs/v0.1-exit.md](docs/v0.1-exit.md) |
+| v0.1 implementation brief and live lab result | [docs/briefs/v0.1.md](docs/briefs/v0.1.md), [docs/handoffs/v0.1.md](docs/handoffs/v0.1.md) |
+| Archive of finished milestones (work package handoffs) | [docs/archive/](docs/archive/README.md) |
 
 ## License
 
