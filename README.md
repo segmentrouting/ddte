@@ -1,13 +1,18 @@
 # DDTE
 
-This repository builds two things that work together: DDTE (Decentralized Disaggregated Traffic Engineering), an open-source SRv6 traffic-engineering app, and the platform, a use-case-agnostic SDN platform that DDTE and future apps plug into. Each use case can be thought of as an app, and WAN traffic engineering is the first.
+This repository currently holds two projects that work together: 
+
+1. DDTE (Decentralized Disaggregated Traffic Engineering), an open-source SRv6 traffic-engineering app - the current primary focus of this repository
+   
+2. The platform, a use-case-agnostic SDN platform that DDTE and future apps plug into. Each use case can be thought of as an app, and WAN traffic engineering is the first. Eventually this infrastructure platform element will be moved into its own repo.
 
 - **DDTE** runs on its own. Distributed, topology-aware TE agents learn topology straight from the network and compute paths close to the headends they serve, and one central service, `ddte-registry`, holds the bandwidth and group registries and the intent templates.
+
 - **The platform** extends DDTE and hosts other SDN apps: central topology collection (BGP and BGP-LS through BMP), operator-defined attributes, identity and policy, telemetry and analytics. DDTE never depends on it. With it, DDTE gains, for example, constraints on operator attributes and the central BGP tables for egress and internet TE.
 
 DDTE is the open-source implementation of the DDTE architecture in [draft-sidor-spring-ddte](https://datatracker.ietf.org/doc/draft-sidor-spring-ddte/), within the OPEN framework (Observe, Plan, and Engineer SRv6 Networks) of [draft-clad-srv6ops-open](https://datatracker.ietf.org/doc/draft-clad-srv6ops-open/): DDTE is the core of Engineer, and the platform carries Observe and Plan. The [high-level design](docs/hld.md) explains how DDTE, the platform and OPEN fit together.
 
-**Status:** pre-release, ready to begin building v1.0
+**Status December 28, 2026:** pre-release, building v1.0 components
 
 ## Documents
 
@@ -31,11 +36,12 @@ DDTE is the open-source implementation of the DDTE architecture in [draft-sidor-
 | --- | --- |
 | `api/` | Protobuf schemas and generated Go code; a separate Go module |
 | `cmd/` | One binary and container image per component: `ddte-platform`, `ddte-te-agent`, `ddte-agent-linux`, `ddte-replay`, `ddte-collector-slapi`, `ddtectl` |
-| `internal/`, `pkg/` | Private and public Go packages; `pkg/` holds the graph, constraints, solvers and encoders |
-| `third_party/` | Vendored third-party protos (the Cisco Service Layer API, others) |
 | `deploy/` | Container builds, Docker Compose and Helm charts |
-| `lab/` | Datasets, the dataset generator, containerlab topologies, end-to-end tests |
 | `docs/` | HLD and component designs, briefs, proposals, notes, handoffs, decisions, images |
+| `internal/`, `pkg/` | Private and public Go packages; `pkg/` holds the graph, constraints, solvers and encoders |
+| `lab/` | Datasets, the dataset generator, containerlab topologies, end-to-end tests |
+| `pkg/` | ddte te-agent code |
+| `third_party/` | Vendored third-party protos (the Cisco Service Layer API, others) |
 | `.github/` | CI workflows, including the DCO sign-off check, CODEOWNERS and templates |
 
 ## Development
