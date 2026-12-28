@@ -1,6 +1,6 @@
 # Proposal: ddte-registry
 
-Status: plan, for review (the API it serves is merged, sub-project 19). Roadmap sub-project 20; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: in progress. Packages 1 (skeleton and store) and 2 (bandwidth core) are built; packages 0 and 3 to 7 are not. The API it serves is merged (sub-project 19). Roadmap sub-project 20; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 
@@ -15,7 +15,7 @@ It runs without the platform.
 
 ## What exists today
 
-- **The API** (`api/`, sub-project 19): `ddte.registry.v1alpha1` (`BandwidthService`, `GroupService`, `RegistryViewService`, `IntentTemplateService` with the color map and `WatchTemplates`) and the internal `ddte.agentinternal.v1alpha1` relay service. Nothing serves them yet.
+- **The API** (`api/`, sub-project 19): `ddte.registry.v1alpha1` (`BandwidthService`, `GroupService`, `RegistryViewService`, `IntentTemplateService` with the color map and `WatchTemplates`) and the internal `ddte.agentinternal.v1alpha1` relay service. `ddte-registry` serves `BandwidthService`'s Reserve, Resize, Move, Release and Confirm (package 2); nothing else yet.
 - **Intent templates** are served by the platform, in memory, from `internal/operator` (`Store` and `Service`, with CEL checking against the attribute registry through `pkg/constraints`). The TE agent polls them every 30 seconds (`internal/teagent/registry.go`) from the same endpoint as the attribute registry, and is not ready until it has both.
 - **The basic policy** is `internal/identity`: a policy file of principals (tokens hashed, tenant, tier, allowed intent templates and prefixes), the `IdentityService` that answers `Authenticate` and `Authorize`, and the interceptor. The platform runs it today; the TE agent calls it for every request. In v1.0 the agent holds the policy itself.
 - **Postgres patterns** to follow are in `internal/topology/store`: embedded numbered migrations under an exclusive lock, one schema per test, `DDTE_TEST_POSTGRES_DSN`.

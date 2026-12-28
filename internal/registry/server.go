@@ -14,6 +14,8 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/status"
 
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/registry/bandwidth"
 	"github.com/segmentrouting/ddte/internal/registry/store"
 	"github.com/segmentrouting/ddte/internal/runner"
 )
@@ -44,6 +46,7 @@ func Serve(ctx context.Context, lis net.Listener, cfg Config, log *slog.Logger) 
 
 	srv := grpc.NewServer()
 	healthpb.RegisterHealthServer(srv, health{st})
+	registrypb.RegisterBandwidthServiceServer(srv, bandwidth.New(st, log))
 	log.Warn("DEV MODE: plaintext gRPC and no caller authentication; never use this outside a lab",
 		"listen", lis.Addr().String())
 	if err := runner.RunAll(ctx, []func(context.Context) error{
