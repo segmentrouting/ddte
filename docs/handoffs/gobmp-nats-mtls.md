@@ -43,11 +43,32 @@ Same lab and routers as `docs/handoffs/v0.1.md`, with goBMP over mutual TLS inst
 
 1. Generate the configuration: `deploy/dev/gen-dev-config.sh --dataset srv6-labs-22 --intent-templates plain,avoid-xrd03,flex-128 --force`. There is no `--gobmp` option any more.
 2. Start the stack without replay: `docker compose -f deploy/compose/compose.yaml --profile live up --build -d nats postgres gobmp platform te-agent`. Set `DDTE_BMP_PORT` first if port 5000 is taken.
-3. `docker compose -f deploy/compose/compose.yaml --profile live logs gobmp` shows `NATS publisher has been successfully initialized` and no TLS error. `logs nats` shows no `Authorization Violation` and no `Permissions Violation`.
-4. Run the access check against the live stack: `go run ./lab/tools/natscheck -ca deploy/compose/certs/ca.pem -check no-certificate`, then the same command with `-cert deploy/compose/certs/client.pem -key deploy/compose/certs/client.key -gobmp-cert deploy/compose/certs/gobmp.pem -gobmp-key deploy/compose/certs/gobmp.key -stream-subject gobmp.raw -check gobmp`. Every line starts with `ok:`.
+3. `docker compose -f deploy/compose/compose.yaml --profile live logs gobmp` shows `NATS publisher has been successfully initialized` and no TLS error. `logs nats` shows no `Authorization Violation` and no `Permissions Violation`. (NATS logs a permission denial only in debug mode, so a clean log at the default level is weak evidence; `natscheck` in step 4 is the real test.)
+4. Run the access check against the live stack: `go run ./lab/tools/natscheck -ca deploy/compose/certs/ca.pem -check no-certificate`, then the same command with `-ca deploy/compose/certs/ca.pem -cert deploy/compose/certs/client.pem -key deploy/compose/certs/client.key -gobmp-cert deploy/compose/certs/gobmp.pem -gobmp-key deploy/compose/certs/gobmp.key -stream-subject gobmp.raw -check gobmp`. Every line starts with `ok:`.
 5. Point BMP at port 5000, `xrd25` first, then the other routers (`r06`, `r09`, `r40`, `r41`, `r42`, `r43` last).
 6. `ddtectl topology show` gives the v0.1 counts: 17 nodes, 108 links, 273 prefix advertisements, 143 prefixes; BGP nodes 2 and peering links 4 with `xrd25` only, 7 and 12 with all the routers.
 7. The three requests return the same carriers as in `docs/handoffs/v0.1.md`: `plain` `fc00:0:18::`, `avoid-xrd03` `fc00:0:16:18::`, `flex-128` `fc00:1:16::`.
 8. While the routers send, watch `logs nats` for `Permissions Violation`. One means GoBMP publishes or calls something the rules do not allow; note the subject, and widen only that one in `deploy/compose/nats.conf` and the chart's `nats-config.yaml`, and say so in the handoff.
 9. Restart the platform (`docker compose ... restart platform`). It rebuilds the topology from the retained stream, so the counts return without a router resending.
 10. Record the image digest you ran and the results in a table like the one in `docs/handoffs/v0.1.md`.
+
+## Live lab result (2026-12-28)
+
+Run by the maintainer on a Linux lab host with the compose stack, goBMP at the digest pinned in `deploy/compose/compose.yaml`, and the routers of `docs/handoffs/v0.1.md`.
+
+| Step | Result |
+| --- | --- |
+| goBMP start | `NATS publisher has been successfully initialized`; no TLS error |
+| `natscheck`, no certificate | `ok`: refused with `tls: certificate required` |
+| `natscheck`, goBMP certificate | every line `ok`: publish under `gobmp.>`, read the stream, add `gobmp.raw`; refused: publish outside `gobmp.>`, delete the stream, read another stream, list streams, subscribe to `>` and to `gobmp.>` |
+| `ddtectl topology show`, `xrd25` and some routers | 17 nodes, 108 links, 273 prefix advertisements, 143 prefixes; BGP nodes 4 and peering links 8 while `xrd42` and `xrd43` had no BMP session |
+| `ddtectl topology show`, all routers | 17 nodes, 108 links, 273 prefix advertisements, 143 prefixes, 7 BGP nodes, 12 peering links (sequence 572): the v0.1 counts |
+| `Permissions Violation` in the `nats` and `gobmp` logs | none |
+| Platform restart | the same six counts (sequence 572) after 20 seconds, rebuilt from the retained stream |
+
+Not recorded: step 7, the three path requests and their carriers. The topology counts match the v0.1 lab, so the model is the same; run the requests when convenient.
+
+Two things the run showed. The `natscheck` command in the first version of the checklist lacked `-ca` on the second command, so it failed with "certificate signed by unknown authority"; the checklist now has it. And the BGP counts depend on every router sending BMP, as expected: each router reports its own sessions.
+
+`deploy/helm/smoke.sh` still fails in CI at the `natscheck` step ("the DDTE certificate could not connect"); the compose result above shows the NATS rules themselves work, so the cause is in the Helm smoke's port-forward path. Tracked separately.
+

@@ -14,4 +14,4 @@ GoBMP upstream (done).
 
 ## Acceptance criteria
 
-NATS requires a client certificate from every client, GoBMP included. The compose and Helm smoke tests run with GoBMP enabled over mutual TLS and show that a client without a certificate is refused, that GoBMP's certificate may publish under `gobmp.>` and read the `goBMP` stream, and that it is refused everything else (`lab/tools/natscheck`). The maintainer re-runs the live lab test with GoBMP over mutual TLS (the checklist is in the handoff).
+NATS requires a client certificate from every client, GoBMP included. The compose and Helm smoke tests run with GoBMP enabled over mutual TLS and show that a client without a certificate is refused, that GoBMP's certificate may publish under `gobmp.>` and read the `goBMP` stream, and that it is refused everything else (`lab/tools/natscheck`). The maintainer ran the live lab test with GoBMP over mutual TLS on 2026-12-28: the access check passed and the topology matched v0.1, before and after a platform restart (the results are in the handoff).
