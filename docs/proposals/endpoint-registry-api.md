@@ -78,7 +78,7 @@ A new package `ddte.registry.v1alpha1` in `api/proto/ddte/registry/v1alpha1/`. I
 | --- | --- |
 | `Reserve` | Reserves `repeated LinkBandwidth { link_key, bandwidth_bps, link_capacity_bps }` for a `ReservationOwner`, with setup and hold priorities and an optional `start_time` and `end_time`, on every link or none, in one database transaction. `link_capacity_bps` is the BGP-LS maximum reservable bandwidth from the agent's feed; the registry keeps the latest value per link and counts every change as a metric. On refusal it returns `repeated LinkShortfall { link_key, available_bps }` |
 | `Resize` | Changes the amount on every link of an existing reservation, atomically |
-| `Move` | Make before break: reserves the new links under the same owner and charges links the old and new paths share once |
+| `Move` | Make before break: reserves the new links under the same owner and charges links the old and new paths share once. A switchover to a backup candidate path is a `Move` to the backup's links, because only the active path holds a reservation |
 | `Release` | Releases a reservation, with a reason code |
 | `Confirm` | After a headend replays to a new agent, the agent lists the reservations it kept; the registry reconfirms them and reports any it no longer holds |
 | `WatchAvailable` | Server stream of available bandwidth per link and priority, with a version: a full snapshot first, then changes. "Available at priority p" is the capacity minus what is held at a hold priority at least as strong as p, which a request with setup priority p cannot preempt |
