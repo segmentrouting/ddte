@@ -3,8 +3,8 @@ module github.com/segmentrouting/ddte
 go 1.27.5
 
 require (
-	cel.dev/cel-go v0.33.4
-	github.com/jackc/pgx/v5 v5.13.0
+	cel.dev/cel-go v0.33.5
+	github.com/jackc/pgx/v5 v5.14.0
 	github.com/nats-io/nats.go v1.56.0
 	github.com/segmentrouting/ddte/api v0.0.0
 	github.com/vishvananda/netlink v1.3.1
@@ -20,7 +20,7 @@ require (
 	github.com/antlr4-go/antlr/v4 v4.13.1 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
-	github.com/jackc/puddle/v2 v2.2.3 // indirect
+	github.com/jackc/puddle/v2 v2.2.4 // indirect
 	github.com/klauspost/compress v1.20.0 // indirect
 	github.com/kr/text v0.2.0 // indirect
 	github.com/nats-io/nkeys v0.4.16 // indirect
