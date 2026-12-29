@@ -19,18 +19,18 @@
 # openssl. Dev mode is for the lab.
 #
 # Usage: deploy/dev/gen-dev-config.sh [options]
-#   --dataset NAME      dataset the replay service publishes (default srv6-labs-7-node)
+#   --dataset NAME      dataset the replay service publishes (default ddte-7-node)
 #   --src PREFIX        source prefix the host principal may use (default fc00::/16)
 #   --dest PREFIX       destination prefix it may ask for (default fc00::/16)
-#   --intent-templates A,B,C    intent templates it may use (default plain,low-delay,avoid-r2)
+#   --intent-templates A,B,C    intent templates it may use (default plain,low-delay,flex-128,avoid-r05,flex-129,avoid-r06)
 #   --force             overwrite an existing .env and policy.yaml
 
 set -eu
 
-dataset=srv6-labs-7-node
+dataset=ddte-7-node
 src=fc00::/16
 dest=fc00::/16
-intent_templates=plain,low-delay,avoid-r2
+intent_templates=plain,low-delay,flex-128,avoid-r05,flex-129,avoid-r06
 force=0
 while [ $# -gt 0 ]; do
 	case $1 in

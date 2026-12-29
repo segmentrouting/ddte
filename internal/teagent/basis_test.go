@@ -20,7 +20,7 @@ import (
 // that the constraints had excluded (which decides uN against uA) from being
 // missed.
 func TestBasisCoversWhatTheAnswerDependsOn(t *testing.T) {
-	for _, set := range []string{"srv6-labs-22", "srv6-labs-7-node-parallel"} {
+	for _, set := range []string{"srv6-labs-22", "srv6-labs-7-node-parallel", "ddte-7-node"} {
 		nt := datasettest.Load(t, set)
 		defs := nt.LoadScenarioAttributes(t)
 		env, err := constraints.NewEnv(defs)

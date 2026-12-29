@@ -176,7 +176,7 @@ func linkLines(t *testing.T, nt *datasettest.Net, a, b string) [][]byte {
 // withdrawn through the collector and only the session that depends on it is
 // told.
 func TestAgentAgainstThePlatform(t *testing.T) {
-	for _, set := range []string{integration, "srv6-labs-7-node-parallel"} {
+	for _, set := range []string{integration, "srv6-labs-7-node-parallel", "ddte-7-node"} {
 		t.Run(set, func(t *testing.T) { agentAgainstThePlatform(t, set) })
 	}
 }
@@ -322,13 +322,13 @@ func agentAgainstThePlatform(t *testing.T, set string) {
 		byID[w.ID] = w
 	}
 	ask := func(sc datasettest.Scenario) *endpointpb.PathResponse {
-		req := pathReq(sc.ID, toAddress(loopback(routerNumber(t, sc.Dest))), pname(sc))
+		req := pathReq(sc.ID, toAddress(dstAddr(t, sc)), pname(sc))
 		if sc.Exactness() == 1 {
 			bw := uint64(1_000_000)
 			req.BandwidthBps = &bw
 		}
 		resp, err := e.client.RequestPath(withToken(ctx, hostToken), &endpointpb.RequestPathRequest{
-			Capabilities: sc.Capabilities(), SourceAddresses: []string{loopback(routerNumber(t, sc.Source))}, Request: req,
+			Capabilities: sc.Capabilities(), SourceAddresses: []string{srcAddr(t, sc)}, Request: req,
 		})
 		if err != nil {
 			return nil

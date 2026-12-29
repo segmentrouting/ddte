@@ -6,6 +6,7 @@ package teagent
 import (
 	"errors"
 	"io"
+	"net/netip"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -20,14 +21,32 @@ import (
 	"github.com/segmentrouting/ddte/internal/datasettest"
 )
 
-// routerNumber is the number in a router's name: xrd04 is 4.
+// routerNumber is the number in a router's name: xrd04 and r04 are 4.
 func routerNumber(t *testing.T, name string) int {
 	t.Helper()
-	n, err := strconv.Atoi(strings.TrimPrefix(name, "xrd"))
+	n, err := strconv.Atoi(strings.TrimLeft(name, "abcdefghijklmnopqrstuvwxyz"))
 	if err != nil {
 		t.Fatalf("router name %q", name)
 	}
 	return n
+}
+
+// srcAddr and dstAddr are the addresses a scenario's request names: the hosts'
+// when it has them, else the routers' loopbacks.
+func srcAddr(t *testing.T, sc datasettest.Scenario) string {
+	t.Helper()
+	if sc.SourceAddress != "" {
+		return sc.SourceAddress
+	}
+	return loopback(routerNumber(t, sc.Source))
+}
+
+func dstAddr(t *testing.T, sc datasettest.Scenario) string {
+	t.Helper()
+	if sc.DestAddress != "" {
+		return sc.DestAddress
+	}
+	return loopback(routerNumber(t, sc.Dest))
 }
 
 type scenarioWant struct {
@@ -44,7 +63,7 @@ type scenarioWant struct {
 // is an intent template named by its ID; the source and destination are the
 // routers' loopback addresses, which the agent resolves to routers itself.
 func TestScenariosThroughAPI(t *testing.T) {
-	for _, set := range []string{"srv6-labs-22", "srv6-labs-7-node-parallel"} {
+	for _, set := range []string{"srv6-labs-22", "srv6-labs-7-node-parallel", "ddte-7-node"} {
 		t.Run(set, func(t *testing.T) {
 			e := newEnv(t, setup{dataset: set})
 			var wants []scenarioWant
@@ -57,14 +76,14 @@ func TestScenariosThroughAPI(t *testing.T) {
 				want := byID[sc.ID]
 				req := &endpointpb.PathRequest{
 					RequestId:   sc.ID,
-					Destination: &commonpb.Destination{Target: &commonpb.Destination_Address{Address: loopback(routerNumber(t, sc.Dest))}},
+					Destination: &commonpb.Destination{Target: &commonpb.Destination_Address{Address: dstAddr(t, sc)}},
 					Template:    &endpointpb.PathRequest_IntentTemplate{IntentTemplate: &commonpb.IntentTemplateRef{Name: sc.ID}},
 				}
 				if sc.Exactness() == 1 { // reservation: asked for with a bandwidth
 					bw := uint64(1_000_000)
 					req.BandwidthBps = &bw
 				}
-				hello := &endpointpb.Hello{Capabilities: sc.Capabilities(), SourceAddresses: []string{loopback(routerNumber(t, sc.Source))}}
+				hello := &endpointpb.Hello{Capabilities: sc.Capabilities(), SourceAddresses: []string{srcAddr(t, sc)}}
 				t.Run(sc.ID+"/stream", func(t *testing.T) {
 					cl := e.open(t, hostToken, hello)
 					cl.send(&endpointpb.SessionRequest{Payload: &endpointpb.SessionRequest_PathRequest{PathRequest: req}})
@@ -128,8 +147,9 @@ func checkPath(t *testing.T, resp *endpointpb.PathResponse, want scenarioWant) {
 	if res.GetAchievedDiversity() != commonpb.Diversity_DIVERSITY_NONE {
 		t.Errorf("diversity %v", res.GetAchievedDiversity())
 	}
-	if !strings.Contains(res.GetDestinationPrefix(), "/128") {
-		t.Errorf("destination prefix %q is not the advertised loopback", res.GetDestinationPrefix())
+	// An advertised loopback (/128) or a host network behind a router (/64).
+	if pfx, err := netip.ParsePrefix(res.GetDestinationPrefix()); err != nil || pfx.Bits() < 64 {
+		t.Errorf("destination prefix %q is not an advertised loopback or host network", res.GetDestinationPrefix())
 	}
 }
 
