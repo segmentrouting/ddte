@@ -1,12 +1,12 @@
 # Proposal: Service Layer feed for TE agents (WP3b, v1.0)
 
-Status: scope only; the capture tool and the vendored protos are built; the adapter and the agent feed are not started. Roadmap sub-project 1a; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: scope only; the capture tool and the vendored protos are built; the adapter and the agent feed are not started. Roadmap item 1a; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 
-The IOS XR topology feed for DDTE's TE agents. Each TE agent embeds a Service Layer adapter and subscribes to `SLBgplsTopo.SLBgplsTopoNotifStream` on two or more route reflectors or SR-PCEs, normalizes the messages into the same model and keys as the other adapters, and builds its graph from them. The feed is not central collection: nothing sits between the router and the agent, and DDTE needs no platform to use it. Start and End markers drive mark and sweep per router, and the agent is ready after its first End marker. The feed interface and the shared source tracking are designed in `topology-feeds.md`. The feed replaces the earlier plan of BGP-LS over gNMI, because the IOS XR operational YANG path returns raw NLRI bytes.
+The IOS XR topology feed for DDTE's TE agents. Each TE agent embeds a Service Layer adapter and subscribes to `SLBgplsTopo.SLBgplsTopoNotifStream` on two or more route reflectors or SR-PCEs, normalizes the messages into the same model and keys as the other adapters, and builds its graph from them. The feed is not central collection: nothing sits between the router and the agent, and DDTE needs no platform to use it. Start and End markers drive mark and sweep per router, and the agent is ready after its first End marker. The feed interface and the shared source tracking are designed in `docs/archive/proposals/topology-feeds.md`. The feed replaces the earlier plan of BGP-LS over gNMI, because the IOS XR operational YANG path returns raw NLRI bytes.
 
-`cmd/ddte-collector-slapi` stays as a capture tool: it records the stream into datasets, which become recorded feeds (`recorded-feed.md`) and the mapping note's evidence. Its part 1 design is `wp3b-slapi-collector.md`. BGP unicast and peers reach the platform through GoBMP, not this feed.
+`cmd/ddte-collector-slapi` stays as a capture tool: it records the stream into datasets, which become recorded feeds (`recorded-feed.md`) and the mapping note's evidence. Its part 1 design is `docs/archive/proposals/wp3b-slapi-collector.md`. BGP unicast and peers reach the platform through GoBMP, not this feed.
 
 ## Vendoring and the boundary
 
@@ -16,7 +16,7 @@ The mapping is designed from a capture of the lab, recorded in `docs/notes/slapi
 
 ## Depends on
 
-The vendored protos in `third_party/cisco-service-layer/` and the capture of the 22-node lab (both done), and the feed interface and shared source tracking of `topology-feeds.md`. The adapter and the mapping note do not need the platform, and the adapter lives where the TE agent can import it without importing a platform package.
+The vendored protos in `third_party/cisco-service-layer/` and the capture of the 22-node lab (both done), and the feed interface and shared source tracking of `docs/archive/proposals/topology-feeds.md`. The adapter and the mapping note do not need the platform, and the adapter lives where the TE agent can import it without importing a platform package.
 
 ## Acceptance criteria
 

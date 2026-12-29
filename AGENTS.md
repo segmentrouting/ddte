@@ -12,7 +12,7 @@ When sources disagree, the earlier one wins. Never resolve a disagreement silent
 
 1. The protobuf definitions in `api/proto/`.
 2. The design: the overview, `docs/hld.md`; then the DDTE and platform HLDs, `docs/ddte-hld.md` and `docs/platform-hld.md`; then the component designs in `docs/design/`.
-3. The brief for the current milestone: `docs/briefs/`. v0.1 is complete and there is no v1.0 brief yet, so `docs/roadmap.md` and the proposals plan v1.0 until one exists.
+3. The plan: `docs/roadmap.md` and the proposal for the item you are working on, in `docs/proposals/`. There are no milestone briefs; the v0.1 brief is archived in `docs/archive/briefs/`.
 4. Settled implementation decisions: `docs/decisions.md`.
 5. This file and `AGENTS-AUGMENT.md`.
 6. Existing code and comments.
@@ -23,7 +23,7 @@ Where questions and decisions go:
 
 - **Design questions** (the answer would change the design) are listed in the Open questions section of the design document they belong to: a component design in `docs/design/`, or the project HLD for questions that cross components. When one is decided, that document's text changes to say the answer and the item is removed. Do not log design decisions anywhere else.
 - **Implementation questions** go in `docs/open-questions.md`, one row each. If one depends on a design question, link to the design item instead of repeating it.
-- **Planned work**: the brief plans the current milestone, and `docs/roadmap.md` tracks everything after it, one row per item, each linked to its writeup in `docs/proposals/`. Once a milestone has a brief, its roadmap rows link to the brief's work packages. Do not record future work in handoffs or exit checklists.
+- **Planned work**: `docs/roadmap.md` lists every item, one row each, linked to its proposal in `docs/proposals/`; its "Working on an item" section is the process. Do not record future work in handoffs or exit checklists. When an item is done, its proposal moves to `docs/archive/proposals/` and its row to the archive's list of completed items.
 - **Settled implementation decisions** move from `docs/open-questions.md` to `docs/decisions.md`, under their area, once the maintainer decides. `docs/open-questions.md` holds only questions that are still open.
 
 ## Repository layout
@@ -66,7 +66,7 @@ The main Go module is `github.com/segmentrouting/ddte`. It consumes the `api` mo
 - Code shared between components lives in `pkg/` (public) or a shared `internal/` package, never copied between components.
 - The graph database is never on the request path. Apps compute against in-memory graphs built from a snapshot plus versioned changes.
 - Agents are stateless: everything they hold is rebuilt from the topology feed and client replay.
-- **DDTE never depends on the platform.** No TE agent, `ddte-registry` or endpoint agent needs a platform service to start, compute, reserve or program, and DDTE packages never import platform packages. Topology flows from the network to the TE agents; the platform is never a step between them. Both live in this repository for now, behind a boundary that a lint rule enforces (roadmap sub-project 26). The directories:
+- **DDTE never depends on the platform.** No TE agent, `ddte-registry` or endpoint agent needs a platform service to start, compute, reserve or program, and DDTE packages never import platform packages. Topology flows from the network to the TE agents; the platform is never a step between them. Both live in this repository for now, behind a boundary that a lint rule enforces (roadmap item 26). The directories:
   - **DDTE**: `cmd/ddte-te-agent/`, `cmd/ddte-agent-linux/`, `cmd/ddtectl/`, `cmd/ddte-collector-slapi/` (a capture tool), `cmd/ddte-registry/` (being built), `cmd/ddte-programmer-iosxr/` and `cmd/ddte-agent-cilium/`; `internal/teagent/`, `internal/agentlinux/`, `internal/ctl/`, `internal/slapi/`; and `pkg/`.
   - **Platform**: `cmd/ddte-platform/`, `cmd/ddte-replay/`; `internal/platform/`, `internal/replay/`, `internal/operator/`, `internal/identity/`, `internal/topology/gobmp/`, `internal/topology/ingest/`, `internal/topology/service/`, `internal/topology/store/`.
   - **Shared by both**: `api/`, `third_party/`, `internal/config/`, `internal/devauth/`, `internal/natsconn/`, `internal/runner/`, `internal/dataset/` and the types in `internal/topology/`.

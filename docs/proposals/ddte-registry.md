@@ -1,12 +1,12 @@
 # Proposal: ddte-registry
 
-Status: in progress. Packages 0 (API additions), 1 (skeleton and store), 2 (bandwidth core), 3 (streams and expiry) and 4 (group registry) are built; packages 5 to 7 are not. The API it serves is merged (sub-project 19). Roadmap sub-project 20; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: in progress. Packages 0 (API additions), 1 (skeleton and store), 2 (bandwidth core), 3 (streams and expiry) and 4 (group registry) are built; package 5 is in progress; 6 and 7 are not. The API it serves is merged (item 19). Roadmap item 20; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 
 `ddte-registry` (`cmd/ddte-registry/`), DDTE's one central service, in the design of `docs/design/registry.md`. It holds, in its own Postgres database, the small durable state TE agents share, and nothing else: the bandwidth registry, the group registry, intent templates and the color map, and a basic policy.
 
-- **Bandwidth registry.** Tracks reservable bandwidth per link and priority and grants reservations atomically across every link of a path in one database transaction, with priorities 0 to 7 and preemption with notice, atomic resize, make-before-break moves that do not charge shared links twice, scheduled reservations, admit-only requests, and optional partitioning with a synchronous standby. It admits against each link's reservable capacity, not measured utilization, so it needs no telemetry database. Agents report each link's reservable capacity (the BGP-LS maximum reservable bandwidth from their own feed) with their reservations; the registry keeps the latest value per link, counts every change as a metric, and reads no topology feed. One active instance serves, with a synchronous standby; partitioning by region is out of scope for this sub-project.
+- **Bandwidth registry.** Tracks reservable bandwidth per link and priority and grants reservations atomically across every link of a path in one database transaction, with priorities 0 to 7 and preemption with notice, atomic resize, make-before-break moves that do not charge shared links twice, scheduled reservations, admit-only requests, and optional partitioning with a synchronous standby. It admits against each link's reservable capacity, not measured utilization, so it needs no telemetry database. Agents report each link's reservable capacity (the BGP-LS maximum reservable bandwidth from their own feed) with their reservations; the registry keeps the latest value per link, counts every change as a metric, and reads no topology feed. One active instance serves, with a synchronous standby; partitioning by region is out of scope for this item.
 - **Group registry.** Designates one TE agent per association group, the first agent to ask when none is designated. It designates only: other agents relay their members' requests to the designated agent themselves, over `ddte.agentinternal.v1alpha1`, not through the registry.
 - **Intent templates and the color map.** Serves them to every TE agent. The intent template service that today sits in `ddte-platform` (`internal/operator`) moves here.
 - **Basic policy.** Maps identities from mTLS certificates to the intent templates they may use and to their trust tier, from a policy file. The registry distributes the policy to every TE agent, which authenticates and authorizes from its own copy; the registry is not asked about each request.
@@ -15,7 +15,7 @@ It runs without the platform.
 
 ## What exists today
 
-- **The API** (`api/`, sub-project 19): `ddte.registry.v1alpha1` (`BandwidthService`, `GroupService`, `RegistryViewService`, `IntentTemplateService` with the color map and `WatchTemplates`) and the internal `ddte.agentinternal.v1alpha1` relay service. `ddte-registry` serves all of `BandwidthService` (packages 2 and 3), `GroupService` and `RegistryViewService.ListAssociationGroups` (package 4); nothing else yet.
+- **The API** (`api/`, item 19): `ddte.registry.v1alpha1` (`BandwidthService`, `GroupService`, `RegistryViewService`, `IntentTemplateService` with the color map and `WatchTemplates`) and the internal `ddte.agentinternal.v1alpha1` relay service. `ddte-registry` serves all of `BandwidthService` (packages 2 and 3), `GroupService` and `RegistryViewService.ListAssociationGroups` (package 4); nothing else yet.
 - **Intent templates** are served by the platform, in memory, from `internal/operator` (`Store` and `Service`, with CEL checking against the attribute registry through `pkg/constraints`). The TE agent polls them every 30 seconds (`internal/teagent/registry.go`) from the same endpoint as the attribute registry, and is not ready until it has both.
 - **The basic policy** is `internal/identity`: a policy file of principals (tokens hashed, tenant, tier, allowed intent templates and prefixes), the `IdentityService` that answers `Authenticate` and `Authorize`, and the interceptor. The platform runs it today; the TE agent calls it for every request. In v1.0 the agent holds the policy itself.
 - **Postgres patterns** to follow are in `internal/topology/store`: embedded numbered migrations under an exclusive lock, one schema per test, `DDTE_TEST_POSTGRES_DSN`.
@@ -27,9 +27,9 @@ It runs without the platform.
 - `internal/registry/store/`: the database, migrations and transaction helpers.
 - `internal/registry/bandwidth/`, `group/`, `templates/`, `policy/`: one package per part, each with its own tests.
 - `internal/registry/server/`: the gRPC services over those packages, and the interceptor.
-- `internal/registry/client/`: a small client the TE agent uses (sub-project 21 calls it) and a fake for tests, so the agent never imports the server.
+- `internal/registry/client/`: a small client the TE agent uses (item 21 calls it) and a fake for tests, so the agent never imports the server.
 
-The registry has no NATS and no topology feed. Its streams (`WatchAvailable`, `WatchPreemptions`, `WatchTemplates`) are served from the database through an in-process notifier. One active instance serves, with a synchronous Postgres standby; how a standby takes over is `proposals/high-availability.md`, not this sub-project.
+The registry has no NATS and no topology feed. Its streams (`WatchAvailable`, `WatchPreemptions`, `WatchTemplates`) are served from the database through an in-process notifier. One active instance serves, with a synchronous Postgres standby; how a standby takes over is `proposals/high-availability.md`, not this item.
 
 ## Work packages
 
@@ -45,7 +45,7 @@ Each is one pull request, in this order. A later package may start when the ones
 6. **Basic policy distribution.** The registry reads the policy file and streams it to every TE agent with `WatchPolicy` (package 0). The agent keeps the last policy it received, in memory and on disk, and authenticates and authorizes each endpoint session and request from that copy: the mTLS identity maps to a principal, its trust tier and its allowed intent templates, as `internal/identity` does today. The registry does not serve `IdentityService` for per-request calls. The code that reads a policy file and decides `Authenticate` and `Authorize` moves from `internal/identity` into a shared package the agent embeds (`internal/registry/policy` for the file and its distribution, the decision logic wherever the platform can also keep using it unchanged), so the platform's identity service and the agent's local decision are one implementation. The registry's own methods need an agent role (bandwidth, group, `WatchTemplates`, `WatchPolicy`) or an operator role (templates and colors, the views); a caller with neither is refused with `OUT_OF_POLICY`. mTLS is the default; dev mode is the static token. *Tests:* each registry method refused for the wrong role and for no credential; an agent that has received a policy authenticates and authorizes with the registry stopped, and a new session starts during the outage; an agent started with no policy and no registry is not ready; a policy change reaches a watching agent and takes effect on its next request; the log holds no token.
 7. **Client, deploy and the platform clean-up.** `internal/registry/client` and its fake; Compose and Helm for the registry with its own Postgres (not the AGE image, since the registry needs no graph); a Compose smoke that reserves and refuses; a CI job for the registry's integration tests; the platform's copy of the intent template code deleted; the handoff. *Tests:* the Compose smoke; the registry starts and serves with no platform process.
 
-The client carries the watch streams and reconnect with a fresh snapshot, so an agent that loses the registry keeps serving from what it holds. Sub-project 21 uses the client to make the TE agent reserve, relay and apply colors; none of that is in this sub-project.
+The client carries the watch streams and reconnect with a fresh snapshot, so an agent that loses the registry keeps serving from what it holds. Item 21 uses the client to make the TE agent reserve, relay and apply colors; none of that is in this item.
 
 ## Security
 
@@ -63,7 +63,7 @@ The registry distributes the basic policy and does not serve `IdentityService` (
 
 ## Depends on
 
-Sub-project 19 (the API proposal and its `api/` change, merged), and package 0 above for the policy stream; the boundary lint rule (26), so the registry never imports a platform package.
+Item 19 (the API proposal and its `api/` change, merged), and package 0 above for the policy stream; the boundary lint rule (26), so the registry never imports a platform package.
 
 ## Acceptance criteria
 

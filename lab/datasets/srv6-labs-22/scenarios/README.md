@@ -19,7 +19,7 @@ The labs number their addresses after their routers: router `xrdN` has the loopb
 
 - **Router names.** `xrd03` is a router. A scenario names a source and a destination router; in the real API an endpoint names an address, and DDTE finds the router that advertises it.
 - **Algorithm 0** is plain IGP routing: every router and link, cheapest by IGP metric. **Flex-Algo 128, 129 and 130** are routing planes the routers compute themselves, each over only the links whose affinity (a colour mask: 2, 4 and 8 in these labs) the algorithm admits, and each minimising **delay**, so a link with no measured delay cannot be in them.
-- **Intent template.** DDTE's name for a TE intent, a term from the DDTE draft: a named, operator-defined set of constraints for computing a path. It says which algorithm to compute in, which metric to minimise, which routers to include or avoid, and which filters to apply to **operator attributes**. A router headend asks for one by SR Policy color; a host names it. Its expressions are written in CEL ([the CEL environment](../../../../docs/cel-environment.md)). The operator attribute used here is `country_codes`, the countries each link physically crosses, which the operator supplies; it is not learned from the network.
+- **Intent template.** DDTE's name for a TE intent, a term from the DDTE draft: a named, operator-defined set of constraints for computing a path. It says which algorithm to compute in, which metric to minimise, which routers to include or avoid, and which filters to apply to **operator attributes**. A router headend asks for one by SR Policy color; a host names it. Its expressions are written in CEL ([the CEL environment](../../../../docs/design/intent-templates.md)). The operator attribute used here is `country_codes`, the countries each link physically crosses, which the operator supplies; it is not learned from the network.
 - **Fail closed.** When the data a constraint needs is missing, the element is excluded, not allowed: missing data never counts as "fine". For example, a link with no country data does not pass a country filter.
 - **uN (node SID).** "Go to router X by whatever your own shortest path is." Routers forward it over *all* their equal-cost shortest paths.
 - **uA (adjacency SID).** "Cross this one link, owned by router X." DDTE uses a uA only where no sequence of uNs would make the routers' own shortest-path forwarding follow the computed path: to cross a link that is on no shortest path, or to pick one of several equal-cost links.
@@ -91,7 +91,7 @@ Changes to `expected_carriers.json` need the maintainer's approval, because it i
 
 ## Files
 
-The rule numbers the scenarios cite ("rule 3", "rule 6") are the encoding rules, numbered as in the DDTE HLD and in `docs/briefs/v0.1.md`.
+The rule numbers the scenarios cite ("rule 3", "rule 6") are the encoding rules, numbered as in the DDTE HLD.
 
 | File | What it is | Who writes it |
 | --- | --- | --- |
@@ -106,7 +106,7 @@ The rule numbers the scenarios cite ("rule 3", "rule 6") are the encoding rules,
 
 The oracle shares no code with `pkg/` or `internal/` and runs none of it. It reads the raw export, not `gobmp/`, so it also cross-checks the conversion. It applies the ingest rules of `docs/notes/jalapeno-graph-mapping.md` on its own: Level 1 and Level 2 records are one router, the IPv6 topology is used, affinity comes from the ASLA with the Flex-Algo application bit, a missing delay is absent (a link without one cannot be used by a delay computation), and delays stay in microseconds.
 
-The carriers are derived by hand from the oracle's paths, the SIDs in `gobmp/` and the encoding rules in `docs/briefs/v0.1.md`. `internal/dataset/scenarios_test.go` then checks, without Python, that:
+The carriers are derived by hand from the oracle's paths, the SIDs in `gobmp/` and the encoding rules in the [DDTE HLD](../../../../docs/ddte-hld.md#how-ddte-turns-a-path-into-sids). `internal/dataset/scenarios_test.go` then checks, without Python, that:
 
 - every hop the oracle reports is a link in `gobmp/` with that cost;
 - the chosen path is first by rule 10;

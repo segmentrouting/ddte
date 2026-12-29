@@ -110,6 +110,7 @@ DDTE's design is in the [DDTE HLD](ddte-hld.md) and the platform's in the [platf
 | [ddte-registry](design/registry.md) | DDTE's central service: the bandwidth registry, the group registry, intent templates and the color map, the basic policy | DDTE | v1.0 |
 | [Platform services](design/platform-services.md) | Topology service, identity and policy, allocation service and plans, fabric policy emitter | Platform | v0.1 to v2 |
 | [Apps and path computation](design/apps.md) | App contract and agents; DDTE's TE agent: weighted segment lists, colors and intent templates, congestion response, auto-bandwidth; MRC and analytics; the computation library and encoders | Both | v0.1 to v2 |
+| [Intent templates](design/intent-templates.md) | What an intent template is, its fields, the CEL variables and fields an expression can use, missing and stale data, fail closed and fail open, examples | DDTE | v0.1 onward |
 | [Endpoint interaction and APIs](design/apis.md) | Session lifecycle, request shapes and association groups, responses and status codes, notification at scale; API surfaces and gateways, common types, operator API, REST, MCP, CLI | Both | v0.1 onward |
 | [Security and trust](design/security.md) | Trust tiers, authentication and authorization, data-plane enforcement, topology exposure, security groups and SGTs, debug and dev modes, platform hardening | Both | v0.1 onward |
 | [Southbound programming](design/southbound.md) | Programmers for IOS XR, Linux, Cilium, SONiC and MRC NICs; Service Layer licensing and boundary | Both | v0.1 to v2 |

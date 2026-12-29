@@ -1,6 +1,6 @@
 # Proposal: Move the platform to its own repository
 
-Status: scope only. Roadmap sub-project 27; target release: after the v1.0 DDTE core runs without the platform. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: scope only. Roadmap item 27; target release: after the v1.0 DDTE core runs without the platform. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 
@@ -8,7 +8,7 @@ Move the platform (the topology service, the central BMP feed, identity provider
 
 ## Depends on
 
-Sub-projects 20, 24 and 25 (the DDTE core running without the platform); 26 (the boundary).
+Items 20, 24 and 25 (the DDTE core running without the platform); 26 (the boundary).
 
 ## Acceptance criteria
 

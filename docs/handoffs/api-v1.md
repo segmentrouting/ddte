@@ -4,7 +4,7 @@ Roadmap sub-project 19. Two pull requests: the proposal (#92, with a follow-up #
 
 ## What was built
 
-- `docs/proposals/endpoint-registry-api.md`: the proposal, revised to the maintainer's decisions in `docs/design/registry.md` and `docs/design/apis.md`.
+- `docs/archive/proposals/endpoint-registry-api.md`: the proposal, revised to the maintainer's decisions in `docs/design/registry.md` and `docs/design/apis.md`.
 - `api/`: SR Policy, candidate-path, association and reservation types in `ddte.common`; color, priorities, association, weights and `ReservePaths` in `ddte.endpoint`; the new `ddte.registry.v1alpha1` package (bandwidth, group, templates and the color map, operator views); and the internal `ddte.agentinternal.v1alpha1` relay service. `IntentTemplateService` moved from `ddte.operator` to `ddte.registry`.
 - Go callers of the moved types changed mechanically; `internal/apicheck` covers the two new packages and a test decodes a v0.1 `PathRequest`.
 

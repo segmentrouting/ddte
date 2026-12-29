@@ -1,10 +1,10 @@
 # Proposal: GUI
 
-Status: scope only. Roadmap sub-project 2; target release: Not scheduled. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: scope only. Roadmap item 2; target release: Not scheduled. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 
-This is a platform sub-project. A web interface for operators: the topology by layer (IGP IPv4 and IPv6, composite), Flex-Algo topologies, link attributes with their provenance, live paths with their carriers and leases, and topology changes as they happen. Read-only in its first version.
+This is a platform item. A web interface for operators: the topology by layer (IGP IPv4 and IPv6, composite), Flex-Algo topologies, link attributes with their provenance, live paths with their carriers and leases, and topology changes as they happen. Read-only in its first version.
 
 ## Depends on
 

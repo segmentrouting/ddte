@@ -1,6 +1,6 @@
 # Proposal: End-to-end test of DDTE with no platform
 
-Status: scope only. Roadmap sub-project 25; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: scope only. Roadmap item 25; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 
@@ -8,7 +8,7 @@ An end-to-end test in `lab/e2e/` that runs DDTE without the platform: TE agents 
 
 ## Depends on
 
-Sub-projects 24 (recorded feed) and 20 (`ddte-registry`); the Linux lab (WP8).
+Items 24 (recorded feed) and 20 (`ddte-registry`); the Linux lab (WP8).
 
 ## Acceptance criteria
 

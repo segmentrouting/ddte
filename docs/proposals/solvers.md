@@ -1,6 +1,6 @@
 # Proposal: Solvers
 
-Status: scope only. Roadmap sub-project 8; target release: v1.0 (min-max utilization later). `docs/roadmap.md` tracks it; this file is its writeup.
+Status: scope only. Roadmap item 8; target release: v1.0 (min-max utilization later). `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 

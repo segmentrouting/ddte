@@ -29,8 +29,8 @@ The [high-level design overview](docs/hld.md) explains how OPEN, DDTE and the pl
 | **Roadmap**: all planned work, each item linked to its proposal in `docs/proposals/` | [docs/roadmap.md](docs/roadmap.md) |
 | **Decisions and open questions** | [docs/decisions.md](docs/decisions.md), [docs/open-questions.md](docs/open-questions.md) |
 | **Lab requirements** and preflight | [lab/README.md](lab/README.md) |
-| v0.1 implementation brief and live lab result | [docs/briefs/v0.1.md](docs/briefs/v0.1.md), [docs/handoffs/v0.1.md](docs/handoffs/v0.1.md) |
-| Archive of finished milestones (work package handoffs) | [docs/archive/](docs/archive/README.md) |
+| v0.1 live lab result | [docs/handoffs/v0.1.md](docs/handoffs/v0.1.md) |
+| Archive of finished work: the v0.1 brief, completed proposals, work package handoffs | [docs/archive/](docs/archive/README.md) |
 | Changelog | [CHANGELOG.md](CHANGELOG.md) |
 | Contributing, security policy, code of conduct | [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
 | Instructions for coding agents | [AGENTS.md](AGENTS.md), [AGENTS-AUGMENT.md](AGENTS-AUGMENT.md) |

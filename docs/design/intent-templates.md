@@ -1,6 +1,8 @@
-# The CEL environment for intent templates
+# DDTE design: Intent templates and their CEL environment
 
-An intent template is DDTE's name for a TE intent, a term from the DDTE draft: a named, operator-defined set of constraints the TE agent applies when it computes a path, such as which routers and links it may use and what it should minimise. A router headend asks for a template by SR Policy color, through the color map; a host or other endpoint names it. `ddte-registry` holds the templates and the color map ([ddte-registry](design/registry.md)).
+Part of the project's design. The [overview](../hld.md) sets the goals, principles, phasing and architecture this document works within, and lists the other component designs. It covers DDTE ([DDTE HLD](../ddte-hld.md)).
+
+An intent template is DDTE's name for a TE intent, a term from the DDTE draft: a named, operator-defined set of constraints the TE agent applies when it computes a path, such as which routers and links it may use and what it should minimise. A router headend asks for a template by SR Policy color, through the color map; a host or other endpoint names it. `ddte-registry` holds the templates and the color map ([ddte-registry](registry.md)).
 
 Intent templates are written in [CEL](https://github.com/google/cel-go). The environment is built from the built-in fields below and, when the platform is deployed, the operator attributes registered in its attribute registry (`pkg/constraints`). An expression that names an unknown attribute, or uses one with the wrong type, is refused when the intent template is created; with no platform, an expression that names any operator attribute is refused. This page is the reference for what an expression can see and what happens when data is missing.
 

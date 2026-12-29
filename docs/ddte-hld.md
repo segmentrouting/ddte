@@ -33,6 +33,10 @@ DDTE uses the drafts' terms throughout.
 | Association group, designated TE agent | [Endpoint interaction and APIs](design/apis.md), [ddte-registry](design/registry.md) | v1.0 |
 | Headend | An endpoint: a router headend, or a host running an agent: [Endpoint interaction and APIs](design/apis.md) | v0.1 (hosts), v1.0 (routers) |
 
+## Intent templates
+
+An intent template is the operator's definition of a TE intent: a named set of constraints the TE agent applies when it computes a path. It names the algorithm to compute in (plain IGP routing or a Flex-Algo), and can carry three expressions written in [CEL](https://github.com/google/cel-go): a node filter and a link filter, which remove the routers and links that may not be used, and a cost, which sets the metric to minimise in place of the algorithm's own. It can also list waypoint routers the path must pass through, and mark the path as exact. Expressions see the built-in fields every router and link has, such as IGP and TE metrics, measured delay, bandwidth, SRLGs and affinity, and, when the platform is deployed, the operator's own attributes, such as the countries a link crosses. Missing data is never read as zero: a compliance attribute that is missing excludes the element (fail closed), while an optimisation attribute can be given a default. `ddte-registry` holds the templates and the color map that ties SR Policy colors to them. The fields, variables and rules are in [Intent templates](design/intent-templates.md).
+
 ## How a request is served
 
 1. An endpoint, a router headend or a host running an agent, opens an mTLS session with the first reachable TE agent in its list, declares its capabilities once, and replays the paths it has installed.
@@ -68,7 +72,7 @@ The encoding rules follow, numbered as the TE scenarios cite them. They apply to
 9. **How the list ends.** With no service SID, the list ends with the destination's uN, or with a uA when the last hop is one, in which case the router that owns the uA decapsulates the packet and forwards the inner packet out of that link. IOS XR supports that; on Linux transit routers DDTE checks the owning router's advertised behavior first. A service SID, such as a uDT that delivers the packet into a VRF at the egress router, and any security-group argument come after the uSIDs that steer the path, at the end of the list.
 10. **Deterministic ties.** Among equal choices of waypoint or parallel link, DDTE picks the lower node key, then the lower link key, so the same input always gives the same SIDs.
 
-These rules were first written as the encoding rules of `docs/briefs/v0.1.md`, which keeps the same numbering. The [TE scenarios](../lab/datasets/srv6-labs-22/scenarios/README.md) show each rule on two lab networks, case by case, and are the tests that define correct behavior.
+These rules were first written as the encoding rules of the v0.1 brief (now in `docs/archive/briefs/v0.1.md`), with the same numbering. The [TE scenarios](../lab/datasets/srv6-labs-22/scenarios/README.md) show each rule on two lab networks, case by case, and are the tests that define correct behavior.
 
 ## DDTE with the platform
 
@@ -81,6 +85,7 @@ DDTE's part of each stage is in the overview's [phasing table](hld.md#scope-and-
 ## Design documents
 
 - [ddte-registry](design/registry.md): DDTE's central service.
+- [Intent templates](design/intent-templates.md): what a template can express, its CEL environment, and missing and stale data.
 - [Apps and path computation](design/apps.md): the TE agent, intent templates, weighted segment lists, congestion response, auto-bandwidth, and the computation library.
 - [Topology and data collection](design/topology.md): the topology model and the TE agent feeds.
 - [Endpoint interaction and APIs](design/apis.md): sessions, requests, SR Policies and candidate paths, status codes, the API surfaces.

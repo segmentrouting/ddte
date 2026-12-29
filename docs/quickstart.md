@@ -326,6 +326,6 @@ The datasets were recorded from, or generated to match, srv6-labs XRd topologies
 ## Where next
 
 - `lab/datasets/srv6-labs-22/scenarios/README.md`: every TE scenario in plain terms; the DDTE HLD's "How DDTE turns a path into SIDs" gives the rules they test.
-- `docs/hld.md`: the design overview; `docs/ddte-hld.md` and `docs/platform-hld.md` describe DDTE and the platform, with a component design per area in `docs/design/`. `docs/briefs/v0.1.md`: what v0.1 builds.
+- `docs/hld.md`: the design overview; `docs/ddte-hld.md` and `docs/platform-hld.md` describe DDTE and the platform, with a component design per area in `docs/design/`.
 - `lab/README.md`: the lab, the dataset generator, running on macOS.
 - `deploy/`: images, compose and Helm in detail.

@@ -1,6 +1,6 @@
 # Proposal: IS-IS LSDB over gNMI (a TE agent feed for other vendors)
 
-Status: scope only. Roadmap sub-project 1b; target release: v1.1. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: scope only. Roadmap item 1b; target release: v1.1. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 
@@ -8,7 +8,7 @@ A TE agent feed for networks whose route reflectors do not offer the Service Lay
 
 ## Depends on
 
-Sub-project 1a (the agent feed interface and the shared source tracking). The captures and the mapping note can be done first.
+Item 1a (the agent feed interface and the shared source tracking). The captures and the mapping note can be done first.
 
 ## Acceptance criteria
 
