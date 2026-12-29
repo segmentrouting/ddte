@@ -28,7 +28,7 @@ DDTE v0.1 is dev mode only: static tokens and plaintext gRPC between components.
 | The platform and TE agent on one machine, with a synthetic 7 or 22 node dataset | [Docker Compose](#1-docker-compose) | Docker with compose, openssl, Go |
 | The same on Kubernetes | [Helm](#2-kubernetes-with-helm) | Docker, kind, kubectl, helm |
 | Linux containers with seg6 routes and packets on the wire | [The 5-node lab](#3-real-traffic-the-5-node-lab) | A Linux machine, kernel 6.6 or later, containerlab |
-| A Linux host sending traffic over live XRd routers on a path DDTE computed | [Live routers](#4-live-routers-a-linux-headend-over-an-xrd-lab) | Section 3's needs, plus an XRd lab in containerlab |
+| A Linux host sending traffic over live XRd routers on paths DDTE computed | [Live routers](#4-live-routers-a-linux-headend-over-an-xrd-lab) | Section 3's needs, plus the srv6-labs DDTE 7-node XRd lab |
 
 Docker Desktop on macOS runs sections 1 and 2 but not sections 3 and 4: its Linux kernel has no seg6 support. Use a Linux machine or VM for those.
 
@@ -310,119 +310,72 @@ sudo containerlab destroy -t lab/e2e/topology.yaml --cleanup
 
 ## 4. Live routers: a Linux headend over an XRd lab
 
-This is the pre-MVP test. DDTE takes its topology from live XRd routers through GoBMP, a Linux host asks it for a path, the Linux agent programs a seg6 route on the host, and the traffic crosses the XRd routers on the computed path. The routers are transit only: DDTE programs nothing on them (XR headends are roadmap item 7). The v0.1 live lab test (`docs/handoffs/v0.1.md`) checked DDTE's answers against live topology but never programmed a host; this section closes that gap.
+This is the pre-MVP test. DDTE takes its topology from live XRd routers through GoBMP, a Linux host asks it for paths, the Linux agent programs them as seg6 routes on the host, and the traffic crosses the routers on the computed paths. The routers are transit only: DDTE programs nothing on them (XR headends are roadmap item 7). The v0.1 live lab test (`docs/handoffs/v0.1.md`) checked DDTE's answers against live topology but never programmed a host; this section closes that gap.
 
 **You need:**
-- An XRd lab with SRv6 uSID, IS-IS and BGP-LS running in containerlab on a Linux machine. The examples use the srv6-labs 22-node lab (router names, loopbacks and paths as in section 1). The XRd images and router configurations are not in this repository.
+- The DDTE 7-node XRd lab, [`2-use-case-topologies/ddte`](https://github.com/segmentrouting/srv6-labs/tree/main/2-use-case-topologies/ddte) in srv6-labs, and a Linux machine that runs containerlab and XRd. The XRd images are not redistributable; you need your own (`ios-xr/xrd-control-plane:25.4.2`).
 - On the same machine: Docker with compose, openssl, Go, this repository built (`make build`), and a kernel with seg6 support (`lab/preflight.sh`). The routers are XRd, but the hosts use the kernel's seg6.
-- Two Linux hosts in the lab. The examples use these addresses; change them to fit your lab:
 
-| Host | Behind | Network | Host address | Router address |
-| --- | --- | --- | --- | --- |
-| `host-a` (the headend) | `xrd01` | `2001:db8:101:1::/64` | `2001:db8:101:1::2` | `2001:db8:101:1::1` |
-| `host-b` (the destination) | `xrd18` | `2001:db8:118:1::/64` | `2001:db8:118:1::2` | `2001:db8:118:1::1` |
+### The lab
 
-The recorded `srv6-labs-22` dataset already shows `xrd18` advertising `2001:db8:118:1::/64`; if your lab has a host there, use it as `host-b`.
+```
+                 xrd02 --- xrd03 --- xrd04
+                /     \\            /     \
+ h1 --- xrd01          X                xrd07 --- h2
+                \     /  \\        /       /
+                 xrd05 ---------- xrd06 --+
+```
 
-Set two shell variables for the commands below:
+Seven IS-IS routers with SRv6 uSID, every IGP metric 1. X is two crossing links: xrd02 to xrd06 (two parallel links) and xrd05 to xrd04. The links `xrd02`-`xrd06` (both), `xrd05`-`xrd04` and `xrd05`-`xrd06` have a delay of 50 us; the others, 10 us. Flex-Algo 128 minimizes delay over every link; Flex-Algo 129 uses the IGP metric and avoids xrd05. The lab's README has the details.
+
+| Host | Behind | Address |
+| --- | --- | --- |
+| `h1` (the headend) | `xrd01` | `fc00:0:101:1::2` |
+| `h2` (the destination) | `xrd07` | `fc00:0:107:1::2` |
+
+The host networks are passive IS-IS interfaces, so they reach BGP-LS: DDTE finds a host's router from the advertised prefix that contains its address. The route reflectors `xrd05` and `xrd06` send BMP to `172.20.7.1:5000`, the gateway of the lab's management network `mgmt7`, which is the machine running containerlab, where GoBMP listens. The containers are named `xrd01` to `xrd07`, `h1` and `h2`.
+
+This section asks for six paths from `h1` to `h2`:
+
+| Intent template | What it asks for | Path | Carrier |
+| --- | --- | --- | --- |
+| `plain` | Natural routing | One of three 3-hop routes (ECMP) | `fc00:0:7::` |
+| `low-delay` | Lowest delay, computed by DDTE | `xrd01 > xrd02 > xrd03 > xrd04 > xrd07` (40 us; the 3-hop routes are 70 us) | `fc00:0:3:7::` |
+| `flex-128` | Flex-Algo 128, the routers' own lowest-delay plane | The same route | `fc00:1:7::` |
+| `avoid-xrd05` | Any path except through `xrd05` | `xrd01 > xrd02 > xrd06 > xrd07` | `fc00:0:2:7::` |
+| `flex-129` | Flex-Algo 129, the routers' own plane without `xrd05` | The same route | `fc00:2:7::` |
+| `avoid-xrd06` | Any path except through `xrd06` | `xrd01 > xrd05 > xrd04 > xrd07` | `fc00:0:4:7::` |
+
+The pairs show natural routing first. When the routers already compute the plane an intent asks for, DDTE names it with one uSID (`fc00:1:7::`); when they do not, DDTE computes the path and adds the fewest waypoints that make the routers' shortest paths follow it (`fc00:0:3:7::`: to `xrd03`, then to `xrd07`).
+
+### Deploy the lab
 
 ```sh
-LAB=clab-<your lab name>     # the prefix of your lab's container names (docker ps)
-CLAB_NET=clab                # the lab's management network (docker network ls); clab is containerlab's default
+git clone https://github.com/segmentrouting/srv6-labs
+cd srv6-labs/2-use-case-topologies/ddte
+sudo containerlab deploy -t topology.yaml
 ```
 
-### Add the hosts
-
-Build the host image (Ubuntu with iproute2, tcpdump and ping) and a Linux agent binary with no C library dependency:
-
-```sh
-docker build -t ddte-lab-node:latest lab/e2e
-CGO_ENABLED=0 go build -o bin/ddte-agent-linux ./cmd/ddte-agent-linux
-```
-
-Add the two hosts and their links to your lab's containerlab topology, on an unused interface of each router (`Gi0-0-0-6` here), and deploy it again:
-
-```yaml
-topology:
-  nodes:
-    host-a:
-      kind: linux
-      image: ddte-lab-node:latest
-      exec:
-        - sysctl -qw net.ipv6.conf.all.accept_ra=0
-        - ip link set eth1 up
-        - ip -6 addr add 2001:db8:101:1::2/64 dev eth1 nodad
-        - ip -6 route replace default via 2001:db8:101:1::1 dev eth1
-    host-b:
-      kind: linux
-      image: ddte-lab-node:latest
-      exec:
-        - sysctl -qw net.ipv6.conf.all.accept_ra=0
-        - ip link set eth1 up
-        - ip -6 addr add 2001:db8:118:1::2/64 dev eth1 nodad
-        - ip -6 route replace default via 2001:db8:118:1::1 dev eth1
-  links:
-    - endpoints: ["xrd01:Gi0-0-0-6", "host-a:eth1"]
-    - endpoints: ["xrd18:Gi0-0-0-6", "host-b:eth1"]
-```
-
-Each host's IPv6 default route points at its router, so the encapsulated packets and the replies go into the lab. IPv4 keeps the management network, which is how `host-a` reaches the TE agent.
-
-### Configure the routers
-
-On `xrd01`, and the same on `xrd18` with its own network, address the host-facing interface and advertise its network into IS-IS as a passive interface. Use your lab's IS-IS instance name (`show running-config router isis`):
-
-```
-interface GigabitEthernet0/0/0/6
- ipv6 address 2001:db8:101:1::1/64
- no shutdown
-!
-router isis 100
- interface GigabitEthernet0/0/0/6
-  passive
-  address-family ipv6 unicast
-```
-
-The network must reach BGP-LS. DDTE finds a host's router from the longest advertised prefix that contains the host's address, so a host whose network is not advertised has no router, and its requests fail.
-
-Then send BMP to GoBMP, which listens on port 5000 of the machine running Docker. From the routers, that machine is the gateway of the lab's management network:
-
-```sh
-docker network inspect $CLAB_NET -f '{{(index .IPAM.Config 0).Gateway}}'     # often 172.20.20.1
-```
-
-BMP from the route reflector that carries BGP-LS (`xrd25` in srv6-labs) is enough for the IS-IS topology; the v0.1 test configured it first and added the other routers for their BGP peer data. The srv6-labs configurations may already have a BMP server block (for Jalapeno): change its host and port. Otherwise, for example (check the syntax for your release; add the management VRF if the management interface is in one):
-
-```
-bmp server 1
- host 172.20.20.1 port 5000
- update-source MgmtEth0/RP0/CPU0/0
-!
-router bgp <asn>
- neighbor <peer>
-  bmp-activate server 1
-```
+The routers take a few minutes to boot. When `docker exec h1 ping -6 -c 3 fc00:0:107:1::2` succeeds, the lab is up.
 
 ### Start DDTE with GoBMP and no replay
 
-Write the policy for this lab: the host may use its own network as a source, ask for paths into `host-b`'s network, and use three intent templates. (`--dataset` only matters to the replay, which this section does not run.)
+Back in this repository, write the policy. Its default source and destination prefix, `fc00::/16`, covers both hosts; the list of intent templates is the six above:
 
 ```sh
-deploy/dev/gen-dev-config.sh --force --dataset srv6-labs-22 \
-  --src 2001:db8:101:1::/64 --dest 2001:db8:118:1::/64 \
-  --intent-templates plain,avoid-xrd03,flex-128
+deploy/dev/gen-dev-config.sh --force --intent-templates plain,low-delay,flex-128,avoid-xrd05,flex-129,avoid-xrd06
 ```
 
-The TE agent publishes its port on loopback only, so `host-a` cannot reach it there. A small override file, kept outside the repository, also attaches the TE agent to the lab's management network:
+The TE agent publishes its port on loopback only, so `h1` cannot reach it there. A small override file, kept outside the repository, also attaches the TE agent to the lab's management network:
 
 ```sh
-cat > ~/ddte-live-lab.yaml <<YAML
+cat > ~/ddte-live-lab.yaml <<'YAML'
 services:
   te-agent:
     networks: [default, lab]
 networks:
   lab:
-    name: ${CLAB_NET}
+    name: mgmt7
     external: true
 YAML
 ```
@@ -435,93 +388,140 @@ $COMPOSE down -v
 $COMPOSE up --build -d nats postgres platform registry te-agent gobmp
 ```
 
+The routers' BMP sessions come up within a minute of GoBMP starting.
+
 ### Check the topology
 
 ```sh
 export DDTE_CTL_TOKEN=$(sed -n 's/^DDTE_OPS_TOKEN=//p' deploy/compose/.env)
 bin/ddtectl topology show
-bin/ddtectl topology show prefixes | grep 2001:db8:1
+bin/ddtectl topology show prefixes | grep 'fc00:0:10[17]:1'
+bin/ddtectl topology show links
 ```
 
-For the srv6-labs 22-node lab, `topology show` counts 17 nodes and 108 links, as with the recording; `bgp nodes` and `bgp peering links` grow with each router that sends BMP. Both host networks must be in the prefix list. If the topology stays empty, read GoBMP's log (`$COMPOSE logs gobmp`) and check the BMP session on the router.
+`topology show` counts 7 nodes and 40 links: each of the ten links, in each direction, in IPv4 and IPv6. Both host networks must be in the prefix list, and `topology show links` shows the delays, 10us and 50us. If the topology stays empty, read GoBMP's log (`$COMPOSE logs gobmp`) and check the BMP sessions on `xrd05` and `xrd06`.
 
 ### Create the intent templates
 
-As in section 1, with the operator certificate:
+With the operator certificate, as in section 1:
 
 ```sh
 export DDTE_CTL_TLS_CA=deploy/compose/certs/ca.pem DDTE_CTL_TLS_CERT=deploy/compose/certs/operator-client.pem DDTE_CTL_TLS_KEY=deploy/compose/certs/operator-client.key
 bin/ddtectl intent-template create plain
+bin/ddtectl intent-template create low-delay --cost 'link.delay_us'
 bin/ddtectl intent-template create flex-128 --flex-algo 128
-bin/ddtectl intent-template create avoid-xrd03 --node-filter '!(node.name in ["xrd03"])'
+bin/ddtectl intent-template create avoid-xrd05 --node-filter '!(node.name in ["xrd05"])'
+bin/ddtectl intent-template create flex-129 --flex-algo 129
+bin/ddtectl intent-template create avoid-xrd06 --node-filter '!(node.name in ["xrd06"])'
 ```
 
-### Run the Linux agent on host-a
+### Ask for paths
 
-The agent reads the routes it should keep installed from a file, asks the TE agent for each, and programs the answer as a seg6 route:
+Before programming anything, ask as the host would, with the host token. `ddtectl` prints the answer and programs nothing:
 
 ```sh
-AGENT=$(docker inspect -f "{{(index .NetworkSettings.Networks \"$CLAB_NET\").IPAddress}}" ddte-te-agent-1):8444
+export DDTE_CTL_TOKEN=$(sed -n 's/^DDTE_HOST_TOKEN=//p' deploy/compose/.env)
+for t in plain low-delay flex-128 avoid-xrd05 flex-129 avoid-xrd06; do
+  echo "== $t"; bin/ddtectl path request fc00:0:107:1::2 --intent-template $t --source fc00:0:101:1::2 | grep 'Outer destination'
+done
+```
+
+Each outer destination must match the carrier in the table above.
+
+### Run the Linux agent on h1
+
+The agent reads the routes it should keep installed from a file, asks the TE agent for each, and programs the answer as a seg6 route. Build it with no C library dependency, since `h1` runs Alpine, and copy it in:
+
+```sh
+CGO_ENABLED=0 go build -o bin/ddte-agent-linux ./cmd/ddte-agent-linux
+docker cp bin/ddte-agent-linux h1:/usr/local/bin/
+
+AGENT=$(docker inspect -f '{{(index .NetworkSettings.Networks "mgmt7").IPAddress}}' ddte-te-agent-1):8444
 HOST_TOKEN=$(sed -n 's/^DDTE_HOST_TOKEN=//p' deploy/compose/.env)
 
-cat > /tmp/routes.yaml <<YAML
+cat > /tmp/routes.yaml <<'YAML'
 routes:
-  - name: to-host-b
-    address: 2001:db8:118:1::2
+  - name: to-h2
+    address: fc00:0:107:1::2
     intent_template: plain
     interface: eth1
-    source: 2001:db8:101:1::2
+    source: fc00:0:101:1::2
 YAML
 
-docker cp bin/ddte-agent-linux $LAB-host-a:/usr/local/bin/
-docker cp /tmp/routes.yaml $LAB-host-a:/routes.yaml
 start_agent() {
-  docker exec -d -e DDTE_AGENT_LINUX_TOKEN=$HOST_TOKEN $LAB-host-a sh -c \
-    "exec ddte-agent-linux -dev -allow-non-loopback -agents $AGENT -routes-file /routes.yaml -source-addresses 2001:db8:101:1::2 -endpoint-name host-a >/agent.log 2>&1"
+  docker exec -d -e DDTE_AGENT_LINUX_TOKEN=$HOST_TOKEN h1 sh -c \
+    "exec ddte-agent-linux -dev -allow-non-loopback -agents $AGENT -routes-file /routes.yaml -source-addresses fc00:0:101:1::2 -endpoint-name h1 >/agent.log 2>&1"
 }
-start_agent
-docker exec $LAB-host-a ip -6 route show proto 201
+use_template() {     # use_template <intent template>: restart the agent with another intent template
+  sed -i "s/intent_template: .*/intent_template: $1/" /tmp/routes.yaml
+  docker cp /tmp/routes.yaml h1:/routes.yaml
+  docker exec h1 pkill -TERM -f ddte-agent-linux     # the agent removes its routes as it stops
+  sleep 1; start_agent; sleep 3
+  docker exec h1 ip -6 route show proto 201
+}
+
+docker cp /tmp/routes.yaml h1:/routes.yaml
+start_agent; sleep 3
+docker exec h1 ip -6 route show proto 201
 ```
 ```
-2001:db8:118:1::2  encap seg6 mode encap.red segs 1 [ fc00:0:18:: ] dev eth1 ...
+fc00:0:107:1::2  encap seg6 mode encap.red segs 1 [ fc00:0:7:: ] dev eth1 ...
 ```
 
-If no route appears, read the agent's log: `docker exec $LAB-host-a cat /agent.log`.
+If no route appears, read the agent's log: `docker exec h1 cat /agent.log`.
 
-### Send traffic and see the path
+### Watch the packets in transit
+
+Keep a ping running from `h1` and capture with this machine's tcpdump inside each container's network namespace (containerlab names them after the containers). The filter `ip6 proto 41` matches only encapsulated packets, an IPv6 header carrying another IPv6 packet, so the replies, which return by plain IPv6 routing, do not show:
 
 ```sh
-docker exec $LAB-host-a ping -6 -c 3 2001:db8:118:1::2
-docker exec $LAB-host-a timeout 5 tcpdump -ni eth1 -c 2 ip6                                  # outer destination: the carrier
-sudo ip netns exec $LAB-xrd03 timeout 5 tcpdump -ni any -c 2 'ip6 and dst net fc00::/16'     # plain crosses xrd03
+docker exec -d h1 ping -6 fc00:0:107:1::2
+cap() { echo "== $1"; sudo ip netns exec "$1" timeout 3 tcpdump -lni any -c 4 'ip6 proto 41' 2>/dev/null; }
+cap h1          # leaving the host: the outer destination is the carrier
+for r in xrd02 xrd03 xrd04 xrd05 xrd06; do cap $r; done
 ```
 
-With `plain`, the carrier is `fc00:0:18::` and `xrd03` sees the tunnelled echo requests: natural routing, `xrd01 > xrd03 > xrd18`. Run the ping in a second terminal while you capture.
-
-Now switch to `avoid-xrd03`. Stopping the agent removes its routes; starting it again asks for the new intent template:
+With `plain`, the routers hash the ping onto one of the three equal-cost routes, and the routers on it show packets to `fc00:0:7::`. Now try each intent template and capture again:
 
 ```sh
-sed -i 's/intent_template: plain/intent_template: avoid-xrd03/' /tmp/routes.yaml
-docker cp /tmp/routes.yaml $LAB-host-a:/routes.yaml
-docker exec $LAB-host-a pkill -TERM -f ddte-agent-linux
-start_agent
-docker exec $LAB-host-a ip -6 route show proto 201      # segs 1 [ fc00:0:16:18:: ]
+use_template low-delay      # segs 1 [ fc00:0:3:7:: ]
+for r in xrd02 xrd03 xrd04 xrd05 xrd06; do cap $r; done
 ```
 
-Ping again and capture on `xrd03`, `xrd04` and `xrd15`. `xrd03` sees nothing; `xrd04` sees `fc00:0:16:18::`; `xrd15` sees `fc00:0:18::`, because `xrd16` consumed its own uSID and shifted the carrier. That is the path `xrd01 > xrd04 > xrd16 > xrd15 > xrd18`, the avoid-node scenario (g08) in `lab/datasets/srv6-labs-22/scenarios/README.md`. `flex-128` gives a carrier in the `fc00:1` block, and the routers' own Flex-Algo 128 plane carries it.
+| Intent template | Encapsulated packets seen on | Seen nothing |
+| --- | --- | --- |
+| `low-delay` | `xrd02` (`fc00:0:3:7::`), `xrd03` (`fc00:0:3:7::` in, `fc00:0:7::` out), `xrd04` (`fc00:0:7::`) | `xrd05`, `xrd06` |
+| `flex-128` | `xrd02`, `xrd03`, `xrd04`, all `fc00:1:7::` | `xrd05`, `xrd06` |
+| `avoid-xrd05` | `xrd02` (`fc00:0:2:7::` in, `fc00:0:7::` out), `xrd06` (`fc00:0:7::`) | `xrd03`, `xrd04`, `xrd05` |
+| `flex-129` | `xrd02`, `xrd06`, all `fc00:2:7::` | `xrd03`, `xrd04`, `xrd05` |
+| `avoid-xrd06` | `xrd05` (`fc00:0:4:7::`), `xrd04` (`fc00:0:4:7::` in, `fc00:0:7::` out) | `xrd02`, `xrd03`, `xrd06` |
+
+Where a carrier changes inside a router, that router's uN was the active uSID: it consumed it and shifted the next one into place. `xrd07` decapsulates on its own uN and hands the inner packet to `h2`.
+
+### Watch DDTE react
+
+With `avoid-xrd06` in place, shut the link the path uses between `xrd05` and `xrd04`:
+
+```sh
+docker exec -it xrd05 /pkg/bin/xr_cli.sh      # then: configure / interface GigabitEthernet0/0/0/1 / shutdown / commit / end
+docker exec h1 ip -6 route show proto 201     # within seconds: segs 1 [ fc00:0:3:7:: ]
+```
+
+The topology change reaches the platform through BMP, the TE agent finds that `h1`'s path is no longer valid, computes the best path left without `xrd06` (`xrd01 > xrd02 > xrd03 > xrd04 > xrd07`), and pushes it to the Linux agent, which replaces the route. Nothing on `h1` asked again. Bring the link back with `no shutdown` and `commit`.
 
 ### If it does not work
 
 | What you see | Why, and what to do |
 | --- | --- |
-| The agent's log shows `OUT_OF_POLICY` | The source or destination is outside `--src` or `--dest`, or the intent template is not in `--intent-templates`. Run `gen-dev-config.sh --force` again and recreate the platform, registry and TE agent |
-| The agent's log shows that the source has no router, or `NO_PATH` | The host's network is not in the topology. Check the passive interface on the router and `topology show prefixes` |
-| The agent cannot connect | Check `$AGENT`: the TE agent must be on the lab's management network (the override file) |
-| The route is installed but ping fails | Check that `host-b` has its default route through `xrd18`, and that `show segment-routing srv6 sid` on `xrd18` lists its uN with the USD flavor, so it decapsulates |
+| The agent's log shows `OUT_OF_POLICY` | The intent template is not in `--intent-templates`, or an address is outside `fc00::/16`. Run `gen-dev-config.sh --force` again and recreate the platform, registry and TE agent |
+| The agent's log shows that the source has no router, or `NO_PATH` | The host's network is not in the topology: check `topology show prefixes` and the routers' BMP sessions |
+| The agent cannot connect | Check `$AGENT`: the TE agent must be on `mgmt7` (the override file) |
+| `ping` fails once the route is installed | Check `h2`'s IPv6 default route through `xrd07`, and that `show segment-routing srv6 sid` on `xrd07` lists its uN with the USD flavor, so it decapsulates |
+| `cap` prints nothing anywhere | Check that the ping is still running (`docker exec h1 pgrep ping`) and that `ip netns list` shows the containers |
 
-To clean up: `docker exec $LAB-host-a pkill -TERM -f ddte-agent-linux` (the agent removes its routes), `$COMPOSE down -v`, and remove the hosts from the lab topology.
+To clean up: `docker exec h1 pkill ping`, `docker exec h1 pkill -TERM -f ddte-agent-linux` (the agent removes its routes), `$COMPOSE down -v`, and `sudo containerlab destroy -t topology.yaml --cleanup` in the lab's folder.
 
-**What changes next.** Here the TE agent still takes its topology from the platform, as in v0.1. With the Service Layer feed (roadmap item 1a), the TE agent reads the topology straight from the route reflectors, and this section will run with no platform and no GoBMP. After roadmap item 20 package 6b, the host authenticates to the TE agent with a client certificate instead of the token.
+**What changes next.** Here the TE agent still takes its topology from the platform, as in v0.1. With the Service Layer feed (roadmap item 1a), the TE agent reads the topology straight from `xrd05` and `xrd06`, and this section runs with no platform and no GoBMP. After roadmap item 20 package 6b, the host authenticates to the TE agent with a client certificate instead of the token. Roadmap item 7 then installs SR policies on `xrd01` and `xrd07` themselves.
 
 ## Troubleshooting
 
