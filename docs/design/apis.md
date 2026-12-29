@@ -1,6 +1,6 @@
 # DDTE design: Endpoint interaction and APIs
 
-Part of the DDTE design. The [project HLD](../hld.md) sets the goals, principles, phasing and architecture this document works within, and lists the other component designs.
+Part of the project's design. The [overview](../hld.md) sets the goals, principles, phasing and architecture this document works within, and lists the other component designs. It covers both DDTE ([DDTE HLD](../ddte-hld.md)) and the platform ([platform HLD](../platform-hld.md)).
 
 ## Endpoint interaction model
 
@@ -68,6 +68,6 @@ DDTE exposes three API surfaces with different callers, authentication, volume a
 
 ## Open questions
 
-Design questions for this component. When one is decided, the text above changes to say the answer and the item is removed. Cross-cutting questions are in the [project HLD](../hld.md#open-questions).
+Design questions for this component. When one is decided, the text above changes to say the answer and the item is removed. Cross-cutting questions are in the [overview](../hld.md#open-questions).
 
 - [ ] **Null-endpoint policies.** RFC 9256 allows an SR Policy with a null endpoint, for color-only steering. What does the TE agent compute a path to for such a policy: a destination named by the intent template (an anycast locator, or a set of egress PEs), or nothing, refusing the request with `NO_PATH` until a use case needs it?

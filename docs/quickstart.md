@@ -326,6 +326,6 @@ The datasets were recorded from, or generated to match, srv6-labs XRd topologies
 ## Where next
 
 - `docs/te-scenarios.md`: every TE scenario in plain terms.
-- `docs/hld.md`: the design, with a component design per area in `docs/design/`. `docs/briefs/v0.1.md`: what v0.1 builds.
+- `docs/hld.md`: the design overview; `docs/ddte-hld.md` and `docs/platform-hld.md` describe DDTE and the platform, with a component design per area in `docs/design/`. `docs/briefs/v0.1.md`: what v0.1 builds.
 - `lab/README.md`: the lab, the dataset generator, running on macOS.
 - `deploy/`: images, compose and Helm in detail.

@@ -14,7 +14,7 @@ This repository builds open-source software for OPEN, a framework for running SR
 
 **The platform** is an infrastructure platform for building SDN applications independent of their use case, including the apps that will provide OPEN's Observe and Plan functions. It offers central topology collection (BGP and BGP-LS through BMP), operator-defined attributes, identity and policy, telemetry and analytics, and each use case can be thought of as an app on it. DDTE never depends on the platform. With it, DDTE gains, for example, constraints on operator attributes and the central BGP tables for egress and internet TE. Eventually the platform will move into its own repository.
 
-The [high-level design](docs/hld.md) explains how OPEN, DDTE and the platform fit together.
+The [high-level design overview](docs/hld.md) explains how OPEN, DDTE and the platform fit together; the [DDTE HLD](docs/ddte-hld.md) and the [platform HLD](docs/platform-hld.md) describe each.
 
 **Status (December 28, 2026):** pre-release, building v1.0 components.
 
@@ -23,7 +23,7 @@ The [high-level design](docs/hld.md) explains how OPEN, DDTE and the platform fi
 | Document | Path |
 | --- | --- |
 | **Quickstart**: run DDTE on one machine and send traffic over a path it computed | [docs/quickstart.md](docs/quickstart.md) |
-| **High-level design** | [docs/hld.md](docs/hld.md) |
+| **High-level design**: the overview, then DDTE and the platform | [docs/hld.md](docs/hld.md), [docs/ddte-hld.md](docs/ddte-hld.md), [docs/platform-hld.md](docs/platform-hld.md) |
 | **Component designs**: topology, platform services, apps, endpoint API, security, southbound, Observe and Plan, deployment | [docs/design/](docs/design/) |
 | **TE scenarios** DDTE is tested against | [docs/te-scenarios.md](docs/te-scenarios.md) |
 | **API** (`v1alpha1` draft) and its changelog | [api/](api/), [api/CHANGELOG.md](api/CHANGELOG.md) |

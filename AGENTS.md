@@ -11,7 +11,7 @@ DDTE is an open-source SDN control system. Endpoints (headends, hosts, pods, CPE
 When sources disagree, the earlier one wins. Never resolve a disagreement silently: raise it.
 
 1. The protobuf definitions in `api/proto/`.
-2. The design: the project HLD, `docs/hld.md`, then the component designs in `docs/design/`.
+2. The design: the overview, `docs/hld.md`; then the DDTE and platform HLDs, `docs/ddte-hld.md` and `docs/platform-hld.md`; then the component designs in `docs/design/`.
 3. The brief for the current milestone: `docs/briefs/`. v0.1 is complete and there is no v1.0 brief yet, so `docs/roadmap.md` and the proposals plan v1.0 until one exists.
 4. Settled implementation decisions: `docs/decisions.md`.
 5. This file and `AGENTS-AUGMENT.md`.

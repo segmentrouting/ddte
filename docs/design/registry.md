@@ -1,6 +1,6 @@
 # DDTE design: ddte-registry
 
-Part of the DDTE design. The [project HLD](../hld.md) sets the goals, principles, phasing and architecture this document works within, and lists the other component designs.
+Part of the project's design. The [overview](../hld.md) sets the goals, principles, phasing and architecture this document works within, and lists the other component designs. It covers DDTE ([DDTE HLD](../ddte-hld.md)).
 
 `ddte-registry` is DDTE's one central service. It holds the small durable state that TE agents share and that the DDTE draft keeps central, and nothing else: no paths and no computation, and of the topology only each link's reservable capacity, which TE agents report. It runs without the platform. Its state lives in its own Postgres database, which replicates synchronously to a standby.
 

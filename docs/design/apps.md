@@ -1,6 +1,6 @@
 # DDTE design: Apps and path computation
 
-Part of the DDTE design. The [project HLD](../hld.md) sets the goals, principles, phasing and architecture this document works within, and lists the other component designs.
+Part of the project's design. The [overview](../hld.md) sets the goals, principles, phasing and architecture this document works within, and lists the other component designs. It covers both DDTE ([DDTE HLD](../ddte-hld.md)) and the platform ([platform HLD](../platform-hld.md)).
 
 Each use case is an app: a fleet of stateless agents running its own engine on a shared contract and a shared computation library. Apps live in their own repositories and release on their own cadence.
 
@@ -34,7 +34,7 @@ Each use case is an app: a fleet of stateless agents running its own engine on a
 
 ## Open questions
 
-Design questions for this component. When one is decided, the text above changes to say the answer and the item is removed. Cross-cutting questions are in the [project HLD](../hld.md#open-questions).
+Design questions for this component. When one is decided, the text above changes to say the answer and the item is removed. Cross-cutting questions are in the [overview](../hld.md#open-questions).
 
 - [ ] **PCEP to the TE agent.** The DDTE draft lets router headends reach their TE agent over PCEP, as a PCC delegating to a stateful PCE (RFC 8231, 8664, 9603), as well as over an API. This design plans a PCEP gateway for v2 (see [Southbound programming](southbound.md)) and pushes to IOS XR headends through the Service Layer API in v1.0. Should the TE agent speak PCEP in v1.0, so IOS XR headends can delegate their SR Policies, including on-demand ones, directly?
 - [ ] **Encoding of reserved paths.** The DDTE draft makes bandwidth-reserved paths strict, built from adjacency segments with no ECMP. The brief's encoding rules allow a uN where the shortest path across a segment is unique, which saves SIDs and stays exact while the topology is unchanged. Keep the uN exception, or use adjacency segments only for reserved paths, as the draft does?

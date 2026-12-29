@@ -1,6 +1,6 @@
 # DDTE design: Topology and data collection
 
-Part of the DDTE design. The [project HLD](../hld.md) sets the goals, principles, phasing and architecture this document works within, and lists the other component designs.
+Part of the project's design. The [overview](../hld.md) sets the goals, principles, phasing and architecture this document works within, and lists the other component designs. It covers both DDTE ([DDTE HLD](../ddte-hld.md)) and the platform ([platform HLD](../platform-hld.md)).
 
 This document covers how DDTE models the network, how topology reaches DDTE's TE agents and the platform, and the message bus that carries it.
 
@@ -62,7 +62,7 @@ A TE agent that holds topology from several sources tracks which elements each s
 
 ## Open questions
 
-Design questions for this component. When one is decided, the text above changes to say the answer and the item is removed. Cross-cutting questions are in the [project HLD](../hld.md#open-questions).
+Design questions for this component. When one is decided, the text above changes to say the answer and the item is removed. Cross-cutting questions are in the [overview](../hld.md#open-questions).
 
 - [ ] **Service Layer BGP-LS coverage.** Confirm from a capture of the 22-node lab that `SLBgplsTopoNotifStream` carries what DDTE's model needs (nodes, links with delay and bandwidth, SRv6 locators and SIDs, Flex-Algo definitions, SR policy data), and which of GoBMP's fields it lacks. The capture is stored under `lab/datasets/srv6-labs-22/` and the findings go in `docs/notes/slapi-bgpls-mapping.md`.
 - [ ] **Withdrawals with redundant BGP-LS producers.** The platform removes a BGP-LS element on the first withdrawal GoBMP publishes. If GoBMP receives the same element from two BMP-monitored peers (for example, two producers in one IGP area, monitored pre-policy), one peer's withdrawal could remove an element the other still advertises, and nothing would add it back. Confirm from a lab capture whether the same `ls_*` element arrives from more than one peer; if it does, either count the peers advertising each element and remove it on the last withdrawal, or have routers send BMP Loc-RIB monitoring (RFC 9069), where a withdrawal means the best path is gone.
