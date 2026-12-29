@@ -1,6 +1,6 @@
 # Proposal: Data-plane agents
 
-Status: scope only. Roadmap sub-project 9; target release: v1.2. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: scope only. Roadmap item 9; target release: v1.2. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 
@@ -8,7 +8,7 @@ Endpoint agents beyond the Linux reference, starting in v1.2: Cilium SRv6 or eBP
 
 ## Depends on
 
-WP7 as the reference implementation, and the conformance suite (sub-project 10) once it exists.
+WP7 as the reference implementation, and the conformance suite (item 10) once it exists.
 
 ## Acceptance criteria
 

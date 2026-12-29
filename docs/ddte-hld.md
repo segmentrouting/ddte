@@ -72,7 +72,7 @@ The encoding rules follow, numbered as the TE scenarios cite them. They apply to
 9. **How the list ends.** With no service SID, the list ends with the destination's uN, or with a uA when the last hop is one, in which case the router that owns the uA decapsulates the packet and forwards the inner packet out of that link. IOS XR supports that; on Linux transit routers DDTE checks the owning router's advertised behavior first. A service SID, such as a uDT that delivers the packet into a VRF at the egress router, and any security-group argument come after the uSIDs that steer the path, at the end of the list.
 10. **Deterministic ties.** Among equal choices of waypoint or parallel link, DDTE picks the lower node key, then the lower link key, so the same input always gives the same SIDs.
 
-These rules were first written as the encoding rules of `docs/briefs/v0.1.md`, which keeps the same numbering. The [TE scenarios](../lab/datasets/srv6-labs-22/scenarios/README.md) show each rule on two lab networks, case by case, and are the tests that define correct behavior.
+These rules were first written as the encoding rules of the v0.1 brief (now in `docs/archive/briefs/v0.1.md`), with the same numbering. The [TE scenarios](../lab/datasets/srv6-labs-22/scenarios/README.md) show each rule on two lab networks, case by case, and are the tests that define correct behavior.
 
 ## DDTE with the platform
 

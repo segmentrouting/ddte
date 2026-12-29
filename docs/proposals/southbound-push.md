@@ -1,6 +1,6 @@
 # Proposal: Southbound push
 
-Status: scope only. Roadmap sub-project 7; target release: v1.0 (IOS XR), v1.2 (SONiC). `docs/roadmap.md` tracks it; this file is its writeup.
+Status: scope only. Roadmap item 7; target release: v1.0 (IOS XR), v1.2 (SONiC). `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 

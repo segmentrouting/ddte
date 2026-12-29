@@ -1,7 +1,8 @@
 # Archive
 
-Notes from finished milestones, kept for history and for the few places that still point at them. Nothing here describes how DDTE works today; the HLD, the component designs in `docs/design/` and the code do.
+Notes from finished work, kept for history and for the few places that still point at them. Nothing here describes how DDTE works today; the HLD, the component designs in `docs/design/` and the code do.
 
+- `briefs/`: `v0.1.md`, the implementation brief for v0.1: its exit criteria, inputs, work packages and the first statement of the encoding rules, now in the DDTE HLD. Later work is planned as roadmap items, each with a proposal, and has no brief.
 - `proposals/`: proposals for finished work and design notes for work already built: the boundary lint rule, the v1.0 endpoint and registry API, GoBMP over mutual TLS, topology recovery for the BMP feed, the topology feeds proposal (now in the topology design), and the v0.1 design notes for the TE agent (WP6), the Linux agent (WP7) and the Service Layer collector (WP3b part 1). `docs/roadmap.md` links to them from its rows.
 - `v0.1-handoffs/`: the handoff each v0.1 work package (WP0 to WP9) wrote when it ended: what was built, what the work found, what was left. `docs/decisions.md` links to three of them for detail: `wp2.md` (the generator schema and the TE scenario encoding rules), `wp3a.md` (the topology element keys) and `wp5.md` (the policy file schema).
 

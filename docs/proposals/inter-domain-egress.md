@@ -1,17 +1,17 @@
 # Proposal: Inter-domain topology and egress steering
 
-Status: scope only. Roadmap sub-project 15; target release: Not scheduled. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: scope only. Roadmap item 15; target release: Not scheduled. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 
-This is a platform sub-project: the central BGP tables and EPE data come from the platform's BMP collection, and DDTE uses them through a platform API when the platform is deployed. Extend DDTE's model beyond the SRv6 domain, so a request can name a destination anywhere: in another data center behind an eBGP fabric, in a partner network, or across the internet. DDTE computes explicit paths only where it has full topology and SRv6 control. Beyond that it chooses the exit and, where BGP data allows, the remote ingress, and says plainly which part of the path it does not control.
+This is a platform item: the central BGP tables and EPE data come from the platform's BMP collection, and DDTE uses them through a platform API when the platform is deployed. Extend DDTE's model beyond the SRv6 domain, so a request can name a destination anywhere: in another data center behind an eBGP fabric, in a partner network, or across the internet. DDTE computes explicit paths only where it has full topology and SRv6 control. Beyond that it chooses the exit and, where BGP data allows, the remote ingress, and says plainly which part of the path it does not control.
 
 - **BGP unicast in the global table.** Ingest BMP `peer` and `unicast_prefix_v4/v6` messages (post-policy Adj-RIB-In and Loc-RIB where available) into the composite layers, keeping every advertisement with its path attributes, as the Jalapeno mapping note already requires. VPN prefixes stay out of scope here and follow as their own extension.
 - **External domains as graph elements.** An AS-level layer: each external AS is a vertex, with edges from observed AS adjacencies in AS paths and from eBGP sessions. Where an external domain exports BMP itself, such as an eBGP-only data center fabric with an AS per switch, its sessions become links and its switches become nodes, so the fabric's real topology is in the graph even without an IGP.
 - **Exit points.** Each pair of a border router and an external peer is an exit, with the prefixes it offers and, where the lab or network advertises them, SRv6 peer SIDs for steering to that exact peer. Without a peer SID, the exit is reached by the border router's uN and the router's own BGP decision.
 - **Remote ingress selection.** For a destination with several possible ingress points into its domain, DDTE chooses the exit whose advertisements lead to the wanted ingress, using only what BGP carries (AS path, next hop, communities including large communities, MED) and measured performance per exit. It never claims control beyond the exit. Where the remote domain is SRv6 and cooperates, for example another DDTE deployment or a customer's own backbone, the path can carry the remote ingress router's SID across the boundary.
 - **Paths with segments of different control.** A path result describes each segment as explicit (SRv6 under DDTE control), steered (DDTE chose the exit or ingress) or routed (BGP decides). Metrics beyond the exit are absent unless measured, following the presence rules.
-- **Measured exits.** Per-exit latency and loss toward destination prefixes, from active probes or SRv6 Path Tracing, written as attributes with provenance (sub-project 4), so a profile can ask for the lowest-latency exit to a destination. Published work on edge egress steering is prior art here: Google's Espresso and Meta's Edge Fabric (both SIGCOMM 2017).
+- **Measured exits.** Per-exit latency and loss toward destination prefixes, from active probes or SRv6 Path Tracing, written as attributes with provenance (item 4), so a profile can ask for the lowest-latency exit to a destination. Published work on edge egress steering is prior art here: Google's Espresso and Meta's Edge Fabric (both SIGCOMM 2017).
 
 ## Scale
 
@@ -21,7 +21,7 @@ Prefixes are stored in Postgres, keyed by prefix, with a source column naming th
 
 ## Depends on
 
-WP3 (BGP advertisements kept as the mapping note requires); WP4 (graph layers and encoder); sub-project 4 for measured exits; sub-project 6 for the lab. This proposal comes first, then an update to the HLD's scope and data model sections, then an `api/` change for the AS-level layer, exits, path segments with their control class, and destinations outside the domain.
+WP3 (BGP advertisements kept as the mapping note requires); WP4 (graph layers and encoder); item 4 for measured exits; item 6 for the lab. This proposal comes first, then an update to the HLD's scope and data model sections, then an `api/` change for the AS-level layer, exits, path segments with their control class, and destinations outside the domain.
 
 ## Acceptance criteria
 

@@ -26,7 +26,7 @@ linters:
         # (docs/proposals/platform-repository.md). The directories on each side
         # are listed in AGENTS.md. The rule covers production code. Some DDTE
         # tests start the platform in process to test DDTE with the platform;
-        # they move out with sub-project 25 (docs/roadmap.md).
+        # they move out with roadmap item 25 (docs/roadmap.md).
         ddte-never-imports-the-platform:
           files:
             - "**/cmd/ddte-te-agent/**"

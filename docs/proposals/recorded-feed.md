@@ -1,6 +1,6 @@
 # Proposal: The recorded feed for TE agents
 
-Status: scope only. Roadmap sub-project 24; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: scope only. Roadmap item 24; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 
@@ -8,7 +8,7 @@ A TE agent feed that reads a recording from a file instead of a router, through 
 
 ## Depends on
 
-Sub-project 1a (the feed interface and the Service Layer adapter in the agent); the captures, which exist.
+Item 1a (the feed interface and the Service Layer adapter in the agent); the captures, which exist.
 
 ## Acceptance criteria
 

@@ -1,6 +1,6 @@
 # Proposal: Service Layer feed for TE agents (WP3b, v1.0)
 
-Status: scope only; the capture tool and the vendored protos are built; the adapter and the agent feed are not started. Roadmap sub-project 1a; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: scope only; the capture tool and the vendored protos are built; the adapter and the agent feed are not started. Roadmap item 1a; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 

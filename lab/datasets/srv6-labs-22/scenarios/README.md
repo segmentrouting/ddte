@@ -91,7 +91,7 @@ Changes to `expected_carriers.json` need the maintainer's approval, because it i
 
 ## Files
 
-The rule numbers the scenarios cite ("rule 3", "rule 6") are the encoding rules, numbered as in the DDTE HLD and in `docs/briefs/v0.1.md`.
+The rule numbers the scenarios cite ("rule 3", "rule 6") are the encoding rules, numbered as in the DDTE HLD.
 
 | File | What it is | Who writes it |
 | --- | --- | --- |
@@ -106,7 +106,7 @@ The rule numbers the scenarios cite ("rule 3", "rule 6") are the encoding rules,
 
 The oracle shares no code with `pkg/` or `internal/` and runs none of it. It reads the raw export, not `gobmp/`, so it also cross-checks the conversion. It applies the ingest rules of `docs/notes/jalapeno-graph-mapping.md` on its own: Level 1 and Level 2 records are one router, the IPv6 topology is used, affinity comes from the ASLA with the Flex-Algo application bit, a missing delay is absent (a link without one cannot be used by a delay computation), and delays stay in microseconds.
 
-The carriers are derived by hand from the oracle's paths, the SIDs in `gobmp/` and the encoding rules in `docs/briefs/v0.1.md`. `internal/dataset/scenarios_test.go` then checks, without Python, that:
+The carriers are derived by hand from the oracle's paths, the SIDs in `gobmp/` and the encoding rules in the [DDTE HLD](../../../../docs/ddte-hld.md#how-ddte-turns-a-path-into-sids). `internal/dataset/scenarios_test.go` then checks, without Python, that:
 
 - every hop the oracle reports is a link in `gobmp/` with that cost;
 - the chosen path is first by rule 10;

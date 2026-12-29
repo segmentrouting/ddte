@@ -12,7 +12,7 @@ When sources disagree, the earlier one wins. Never resolve a disagreement silent
 
 1. The protobuf definitions in `api/proto/`.
 2. The design: the overview, `docs/hld.md`; then the DDTE and platform HLDs, `docs/ddte-hld.md` and `docs/platform-hld.md`; then the component designs in `docs/design/`.
-3. The plan: `docs/roadmap.md` and the proposal for the item you are working on, in `docs/proposals/`. (`docs/briefs/v0.1.md` planned v0.1, which is complete; there are no further milestone briefs.)
+3. The plan: `docs/roadmap.md` and the proposal for the item you are working on, in `docs/proposals/`. There are no milestone briefs; the v0.1 brief is archived in `docs/archive/briefs/`.
 4. Settled implementation decisions: `docs/decisions.md`.
 5. This file and `AGENTS-AUGMENT.md`.
 6. Existing code and comments.
@@ -66,7 +66,7 @@ The main Go module is `github.com/segmentrouting/ddte`. It consumes the `api` mo
 - Code shared between components lives in `pkg/` (public) or a shared `internal/` package, never copied between components.
 - The graph database is never on the request path. Apps compute against in-memory graphs built from a snapshot plus versioned changes.
 - Agents are stateless: everything they hold is rebuilt from the topology feed and client replay.
-- **DDTE never depends on the platform.** No TE agent, `ddte-registry` or endpoint agent needs a platform service to start, compute, reserve or program, and DDTE packages never import platform packages. Topology flows from the network to the TE agents; the platform is never a step between them. Both live in this repository for now, behind a boundary that a lint rule enforces (roadmap sub-project 26). The directories:
+- **DDTE never depends on the platform.** No TE agent, `ddte-registry` or endpoint agent needs a platform service to start, compute, reserve or program, and DDTE packages never import platform packages. Topology flows from the network to the TE agents; the platform is never a step between them. Both live in this repository for now, behind a boundary that a lint rule enforces (roadmap item 26). The directories:
   - **DDTE**: `cmd/ddte-te-agent/`, `cmd/ddte-agent-linux/`, `cmd/ddtectl/`, `cmd/ddte-collector-slapi/` (a capture tool), `cmd/ddte-registry/` (being built), `cmd/ddte-programmer-iosxr/` and `cmd/ddte-agent-cilium/`; `internal/teagent/`, `internal/agentlinux/`, `internal/ctl/`, `internal/slapi/`; and `pkg/`.
   - **Platform**: `cmd/ddte-platform/`, `cmd/ddte-replay/`; `internal/platform/`, `internal/replay/`, `internal/operator/`, `internal/identity/`, `internal/topology/gobmp/`, `internal/topology/ingest/`, `internal/topology/service/`, `internal/topology/store/`.
   - **Shared by both**: `api/`, `third_party/`, `internal/config/`, `internal/devauth/`, `internal/natsconn/`, `internal/runner/`, `internal/dataset/` and the types in `internal/topology/`.

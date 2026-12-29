@@ -1,6 +1,6 @@
 # Proposal: Python SDK
 
-Status: scope only. Roadmap sub-project 3; target release: v1.1. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: scope only. Roadmap item 3; target release: v1.1. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 
