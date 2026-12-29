@@ -44,7 +44,6 @@ Both options use the same network: seven IS-IS routers with SRv6 uSID, `r01` to 
 
 ```
 
-| | |
 | --- | --- |
 | Routers | Router `N` is `r0N`, with the loopback `fc00:0:N::1` and the uSID locators `fc00:0:N::/48` (algorithm 0), `fc00:1:N::/48` (Flex-Algo 128) and `fc00:2:N::/48` (Flex-Algo 129). Every IGP metric is 1 |
 | Links | X is two crossing links: `r02` to `r06` (two parallel links) and `r05` to `r04`. The links `r02`-`r06` (both), `r05`-`r04` and `r05`-`r06` have a delay of 50 us; the others, 10 us |
@@ -207,12 +206,15 @@ The generated `.env`, `policy.yaml` and `certs/` in `deploy/compose/` are ignore
 DDTE takes its topology from live XRd routers through GoBMP, a Linux host asks it for paths, the Linux agent programs them as seg6 routes on the host, and the traffic crosses the routers on the computed paths. The routers are transit only: DDTE programs nothing on them (XR headends are roadmap item 7).
 
 **You need:**
-- A Linux host or VM that runs containerlab and XRd. The XRd images are not redistributable; you need your own (`ios-xr/xrd-control-plane:25.4.2`).
-- On the same machine: option 1's needs, and a kernel with seg6 support (`lab/preflight.sh` checks it). The routers are XRd, but the hosts use the kernel's seg6.
+- A Linux host or VM with:
+  - containerlab installed
+  - A Cisco XRd image. The XRd images are not redistributable; you need your own (`ios-xr/xrd-control-plane:25.4.2`).
+  - Option 1's requirements (go, etc.)
+  - kernel with seg6 support (`lab/preflight.sh` checks it) so the `h1` and `h2` hosts can perform SRv6 encapsulate and decapsulate actions
 
 In the lab, the routers' host-facing networks are passive IS-IS interfaces, so they reach BGP-LS. The route reflectors `r05` and `r06` send BMP to `172.20.7.1:5000`: the gateway of the lab's management network `mgmt7`, which is the machine running containerlab, where GoBMP listens. The containers are named `r01` to `r07`, `h1` and `h2`.
 
-### Deploy the lab
+### Deploy the topology from SRv6-Labs
 
 ```sh
 git clone https://github.com/segmentrouting/srv6-labs
@@ -222,9 +224,9 @@ sudo containerlab deploy -t topology.yaml
 
 The routers take a few minutes to boot. When `docker exec h1 ping -6 -c 3 fc00:0:107:1::2` succeeds, the lab is up.
 
-### Start DDTE with GoBMP and no replay
+### Start DDTE with GoBMP connected to the routers
 
-In the `ddte` repository, built as in option 1, write the dev configuration:
+In the `ddte` repository generate the configuration:
 
 ```sh
 deploy/dev/gen-dev-config.sh --force
@@ -244,7 +246,7 @@ networks:
 YAML
 ```
 
-Start the stack. Naming the services leaves out the replay, so no recorded topology mixes with the live one; `down -v` first clears anything an earlier run stored:
+Start the stack. `down -v` first clears anything an earlier run stored:
 
 ```sh
 COMPOSE="docker compose -f deploy/compose/compose.yaml -f $HOME/ddte-live-lab.yaml --profile live"
@@ -252,11 +254,46 @@ $COMPOSE down -v
 $COMPOSE up --build -d nats postgres platform registry te-agent gobmp
 ```
 
-The routers' BMP sessions come up within a minute of GoBMP starting. Then [look at the topology](#look-at-the-topology), [create the intent templates](#create-the-intent-templates) and [ask for the six paths](#ask-for-paths) exactly as in option 1: the live routers give the same counts and the same answers as the replayed copy. Both host networks must be in `topology show prefixes`. If the topology stays empty, read GoBMP's log (`$COMPOSE logs gobmp`) and check the BMP sessions on `r05` and `r06`.
+The routers' BMP sessions come up within a minute of GoBMP starting. 
+
+1. ssh to one of the route-reflectors and verify ISIS, BGP, and BMP:
+```sh
+ssh cisco@r05
+
+show isis database
+show bgp ipv4 unicast summary
+show bgp ipv6 unicast summary
+show bgp bmp server 1
+```
+
+2. Set DDTE's operator token and use `ddtectl` to view DDTE's topology data coming in from the network
+```sh
+export DDTE_CTL_TOKEN=$(sed -n 's/^DDTE_OPS_TOKEN=//p' deploy/compose/.env)
+export DDTE_CTL_TLS_CA=deploy/compose/certs/ca.pem DDTE_CTL_TLS_CERT=deploy/compose/certs/operator-client.pem DDTE_CTL_TLS_KEY=deploy/compose/certs/operator-client.key
+
+bin/ddtectl topology show
+```
+
+If the topology is empty, read GoBMP's log (`$COMPOSE logs gobmp`) and check the BMP sessions on `r05` and `r06`.
+
+3. reate the intent templates:
+```sh
+bin/ddtectl intent-template create plain
+bin/ddtectl intent-template create low-delay --cost 'link.delay_us'
+bin/ddtectl intent-template create flex-128 --flex-algo 128
+bin/ddtectl intent-template create avoid-r05 --node-filter '!(node.name in ["r05"])'
+bin/ddtectl intent-template create flex-129 --flex-algo 129
+bin/ddtectl intent-template create avoid-r06 --node-filter '!(node.name in ["r06"])'
+bin/ddtectl intent-template list
+```
+  
+The live routers give the same counts and the same answers as the replayed copy. Both host networks must be in `ddtectl topology show prefixes`.
 
 ### Run the Linux agent on h1
 
-The agent reads the routes it should keep installed from a file, asks the TE agent for each over mTLS, and programs the answer as a seg6 route. Build it with no C library dependency, since `h1` runs Alpine, and copy it in with the endpoint's certificate:
+The agent reads the routes it should keep installed from a file, asks the TE agent for each over mTLS, and programs the response/instruction as a seg6 route. 
+
+Build the linux agent and copy it to `h1` along with the endpoint's certificate:
 
 ```sh
 CGO_ENABLED=0 go build -o bin/ddte-agent-linux ./cmd/ddte-agent-linux
@@ -270,7 +307,8 @@ The TE agent's certificate is issued for the name `te-agent`, so `h1` must reach
 ```sh
 AGENT_IP=$(docker inspect -f '{{(index .NetworkSettings.Networks "mgmt7").IPAddress}}' ddte-te-agent-1)
 docker exec h1 sh -c "echo '$AGENT_IP te-agent' >> /etc/hosts"
-
+```
+```sh
 cat > /tmp/routes.yaml <<'YAML'
 routes:
   - name: to-h2
@@ -279,7 +317,8 @@ routes:
     interface: eth1
     source: fc00:0:101:1::2
 YAML
-
+```
+```sh
 start_agent() {
   docker exec -d h1 sh -c \
     "exec ddte-agent-linux -agents te-agent:8444 -tls-ca /certs/ca.pem -tls-cert /certs/host-client.pem -tls-key /certs/host-client.key -routes-file /routes.yaml -source-addresses fc00:0:101:1::2 -endpoint-name h1 >/agent.log 2>&1"
@@ -291,9 +330,12 @@ use_template() {     # use_template <intent template>: restart the agent with an
   sleep 1; start_agent; sleep 3
   docker exec h1 ip -6 route show proto 201
 }
-
+```
+```sh
 docker cp /tmp/routes.yaml h1:/routes.yaml
 start_agent; sleep 3
+```
+```sh
 docker exec h1 ip -6 route show proto 201
 ```
 ```
