@@ -20,6 +20,13 @@ type Metrics struct {
 	preemptions        uint64            // reservations preempted
 	capacityChanges    map[string]uint64 // by reporting agent
 	oversubscribedSeen uint64            // links a capacity report left holding more than its capacity
+
+	watchers            int64  // streams connected now, both kinds
+	watchersDropped     uint64 // streams closed because they fell behind
+	messagesSent        uint64 // WatchAvailable messages
+	eventsStreamed      uint64 // WatchPreemptions messages
+	reservationsExpired uint64 // released because their end_time passed
+	eventsPruned        uint64 // reservation_events rows deleted after the retention
 }
 
 // Snapshot is a copy of the counters.
@@ -42,6 +49,21 @@ type Snapshot struct {
 	// OversubscribedLinks counts the times a capacity report left a link
 	// holding more than its capacity.
 	OversubscribedLinks uint64
+	// Watchers is the number of WatchAvailable and WatchPreemptions streams
+	// connected now.
+	Watchers int64
+	// WatchersDropped counts streams closed because they fell behind.
+	WatchersDropped uint64
+	// MessagesSent counts WatchAvailable messages, snapshots included.
+	MessagesSent uint64
+	// EventsStreamed counts WatchPreemptions messages, one per event and
+	// subscriber.
+	EventsStreamed uint64
+	// ReservationsExpired counts reservations released because their end_time
+	// passed.
+	ReservationsExpired uint64
+	// EventsPruned counts reservation_events rows deleted after the retention.
+	EventsPruned uint64
 }
 
 // NewMetrics returns zeroed counters.
@@ -67,6 +89,8 @@ func (m *Metrics) Snapshot() Snapshot {
 		Requests: cp(m.requests), Admissions: cp(m.admissions), Refusals: cp(m.refusals),
 		Preemptions: m.preemptions, CapacityChanges: cp(m.capacityChanges),
 		OversubscribedLinks: m.oversubscribedSeen,
+		Watchers:            m.watchers, WatchersDropped: m.watchersDropped, MessagesSent: m.messagesSent,
+		EventsStreamed: m.eventsStreamed, ReservationsExpired: m.reservationsExpired, EventsPruned: m.eventsPruned,
 	}
 }
 
@@ -79,6 +103,9 @@ type outcome struct {
 	capacityChanges int
 	agent           string
 	oversubscribed  int
+	// events are the reservations the transaction released without the
+	// holder asking, published after it commits.
+	events []event
 }
 
 func (m *Metrics) record(o outcome) {
@@ -96,4 +123,37 @@ func (m *Metrics) record(o outcome) {
 		m.capacityChanges[o.agent] += uint64(o.capacityChanges)
 	}
 	m.oversubscribedSeen += uint64(o.oversubscribed)
+}
+
+func (m *Metrics) watcherJoined() { m.mu.Lock(); m.watchers++; m.mu.Unlock() }
+func (m *Metrics) watcherLeft()   { m.mu.Lock(); m.watchers--; m.mu.Unlock() }
+func (m *Metrics) watcherDropped() {
+	m.mu.Lock()
+	m.watchersDropped++
+	m.mu.Unlock()
+}
+func (m *Metrics) watchersDroppedN(n int) {
+	m.mu.Lock()
+	m.watchersDropped += uint64(n)
+	m.mu.Unlock()
+}
+func (m *Metrics) messageSent()   { m.mu.Lock(); m.messagesSent++; m.mu.Unlock() }
+func (m *Metrics) eventStreamed() { m.mu.Lock(); m.eventsStreamed++; m.mu.Unlock() }
+func (m *Metrics) expired(n int) {
+	m.mu.Lock()
+	m.reservationsExpired += uint64(n)
+	m.mu.Unlock()
+}
+func (m *Metrics) pruned(n int) {
+	m.mu.Lock()
+	m.eventsPruned += uint64(n)
+	m.mu.Unlock()
+}
+
+// preempted counts reservations released by the sweep because a link's
+// capacity stayed below what was held; requests count theirs in record.
+func (m *Metrics) preempted(n int) {
+	m.mu.Lock()
+	m.preemptions += uint64(n)
+	m.mu.Unlock()
 }

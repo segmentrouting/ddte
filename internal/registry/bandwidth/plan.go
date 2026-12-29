@@ -172,3 +172,39 @@ func shortfall(setup uint8, l LinkState) (Shortfall, bool) {
 	}
 	return s, false
 }
+
+// PlanShedding picks the reservations to preempt on a link whose capacity has
+// stayed below what is held on it, so that what remains fits. It takes the
+// weakest hold priority first, the newest first among equals (then the higher
+// ID), and stops as soon as the rest fits. No reservation is exempt: a real
+// cut in reservable bandwidth can take the strongest if it must. It returns
+// nothing if the link already fits.
+func PlanShedding(capacity uint64, holds []Holding) []int64 {
+	var held uint64
+	for _, h := range holds {
+		held += h.Bps
+	}
+	if held <= capacity {
+		return nil
+	}
+	order := append([]Holding(nil), holds...)
+	sort.Slice(order, func(i, j int) bool {
+		a, b := order[i], order[j]
+		if a.Hold != b.Hold {
+			return a.Hold > b.Hold
+		}
+		if !a.Created.Equal(b.Created) {
+			return a.Created.After(b.Created)
+		}
+		return a.ID > b.ID
+	})
+	var victims []int64
+	for _, h := range order {
+		if held <= capacity {
+			break
+		}
+		victims = append(victims, h.ID)
+		held -= h.Bps
+	}
+	return victims
+}

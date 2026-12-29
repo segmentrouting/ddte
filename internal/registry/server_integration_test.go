@@ -18,9 +18,12 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
+	"google.golang.org/grpc/status"
 
+	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/registry/store"
 )
 
@@ -105,5 +108,62 @@ func TestHealthIsNotServingWithoutDatabase(t *testing.T) {
 	resp, err = h.Check(context.Background(), &healthpb.HealthCheckRequest{})
 	if err != nil || resp.Status != healthpb.HealthCheckResponse_NOT_SERVING {
 		t.Fatalf("without a database: %v, %v", resp, err)
+	}
+}
+
+// Open WatchAvailable and WatchPreemptions streams do not hold up shutdown: the
+// registry ends them cleanly, so a client sees the end of stream, not an error.
+func TestShutdownEndsOpenStreamsCleanly(t *testing.T) {
+	lis, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := Config{Dev: true, PostgresDSN: dsn(t), PostgresSchema: schemaName(t)}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- Serve(ctx, lis, cfg, quiet()) }()
+
+	conn, err := grpc.NewClient(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }() // nothing to lose on close
+	cctx, ccancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer ccancel()
+	bw := registrypb.NewBandwidthServiceClient(conn)
+	avail, err := bw.WatchAvailable(cctx, &registrypb.WatchAvailableRequest{}, grpc.WaitForReady(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := avail.Recv()
+	if err != nil || !snap.GetSnapshot() {
+		t.Fatalf("first message = %v, %v; want a snapshot", snap, err)
+	}
+	pre, err := bw.WatchPreemptions(cctx, &registrypb.WatchPreemptionsRequest{}, grpc.WaitForReady(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// WatchPreemptions sends nothing until an event happens, so the test cannot
+	// tell when the server has subscribed it. One that shutdown overtakes is
+	// told Unavailable, which a client treats as "reconnect elsewhere".
+
+	cancel()
+	for name, recv := range map[string]func() error{
+		"WatchAvailable":   func() error { _, err := avail.Recv(); return err },
+		"WatchPreemptions": func() error { _, err := pre.Recv(); return err },
+	} {
+		err := recv()
+		if errors.Is(err, io.EOF) || (name == "WatchPreemptions" && status.Code(err) == codes.Unavailable) {
+			continue
+		}
+		t.Errorf("%s ended with %v, want io.EOF", name, err)
+	}
+	select {
+	case err := <-done:
+		if err != nil && !errors.Is(err, context.Canceled) {
+			t.Fatalf("Serve = %v", err)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("Serve did not stop with streams open")
 	}
 }

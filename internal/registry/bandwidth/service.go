@@ -39,12 +39,40 @@ type Service struct {
 	now     func() time.Time
 	log     *slog.Logger
 	metrics *Metrics
+	opts    Options
+	hub     *hub
+	events  *eventBus
 }
 
-// New returns the service over the registry's database. The store's clock
-// stamps every time the service writes.
+// New returns the service over the registry's database, with the default
+// options. The store's clock stamps every time the service writes.
 func New(st *store.Store, log *slog.Logger) *Service {
-	return &Service{pool: st.Pool(), now: st.Now, log: log, metrics: NewMetrics()}
+	return NewWith(st, log, Options{})
+}
+
+// NewWith is New with options; a zero field takes its default. The streams and
+// the sweep work only while Run is running.
+func NewWith(st *store.Store, log *slog.Logger, opts Options) *Service {
+	s := &Service{pool: st.Pool(), now: st.Now, log: log, metrics: NewMetrics(), opts: opts.withDefaults()}
+	s.hub = newHub(s, s.opts.WatcherMaxLinks)
+	s.events = newEventBus(s.opts.EventBuffer)
+	return s
+}
+
+// apply runs body as run does and, only after the transaction committed, tells
+// the watchers which links it locked and the preemption stream which
+// reservations it released. A transaction that rolls back, or is retried,
+// tells no one, and nothing is ever told from inside a transaction. The body
+// puts the events it wrote in oc.events, which it resets at the start of each
+// attempt.
+func (s *Service) apply(ctx context.Context, oc *outcome, ensure, lock []string, body txBody) error {
+	touched, err := run(ctx, s.pool, ensure, lock, body)
+	if err != nil {
+		return err
+	}
+	s.hub.touched(touched)
+	s.metrics.watchersDroppedN(s.events.publish(oc.events))
+	return nil
 }
 
 // Metrics returns the service's counters.
@@ -98,7 +126,7 @@ func (s *Service) Reserve(ctx context.Context, req *registrypb.ReserveRequest) (
 	var resp *registrypb.ReserveResponse
 	var oc outcome
 	keys := linkKeys(links)
-	err = run(ctx, s.pool, keys, keys, func(tx pgx.Tx, rows map[string]*linkRow) ([]string, error) {
+	err = s.apply(ctx, &oc, keys, keys, func(tx pgx.Tx, rows map[string]*linkRow) ([]string, error) {
 		resp, oc = nil, outcome{method: "Reserve", agent: agent}
 		if cur, err := readReservation(ctx, tx, owner); err != nil {
 			return nil, err
@@ -113,7 +141,7 @@ func (s *Service) Reserve(ctx context.Context, req *registrypb.ReserveRequest) (
 			resp = &registrypb.ReserveResponse{Outcome: &registrypb.ReserveResponse_Refusal{Refusal: refusal(a.plan)}}
 			return nil, nil
 		}
-		if err := s.preempt(ctx, tx, a.victims, setup, agent, now); err != nil {
+		if err := s.preempt(ctx, tx, a.victims, &setup, agent, now, &oc); err != nil {
 			return nil, err
 		}
 		oc.preemptions = len(a.victims)
@@ -165,7 +193,7 @@ func (s *Service) Resize(ctx context.Context, req *registrypb.ResizeRequest) (*r
 
 	var resp *registrypb.ResizeResponse
 	var oc outcome
-	err = run(ctx, s.pool, nil, append(linkKeys(links), cur...), func(tx pgx.Tx, rows map[string]*linkRow) ([]string, error) {
+	err = s.apply(ctx, &oc, nil, append(linkKeys(links), cur...), func(tx pgx.Tx, rows map[string]*linkRow) ([]string, error) {
 		resp, oc = nil, outcome{method: "Resize", agent: agent}
 		res, err := readReservation(ctx, tx, owner)
 		if err != nil {
@@ -188,7 +216,7 @@ func (s *Service) Resize(ctx context.Context, req *registrypb.ResizeRequest) (*r
 			resp = &registrypb.ResizeResponse{Outcome: &registrypb.ResizeResponse_Refusal{Refusal: refusal(a.plan)}}
 			return nil, nil
 		}
-		if err := s.preempt(ctx, tx, a.victims, res.setup, agent, now); err != nil {
+		if err := s.preempt(ctx, tx, a.victims, &res.setup, agent, now, &oc); err != nil {
 			return nil, err
 		}
 		oc.preemptions = len(a.victims)
@@ -241,7 +269,7 @@ func (s *Service) Move(ctx context.Context, req *registrypb.MoveRequest) (*regis
 	var resp *registrypb.MoveResponse
 	var oc outcome
 	keys := linkKeys(links)
-	err = run(ctx, s.pool, keys, append(append([]string{}, keys...), cur...), func(tx pgx.Tx, rows map[string]*linkRow) ([]string, error) {
+	err = s.apply(ctx, &oc, keys, append(append([]string{}, keys...), cur...), func(tx pgx.Tx, rows map[string]*linkRow) ([]string, error) {
 		resp, oc = nil, outcome{method: "Move", agent: agent}
 		res, err := readReservation(ctx, tx, owner)
 		if err != nil {
@@ -261,7 +289,7 @@ func (s *Service) Move(ctx context.Context, req *registrypb.MoveRequest) (*regis
 			resp = &registrypb.MoveResponse{Outcome: &registrypb.MoveResponse_Refusal{Refusal: refusal(a.plan)}}
 			return nil, nil
 		}
-		if err := s.preempt(ctx, tx, a.victims, res.setup, agent, now); err != nil {
+		if err := s.preempt(ctx, tx, a.victims, &res.setup, agent, now, &oc); err != nil {
 			return nil, err
 		}
 		oc.preemptions = len(a.victims)
@@ -301,7 +329,7 @@ func (s *Service) Release(ctx context.Context, req *registrypb.ReleaseRequest) (
 	}
 	oc := outcome{method: "Release", agent: agent}
 	if cur != nil {
-		err = run(ctx, s.pool, nil, cur, func(tx pgx.Tx, rows map[string]*linkRow) ([]string, error) {
+		err = s.apply(ctx, &oc, nil, cur, func(tx pgx.Tx, rows map[string]*linkRow) ([]string, error) {
 			res, err := readReservation(ctx, tx, owner)
 			if err != nil || res == nil {
 				return nil, err
@@ -431,9 +459,14 @@ func (s *Service) admit(ctx context.Context, tx pgx.Tx, rows map[string]*linkRow
 				st.Others = append(st.Others, h.Holding)
 			}
 		}
-		if changed[l.Key] && all > *st.Capacity {
-			oc.oversubscribed++
-			s.log.Warn("a link holds more than its reported capacity", "agent", agent, "held_bps", all, "capacity_bps", *st.Capacity)
+		if changed[l.Key] {
+			if err := setShortfall(ctx, tx, l.Key, all > *st.Capacity, now); err != nil {
+				return admission{}, err
+			}
+			if all > *st.Capacity {
+				oc.oversubscribed++
+				s.log.Warn("a link holds more than its reported capacity", "agent", agent, "held_bps", all, "capacity_bps", *st.Capacity)
+			}
 		}
 		states = append(states, st)
 	}
@@ -454,28 +487,38 @@ func (s *Service) admit(ctx context.Context, tx pgx.Tx, rows map[string]*linkRow
 	return a, nil
 }
 
-// preempt releases each victim in full, on all its links, and records the
-// preemption in reservation_events in the same transaction, so a preemption
-// is never lost before the stream that tells its holder exists.
-func (s *Service) preempt(ctx context.Context, tx pgx.Tx, vs []victim, setup uint8, agent string, now time.Time) error {
+// preempt releases each victim in full, on all its links, and records each
+// preemption in reservation_events in the same transaction, so a preemption is
+// never lost before the stream that tells its holder has heard of it. setup is
+// the setup priority of the reservation that preempts; nil when none does (a
+// lasting capacity cut). The events are added to oc.events, for the caller to
+// publish after the commit.
+func (s *Service) preempt(ctx context.Context, tx pgx.Tx, vs []victim, setup *uint8, agent string, now time.Time, oc *outcome) error {
 	if len(vs) == 0 {
 		return nil
 	}
 	ids := make([]int64, len(vs))
 	for i, v := range vs {
 		ids[i] = v.id
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO reservation_events (owner_kind, owner_key, preempting_priority, link_keys, reason, changed_by, created_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-			v.owner.Kind, v.owner.Key, setup, v.links, int16(commonpb.Reason_REASON_PREEMPTED), agent, now); err != nil {
-			return fmt.Errorf("record a preemption: %w", err)
+		ev := event{owner: v.owner, preempting: setup, links: v.links, reason: commonpb.Reason_REASON_PREEMPTED}
+		if err := ev.record(ctx, tx, agent, now); err != nil {
+			return err
 		}
-		s.log.Info("reservation preempted", "agent", agent, "owner", v.owner.String(), "preempting_priority", setup, "links", len(v.links))
+		oc.events = append(oc.events, ev)
+		s.log.Info("reservation preempted", "agent", agent, "owner", v.owner.String(), "preempting_priority", priorityString(setup), "links", len(v.links))
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM reservations WHERE id = ANY($1)`, ids); err != nil {
 		return fmt.Errorf("preempt: %w", err)
 	}
 	return nil
+}
+
+// priorityString names a preempting priority for the log.
+func priorityString(p *uint8) string {
+	if p == nil {
+		return "none"
+	}
+	return fmt.Sprint(*p)
 }
 
 // finish counts a finished request and logs the change.
@@ -587,4 +630,21 @@ func reservationMsg(o ownerKey, links []linkReq, setup, hold uint8, end *time.Ti
 		r.EndTime = timestamppb.New(*end)
 	}
 	return r
+}
+
+// setShortfall starts the capacity hold-down on a link whose reported capacity
+// now falls below what is held, and cancels it for one that fits again. A
+// shortfall that is already running keeps its start: the hold-down counts how
+// long the capacity has stayed below, continuously.
+func setShortfall(ctx context.Context, tx pgx.Tx, key string, short bool, now time.Time) error {
+	var err error
+	if short {
+		_, err = tx.Exec(ctx, `UPDATE links SET oversubscribed_since = coalesce(oversubscribed_since, $2) WHERE link_key = $1`, key, now)
+	} else {
+		_, err = tx.Exec(ctx, `UPDATE links SET oversubscribed_since = NULL WHERE link_key = $1 AND oversubscribed_since IS NOT NULL`, key)
+	}
+	if err != nil {
+		return fmt.Errorf("record the capacity shortfall: %w", err)
+	}
+	return nil
 }

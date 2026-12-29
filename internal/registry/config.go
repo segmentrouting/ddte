@@ -11,11 +11,23 @@ import (
 	"io"
 	"net"
 	"strconv"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
 	"github.com/segmentrouting/ddte/internal/config"
+	"github.com/segmentrouting/ddte/internal/registry/bandwidth"
 )
+
+// bandwidthOptions is the part of the configuration the bandwidth registry
+// uses.
+func (c Config) bandwidthOptions() bandwidth.Options {
+	return bandwidth.Options{
+		SweepInterval:    c.SweepInterval,
+		EventRetention:   c.EventRetention,
+		CapacityHoldDown: c.CapacityHoldDown,
+	}
+}
 
 // Config is ddte-registry's configuration. Each key can come from a flag, an
 // environment variable (DDTE_REGISTRY_<KEY>) or the config file, in that order
@@ -36,16 +48,33 @@ type Config struct {
 	PostgresDSN string `yaml:"postgres-dsn"`
 	// PostgresSchema keeps the registry's tables in their own schema.
 	PostgresSchema string `yaml:"postgres-schema"`
+	// SweepInterval is how often the registry releases expired reservations,
+	// enforces the capacity hold-down and prunes old events.
+	SweepInterval time.Duration `yaml:"sweep-interval"`
+	// EventRetention is how long preemption and expiry events are kept in the
+	// database.
+	EventRetention time.Duration `yaml:"event-retention"`
+	// CapacityHoldDown is how long a link's reported capacity must stay below
+	// the bandwidth held on it before reservations are preempted to fit.
+	CapacityHoldDown time.Duration `yaml:"capacity-hold-down"`
 }
 
 // ParseConfig reads the configuration from the config file named by -config
 // or DDTE_REGISTRY_CONFIG, the environment, and args, in increasing order of
 // precedence, and validates it.
 func ParseConfig(args []string, getenv func(string) string, readFile func(string) ([]byte, error), usageOut io.Writer) (Config, error) {
-	cfg := Config{Listen: "127.0.0.1:8444"}
+	cfg := Config{
+		Listen:           "127.0.0.1:8444",
+		SweepInterval:    bandwidth.DefaultSweepInterval,
+		EventRetention:   bandwidth.DefaultEventRetention,
+		CapacityHoldDown: bandwidth.DefaultCapacityHoldDown,
+	}
 	str := func(p *string) func(string) error { return func(v string) error { *p = v; return nil } }
 	boolean := func(p *bool) func(string) error {
 		return func(v string) (err error) { *p, err = strconv.ParseBool(v); return err }
+	}
+	duration := func(p *time.Duration) func(string) error {
+		return func(v string) (err error) { *p, err = time.ParseDuration(v); return err }
 	}
 	keys := []config.Key{
 		{Name: "listen", Usage: "gRPC listen address", Set: str(&cfg.Listen)},
@@ -53,6 +82,9 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 		{Name: "allow-non-loopback", Usage: "let dev mode listen beyond loopback (lab use only)", Boolean: true, Set: boolean(&cfg.AllowNonLoopback)},
 		{Name: "postgres-dsn", Usage: "the registry's Postgres connection string (prefer the environment variable)", Set: str(&cfg.PostgresDSN)},
 		{Name: "postgres-schema", Usage: "Postgres schema for the registry's tables", Set: str(&cfg.PostgresSchema)},
+		{Name: "sweep-interval", Usage: "how often expired reservations are released, the capacity hold-down enforced and old events pruned (default 10s)", Set: duration(&cfg.SweepInterval)},
+		{Name: "event-retention", Usage: "how long preemption and expiry events are kept (default 24h)", Set: duration(&cfg.EventRetention)},
+		{Name: "capacity-hold-down", Usage: "how long a link's capacity must stay below what is held before reservations are preempted (default 5m)", Set: duration(&cfg.CapacityHoldDown)},
 	}
 	err := config.Load("ddte-registry", "DDTE_REGISTRY_", keys, args, getenv, readFile, func(d *yaml.Decoder) error {
 		d.KnownFields(true)
@@ -69,6 +101,13 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 func (c Config) Validate() error {
 	if !c.Dev {
 		return errors.New("only dev mode is implemented so far: pass -dev")
+	}
+	for name, d := range map[string]time.Duration{
+		"sweep-interval": c.SweepInterval, "event-retention": c.EventRetention, "capacity-hold-down": c.CapacityHoldDown,
+	} {
+		if d <= 0 {
+			return fmt.Errorf("%s must be positive, got %s", name, d)
+		}
 	}
 	if c.PostgresDSN == "" {
 		return errors.New("the registry needs -postgres-dsn: its state lives in its own database")

@@ -49,3 +49,9 @@ func unimplemented(msg string) error {
 func busy() error {
 	return status.Error(codes.Aborted, "the registry could not lock the links this request needs; retry")
 }
+
+// unavailable is a registry that is shutting down: UNAVAILABLE, so the caller
+// retries against the instance that replaces it.
+func unavailable(msg string) error {
+	return status.Error(codes.Unavailable, msg)
+}
