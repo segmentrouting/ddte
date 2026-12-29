@@ -177,12 +177,10 @@ message WatchPreemptionsRequest {}
 // released, sending its client a PathUpdate.
 message WatchPreemptionsResponse {
   ddte.common.v1alpha1.ReservationOwner owner = 1;
-  // For REASON_PREEMPTED by another reservation: the setup priority of the
-  // reservation that preempted it. Zero, meaning unset, for
-  // REASON_LEASE_EXPIRED and for a preemption after a capacity cut, which no
-  // reservation caused. Zero is also a valid priority, so only the reason
-  // tells an expiry from a priority-0 preemption.
-  uint32 preempting_priority = 2;
+  // Set only when another reservation caused the preemption: its setup
+  // priority, where 0 is a real priority. Unset for REASON_LEASE_EXPIRED and
+  // for a preemption after a capacity cut, which no reservation caused.
+  optional uint32 preempting_priority = 2;
   repeated string link_keys = 3;
   // Why the reservation was released: REASON_PREEMPTED, or
   // REASON_LEASE_EXPIRED when its end_time passed. The holder's agent sends

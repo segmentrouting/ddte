@@ -445,7 +445,7 @@ func TestPreemptionAndExpiryReachWatchPreemptions(t *testing.T) {
 	e.mustReserve(class("strong"), 2, 2, lb("A", 50))
 	for _, c := range []*eventClient{one, two} {
 		m := c.next(t)
-		if m.GetReason() != commonpb.Reason_REASON_PREEMPTED || m.GetPreemptingPriority() != 2 ||
+		if m.GetReason() != commonpb.Reason_REASON_PREEMPTED || m.PreemptingPriority == nil || m.GetPreemptingPriority() != 2 ||
 			m.GetOwner().GetPathClass().GetClassId() != "old" || len(m.GetLinkKeys()) != 2 {
 			t.Errorf("preemption event = %v", m)
 		}
@@ -462,7 +462,7 @@ func TestPreemptionAndExpiryReachWatchPreemptions(t *testing.T) {
 	}
 	for _, c := range []*eventClient{one, two} {
 		m := c.next(t)
-		if m.GetReason() != commonpb.Reason_REASON_LEASE_EXPIRED || m.GetPreemptingPriority() != 0 ||
+		if m.GetReason() != commonpb.Reason_REASON_LEASE_EXPIRED || m.PreemptingPriority != nil ||
 			m.GetOwner().GetSrPolicy().GetColor() != 1 || len(m.GetLinkKeys()) != 1 || m.GetLinkKeys()[0] != "C" {
 			t.Errorf("expiry event = %v", m)
 		}
@@ -716,7 +716,7 @@ func TestHoldDownPreemptsWeakestUntilItFits(t *testing.T) {
 		t.Errorf("held A=%d B=%d, want 60 and 0 (the victim leaves all its links)", e.held("A"), e.held("B"))
 	}
 	m := ev.next(t)
-	if m.GetReason() != commonpb.Reason_REASON_PREEMPTED || m.GetPreemptingPriority() != 0 ||
+	if m.GetReason() != commonpb.Reason_REASON_PREEMPTED || m.PreemptingPriority != nil ||
 		m.GetOwner().GetPathClass().GetClassId() != "new-weak" || len(m.GetLinkKeys()) != 2 {
 		t.Errorf("event = %v", m)
 	}

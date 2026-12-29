@@ -56,7 +56,8 @@ func (e event) proto() (*registrypb.WatchPreemptionsResponse, error) {
 	}
 	r := &registrypb.WatchPreemptionsResponse{Owner: o, LinkKeys: e.links, Reason: e.reason}
 	if e.preempting != nil {
-		r.PreemptingPriority = uint32(*e.preempting)
+		p := uint32(*e.preempting)
+		r.PreemptingPriority = &p
 	}
 	return r, nil
 }
