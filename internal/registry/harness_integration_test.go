@@ -21,9 +21,9 @@ import (
 
 // The identities the tests use. The URI names follow the dev certificates.
 const (
-	agentURI = "spiffe://ddte.dev/te-agent/a"
-	opsURI   = "spiffe://ddte.dev/operator/ops"
-	hostURI  = "spiffe://ddte.dev/host/h"
+	agentURI    = "spiffe://ddte.dev/te-agent/a"
+	opsURI      = "spiffe://ddte.dev/operator/ops"
+	endpointURI = "spiffe://ddte.dev/endpoint/h"
 )
 
 // policyText is a policy file at a version: an agent, an operator and a host
@@ -33,7 +33,7 @@ func policyText(version string) string {
 	return "version: " + version + "\nprincipals:\n" +
 		"- {id: agent-a, tenant: platform, tier: operator_managed, agent: true, token_sha256: " + h(agentToken) + ", certificates: [{san_uri: '" + agentURI + "'}]}\n" +
 		"- {id: ops, tenant: platform, tier: operator_managed, operator: true, token_sha256: " + h(opsToken) + ", certificates: [{san_uri: '" + opsURI + "'}]}\n" +
-		"- {id: host-h, tenant: acme, tier: operator_managed, token_sha256: " + h(hostToken) + ", certificates: [{san_uri: '" + hostURI + "'}]}\n"
+		"- {id: host-h, tenant: acme, tier: operator_managed, token_sha256: " + h(hostToken) + ", certificates: [{san_uri: '" + endpointURI + "'}]}\n"
 }
 
 func writePolicy(t *testing.T, version string) string {

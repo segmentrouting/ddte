@@ -105,7 +105,7 @@ services:
       - registry
     # The agent keeps the template set and the policy it last received in /tmp,
     # so a restart while the registry is down still serves. The Endpoint API
-    # serves mTLS: a host's client certificate is its identity. Not -dev: only the
+    # serves mTLS: an endpoint's client certificate is its identity. Not -dev: only the
     # platform connection is still plaintext with a token, until the platform has
     # mTLS, and the agent says so at startup.
     command: ["-listen", "0.0.0.0:8444", "-platform", "platform:8443",
@@ -151,8 +151,8 @@ services:
       DDTE_CTL_PLATFORM: platform:8443
       DDTE_CTL_REGISTRY: registry:8445
       # The registry is reached with the operator certificate. The TE agent
-      # needs an endpoint's: pass --tls-cert /certs/host-client.pem and
-      # --tls-key /certs/host-client.key to path request. The platform still
+      # needs an endpoint's: pass --tls-cert /certs/endpoint-client.pem and
+      # --tls-key /certs/endpoint-client.key to path request. The platform still
       # takes the token.
       DDTE_CTL_TLS_CA: /certs/ca.pem
       DDTE_CTL_TLS_CERT: /certs/operator-client.pem

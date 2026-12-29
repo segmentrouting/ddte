@@ -15,7 +15,7 @@
 # entry sets exactly one of san_uri, san_dns and subject_dn (RFC 2253, most
 # specific name first, as Go prints it). An identity may belong to one principal.
 # The dev certificates carry SPIFFE-form URI names:
-#   spiffe://ddte.dev/te-agent/<name>, .../operator/<name>, .../host/<name>
+#   spiffe://ddte.dev/te-agent/<name>, .../operator/<name>, .../endpoint/<name>
 #
 # Roles: operator: true may use the operator methods (templates, colors, views);
 # agent: true may use the agent methods (reservations, groups, the policy and
@@ -28,7 +28,7 @@
 version: 1
 principals:
   # An operator-managed Linux host.
-  - id: lab-host-1
+  - id: lab-endpoint-1
     tenant: lab
     tier: operator_managed
     security_groups: []
@@ -36,7 +36,7 @@ principals:
     allowed_destination_prefixes: ["fc00:0:16::/48"]
     allowed_source_prefixes: ["fc00:0:1::/48"]
     certificates:
-      - san_uri: spiffe://ddte.dev/host/lab-host-1
+      - san_uri: spiffe://ddte.dev/endpoint/lab-endpoint-1
     token_sha256: "0000000000000000000000000000000000000000000000000000000000000001" # dev mode only; replace
   # The operator, for ddtectl.
   - id: lab-operator

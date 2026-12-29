@@ -15,9 +15,9 @@ One Helm chart for the stack, `ddte/`. The registry and the TE agent's Endpoint 
 
 No secret is in this repository or in `values.yaml`. At install the chart makes, and keeps across upgrades:
 
-- the operator and host tokens and the database password, in the secret `<release>-tokens`;
-- a policy file holding only the tokens' hashes and the certificate identities of the TE agent, the operator and the host, in the config map `<release>-policy`;
-- the mTLS certificates: a server certificate for the registry, client certificates for the TE agent (toward the registry), an operator and a host, and a server certificate for the TE agent's Endpoint API, from a throwaway dev CA, in the secrets `<release>-registry-tls`, `-agent-tls`, `-operator-tls`, `-endpoint-tls` and `-host-tls` (laid out as cert-manager lays out a Certificate). The registry and the TE agent take each caller's identity from its certificate and the policy, and the TE agent decides from the policy it gets from the registry, keeping a copy on its `emptyDir`. To use your own PKI or cert-manager, name the five secrets in `tls.existingSecrets` (all five or none); the chart then makes no certificates, and `policy.agent.certificates`, `policy.operator.certificates` and `policy.host.certificates` must name your certificates' identities. The chart's dev client certificates are identified by subject (`CN=ddte-te-agent`, `CN=ddte-operator`, `CN=ddte-host`), because Helm's certificate functions cannot add a URI name; the Compose stack's use SPIFFE-form URI names;
+- the operator and endpoint tokens and the database password, in the secret `<release>-tokens`;
+- a policy file holding only the tokens' hashes and the certificate identities of the TE agent, the operator and the endpoint, in the config map `<release>-policy`;
+- the mTLS certificates: a server certificate for the registry, client certificates for the TE agent (toward the registry), an operator and an endpoint, and a server certificate for the TE agent's Endpoint API, from a throwaway dev CA, in the secrets `<release>-registry-tls`, `-agent-tls`, `-operator-tls`, `-endpoint-tls` and `-endpoint-tls` (laid out as cert-manager lays out a Certificate). The registry and the TE agent take each caller's identity from its certificate and the policy, and the TE agent decides from the policy it gets from the registry, keeping a copy on its `emptyDir`. To use your own PKI or cert-manager, name the five secrets in `tls.existingSecrets` (all five or none); the chart then makes no certificates, and `policy.agent.certificates`, `policy.operator.certificates` and `policy.endpoint.certificates` must name your certificates' identities. The chart's dev client certificates are identified by subject (`CN=ddte-te-agent`, `CN=ddte-operator`, `CN=ddte-endpoint`), because Helm's certificate functions cannot add a URI name; the Compose stack's use SPIFFE-form URI names;
 - a throwaway CA, a NATS server certificate and a client certificate, in `<release>-nats-tls`.
 
 Because the chart reads the existing secrets to keep them, `helm template` shows new random values every time and `helm install --dry-run` cannot show what an upgrade keeps.
@@ -42,11 +42,11 @@ helm install ddte deploy/helm/ddte --namespace ddte --create-namespace --wait \
   --set dataset=srv6-labs-7-node
 ```
 
-The notes the install prints say how to read the tokens and reach the platform. The dataset is `srv6-labs-5-node`, `srv6-labs-7-node`, `srv6-labs-7-node-parallel` or `srv6-labs-22`; for the 5-node lab also set `policy.host.sourcePrefixes={2001:db8:aa::/64}` and `policy.host.destinationPrefixes={2001:db8:bb::/64}`.
+The notes the install prints say how to read the tokens and reach the platform. The dataset is `srv6-labs-5-node`, `srv6-labs-7-node`, `srv6-labs-7-node-parallel` or `srv6-labs-22`; for the 5-node lab also set `policy.endpoint.sourcePrefixes={2001:db8:aa::/64}` and `policy.endpoint.destinationPrefixes={2001:db8:bb::/64}`.
 
 ## Values
 
-See `ddte/values.yaml`; every value is commented. The ones you will use: `dataset`, `images.*`, `policy.host.*`, `teAgent.replicas`, `persistence.enabled`, `replay.enabled`, `gobmp.enabled`.
+See `ddte/values.yaml`; every value is commented. The ones you will use: `dataset`, `images.*`, `policy.endpoint.*`, `teAgent.replicas`, `persistence.enabled`, `replay.enabled`, `gobmp.enabled`.
 
 ## goBMP (live collection)
 

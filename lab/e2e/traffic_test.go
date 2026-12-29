@@ -132,13 +132,13 @@ func runAgent(t *testing.T, s stack, routes string) (stop func()) {
 		t.Fatal(err)
 	}
 	mustDocker(t, "cp", rf, container("host-a")+":/routes.yaml")
-	// The host's certificate is its identity; the TE agent's is checked against
+	// The endpoint's certificate is its identity; the TE agent's is checked against
 	// the CA. The files are copied in, as the routes are.
-	for src, dst := range map[string]string{s.Host.Cert: "/tls-host.pem", s.Host.Key: "/tls-host.key", s.Host.CA: "/tls-ca.pem"} {
+	for src, dst := range map[string]string{s.Endpoint.Cert: "/tls-endpoint.pem", s.Endpoint.Key: "/tls-endpoint.key", s.Endpoint.CA: "/tls-ca.pem"} {
 		mustDocker(t, "cp", src, container("host-a")+":"+dst)
 	}
 	mustDocker(t, "exec", "-d", container("host-a"), "sh", "-c",
-		"exec ddte-agent-linux -agents "+s.Agent+" -tls-ca /tls-ca.pem -tls-cert /tls-host.pem -tls-key /tls-host.key -routes-file /routes.yaml"+
+		"exec ddte-agent-linux -agents "+s.Agent+" -tls-ca /tls-ca.pem -tls-cert /tls-endpoint.pem -tls-key /tls-endpoint.key -routes-file /routes.yaml"+
 			" -source-addresses "+HostASource+" -endpoint-name host-a -retry-interval 1s -reconnect-delay 1s >/agent.log 2>&1")
 	return func() {
 		_, _ = inNode(t, "host-a", "pkill", "-TERM", "-f", agentCmdline)
