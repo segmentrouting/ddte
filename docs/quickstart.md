@@ -13,21 +13,21 @@ This page walks through two ways to get DDTE running on the same 7-router networ
 DDTE's TE agents compute paths against a topology. In this quickstart they take it from the platform, which builds it from BGP-LS messages on a NATS bus: in option 1 a replay collector publishes a recorded copy of the topology, and in option 2 GoBMP publishes what the routers send over BMP. From v1.0, TE agents can also read the topology straight from IOS XR routers through the Service Layer API (roadmap item 1a), with no platform.
 
 ```
- dataset ──replay──┐
-                   ├──▶ NATS ──▶ platform ◀──── ddtectl (operator: topology)
- routers ──BMP──▶ GoBMP          (topology,           ▲
-                                  operator API)        │ topology feed
-                                      ▲           TE agent ◀──── ddtectl path request,
-                                      │               ▲          or the Linux agent on a host
-                                   Postgres            │
-                                                   registry (intent templates, policy)
+ dataset ──replay──▶ NATS ──▶ platform ◀──── ddtectl (operator: topology)
+ (BGP-LS messages)           (topology,           ▲
+                              identity,           │ topology feed
+                              operator API)       │
+                                  ▲          TE agent ◀──── ddtectl path request
+                                  │               ▲              or the Linux agent on a host
+                               Postgres             └── hosts ask for a path, get an instruction
 ```
 
 - **Replay** (`ddte-replay`, option 1) publishes a recorded or generated BGP-LS dataset to NATS, the way GoBMP (option 2) does from live routers. The platform builds the same graph either way.
 - **Platform** (`ddte-platform`) turns those messages into a topology graph in Postgres and serves it.
 - **Registry** (`ddte-registry`) holds the intent templates, the color map and the policy, and the TE agent watches it.
 - **TE agent** (`ddte-te-agent`) answers path requests from endpoints with an SRv6 instruction, and pushes a replacement when the topology changes.
-- **Endpoints** ask for paths. `ddtectl path request` asks as a one-off and programs nothing; the Linux agent (`ddte-agent-linux`) asks and programs the answer as a route on a real host.
+- **Endpoints** ask a TE agent for paths and program the answers: a host, a router headend or a gateway. The Linux agent (`ddte-agent-linux`) is the endpoint for a Linux host: it asks for paths and programs each answer as a route on the host.
+- **`ddtectl`** is DDTE's command-line client. An operator uses it to look at the topology and to manage intent templates and colors. It can also stand in for an endpoint: `ddtectl path request` asks a TE agent for one path and prints the answer, which is how you test DDTE without a host.
 
 ## The network
 
@@ -89,21 +89,27 @@ Optional: to type `ddtectl` instead of `bin/ddtectl`, run `export PATH="$PWD/bin
 
 ### Identities
 
-`gen-dev-config.sh` made two tokens and a set of certificates, which are different identities. `ddtectl` acts as whoever its environment names:
+`gen-dev-config.sh` made credentials for two identities, and `ddtectl` acts as whichever one its environment names:
 
-| Credential (in `deploy/compose/`) | Identity | What it can do |
-| --- | --- | --- |
-| `DDTE_OPS_TOKEN` in `.env` | The operator | Read the topology (the platform) |
-| `certs/operator-client.pem` | The operator | Create and list intent templates and colors (the registry, which serves mTLS only) |
-| `certs/host-client.pem` | A host | Ask the TE agent for paths, with only the intent templates the policy allows. The operator APIs refuse it |
+| Identity | What it can do |
+| --- | --- |
+| Operator | Read the topology, and create and list intent templates and colors |
+| Endpoint | Ask a TE agent for paths, using only the intent templates the policy allows. The operator's commands refuse it |
 
-The policy maps each certificate to its identity and keeps only the tokens' hashes, so a leaked policy file is not a leaked credential. You act as the operator to look around and create the intent templates, then as the host to ask for paths.
+The operator manages DDTE; an endpoint consumes it. In this quickstart the endpoint is `h1`, the host in front of `r01`, whose identity the generated files call `host`. The operator holds a token for the platform and a certificate for the registry; the endpoint holds a certificate for the TE agent. The policy maps each certificate to its identity and keeps only the tokens' hashes, so a leaked policy file is not a leaked credential.
 
-### Look at the topology
+### Act as the operator
+
+Point `ddtectl` at the operator's credentials: the token for the platform, and the certificate for the registry.
 
 ```sh
 export DDTE_CTL_TOKEN=$(sed -n 's/^DDTE_OPS_TOKEN=//p' deploy/compose/.env)
 export DDTE_CTL_TLS_CA=deploy/compose/certs/ca.pem DDTE_CTL_TLS_CERT=deploy/compose/certs/operator-client.pem DDTE_CTL_TLS_KEY=deploy/compose/certs/operator-client.key
+```
+
+### Look at the topology
+
+```sh
 bin/ddtectl topology show
 ```
 
@@ -123,7 +129,7 @@ bin/ddtectl intent-template list
 
 ### Ask for paths
 
-Switch to the host certificate: you are now acting as `h1`. The TE agent maps the certificate to the host in the policy and decides the request from its own copy of the policy. DDTE computes the answer; `ddtectl` prints it and programs nothing.
+Switch to the endpoint's certificate: you are now acting as `h1`. The TE agent maps the certificate to the endpoint in the policy, decides the request from its own copy of the policy, and computes the path.
 
 ```sh
 export DDTE_CTL_TLS_CERT=deploy/compose/certs/host-client.pem DDTE_CTL_TLS_KEY=deploy/compose/certs/host-client.key
@@ -132,14 +138,18 @@ bin/ddtectl path request fc00:0:107:1::2 --intent-template low-delay --source fc
 ```
 Destination prefix:  fc00:0:107:1::/64
 Intent template:     low-delay
+Path ID:             <path ID>
 Instruction 1:       H_ENCAPS_RED
   Outer destination: fc00:0:3:7::
   Segments:          fc00:0:3:7::
   SRH:               none (a single carrier in the outer destination)
 Metrics:             igp 4, hops 4, delay 40us
+Lease:               <lease ID>, expires <time>
 ```
 
-The destination prefix is the advertised prefix that covers `h2`, which is what a host installs its route for. Now all six:
+The destination prefix is the advertised prefix that covers `h2`, which is what a host installs its route for. The lease is how long the answer holds; an endpoint agent renews it.
+
+To compare the six intent templates, ask with each in turn and keep only the carrier:
 
 ```sh
 for t in plain low-delay flex-128 avoid-r05 flex-129 avoid-r06; do
@@ -211,7 +221,7 @@ The routers' BMP sessions come up within a minute of GoBMP starting. Then [look 
 
 ### Run the Linux agent on h1
 
-The agent reads the routes it should keep installed from a file, asks the TE agent for each over mTLS, and programs the answer as a seg6 route. Build it with no C library dependency, since `h1` runs Alpine, and copy it in with the host's certificate:
+The agent reads the routes it should keep installed from a file, asks the TE agent for each over mTLS, and programs the answer as a seg6 route. Build it with no C library dependency, since `h1` runs Alpine, and copy it in with the endpoint's certificate:
 
 ```sh
 CGO_ENABLED=0 go build -o bin/ddte-agent-linux ./cmd/ddte-agent-linux
@@ -308,7 +318,7 @@ The topology change reaches the platform through BMP, the TE agent finds that `h
 | What you see | Why, and what to do |
 | --- | --- |
 | `OUT_OF_POLICY` on `path request`, or in the Linux agent's log | The intent template is not in the policy, or an address is outside the policy's prefixes (default `fc00::/16`). Run `gen-dev-config.sh --force` with the right `--intent-templates`, then recreate the platform, registry and TE agent (`up -d --force-recreate platform registry te-agent`) |
-| `permission denied` or `OUT_OF_POLICY` on `topology show` or `intent-template` | You used the host certificate, or a certificate that is not an operator's. `topology` needs the operator token; `intent-template` and `color` need the operator certificate |
+| `permission denied` or `OUT_OF_POLICY` on `topology show` or `intent-template` | You used the endpoint's certificate, or another certificate that is not the operator's. `topology` needs the operator token; `intent-template` and `color` need the operator certificate |
 | `set DDTE_CTL_TOKEN to your dev-mode token` | Export the token: `ddtectl` reads it only from the environment, never a flag |
 | `... is not a loopback address; ... pass --allow-non-loopback` | Dev mode sends the token in clear text, so `ddtectl` refuses a remote address unless you say so. Use the published loopback ports, or the flag on a trusted network |
 | `UNAVAILABLE` on `path request`, or `no path` right after start | The TE agent has not loaded the topology or the intent templates yet. Wait a few seconds and retry |

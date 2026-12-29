@@ -118,7 +118,6 @@ func printPath(o Options, r *commonpb.PathResult) {
 	if l := r.GetLease(); l != nil {
 		_, _ = fmt.Fprintf(w, "Lease:               %s, expires %s\n", l.GetLeaseId(), l.GetExpiresAt().AsTime().Format(time.RFC3339))
 	}
-	_, _ = fmt.Fprintln(o.Err, "Nothing was programmed; the lease lapses unless an endpoint agent renews it.")
 }
 
 func srhText(n int) string {
