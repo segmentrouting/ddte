@@ -16,6 +16,7 @@ All notable changes to the DDTE API are recorded here. `v1alpha1` packages may c
 
 ### Added
 
+- `registry.PolicyPrincipal.agent` (field 5): the agent role. The registry's agent methods need it, as the operator methods need `operator`, and an agent principal is refused on the Endpoint API. TE agents also use it to authenticate each other for the relay (roadmap 21). Roadmap 20, package 6.
 - `registry.IntentTemplateService.WatchTemplates`: comments only. The first message of a stream is the full set and every message replaces what the watcher holds; watchers are told after commit; `version` orders messages within one registry process, so a watcher ignores an older message on the same stream and never compares versions across a reconnect or a restart. Roadmap 20, package 5.
 - `registry.WatchPreemptionsResponse.preempting_priority` is now `optional`, set only when another reservation caused the preemption, so a priority-0 preemption is told from an expiry or a preemption after a capacity cut. Field number and wire format are unchanged; `buf breaking` reports the change of presence, and the generated Go field is a `*uint32`. Roadmap 20, package 4.
 - `ddte.registry.v1alpha1.PolicyService.WatchPolicy` (`policy.proto`, with `Policy`, `PolicyPrincipal` and `CertificateIdentity`): the registry streams the basic policy to every TE agent, which authenticates and authorizes from its own copy. Agent-only. Roadmap 20, package 0.

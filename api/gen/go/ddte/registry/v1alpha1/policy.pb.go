@@ -281,7 +281,12 @@ type PolicyPrincipal struct {
 	// an agent ignores them unless it runs in dev mode.
 	StaticTokenSha256 []string `protobuf:"bytes,3,rep,name=static_token_sha256,json=staticTokenSha256,proto3" json:"static_token_sha256,omitempty"`
 	// True if the principal may use the operator API.
-	Operator      bool `protobuf:"varint,4,opt,name=operator,proto3" json:"operator,omitempty"`
+	Operator bool `protobuf:"varint,4,opt,name=operator,proto3" json:"operator,omitempty"`
+	// True if the principal is a TE agent: it may call the registry's agent
+	// methods (reservations, groups, the policy and template streams) and the
+	// relay between agents, and is refused on the Endpoint API. A principal may
+	// be an agent, an operator, both or neither (an endpoint).
+	Agent         bool `protobuf:"varint,5,opt,name=agent,proto3" json:"agent,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -344,6 +349,13 @@ func (x *PolicyPrincipal) GetOperator() bool {
 	return false
 }
 
+func (x *PolicyPrincipal) GetAgent() bool {
+	if x != nil {
+		return x.Agent
+	}
+	return false
+}
+
 var File_ddte_registry_v1alpha1_policy_proto protoreflect.FileDescriptor
 
 const file_ddte_registry_v1alpha1_policy_proto_rawDesc = "" +
@@ -362,12 +374,13 @@ const file_ddte_registry_v1alpha1_policy_proto_rawDesc = "" +
 	"subject_dn\x18\x01 \x01(\tH\x00R\tsubjectDn\x12\x19\n" +
 	"\asan_uri\x18\x02 \x01(\tH\x00R\x06sanUri\x12\x19\n" +
 	"\asan_dns\x18\x03 \x01(\tH\x00R\x06sanDnsB\x06\n" +
-	"\x04kind\"\xed\x01\n" +
+	"\x04kind\"\x83\x02\n" +
 	"\x0fPolicyPrincipal\x12=\n" +
 	"\tprincipal\x18\x01 \x01(\v2\x1f.ddte.common.v1alpha1.PrincipalR\tprincipal\x12O\n" +
 	"\fcertificates\x18\x02 \x03(\v2+.ddte.registry.v1alpha1.CertificateIdentityR\fcertificates\x12.\n" +
 	"\x13static_token_sha256\x18\x03 \x03(\tR\x11staticTokenSha256\x12\x1a\n" +
-	"\boperator\x18\x04 \x01(\bR\boperator2y\n" +
+	"\boperator\x18\x04 \x01(\bR\boperator\x12\x14\n" +
+	"\x05agent\x18\x05 \x01(\bR\x05agent2y\n" +
 	"\rPolicyService\x12h\n" +
 	"\vWatchPolicy\x12*.ddte.registry.v1alpha1.WatchPolicyRequest\x1a+.ddte.registry.v1alpha1.WatchPolicyResponse0\x01B\xf6\x01\n" +
 	"\x1acom.ddte.registry.v1alpha1B\vPolicyProtoP\x01ZQgithub.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1;registryv1alpha1\xa2\x02\x03DRX\xaa\x02\x16Ddte.Registry.V1alpha1\xca\x02\x16Ddte\\Registry\\V1alpha1\xe2\x02\"Ddte\\Registry\\V1alpha1\\GPBMetadata\xea\x02\x18Ddte::Registry::V1alpha1b\x06proto3"

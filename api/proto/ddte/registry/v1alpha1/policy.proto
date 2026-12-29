@@ -60,4 +60,9 @@ message PolicyPrincipal {
   repeated string static_token_sha256 = 3;
   // True if the principal may use the operator API.
   bool operator = 4;
+  // True if the principal is a TE agent: it may call the registry's agent
+  // methods (reservations, groups, the policy and template streams) and the
+  // relay between agents, and is refused on the Endpoint API. A principal may
+  // be an agent, an operator, both or neither (an endpoint).
+  bool agent = 5;
 }
