@@ -15,11 +15,13 @@ import (
 	"time"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/devauth"
+	"github.com/segmentrouting/ddte/internal/mtls"
 )
 
 // Options build an Agent. Only Config, Routes and Kernel are required; the
@@ -89,6 +91,15 @@ func New(o Options) (*Agent, error) {
 	}
 	if o.Jitter == nil {
 		o.Jitter = func(d time.Duration) time.Duration { return d + rand.N(d/10+1) }
+	}
+	if o.Dial == nil && o.Config.tlsFiles().Set() {
+		tc, err := mtls.Client(o.Config.tlsFiles())
+		if err != nil {
+			return nil, fmt.Errorf("TE agent client certificate: %w", err)
+		}
+		o.Dial = func(_ context.Context, addr string) (*grpc.ClientConn, error) {
+			return grpc.NewClient(addr, grpc.WithTransportCredentials(credentials.NewTLS(tc)))
+		}
 	}
 	if o.Dial == nil {
 		token := o.Config.Token

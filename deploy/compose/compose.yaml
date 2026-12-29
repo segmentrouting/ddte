@@ -103,12 +103,18 @@ services:
     depends_on:
       - platform
       - registry
-    # The agent keeps the template set it last received in /tmp, so a restart
-    # while the registry is down still serves.
-    command: ["-dev", "-allow-non-loopback", "-listen", "0.0.0.0:8444", "-platform", "platform:8443",
+    # The agent keeps the template set and the policy it last received in /tmp,
+    # so a restart while the registry is down still serves. The Endpoint API
+    # serves mTLS: a host's client certificate is its identity. Not -dev: only the
+    # platform connection is still plaintext with a token, until the platform has
+    # mTLS, and the agent says so at startup.
+    command: ["-listen", "0.0.0.0:8444", "-platform", "platform:8443",
               "-registry", "registry:8445", "-templates-file", "/tmp/ddte-te-agent-templates.pb",
+              "-policy-file", "/tmp/ddte-te-agent-policy.pb",
               "-registry-tls-ca", "/certs/ca.pem", "-registry-tls-cert", "/certs/agent-client.pem",
-              "-registry-tls-key", "/certs/agent-client.key", "-attribute-poll", "2s"]
+              "-registry-tls-key", "/certs/agent-client.key",
+              "-tls-cert", "/certs/agent-server.pem", "-tls-key", "/certs/agent-server.key",
+              "-tls-client-ca", "/certs/ca.pem", "-attribute-poll", "2s"]
     environment:
       DDTE_TE_AGENT_PLATFORM_TOKEN: ${DDTE_OPS_TOKEN:?}
     volumes:
@@ -144,8 +150,10 @@ services:
     environment:
       DDTE_CTL_PLATFORM: platform:8443
       DDTE_CTL_REGISTRY: registry:8445
-      # The registry is reached with the operator certificate; the platform and
-      # the agent still take the token.
+      # The registry is reached with the operator certificate. The TE agent
+      # needs an endpoint's: pass --tls-cert /certs/host-client.pem and
+      # --tls-key /certs/host-client.key to path request. The platform still
+      # takes the token.
       DDTE_CTL_TLS_CA: /certs/ca.pem
       DDTE_CTL_TLS_CERT: /certs/operator-client.pem
       DDTE_CTL_TLS_KEY: /certs/operator-client.key

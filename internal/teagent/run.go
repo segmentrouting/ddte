@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/netip"
 	"strconv"
+	"strings"
 	"time"
 
 	"google.golang.org/grpc"
@@ -21,7 +22,6 @@ import (
 	"gopkg.in/yaml.v3"
 
 	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
-	identitypb "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
 	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
@@ -48,9 +48,22 @@ const RegistryTokenEnv = "DDTE_TE_AGENT_REGISTRY_TOKEN"
 type AgentConfig struct {
 	// Listen is the endpoint-facing gRPC listen address.
 	Listen string `yaml:"listen"`
-	// Dev turns on dev mode: plaintext gRPC and a static operator-role token
-	// toward the platform. It is the only mode implemented in v0.1.
+	// Dev turns on dev mode: static tokens are honored on the Endpoint API
+	// (on a connection without TLS only), and the registry may be dialed with a
+	// token. The platform connection is dev-style (plaintext and a token) in
+	// every mode until the platform has its own mTLS.
 	Dev bool `yaml:"dev"`
+	// ListenTLS is the Endpoint API's server certificate, key and the CA
+	// bundle that verifies client certificates. All three serve mTLS; none
+	// serves plaintext, which only dev mode allows.
+	ListenTLS mtls.Files `yaml:"-"`
+	// TLSCert, TLSKey and TLSClientCA are ListenTLS's files.
+	TLSCert     string `yaml:"tls-cert"`
+	TLSKey      string `yaml:"tls-key"`
+	TLSClientCA string `yaml:"tls-client-ca"`
+	// PolicyFile is where the agent keeps the last policy it received, so a
+	// restart while the registry is down decides from it.
+	PolicyFile string `yaml:"policy-file"`
 	// AllowNonLoopback lets dev mode listen beyond loopback. Static tokens
 	// cross the network in clear text, so this is for lab use only.
 	AllowNonLoopback bool `yaml:"allow-non-loopback"`
@@ -99,7 +112,7 @@ type AgentConfig struct {
 // optional file.
 func ParseConfig(args []string, getenv func(string) string, readFile func(string) ([]byte, error), usageOut io.Writer) (AgentConfig, error) {
 	cfg := AgentConfig{Listen: "127.0.0.1:8444", Platform: "127.0.0.1:8443", Registry: "127.0.0.1:8445",
-		TemplatesFile: "ddte-te-agent-templates.pb", PlatformAttributes: true, AttributePoll: 30 * time.Second}
+		TemplatesFile: "ddte-te-agent-templates.pb", PolicyFile: "ddte-te-agent-policy.pb", PlatformAttributes: true, AttributePoll: 30 * time.Second}
 	str := func(p *string) func(string) error { return func(v string) error { *p = v; return nil } }
 	dur := func(p *time.Duration) func(string) error {
 		return func(v string) (err error) { *p, err = time.ParseDuration(v); return err }
@@ -112,7 +125,7 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 	}
 	keys := []config.Key{
 		{Name: "listen", Usage: "endpoint-facing gRPC listen address", Set: str(&cfg.Listen)},
-		{Name: "dev", Usage: "dev mode: plaintext gRPC and a static token toward the platform", Boolean: true, Set: boolean(&cfg.Dev)},
+		{Name: "dev", Usage: "dev mode: allow plaintext on the Endpoint API and static tokens", Boolean: true, Set: boolean(&cfg.Dev)},
 		{Name: "allow-non-loopback", Usage: "let dev mode listen on a non-loopback address", Boolean: true, Set: boolean(&cfg.AllowNonLoopback)},
 		{Name: "platform", Usage: "ddte-platform address", Set: str(&cfg.Platform)},
 		{Name: "services-file", Usage: "service name to prefix map (YAML)", Set: str(&cfg.ServicesFile)},
@@ -120,6 +133,10 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 		{Name: "registry-tls-ca", Usage: "CA bundle that verifies the registry's certificate", Set: str(&cfg.RegistryTLSCA)},
 		{Name: "registry-tls-cert", Usage: "the agent's client certificate for the registry", Set: str(&cfg.RegistryTLSCert)},
 		{Name: "registry-tls-key", Usage: "private key of the agent's client certificate", Set: str(&cfg.RegistryTLSKey)},
+		{Name: "tls-cert", Usage: "the Endpoint API's server certificate", Set: str(&cfg.TLSCert)},
+		{Name: "tls-key", Usage: "private key of the Endpoint API's server certificate", Set: str(&cfg.TLSKey)},
+		{Name: "tls-client-ca", Usage: "CA bundle that verifies endpoints' client certificates", Set: str(&cfg.TLSClientCA)},
+		{Name: "policy-file", Usage: "where to keep the last policy received, so a restart with the registry down decides from it", Set: str(&cfg.PolicyFile)},
 		{Name: "templates-file", Usage: "where to keep the last template set received, so a restart with the registry down serves from it", Set: str(&cfg.TemplatesFile)},
 		{Name: "platform-attributes", Usage: "read the platform's operator attributes (default true); false leaves out templates that name one", Boolean: true, Set: boolean(&cfg.PlatformAttributes)},
 		{Name: "attribute-poll", Usage: "how often to read the platform's attribute registry, for example 30s", Set: dur(&cfg.AttributePoll)},
@@ -146,11 +163,8 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 // Validate rejects settings that cannot work or that would expose static
 // tokens by accident.
 func (c AgentConfig) Validate() error {
-	if !c.Dev {
-		return errors.New("only dev mode is implemented in v0.1: pass -dev")
-	}
 	if c.PlatformToken == "" {
-		return fmt.Errorf("dev mode needs the platform token in the environment variable %s", TokenEnv)
+		return fmt.Errorf("the platform connection runs in dev mode until the platform has mTLS: set the platform token in the environment variable %s", TokenEnv)
 	}
 	if c.Platform == "" {
 		return errors.New("platform is required")
@@ -160,8 +174,23 @@ func (c AgentConfig) Validate() error {
 	}
 	if tls := c.registryFiles(); tls.Set() && !tls.Complete() {
 		return errors.New("registry-tls-ca, registry-tls-cert and registry-tls-key go together")
-	} else if !tls.Set() && c.RegistryToken == "" {
-		return fmt.Errorf("with no registry client certificate (registry-tls-*) the agent needs the dev-mode registry token in %s", RegistryTokenEnv)
+	} else if !tls.Set() {
+		if !c.Dev {
+			return errors.New("outside dev mode the registry connection needs mTLS: set registry-tls-ca, registry-tls-cert and registry-tls-key")
+		}
+		if c.RegistryToken == "" {
+			return fmt.Errorf("with no registry client certificate (registry-tls-*) the agent needs the dev-mode registry token in %s", RegistryTokenEnv)
+		}
+	}
+	tls := c.listenFiles()
+	if tls.Set() && !tls.Complete() {
+		return errors.New("tls-cert, tls-key and tls-client-ca go together")
+	}
+	if !tls.Set() && !c.Dev {
+		return errors.New("outside dev mode the Endpoint API needs mTLS: set tls-cert, tls-key and tls-client-ca")
+	}
+	if c.PolicyFile == "" {
+		return errors.New("policy-file is required: the agent keeps the policy it decides from there")
 	}
 	if c.AttributePoll <= 0 {
 		return errors.New("attribute-poll must be positive")
@@ -170,10 +199,19 @@ func (c AgentConfig) Validate() error {
 	if err != nil {
 		return fmt.Errorf("listen %q: %w", c.Listen, err)
 	}
-	if !c.AllowNonLoopback && !config.IsLoopback(host) {
-		return fmt.Errorf("listen %q is not loopback; dev mode binds to loopback unless -allow-non-loopback is set", c.Listen)
+	if !tls.Set() && !c.AllowNonLoopback && !config.IsLoopback(host) {
+		return fmt.Errorf("listen %q is not loopback; plaintext binds to loopback unless -allow-non-loopback is set", c.Listen)
 	}
 	return nil
+}
+
+// listenFiles is the Endpoint API's server certificate settings, from either
+// the struct field or the file keys.
+func (c AgentConfig) listenFiles() mtls.Files {
+	if c.ListenTLS.Set() {
+		return c.ListenTLS
+	}
+	return mtls.Files{CA: c.TLSClientCA, Cert: c.TLSCert, Key: c.TLSKey}
 }
 
 // registryFiles is the registry client certificate settings, from either the
@@ -256,10 +294,12 @@ func Run(ctx context.Context, lis net.Listener, cfg AgentConfig, readFile func(s
 	}
 	defer func() { _ = rconn.Close() }()
 
-	idc := identitypb.NewIdentityServiceClient(conn)
+	psync := &PolicySync{
+		Client: registrypb.NewPolicyServiceClient(rconn), Path: cfg.PolicyFile, Dev: cfg.Dev, Log: log,
+	}
 	g := graph.New()
 	svc, err := New(Options{
-		Graph: g, Services: services, Identity: idc, Log: log,
+		Graph: g, Services: services, Policy: psync, Log: log,
 		Config: Config{
 			LeaseDuration: cfg.LeaseDuration, RenewInterval: cfg.RenewInterval, StaleTimeout: cfg.StaleTimeout,
 			QueueSize: cfg.QueueSize, RequestsPerSecond: cfg.RequestsPerSecond, Burst: cfg.Burst,
@@ -287,17 +327,25 @@ func Run(ctx context.Context, lis net.Listener, cfg AgentConfig, readFile func(s
 			Apply: svc.SetAttributes, Log: log,
 		}
 	}
-	auth := NewAuthenticator(idc, log)
-	srv := grpc.NewServer(grpc.ChainUnaryInterceptor(auth.Unary), grpc.ChainStreamInterceptor(auth.Stream))
+	auth := NewAuthenticator(psync, cfg.Dev, log)
+	opts := []grpc.ServerOption{grpc.ChainUnaryInterceptor(auth.Unary), grpc.ChainStreamInterceptor(auth.Stream)}
+	if f := cfg.listenFiles(); f.Set() {
+		tc, err := mtls.Server(f)
+		if err != nil {
+			_ = lis.Close()
+			return fmt.Errorf("endpoint listener: %w", err)
+		}
+		opts = append(opts, grpc.Creds(credentials.NewTLS(tc)))
+	}
+	srv := grpc.NewServer(opts...)
 	endpointpb.RegisterEndpointServiceServer(srv, svc)
 
-	log.Warn("DEV MODE: plaintext gRPC and static tokens; never use this outside a lab",
-		"listen", lis.Addr().String(), "platform", cfg.Platform, "registry", cfg.Registry,
-		"platform_attributes", cfg.PlatformAttributes, "services", len(services))
+	warnDevConnections(log, cfg, lis.Addr().String())
+	svc.SetWaiting(func() string { return waitingFor(feed, tsync, psync, attrs) })
 	runners := []func(context.Context) error{
-		feed.Run, tsync.Run, svc.Run,
+		feed.Run, tsync.Run, psync.Run, svc.Run,
 		func(ctx context.Context) error { return runner.ServeGRPC(ctx, srv, lis) },
-		func(ctx context.Context) error { return markReady(ctx, svc, feed, tsync, attrs, log) },
+		func(ctx context.Context) error { return markReady(ctx, svc, feed, tsync, psync, attrs, log) },
 	}
 	if attrs != nil {
 		runners = append(runners, attrs.Run)
@@ -309,11 +357,53 @@ func Run(ctx context.Context, lis net.Listener, cfg AgentConfig, readFile func(s
 	return ctx.Err()
 }
 
-// markReady lets the agent serve once it holds a topology and a template set,
-// and the platform's attributes if it reads them. It needs no platform
-// attributes otherwise.
-func markReady(ctx context.Context, svc *Service, feed *Feed, tsync *TemplateSync, attrs *AttributeSync, log *slog.Logger) error {
-	waits := []<-chan struct{}{feed.Ready(), tsync.Ready()}
+// warnDevConnections says, once at startup, which connections run in dev mode.
+// The platform connection always does until the platform has mTLS.
+func warnDevConnections(log *slog.Logger, cfg AgentConfig, listen string) {
+	log.Warn("DEV MODE connection: the platform connection is plaintext with a static token; never use this outside a lab",
+		"platform", cfg.Platform)
+	if !cfg.listenFiles().Set() {
+		log.Warn("DEV MODE connection: the Endpoint API is plaintext and accepts static tokens; never use this outside a lab",
+			"listen", listen)
+	}
+	if !cfg.registryFiles().Set() {
+		log.Warn("DEV MODE connection: the registry connection is plaintext with a static token; never use this outside a lab",
+			"registry", cfg.Registry)
+	}
+}
+
+// waitingFor names what the agent has not loaded yet.
+func waitingFor(feed *Feed, tsync *TemplateSync, psync *PolicySync, attrs *AttributeSync) string {
+	var w []string
+	for _, c := range []struct {
+		name string
+		ch   <-chan struct{}
+	}{{"topology", feed.Ready()}, {"intent templates", tsync.Ready()}, {"policy", psync.Ready()}} {
+		select {
+		case <-c.ch:
+		default:
+			w = append(w, c.name)
+		}
+	}
+	if attrs != nil {
+		select {
+		case <-attrs.Ready():
+		default:
+			w = append(w, "platform attributes")
+		}
+	}
+	if len(w) == 0 {
+		return ""
+	}
+	return "waiting for " + strings.Join(w, ", ")
+}
+
+// markReady lets the agent serve once it holds a topology, a template set and a
+// policy (from the registry or its disk copy), and the platform's attributes if
+// it reads them. With no policy it never becomes ready: every decision would
+// fail closed anyway, and "starting" says why.
+func markReady(ctx context.Context, svc *Service, feed *Feed, tsync *TemplateSync, psync *PolicySync, attrs *AttributeSync, log *slog.Logger) error {
+	waits := []<-chan struct{}{feed.Ready(), tsync.Ready(), psync.Ready()}
 	if attrs != nil {
 		waits = append(waits, attrs.Ready())
 	}
@@ -325,7 +415,7 @@ func markReady(ctx context.Context, svc *Service, feed *Feed, tsync *TemplateSyn
 		}
 	}
 	svc.MarkReady()
-	log.Info("ready: topology and templates loaded")
+	log.Info("ready: topology, templates and policy loaded", "policy", psync.Status().Detail())
 	<-ctx.Done()
 	return nil
 }

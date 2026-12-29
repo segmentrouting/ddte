@@ -7,40 +7,42 @@ import (
 	"context"
 	"log/slog"
 	"strings"
-	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
-
-	identitypb "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/policy"
 )
 
 type principalKey struct{}
 
-// authTimeout bounds one call to the identity service, so a slow identity
-// service cannot hold every endpoint call open.
-const authTimeout = 5 * time.Second
-
-// Authenticator is the single place an endpoint's identity is established. It
-// reads a bearer token from the "authorization" metadata and has the identity
-// service resolve it to a principal, which later code reads from the context.
-// The tenant is the principal's, never a request field. A production gateway
-// replaces this one type with one that trusts a verified identity.
+// Authenticator is the single place an endpoint's identity is established, and
+// it asks no other service. On a TLS connection the caller is the principal the
+// held policy maps the verified client certificate to. In dev mode, and only on
+// a connection without TLS, a bearer token in the "authorization" metadata is
+// resolved by hash against the same policy. The tenant is the principal's,
+// never a request field. A principal with the agent role is refused: it is a
+// TE agent's identity toward the registry, not an endpoint's. Streams are
+// authenticated once, when they open, so a policy change reaches an open
+// stream at its next request, not at once.
 type Authenticator struct {
-	identity identitypb.IdentityServiceClient
-	log      *slog.Logger
+	policy PolicySource
+	dev    bool
+	log    *slog.Logger
 }
 
-// NewAuthenticator returns an Authenticator over an identity client.
-func NewAuthenticator(id identitypb.IdentityServiceClient, log *slog.Logger) *Authenticator {
+// NewAuthenticator returns an Authenticator over the agent's policy. Static
+// tokens are honored only if dev is set.
+func NewAuthenticator(src PolicySource, dev bool, log *slog.Logger) *Authenticator {
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Authenticator{identity: id, log: log}
+	return &Authenticator{policy: src, dev: dev, log: log}
 }
 
 // Unary is a grpc.UnaryServerInterceptor.
@@ -70,27 +72,38 @@ type principalStream struct {
 func (p *principalStream) Context() context.Context { return p.ctx }
 
 func (a *Authenticator) authenticate(ctx context.Context) (context.Context, error) {
-	tok := bearerToken(ctx)
-	if tok == "" {
-		return nil, status.Error(codes.Unauthenticated, "a bearer token is required")
+	pol := a.policy.Current()
+	if pol == nil {
+		return nil, status.Error(codes.Unavailable, "authentication is unavailable: no policy is held")
 	}
-	cctx, cancel := context.WithTimeout(ctx, authTimeout)
-	defer cancel()
-	resp, err := a.identity.Authenticate(cctx, &identitypb.AuthenticateRequest{
-		Credential: &identitypb.Credential{Kind: &identitypb.Credential_StaticToken{StaticToken: tok}},
-	})
-	if err != nil {
-		if status.Code(err) == codes.Unauthenticated {
-			return nil, status.Error(codes.Unauthenticated, "credential does not resolve")
-		}
-		// Neither the token nor the identity service's error text is passed on.
-		a.log.Warn("identity service unavailable", "code", status.Code(err))
-		return nil, status.Error(codes.Unavailable, "authentication is unavailable")
-	}
-	if resp.GetPrincipal().GetPrincipalId() == "" {
+	c, ok := a.identify(ctx, pol)
+	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "credential does not resolve")
 	}
-	return context.WithValue(ctx, principalKey{}, resp.GetPrincipal()), nil
+	if c.Agent {
+		return nil, outOfPolicy().status()
+	}
+	return context.WithValue(ctx, principalKey{}, c.Principal), nil
+}
+
+// identify resolves the connection's credential. The certificate is the only
+// credential on a TLS connection: a bearer token sent over one is ignored.
+// Neither the credential nor the reason it failed is reported or logged.
+func (a *Authenticator) identify(ctx context.Context, pol *policy.Policy) (policy.Caller, bool) {
+	if p, ok := peer.FromContext(ctx); ok {
+		if ti, ok := p.AuthInfo.(credentials.TLSInfo); ok {
+			chains := ti.State.VerifiedChains
+			if len(chains) == 0 || len(chains[0]) == 0 {
+				return policy.Caller{}, false
+			}
+			c, err := pol.AuthenticateCertificate(chains[0][0])
+			return c, err == nil
+		}
+	}
+	if !a.dev {
+		return policy.Caller{}, false
+	}
+	return pol.Authenticate(bearerToken(ctx))
 }
 
 // bearerToken returns the token from "authorization: Bearer <token>", or "".

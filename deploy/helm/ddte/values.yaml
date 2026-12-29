@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The DDTE Authors
 #
-# Values for the DDTE v0.1 chart. Dev mode only: static tokens and plaintext
-# gRPC between DDTE components. The chart makes its own tokens, database
+# Values for the DDTE chart. The registry and the TE agent's Endpoint API serve
+# mTLS; the platform is still dev mode: static tokens and plaintext gRPC. The chart makes its own tokens, database
 # password and NATS certificates (kept across upgrades), so this file holds no
 # secrets and none should be added to it.
 
@@ -25,13 +25,17 @@ images:
 # srv6-labs-7-node-parallel or srv6-labs-22.
 dataset: srv6-labs-7-node
 
-# The host principal: the identity a path request uses. Its token is in the
-# <release>-tokens secret (see NOTES.txt).
+# The host principal: the identity a path request uses. It authenticates to the
+# TE agent with a client certificate (the entries below, as for the others); its
+# token, in the <release>-tokens secret, works only against an agent in dev mode
+# (see NOTES.txt).
 policy:
   host:
     sourcePrefixes: ["fc00::/16"]
     destinationPrefixes: ["fc00::/16"]
     intentTemplates: [plain, low-delay, avoid-r2]
+    certificates:
+      - subject_dn: "CN=ddte-host"
   # The TE agent and the operator, who reach the registry with a client
   # certificate. Each certificate entry is one of san_uri, san_dns or
   # subject_dn (RFC 2253), matched exactly. The defaults are the chart's own dev
@@ -43,19 +47,24 @@ policy:
     certificates:
       - subject_dn: "CN=ddte-operator"
 
-# The certificates of the registry's mTLS listener. By default the chart makes a
-# throwaway dev CA and a server certificate for the registry, a client
-# certificate for the TE agent and one for an operator, keeps them across
-# upgrades, and puts them in the secrets <release>-registry-tls, -agent-tls and
-# -operator-tls. To use your own PKI or cert-manager, name all three secrets
-# here (each with tls.crt, tls.key and ca.crt, as cert-manager writes them); the
-# chart then makes none, and policy.agent.certificates and
-# policy.operator.certificates must name your certificates' identities.
+# The certificates of the registry's and the TE agent's mTLS listeners. By
+# default the chart makes a throwaway dev CA and a server certificate for the
+# registry, a client certificate for the TE agent and one for an operator, a
+# server certificate for the TE agent's Endpoint API and a client certificate
+# for a host, keeps them across upgrades, and puts them in the secrets
+# <release>-registry-tls, -agent-tls, -operator-tls, -endpoint-tls and
+# -host-tls. To use your own PKI or cert-manager, name all five secrets here
+# (each with tls.crt, tls.key and ca.crt, as cert-manager writes them); the
+# chart then makes none, and policy.agent.certificates,
+# policy.operator.certificates and policy.host.certificates must name your
+# certificates' identities.
 tls:
   existingSecrets:
     registry: ""
     agent: ""
     operator: ""
+    endpoint: ""
+    host: ""
 
 platform:
   # One replica. The platform is a single process in v0.1; running two against

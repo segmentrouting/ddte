@@ -9,9 +9,11 @@
 # components and one for goBMP, which NATS limits to publishing under gobmp.>
 # (deploy/compose/nats.conf). The same CA issues the DDTE certificates, whose
 # identities are SPIFFE-form URI names that the policy maps to principals:
-# registry.pem (the registry's server certificate), agent-client.pem
-# (spiffe://ddte.dev/te-agent/dev-agent, the agent role) and operator-client.pem
-# (spiffe://ddte.dev/operator/dev-operator, the operator role). The NATS client
+# registry.pem (the registry's server certificate), agent-server.pem (the TE
+# agent's server certificate for the Endpoint API), agent-client.pem
+# (spiffe://ddte.dev/te-agent/dev-agent, the agent role), operator-client.pem
+# (spiffe://ddte.dev/operator/dev-operator, the operator role) and
+# host-client.pem (spiffe://ddte.dev/host/lab-host, an endpoint). The NATS client
 # certificate has no such name, so the registry refuses it. Output goes to
 # deploy/compose/.env, policy.yaml and certs/, all ignored by git. Needs
 # openssl. Dev mode is for the lab.
@@ -87,7 +89,9 @@ mkdir -p "$certs"
 	printf 'subjectAltName=DNS:registry,DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\n' >registry.ext
 	printf 'subjectAltName=URI:spiffe://ddte.dev/te-agent/dev-agent\nextendedKeyUsage=clientAuth\n' >agent-client.ext
 	printf 'subjectAltName=URI:spiffe://ddte.dev/operator/dev-operator\nextendedKeyUsage=clientAuth\n' >operator-client.ext
-	for who in registry agent-client operator-client; do
+	printf 'subjectAltName=DNS:te-agent,DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\n' >agent-server.ext
+	printf 'subjectAltName=URI:spiffe://ddte.dev/host/lab-host\nextendedKeyUsage=clientAuth\n' >host-client.ext
+	for who in registry agent-server agent-client operator-client host-client; do
 		openssl ecparam -name prime256v1 -genkey -noout -out "$who.key"
 		openssl req -new -key "$who.key" -subj "/CN=ddte-dev-$who" -out "$who.csr"
 		openssl x509 -req -in "$who.csr" -CA ca.pem -CAkey ca.key -CAcreateserial -days 30 -sha256 -extfile "$who.ext" -out "$who.pem" 2>/dev/null
@@ -125,6 +129,8 @@ ENV
 	echo "      - san_uri: spiffe://ddte.dev/te-agent/dev-agent"
 	echo "  - id: lab-host"
 	echo "    token_sha256: \"$(sha "$host")\""
+	echo "    certificates:"
+	echo "      - san_uri: spiffe://ddte.dev/host/lab-host"
 	echo "    tenant: lab"
 	echo "    tier: operator_managed"
 	echo "    allowed_intent_templates: [$(echo "$intent_templates" | sed 's/,/, /g')]"
@@ -138,4 +144,5 @@ chmod 644 "$out/policy.yaml"
 echo "wrote $out/.env and $out/policy.yaml for dataset $dataset"
 echo "operator token (for ddtectl topology and attribute): DDTE_OPS_TOKEN in .env"
 echo "operator certificate (for ddtectl intent-template and color, which go to the registry): certs/operator-client.pem, with certs/ca.pem"
-echo "host token (for ddtectl path request): DDTE_HOST_TOKEN in .env"
+echo "host certificate (for ddtectl path request and ddte-agent-linux): certs/host-client.pem, with certs/ca.pem"
+echo "host token (dev mode only, for a plaintext Endpoint API): DDTE_HOST_TOKEN in .env"

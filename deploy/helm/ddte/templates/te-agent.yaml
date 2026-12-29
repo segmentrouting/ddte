@@ -32,8 +32,6 @@ spec:
           image: {{ .Values.images.teAgent }}
           imagePullPolicy: {{ .Values.images.pullPolicy }}
           args:
-            - -dev
-            - -allow-non-loopback
             - -listen
             - 0.0.0.0:8444
             - -platform
@@ -46,8 +44,16 @@ spec:
             - /registry-tls/tls.crt
             - -registry-tls-key
             - /registry-tls/tls.key
+            - -tls-cert
+            - /endpoint-tls/tls.crt
+            - -tls-key
+            - /endpoint-tls/tls.key
+            - -tls-client-ca
+            - /endpoint-tls/ca.crt
             - -templates-file
             - /var/lib/ddte/templates.pb
+            - -policy-file
+            - /var/lib/ddte/policy.pb
             - -attribute-poll
             - {{ .Values.teAgent.attributePoll }}
           env:
@@ -63,13 +69,16 @@ spec:
             readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}
           volumeMounts:
-            # The template set the agent last received, kept so a restart while
-            # the registry is down still serves. Lost with the pod.
+            # The template set and the policy the agent last received, kept so a
+            # restart while the registry is down still serves. Lost with the pod.
             - {name: state, mountPath: /var/lib/ddte}
             - {name: registry-tls, mountPath: /registry-tls, readOnly: true}
+            - {name: endpoint-tls, mountPath: /endpoint-tls, readOnly: true}
           resources: {{- toYaml .Values.resources | nindent 12 }}
       volumes:
         - name: state
           emptyDir: {}
         - name: registry-tls
           secret: {secretName: {{ default (printf "%s-agent-tls" $n) .Values.tls.existingSecrets.agent }}}
+        - name: endpoint-tls
+          secret: {secretName: {{ default (printf "%s-endpoint-tls" $n) .Values.tls.existingSecrets.endpoint }}}

@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/netip"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -19,14 +20,12 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/test/bufconn"
 
-	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
-	identitypb "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
 	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/datasettest"
-	"github.com/segmentrouting/ddte/internal/identity"
+	"github.com/segmentrouting/ddte/internal/policy"
 )
 
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -59,54 +58,13 @@ func (c *fakeClock) Advance(d time.Duration) {
 	c.t = c.t.Add(d)
 }
 
-// flaky wraps an identity client and fails on demand.
-type flaky struct {
-	identitypb.IdentityServiceClient
-	mu    sync.Mutex
-	down  bool
-	empty bool
-}
+// policyHolder is the agent's policy source in tests. Holding none is the
+// case a restarted agent with no copy and no registry is in: every decision
+// then fails closed.
+type policyHolder struct{ p atomic.Pointer[policy.Policy] }
 
-func (f *flaky) setDown(d bool) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.down = d
-}
-
-func (f *flaky) setEmpty(v bool) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.empty = v
-}
-
-func (f *flaky) isEmpty() bool {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.empty
-}
-
-func (f *flaky) isDown() bool {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.down
-}
-
-func (f *flaky) Authenticate(ctx context.Context, in *identitypb.AuthenticateRequest, o ...grpc.CallOption) (*identitypb.AuthenticateResponse, error) {
-	if f.isDown() {
-		return nil, fmt.Errorf("identity is down")
-	}
-	if f.isEmpty() {
-		return &identitypb.AuthenticateResponse{Principal: &commonpb.Principal{}}, nil
-	}
-	return f.IdentityServiceClient.Authenticate(ctx, in, o...)
-}
-
-func (f *flaky) Authorize(ctx context.Context, in *identitypb.AuthorizeRequest, o ...grpc.CallOption) (*identitypb.AuthorizeResponse, error) {
-	if f.isDown() {
-		return nil, fmt.Errorf("identity is down")
-	}
-	return f.IdentityServiceClient.Authorize(ctx, in, o...)
-}
+func (h *policyHolder) Current() *policy.Policy { return h.p.Load() }
+func (h *policyHolder) set(p *policy.Policy)    { h.p.Store(p) }
 
 // env is an agent over a dataset, an identity service and a client, all
 // talking over real gRPC connections in memory.
@@ -116,7 +74,8 @@ type env struct {
 	svc    *Service
 	clock  *fakeClock
 	client endpointpb.EndpointServiceClient
-	id     *flaky
+	pol    *policyHolder
+	policy *policy.Policy
 	nextID int
 
 	cfg             Config
@@ -133,24 +92,24 @@ type setup struct {
 	services map[string]string
 }
 
-func policyFor(intentTemplates []string) identity.PolicyFile {
-	return identity.PolicyFile{Version: 3, Principals: []identity.PrincipalSpec{
+func policyFor(intentTemplates []string) policy.File {
+	return policy.File{Version: 3, Principals: []policy.PrincipalSpec{
 		{
-			ID: "host-a", TokenSHA256: identity.HashToken(hostToken), Tenant: "acme", Tier: "operator_managed",
+			ID: "host-a", TokenSHA256: policy.HashToken(hostToken), Tenant: "acme", Tier: "operator_managed",
 			SecurityGroups: []string{"web"}, IntentTemplates: intentTemplates,
 			DestPrefix: []string{"fc00::/16", "10.0.0.0/8", "2001:db8::/32"}, SrcPrefix: []string{"fc00::/16", "10.0.0.0/8"},
 		},
 		{
-			ID: "host-b", TokenSHA256: identity.HashToken(otherToken), Tenant: "globex", Tier: "tenant_managed",
+			ID: "host-b", TokenSHA256: policy.HashToken(otherToken), Tenant: "globex", Tier: "tenant_managed",
 			IntentTemplates: intentTemplates, DestPrefix: []string{"fc00::/16"}, SrcPrefix: []string{"fc00::/16"},
 		},
 		{
 			// May only reach xrd04's loopback, and only under one intent template.
-			ID: "narrow", TokenSHA256: identity.HashToken(narrowToken), Tenant: "acme", Tier: "operator_managed",
+			ID: "narrow", TokenSHA256: policy.HashToken(narrowToken), Tenant: "acme", Tier: "operator_managed",
 			IntentTemplates: []string{"narrow-only"}, DestPrefix: []string{"fc00:0:4::/48"}, SrcPrefix: []string{"fc00::/16"},
 		},
 		{
-			ID: "phone", TokenSHA256: identity.HashToken(tier3Token), Tenant: "acme", Tier: "untrusted",
+			ID: "phone", TokenSHA256: policy.HashToken(tier3Token), Tenant: "acme", Tier: "untrusted",
 			IntentTemplates: intentTemplates, DestPrefix: []string{"fc00::/16"}, SrcPrefix: []string{"fc00::/16"},
 		},
 	}}
@@ -197,16 +156,14 @@ func newEnv(t *testing.T, s setup) *env {
 	// Policy may allow an intent template the registry lacks, as when an intent template is
 	// deleted after policy was written.
 	names = append(names, "ghost")
-	pol, err := identity.NewPolicy(policyFor(names))
+	pol, err := policy.NewPolicy(policyFor(names))
 	if err != nil {
 		t.Fatal(err)
 	}
-	idConn := serve(t, func(srv *grpc.Server) {
-		identitypb.RegisterIdentityServiceServer(srv, identity.NewService(pol, quiet))
-	})
-	fid := &flaky{IdentityServiceClient: identitypb.NewIdentityServiceClient(idConn)}
+	holder := &policyHolder{}
+	holder.set(pol)
 
-	e := &env{t: t, net: nt, clock: newClock(), id: fid, cfg: s.cfg, defs: defs, intentTemplates: intentTemplates, services: map[string]netip.Prefix{}}
+	e := &env{t: t, net: nt, clock: newClock(), pol: holder, policy: pol, cfg: s.cfg, defs: defs, intentTemplates: intentTemplates, services: map[string]netip.Prefix{}}
 	for name, p := range s.services {
 		e.services[name] = netip.MustParsePrefix(p)
 	}
@@ -222,7 +179,7 @@ func (e *env) boot() {
 	t.Helper()
 	cfg := e.cfg
 	cfg.Now = e.clock.Now
-	svc, err := New(Options{Graph: e.net.Graph, Services: e.services, Identity: e.id, Config: cfg, Log: quiet})
+	svc, err := New(Options{Graph: e.net.Graph, Services: e.services, Policy: e.pol, Config: cfg, Log: quiet})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +191,7 @@ func (e *env) boot() {
 		t.Fatal(err)
 	}
 	svc.MarkReady()
-	auth := NewAuthenticator(e.id, quiet)
+	auth := NewAuthenticator(e.pol, true, quiet)
 	conn := serve(t, func(srv *grpc.Server) { endpointpb.RegisterEndpointServiceServer(srv, svc) },
 		grpc.UnaryInterceptor(auth.Unary), grpc.StreamInterceptor(auth.Stream))
 	e.svc, e.client = svc, endpointpb.NewEndpointServiceClient(conn)
