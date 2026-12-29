@@ -173,11 +173,11 @@ func showTopology(w io.Writer, format, what string, seq uint64, els []*topologyp
 		rows := make([][]string, 0, len(links))
 		for _, l := range links {
 			rows = append(rows, []string{
-				dash(names[l.GetLocalNodeKey()]), dash(names[l.GetRemoteNodeKey()]), "MT" + strconv.Itoa(int(l.GetMtId())),
+				dash(names[l.GetLocalNodeKey()]), dash(names[l.GetRemoteNodeKey()]), afOf(l.GetMtId()),
 				strconv.Itoa(int(l.GetIgpMetric())), optUs(l.DelayUs), l.GetKey(),
 			})
 		}
-		table(w, []string{"FROM", "TO", "MT", "IGP-METRIC", "DELAY", "KEY"}, rows)
+		table(w, []string{"FROM", "TO", "AF", "IGP-METRIC", "DELAY", "KEY"}, rows)
 	case "prefixes":
 		rows := make([][]string, 0, len(prefixes))
 		for _, p := range prefixes {
@@ -234,4 +234,17 @@ func optUs(v *uint32) string {
 		return "-"
 	}
 	return strconv.Itoa(int(*v)) + "us"
+}
+
+// afOf names a link's IS-IS topology by its address family: topology 0 is the
+// standard topology, which carries IPv4, and topology 2 is IPv6 unicast
+// (RFC 5120). Any other topology keeps its number.
+func afOf(mt uint32) string {
+	switch mt {
+	case 0:
+		return "IPv4"
+	case 2:
+		return "IPv6"
+	}
+	return "MT" + strconv.Itoa(int(mt))
 }

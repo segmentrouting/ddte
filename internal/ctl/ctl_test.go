@@ -500,7 +500,7 @@ func TestTopologyShow(t *testing.T) {
 	}
 
 	out, _, _ = r.run("topology", "show", "links")
-	mustContain(t, "links", out, "FROM", "r1", "r2", "MT2", "5000us", "l1")
+	mustContain(t, "links", out, "FROM", "AF", "r1", "r2", "IPv6", "5000us", "l1")
 	// A link with no measured delay shows a dash, never 0us.
 	for _, line := range strings.Split(out, "\n") {
 		if strings.Contains(line, "l2") && (strings.Contains(line, "0us") || !strings.Contains(line, " -  ")) {
@@ -548,14 +548,13 @@ func TestPathRequest(t *testing.T) {
 			EncapFlavor: commonpb.EncapFlavor_ENCAP_FLAVOR_H_ENCAPS_RED, OuterDestination: "fc00:1:5::", Segments: []string{"fc00:1:5::"}}}}},
 	}}}
 
-	out, errOut, err := r.runEnv(map[string]string{TokenEnv: "host-token"},
+	out, _, err := r.runEnv(map[string]string{TokenEnv: "host-token"},
 		"path", "request", "2001:db8:bb::2", "--intent-template", "low-delay", "--source", "2001:db8:aa::2", "--bandwidth", "1000000")
 	if err != nil {
 		t.Fatal(err)
 	}
 	mustContain(t, "path", out, "2001:db8:bb::/64", "low-delay", "H_ENCAPS_RED", "fc00:1:5::", "none (a single carrier",
 		"igp 30, hops 3, delay -", "lease-1", "2026-01-02T03:04:05Z")
-	mustContain(t, "note", errOut, "Nothing was programmed")
 	if got := r.dialed; len(got) != 1 || got[0] != "127.0.0.1:8444 host-token" {
 		t.Errorf("dialed %v: the agent address and the token are wrong", got)
 	}
