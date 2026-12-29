@@ -111,16 +111,16 @@ Real links: xrd01-xrd03, xrd01-xrd04, xrd03-xrd04, xrd03-xrd15, xrd03-xrd18, xrd
 ### Look at the topology
 //Bruce: why do we have this heading? Are we telling the reader they must look at the topology?
 
-`gen-dev-config.sh` made two tokens, which are two different identities. `ddtectl` always acts as whoever `DDTE_CTL_TOKEN` names:
+`gen-dev-config.sh` made two identities for the platform and two for the DDTE services. For the platform, `ddtectl` acts as whoever `DDTE_CTL_TOKEN` names. The registry and the TE agent serve mTLS, and there `ddtectl` acts as whoever the client certificate names:
 
 | Token (in `deploy/compose/.env`) | Identity | What it can do |
 | --- | --- | --- |
 | `DDTE_OPS_TOKEN` | operator / admin | Read the topology and register attributes (the platform). |
-| `DDTE_HOST_TOKEN` | a host endpoint | Ask for paths, but only with the intent templates the policy allows for it. The operator APIs (topology, attributes, intent templates) refuse it. |
+| `certs/host-client.pem` (with `host-client.key`) | a host endpoint | Ask the TE agent for paths, but only with the intent templates the policy allows for it. The operator APIs (topology, attributes, intent templates) refuse it. |
 
 Intent templates and colors live in the registry, which serves mTLS only: there the operator is the operator certificate (`certs/operator-client.pem`), not a token. Point `ddtectl` at it with the three TLS settings below; the platform commands still use the token.
 
-The platform keeps only the tokens' hashes (in `policy.yaml`), so a leaked policy file is not a leaked token. In this guide you use the operator token to look around and set up intent templates, then the host token to ask for paths, as a real host would.
+The platform keeps only the tokens' hashes (in `policy.yaml`), so a leaked policy file is not a leaked token. In this guide you use the operator token and certificate to look around and set up intent templates, then the host certificate to ask for paths, as a real host would. (`DDTE_HOST_TOKEN` in `.env` is the host's dev-mode token; it works only against a TE agent started with `-dev` and no listener certificate, which the compose stack is not.)
 
 ```sh
 export DDTE_CTL_TOKEN=$(sed -n 's/^DDTE_OPS_TOKEN=//p' deploy/compose/.env)
@@ -158,10 +158,10 @@ bin/ddtectl intent-template list
 
 ### Ask for paths
 
-Switch to the host token. DDTE computes the answer against the topology; `ddtectl` prints it and programs nothing. This is the other token, the host token from the table above, so you are now acting as a host rather than as the operator.
+Switch to the host certificate. DDTE computes the answer against the topology; `ddtectl` prints it and programs nothing. This is the other identity from the table above, so you are now acting as a host rather than as the operator. The TE agent maps the certificate to the host principal in the policy and decides the request from its own copy of the policy.
 
 ```sh
-export DDTE_CTL_TOKEN=$(sed -n 's/^DDTE_HOST_TOKEN=//p' deploy/compose/.env)
+export DDTE_CTL_TLS_CA=deploy/compose/certs/ca.pem DDTE_CTL_TLS_CERT=deploy/compose/certs/host-client.pem DDTE_CTL_TLS_KEY=deploy/compose/certs/host-client.key
 
 # Natural routing, xrd01 to xrd18: one SID, the routers' own shortest path.
 bin/ddtectl path request fc00:0:18::1 --intent-template plain --source fc00:0:1::1
@@ -198,7 +198,7 @@ deploy/dev/gen-dev-config.sh --force --dataset srv6-labs-7-node
 docker compose -f deploy/compose/compose.yaml up -d
 ```
 
-Router names are `xrd01` to `xrd07` and the loopbacks are `fc00:0:N::1`, so for example, after `bin/ddtectl intent-template create plain` (with the operator certificate), `bin/ddtectl path request fc00:0:4::1 --intent-template plain --source fc00:0:1::1` works with the host token. The default policy allows the intent templates `plain`, `low-delay` and `avoid-r2`; pass `--intent-templates` to choose others. This dataset has Flex-Algo 128 and 129 only. Use the operator certificate for `intent-template create` and the host token for `path request`, as in the sections above.
+Router names are `xrd01` to `xrd07` and the loopbacks are `fc00:0:N::1`, so for example, after `bin/ddtectl intent-template create plain` (with the operator certificate), `bin/ddtectl path request fc00:0:4::1 --intent-template plain --source fc00:0:1::1` works with the host certificate. The default policy allows the intent templates `plain`, `low-delay` and `avoid-r2`; pass `--intent-templates` to choose others. This dataset has Flex-Algo 128 and 129 only. Use the operator certificate for `intent-template create` and the host certificate for `path request`, as in the sections above.
 
 ### Inside the network, and clean up
 
@@ -240,7 +240,6 @@ The chart makes its own tokens, a policy of token hashes, and NATS certificates,
 
 ```sh
 export OPS=$(kubectl -n ddte get secret ddte-tokens -o jsonpath='{.data.operator-token}' | base64 -d)
-export HOST=$(kubectl -n ddte get secret ddte-tokens -o jsonpath='{.data.host-token}' | base64 -d)
 kubectl -n ddte port-forward svc/ddte-platform 8443:8443 &
 kubectl -n ddte port-forward svc/ddte-registry 8445:8445 &
 kubectl -n ddte port-forward svc/ddte-te-agent 8444:8444 &
@@ -250,7 +249,9 @@ kubectl -n ddte get secret ddte-operator-tls -o jsonpath='{.data.tls\.crt}' | ba
 kubectl -n ddte get secret ddte-operator-tls -o jsonpath='{.data.tls\.key}' | base64 -d > operator.key
 kubectl -n ddte get secret ddte-operator-tls -o jsonpath='{.data.ca\.crt}' | base64 -d > ca.crt
 DDTE_CTL_TLS_CA=ca.crt DDTE_CTL_TLS_CERT=operator.crt DDTE_CTL_TLS_KEY=operator.key bin/ddtectl intent-template create plain
-DDTE_CTL_TOKEN=$HOST bin/ddtectl path request fc00:0:18::1 --intent-template plain --source fc00:0:1::1
+kubectl -n ddte get secret ddte-host-tls -o jsonpath='{.data.tls\.crt}' | base64 -d > host.crt
+kubectl -n ddte get secret ddte-host-tls -o jsonpath='{.data.tls\.key}' | base64 -d > host.key
+DDTE_CTL_TLS_CA=ca.crt DDTE_CTL_TLS_CERT=host.crt DDTE_CTL_TLS_KEY=host.key bin/ddtectl path request fc00:0:18::1 --intent-template plain --source fc00:0:1::1
 ```
 
 Everything after that is the same as in section 1. Remove it with `helm uninstall ddte -n ddte` or `kind delete cluster --name ddte`. `helm template ddte deploy/helm/ddte` renders plain manifests if you prefer to apply those. More in `deploy/helm/README.md`.
@@ -320,7 +321,7 @@ The datasets were recorded from, or generated to match, srv6-labs XRd topologies
 | What you see | Why, and what to do |
 | --- | --- |
 | `ddtectl: no path: OUT_OF_POLICY` | The host identity may use only the intent templates in the policy, and only between its allowed prefixes. Regenerate the policy with `--intent-templates` (compose) or set `policy.host.intent templates` (Helm). Also check `--source` and the destination are inside `--src` and `--dest` (default `fc00::/16`) |
-| `permission denied` or `OUT_OF_POLICY` on `intent-template list`, `topology show` | You used the host token, or a certificate that is not an operator's. `topology` needs the operator token (`DDTE_OPS_TOKEN`); `intent-template` and `color` need the operator certificate |
+| `permission denied` or `OUT_OF_POLICY` on `intent-template list`, `topology show` | You used a host certificate, or a certificate that is not an operator's. `topology` needs the operator token (`DDTE_OPS_TOKEN`); `intent-template` and `color` need the operator certificate |
 | `set DDTE_CTL_TOKEN to your dev-mode token` | Export the token; ddtectl reads it only from the environment, never a flag |
 | `... is not a loopback address; ... pass --allow-non-loopback` | Dev mode sends the token in clear text, so ddtectl refuses a remote address unless you say so. Use the published loopback ports, or the flag on a trusted network |
 | `UNAVAILABLE` on `path request`, or `no path` right after start | The TE agent has not loaded the topology or the intent templates yet. Wait a few seconds and retry; it polls every 2 s |

@@ -6,6 +6,12 @@
 // certificate and key are read again when their files change, so short-lived
 // certificates can be renewed without a restart. There is no revocation
 // checking; see the open question on revocation in docs/open-questions.md.
+//
+// The CA bundle is read once, when the server or client is built. Rotating a
+// CA, or adding one to the bundle, takes a restart of the component that holds
+// it; only the certificate and key reload. Certificates are renewed far more
+// often than CAs, and a restart is cheap because the agents and the registry
+// keep what they hold on disk.
 package mtls
 
 import (

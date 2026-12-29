@@ -708,6 +708,12 @@ func TestRegistryOverMutualTLS(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "go together") {
 		t.Fatalf("a partial set = %v", err)
 	}
+	// The TE agent is reached the same way, for path request.
+	dialedTLS = nil
+	_ = Run(t.Context(), []string{"path", "request", "fc00:0:18::1", "--intent-template", "plain", "--source", "fc00:0:1::1"}, opts(env, &out))
+	if len(dialedTLS) != 1 || dialedTLS[0] != "127.0.0.1:8444 op.pem op.key ca.pem" {
+		t.Fatalf("path request dialed over TLS: %q", dialedTLS)
+	}
 	// The platform is not reached with a certificate.
 	err = Run(t.Context(), []string{"topology", "show"}, opts(env, &out))
 	if err == nil || !strings.Contains(err.Error(), TokenEnv) {

@@ -73,3 +73,10 @@ func tierName(t commonpb.TrustTier) (string, error) {
 	}
 	return "", fmt.Errorf("trust tier %v is not a tier a policy file can hold", t)
 }
+
+// WithoutTokens returns the policy with its static token hashes removed. An
+// agent outside dev mode applies it to whatever the registry sends, so a
+// registry that forgot to drop the hashes cannot make them usable.
+func (p *Policy) WithoutTokens() (*Policy, error) {
+	return FromProto(p.Proto(false))
+}

@@ -1,6 +1,6 @@
 # deploy/compose
 
-The v0.1 stack on one machine with Docker Compose. Dev mode only: static tokens and plaintext gRPC between the DDTE components, bound to loopback on the host. NATS requires mutual TLS from every client, goBMP included.
+The stack on one machine with Docker Compose. The registry and the TE agent's Endpoint API serve mutual TLS, and the TE agent decides from the policy it gets from the registry (and keeps a copy of on disk). The platform is still dev mode: static tokens and plaintext gRPC, bound to loopback on the host, and the TE agent warns about that at startup. NATS requires mutual TLS from every client, goBMP included.
 
 | Service | What it is | Host port |
 | --- | --- | --- |
@@ -52,12 +52,14 @@ docker compose -f deploy/compose/compose.yaml run --rm ctl topology show
 docker compose -f deploy/compose/compose.yaml run --rm ctl intent-template create low-delay --flex-algo 128
 ```
 
-A path request uses the host token, not the operator token:
+A path request uses the host's certificate, not the operator's. The TE agent maps it to the `lab-host` principal in the policy and decides the request itself:
 
 ```sh
-DDTE_CTL_TOKEN=$(sed -n 's/^DDTE_HOST_TOKEN=//p' deploy/compose/.env) \
-  bin/ddtectl path request 2001:db8:bb::2 --intent-template low-delay --source 2001:db8:aa::2
+bin/ddtectl path request 2001:db8:bb::2 --intent-template low-delay --source 2001:db8:aa::2 \
+  --tls-ca deploy/compose/certs/ca.pem --tls-cert deploy/compose/certs/host-client.pem --tls-key deploy/compose/certs/host-client.key
 ```
+
+`ddte-agent-linux` takes the same three files (`-tls-ca`, `-tls-cert`, `-tls-key`). The host token in `.env` works only against an agent started with `-dev` and no listener certificate.
 
 To publish the dataset again: `docker compose -f deploy/compose/compose.yaml run --rm replay`. To stop and delete everything, including the stored topology: `docker compose -f deploy/compose/compose.yaml down -v`.
 

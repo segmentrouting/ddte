@@ -93,16 +93,10 @@ func TestAuthentication(t *testing.T) {
 	if got := cl.recvErr(t); got != codes.Unauthenticated {
 		t.Errorf("stream with a wrong token: %v", got)
 	}
-	// An identity service that answers with no principal does not let anyone in.
-	e.id.setEmpty(true)
-	if got := unary(hostToken); got != codes.Unauthenticated {
-		t.Errorf("empty principal: %v", got)
-	}
-	e.id.setEmpty(false)
-	// An identity service that cannot be reached is not a bad credential.
-	e.id.setDown(true)
+	// An agent that holds no policy cannot tell a good credential from a bad one.
+	e.pol.set(nil)
 	if got := unary(hostToken); got != codes.Unavailable {
-		t.Errorf("identity down: %v, want Unavailable", got)
+		t.Errorf("no policy held: %v, want Unavailable", got)
 	}
 }
 
@@ -577,8 +571,8 @@ func TestReplay(t *testing.T) {
 	})
 	t.Run("an identity service that is down does not withdraw paths", func(t *testing.T) {
 		cl := reconnect(hostToken, hello(1))
-		e.id.setDown(true)
-		defer e.id.setDown(false)
+		e.pol.set(nil)
+		defer e.pol.set(e.policy)
 		cl.send(&endpointpb.SessionRequest{Payload: &endpointpb.SessionRequest_Replay{Replay: &endpointpb.Replay{Installed: []*endpointpb.InstalledPath{installed(a)}}}})
 		if got := cl.recvErr(t); got != codes.Unavailable {
 			t.Errorf("status %v, want Unavailable", got)
@@ -673,8 +667,8 @@ func TestPollUpdates(t *testing.T) {
 	})
 	t.Run("an identity service that is down does not withdraw paths", func(t *testing.T) {
 		res := installedFor(t, e, "plain", loopback(4))
-		e.id.setDown(true)
-		defer e.id.setDown(false)
+		e.pol.set(nil)
+		defer e.pol.set(e.policy)
 		_, err := e.client.PollUpdates(withToken(t.Context(), hostToken), &endpointpb.PollUpdatesRequest{PathIds: []string{res.GetPathId()}})
 		// The interceptor itself needs the identity service, so the call fails
 		// before the handler; call the handler's logic directly too.

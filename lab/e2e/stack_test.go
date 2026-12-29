@@ -23,6 +23,7 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"gopkg.in/yaml.v3"
@@ -33,7 +34,10 @@ import (
 	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/datasettest"
 	"github.com/segmentrouting/ddte/internal/identity"
+	"github.com/segmentrouting/ddte/internal/mtls"
+	"github.com/segmentrouting/ddte/internal/mtls/mtlstest"
 	"github.com/segmentrouting/ddte/internal/platform"
+	basepolicy "github.com/segmentrouting/ddte/internal/policy"
 	"github.com/segmentrouting/ddte/internal/registry"
 	"github.com/segmentrouting/ddte/internal/replay"
 	"github.com/segmentrouting/ddte/internal/teagent"
@@ -50,6 +54,7 @@ const (
 	opsToken   = "dummy-e2e-ops-token"
 	agentToken = "dummy-e2e-agent-token"
 	hostToken  = "dummy-e2e-host-a-token"
+	hostURI    = "spiffe://ddte.dev/host/host-a"
 )
 
 type syncLog struct {
@@ -125,6 +130,10 @@ func resetBus(t *testing.T) {
 type stack struct {
 	// Agent is the address hosts reach the TE agent at.
 	Agent string
+	// Host is host-a's client certificate, its key and the CA that verifies the
+	// TE agent. The Endpoint API serves mTLS, and the certificate is the
+	// identity the policy maps to host-a.
+	Host mtls.Files
 }
 
 // startStack runs the control plane in this process. The TE agent listens
@@ -153,6 +162,7 @@ func startStack(t *testing.T, agentHost string) stack {
 		{
 			ID: "host-a", Tenant: "lab", Tier: "operator_managed", TokenSHA256: identity.HashToken(hostToken), IntentTemplates: names,
 			SrcPrefix: []string{HostANet}, DestPrefix: []string{HostBNet},
+			Certificates: []basepolicy.CertificateSpec{{SANURI: hostURI}},
 		},
 	}}
 	raw, err := yaml.Marshal(policy)
@@ -240,8 +250,19 @@ func startStack(t *testing.T, agentHost string) stack {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := teagent.ParseConfig([]string{"--dev", "--allow-non-loopback", "--platform", platLis.Addr().String(), "--registry", regLis.Addr().String(),
-		"--templates-file", filepath.Join(t.TempDir(), "templates.pb"), "--attribute-poll", "200ms"},
+	// The Endpoint API serves mTLS; the server certificate names the address
+	// hosts dial. The registry and platform connections stay dev mode here.
+	pki := mtlstest.New(t)
+	var agentIP net.IP
+	if host, _, err := net.SplitHostPort(agentLis.Addr().String()); err == nil {
+		agentIP = net.ParseIP(host)
+	}
+	srv := pki.ServerAt("agent-server", agentIP)
+	hostFiles := pki.Client("host-a", hostURI)
+	cfg, err := teagent.ParseConfig([]string{"--dev", "--platform", platLis.Addr().String(), "--registry", regLis.Addr().String(),
+		"--tls-cert", srv.Cert, "--tls-key", srv.Key, "--tls-client-ca", pki.CAFile,
+		"--templates-file", filepath.Join(t.TempDir(), "templates.pb"), "--policy-file", filepath.Join(t.TempDir(), "policy.pb"),
+		"--attribute-poll", "200ms"},
 		func(k string) string {
 			switch k {
 			case teagent.TokenEnv:
@@ -257,14 +278,18 @@ func startStack(t *testing.T, agentHost string) stack {
 	startGo(t, "the TE agent", func(ctx context.Context) error {
 		return teagent.Run(ctx, agentLis, cfg, os.ReadFile, slog.New(slog.NewTextHandler(&syncLog{}, nil)))
 	})
-	return stack{Agent: agentLis.Addr().String()}
+	return stack{Agent: agentLis.Addr().String(), Host: hostFiles}
 }
 
 // ask requests the path to host-b with an intent template, as host-a would, and waits
 // until the agent has the topology to answer.
 func (s stack) ask(t *testing.T, intentTemplate string) *commonpb.PathResult {
 	t.Helper()
-	conn, err := grpc.NewClient(s.Agent, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	tc, err := mtls.Client(s.Host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := grpc.NewClient(s.Agent, grpc.WithTransportCredentials(credentials.NewTLS(tc)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -272,7 +297,7 @@ func (s stack) ask(t *testing.T, intentTemplate string) *commonpb.PathResult {
 	client := endpointpb.NewEndpointServiceClient(conn)
 	var res *commonpb.PathResult
 	eventually(t, "a path for "+intentTemplate, func() (bool, string) {
-		resp, err := client.RequestPath(withToken(t.Context(), hostToken), &endpointpb.RequestPathRequest{
+		resp, err := client.RequestPath(t.Context(), &endpointpb.RequestPathRequest{
 			Capabilities:    &commonpb.Capabilities{MaxSidDepth: 8, UsidModes: []commonpb.UsidMode{commonpb.UsidMode_USID_MODE_UN, commonpb.UsidMode_USID_MODE_UA}},
 			SourceAddresses: []string{HostASource},
 			Request: &endpointpb.PathRequest{

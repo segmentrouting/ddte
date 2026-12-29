@@ -1,26 +1,28 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The DDTE Authors
 {{- /*
-The certificates for the registry's mTLS listener: its server certificate, the
-TE agent's client certificate and an operator's client certificate, in three
-secrets laid out as cert-manager lays out a Certificate (tls.crt, tls.key,
-ca.crt). The policy maps the clients' names to principals (policy.agent and
-policy.operator in values.yaml).
+The certificates for the registry's and the TE agent's mTLS listeners: the
+registry's server certificate, the TE agent's client certificate for the
+registry, an operator's client certificate, the TE agent's server certificate
+for the Endpoint API and a host's client certificate, in five secrets laid out
+as cert-manager lays out a Certificate (tls.crt, tls.key, ca.crt). The policy
+maps the clients' names to principals (policy.agent, policy.operator and
+policy.host in values.yaml).
 
-By default the chart makes a throwaway dev CA and the three certificates, once,
+By default the chart makes a throwaway dev CA and the five certificates, once,
 and keeps them across upgrades. The CA's key is not kept: nothing needs it after
-the certificates are signed, so a release that lacks any of the three gets a new
-set of all three. To use your own PKI or cert-manager, name all three secrets in
+the certificates are signed, so a release that lacks any of the five gets a new
+set of all five. To use your own PKI or cert-manager, name all five secrets in
 tls.existingSecrets; the chart then generates no certificates.
 */ -}}
 {{- $n := include "ddte.name" . }}
 {{- $ex := .Values.tls.existingSecrets }}
-{{- if or $ex.registry $ex.agent $ex.operator }}
-{{- if not (and $ex.registry $ex.agent $ex.operator) }}
-{{- fail "tls.existingSecrets: name all three of registry, agent and operator, or none" }}
+{{- if or $ex.registry $ex.agent $ex.operator $ex.endpoint $ex.host }}
+{{- if not (and $ex.registry $ex.agent $ex.operator $ex.endpoint $ex.host) }}
+{{- fail "tls.existingSecrets: name all five of registry, agent, operator, endpoint and host, or none" }}
 {{- end }}
 {{- else }}
-{{- $names := dict "registry" (printf "%s-registry-tls" $n) "agent" (printf "%s-agent-tls" $n) "operator" (printf "%s-operator-tls" $n) }}
+{{- $names := dict "registry" (printf "%s-registry-tls" $n) "agent" (printf "%s-agent-tls" $n) "operator" (printf "%s-operator-tls" $n) "endpoint" (printf "%s-endpoint-tls" $n) "host" (printf "%s-host-tls" $n) }}
 {{- $old := dict }}
 {{- $complete := true }}
 {{- range $k, $name := $names }}
@@ -37,10 +39,12 @@ tls.existingSecrets; the chart then generates no certificates.
 {{- else }}
 {{- $ca := genCA "ddte-dev-ca" 3650 }}
 {{- $reg := genSignedCert "ddte-registry" (list "127.0.0.1") (list "localhost" (printf "%s-registry" $n) (printf "%s-registry.%s.svc" $n $.Release.Namespace)) 3650 $ca }}
-{{- /* Helm's certificate functions cannot add a URI name, so the dev client certificates are identified by their subject (CN=ddte-te-agent, CN=ddte-operator); the policy values below match those. The compose stack's dev certificates use SPIFFE URI names. */ -}}
+{{- /* Helm's certificate functions cannot add a URI name, so the dev client certificates are identified by their subject (CN=ddte-te-agent, CN=ddte-operator, CN=ddte-host); the policy values below match those. The compose stack's dev certificates use SPIFFE URI names. */ -}}
 {{- $agent := genSignedCert "ddte-te-agent" nil nil 3650 $ca }}
 {{- $op := genSignedCert "ddte-operator" nil nil 3650 $ca }}
-{{- $out = dict "registry" (dict "ca" $ca.Cert "crt" $reg.Cert "key" $reg.Key) "agent" (dict "ca" $ca.Cert "crt" $agent.Cert "key" $agent.Key) "operator" (dict "ca" $ca.Cert "crt" $op.Cert "key" $op.Key) }}
+{{- $ep := genSignedCert "ddte-te-agent-endpoint" (list "127.0.0.1") (list "localhost" (printf "%s-te-agent" $n) (printf "%s-te-agent.%s.svc" $n $.Release.Namespace)) 3650 $ca }}
+{{- $host := genSignedCert "ddte-host" nil nil 3650 $ca }}
+{{- $out = dict "registry" (dict "ca" $ca.Cert "crt" $reg.Cert "key" $reg.Key) "agent" (dict "ca" $ca.Cert "crt" $agent.Cert "key" $agent.Key) "operator" (dict "ca" $ca.Cert "crt" $op.Cert "key" $op.Key) "endpoint" (dict "ca" $ca.Cert "crt" $ep.Cert "key" $ep.Key) "host" (dict "ca" $ca.Cert "crt" $host.Cert "key" $host.Key) }}
 {{- end }}
 {{- range $k, $name := $names }}
 {{- $c := index $out $k }}

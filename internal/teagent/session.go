@@ -240,7 +240,7 @@ func (s *Service) open(ctx context.Context, caller *commonpb.Principal, h *endpo
 		return nil, invalid("at least one source address is required").status()
 	}
 	// The addresses are checked against policy, never against the peer.
-	if aerr := s.authorizeSession(ctx, caller, sources); aerr != nil {
+	if aerr := s.authorizeSession(caller, sources); aerr != nil {
 		return nil, aerr.status()
 	}
 	sess := &session{

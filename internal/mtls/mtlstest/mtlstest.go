@@ -78,6 +78,12 @@ func (p *PKI) Server(name string, dns ...string) mtls.Files {
 	return p.issue(name, x509.ExtKeyUsageServerAuth, nil, dns)
 }
 
+// ServerAt issues a server certificate that also names the given IP addresses,
+// for a test whose clients dial one.
+func (p *PKI) ServerAt(name string, ips ...net.IP) mtls.Files {
+	return p.issueIPs(name, pkix.Name{CommonName: name}, x509.ExtKeyUsageServerAuth, nil, nil, ips)
+}
+
 // Client issues a client certificate with a URI name, for example
 // "spiffe://ddte.dev/te-agent/a". The subject is a common name that matches
 // no principal, so the URI is what identifies it.
@@ -107,6 +113,10 @@ func (p *PKI) issue(name string, usage x509.ExtKeyUsage, uris []*url.URL, dns []
 }
 
 func (p *PKI) issueFull(name string, subject pkix.Name, usage x509.ExtKeyUsage, uris []*url.URL, dns []string) mtls.Files {
+	return p.issueIPs(name, subject, usage, uris, dns, nil)
+}
+
+func (p *PKI) issueIPs(name string, subject pkix.Name, usage x509.ExtKeyUsage, uris []*url.URL, dns []string, ips []net.IP) mtls.Files {
 	p.t.Helper()
 	p.n++
 	key := newKey(p.t)
@@ -114,7 +124,7 @@ func (p *PKI) issueFull(name string, subject pkix.Name, usage x509.ExtKeyUsage, 
 		SerialNumber: big.NewInt(p.n), Subject: subject,
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour),
 		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{usage},
-		URIs: uris, DNSNames: append([]string{"localhost"}, dns...), IPAddresses: []net.IP{net.IPv4(127, 0, 0, 1), net.IPv6loopback},
+		URIs: uris, DNSNames: append([]string{"localhost"}, dns...), IPAddresses: append([]net.IP{net.IPv4(127, 0, 0, 1), net.IPv6loopback}, ips...),
 	}
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, p.ca, &key.PublicKey, p.key)
 	if err != nil {

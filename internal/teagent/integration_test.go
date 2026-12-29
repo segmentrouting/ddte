@@ -292,7 +292,7 @@ func agentAgainstThePlatform(t *testing.T, set string) {
 
 	// The agent.
 	agentLis := listen(t)
-	cfg, err := ParseConfig([]string{"--dev", "--platform", platLis.Addr().String(), "--registry", regLis.Addr().String(), "--templates-file", filepath.Join(t.TempDir(), "templates.pb"), "--attribute-poll", "200ms"},
+	cfg, err := ParseConfig([]string{"--dev", "--platform", platLis.Addr().String(), "--registry", regLis.Addr().String(), "--templates-file", filepath.Join(t.TempDir(), "templates.pb"), "--policy-file", filepath.Join(t.TempDir(), "policy.pb"), "--attribute-poll", "200ms"},
 		func(k string) string {
 			switch k {
 			case TokenEnv:

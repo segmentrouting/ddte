@@ -73,6 +73,35 @@ func TestAnInvalidFileAtStartupStopsTheRegistry(t *testing.T) {
 	}
 }
 
+// A bad file that stays on disk is logged and counted once, however often the
+// poll finds it; a different bad file is reported on its own.
+func TestAnUnchangedBadFileIsReportedOnce(t *testing.T) {
+	s, path, logs := load(t, true, fileText(1, ""))
+	write(t, path, "version: [")
+	for range 5 {
+		_ = s.Reload()
+	}
+	if got := s.Snapshot().Rejected; got != 1 {
+		t.Errorf("rejected %d times, want 1", got)
+	}
+	if n := strings.Count(logs.String(), "policy file rejected"); n != 1 {
+		t.Errorf("logged %d times, want 1", n)
+	}
+	write(t, path, "version: [[")
+	_ = s.Reload()
+	if got := s.Snapshot().Rejected; got != 2 {
+		t.Errorf("a different bad file: rejected %d, want 2", got)
+	}
+	// Returning to the file being served, and then to the bad one, reports it again.
+	write(t, path, fileText(1, ""))
+	_ = s.Reload()
+	write(t, path, "version: [[")
+	_ = s.Reload()
+	if got := s.Snapshot().Rejected; got != 3 {
+		t.Errorf("rejected %d, want 3", got)
+	}
+}
+
 func TestReloadRules(t *testing.T) {
 	s, path, logs := load(t, true, fileText(1, ""))
 	if s.Current().Version() != 1 {

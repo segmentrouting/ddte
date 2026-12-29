@@ -1,11 +1,10 @@
-DDTE {{ .Chart.AppVersion }} is installed as release "{{ .Release.Name }}" (dev mode: lab use only).
+DDTE {{ .Chart.AppVersion }} is installed as release "{{ .Release.Name }}" (the platform is dev mode: lab use only).
 
 Dataset: {{ .Values.dataset }}{{ if not .Values.replay.enabled }} (replay is off){{ end }}
 
-Get the tokens:
+Get the operator token (the platform still takes one):
 
   export DDTE_CTL_TOKEN=$(kubectl -n {{ .Release.Namespace }} get secret {{ .Release.Name }}-tokens -o jsonpath='{.data.operator-token}' | base64 -d)
-  export DDTE_HOST_TOKEN=$(kubectl -n {{ .Release.Namespace }} get secret {{ .Release.Name }}-tokens -o jsonpath='{.data.host-token}' | base64 -d)
 
 Reach the platform, the registry (intent templates, colors) and the TE agent from your machine:
 
@@ -20,6 +19,8 @@ The registry serves mTLS only. ddtectl reaches it with the operator certificate 
   kubectl -n {{ .Release.Namespace }} get secret {{ default (printf "%s-operator-tls" .Release.Name) .Values.tls.existingSecrets.operator }} -o jsonpath='{.data.tls\.key}' | base64 -d > operator.key
   kubectl -n {{ .Release.Namespace }} get secret {{ default (printf "%s-operator-tls" .Release.Name) .Values.tls.existingSecrets.operator }} -o jsonpath='{.data.ca\.crt}' | base64 -d > ca.crt
   export DDTE_CTL_TLS_CA=ca.crt DDTE_CTL_TLS_CERT=operator.crt DDTE_CTL_TLS_KEY=operator.key
+
+The TE agent's Endpoint API serves mTLS too. A path request presents the host certificate, which the policy maps to the lab-host principal; take it from the secret {{ default (printf "%s-host-tls" .Release.Name) .Values.tls.existingSecrets.host }} the same way, and pass --tls-ca, --tls-cert and --tls-key to ddtectl path request. The host token (host-token in the tokens secret) works only against an agent run in dev mode without a listener certificate.
 
 Or run ddtectl inside the cluster (the smoke test does, with the operator
 certificate mounted from that secret):

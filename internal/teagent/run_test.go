@@ -26,6 +26,7 @@ import (
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/datasettest"
 	"github.com/segmentrouting/ddte/internal/identity"
+	"github.com/segmentrouting/ddte/internal/policy"
 )
 
 func envOf(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
@@ -53,7 +54,7 @@ func TestParseConfig(t *testing.T) {
 	}{
 		{name: "defaults", args: []string{"-dev"}, env: tok,
 			check: func(c AgentConfig) bool {
-				return c.Listen == "127.0.0.1:8444" && c.Platform == "127.0.0.1:8443" && c.AttributePoll == 30*time.Second && c.Registry == "127.0.0.1:8445" && c.PlatformAttributes && c.TemplatesFile == "ddte-te-agent-templates.pb" && c.PlatformToken == "dummy-token"
+				return c.Listen == "127.0.0.1:8444" && c.Platform == "127.0.0.1:8443" && c.AttributePoll == 30*time.Second && c.Registry == "127.0.0.1:8445" && c.PlatformAttributes && c.TemplatesFile == "ddte-te-agent-templates.pb" && c.PolicyFile == "ddte-te-agent-policy.pb" && c.PlatformToken == "dummy-token"
 			}},
 		{name: "flag beats environment beats file", args: []string{"-config", "c.yaml", "-platform", "flag:1"},
 			env:  merge(map[string]string{"DDTE_TE_AGENT_PLATFORM": "env:2", "DDTE_TE_AGENT_ATTRIBUTE_POLL": "5s", "DDTE_TE_AGENT_DEV": "true"}),
@@ -61,7 +62,14 @@ func TestParseConfig(t *testing.T) {
 			check: func(c AgentConfig) bool {
 				return c.Platform == "flag:1" && c.AttributePoll == 5*time.Second && c.LeaseDuration == 2*time.Minute && c.Registry == "reg:9"
 			}},
-		{name: "not dev mode", args: nil, env: tok, wantErr: "only dev mode"},
+		{name: "not dev mode needs the registry certificate", args: nil, env: tok, wantErr: "registry connection needs mTLS"},
+		{name: "not dev mode needs the listener certificate", args: []string{"-registry-tls-ca", "ca", "-registry-tls-cert", "c", "-registry-tls-key", "k"},
+			env: map[string]string{TokenEnv: "x"}, wantErr: "Endpoint API needs mTLS"},
+		{name: "not dev mode with every certificate", args: []string{"-registry-tls-ca", "ca", "-registry-tls-cert", "c", "-registry-tls-key", "k", "-tls-client-ca", "x"},
+			env: map[string]string{TokenEnv: "x"}, wantErr: "go together"},
+		{name: "mTLS outside dev mode, non-loopback", args: []string{"-listen", "0.0.0.0:9", "-registry-tls-ca", "ca", "-registry-tls-cert", "c", "-registry-tls-key", "k", "-tls-client-ca", "ca", "-tls-cert", "c", "-tls-key", "k"},
+			env: map[string]string{TokenEnv: "x"}, check: func(c AgentConfig) bool { return !c.Dev && c.listenFiles().Complete() && c.Listen == "0.0.0.0:9" }},
+		{name: "no policy file", args: []string{"-dev", "-policy-file", ""}, env: tok, wantErr: "policy-file is required"},
 		{name: "no token", args: []string{"-dev"}, env: map[string]string{RegistryTokenEnv: "x"}, wantErr: TokenEnv},
 		{name: "no registry credential", args: []string{"-dev"}, env: map[string]string{TokenEnv: "x"}, wantErr: RegistryTokenEnv},
 		{name: "a registry certificate needs no registry token", args: []string{"-dev", "-registry-tls-ca", "ca", "-registry-tls-cert", "c", "-registry-tls-key", "k"},
@@ -175,6 +183,13 @@ func startRegistry(t *testing.T, names []string) string {
 	reg := newFakeRegistry()
 	srv := grpc.NewServer()
 	registrypb.RegisterIntentTemplateServiceServer(srv, reg)
+	pol, err := policy.NewPolicy(policyFor(names))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pr := newFakePolicyRegistry()
+	pr.msgs <- &registrypb.WatchPolicyResponse{Policy: pol.Proto(true)}
+	registrypb.RegisterPolicyServiceServer(srv, pr)
 	lis, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -195,7 +210,7 @@ func TestRunServesEndpointsFromThePlatformAndTheRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := AgentConfig{Dev: true, Platform: platform, PlatformToken: agentToken, Registry: registry, PlatformAttributes: true,
-		AttributePoll: time.Hour, TemplatesFile: filepath.Join(t.TempDir(), "templates.pb"), Listen: lis.Addr().String()}
+		AttributePoll: time.Hour, TemplatesFile: filepath.Join(t.TempDir(), "templates.pb"), PolicyFile: filepath.Join(t.TempDir(), "policy.pb"), Listen: lis.Addr().String()}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- Run(ctx, lis, cfg, nil, quiet) }()
@@ -258,7 +273,7 @@ func TestRunWithoutPlatformAttributesIsReadyWithATemplateSet(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := AgentConfig{Dev: true, Platform: platform, PlatformToken: agentToken, Registry: registry, PlatformAttributes: false,
-		AttributePoll: time.Hour, TemplatesFile: filepath.Join(t.TempDir(), "templates.pb"), Listen: lis.Addr().String()}
+		AttributePoll: time.Hour, TemplatesFile: filepath.Join(t.TempDir(), "templates.pb"), PolicyFile: filepath.Join(t.TempDir(), "policy.pb"), Listen: lis.Addr().String()}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- Run(ctx, lis, cfg, nil, quiet) }()

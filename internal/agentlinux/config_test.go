@@ -56,7 +56,14 @@ func TestParseConfig(t *testing.T) {
 					t.Errorf("%+v", c)
 				}
 			}},
-		{name: "dev mode is required", args: []string{"-routes-file", "r.yaml"}, env: tok, err: "dev mode"},
+		{name: "outside dev mode mTLS is required", args: []string{"-routes-file", "r.yaml"}, env: tok, err: "needs mTLS"},
+		{name: "mTLS outside dev mode needs no token and any address", args: []string{"-routes-file", "r.yaml", "-agents", "10.0.0.5:8444", "-tls-ca", "ca", "-tls-cert", "c", "-tls-key", "k"},
+			check: func(t *testing.T, c Config) {
+				if !c.tlsFiles().Complete() || c.Dev {
+					t.Errorf("%+v", c)
+				}
+			}},
+		{name: "part of a client certificate", args: []string{"-dev", "-routes-file", "r.yaml", "-tls-cert", "c"}, env: tok, err: "go together"},
 		{name: "the token is required", args: []string{"-dev", "-routes-file", "r.yaml"}, err: TokenEnv},
 		{name: "a routes file is required", args: []string{"-dev"}, env: tok, err: "routes-file"},
 		{name: "a non-loopback agent is refused", args: []string{"-dev", "-routes-file", "r.yaml", "-agents", "10.0.0.5:8444"}, env: tok, err: "not loopback"},
