@@ -20,14 +20,6 @@ import (
 	"github.com/segmentrouting/ddte/internal/registry/store"
 )
 
-// AgentMetadata is the gRPC metadata key a caller names itself in; see
-// package caller. Each change is logged with the name, and it is stored as the
-// reservation's last_changed_by.
-const AgentMetadata = caller.AgentMetadata
-
-// devAgent is the name recorded when a caller gives none.
-const devAgent = caller.DevAgent
-
 // Service is the bandwidth registry's gRPC service: Reserve, Resize, Move,
 // Release and Confirm. WatchAvailable and WatchPreemptions arrive with the
 // streams (roadmap 20, package 3) and answer UNIMPLEMENTED until then.

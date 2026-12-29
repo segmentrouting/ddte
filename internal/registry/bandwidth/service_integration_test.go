@@ -19,11 +19,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/registry/caller"
 	"github.com/segmentrouting/ddte/internal/registry/store"
 )
 
@@ -116,7 +116,7 @@ func lbc(key string, bps, capacity uint64) *registrypb.LinkBandwidth {
 }
 
 func as(agent string) context.Context {
-	return metadata.NewIncomingContext(context.Background(), metadata.Pairs(AgentMetadata, agent))
+	return caller.NewContext(context.Background(), caller.Caller{ID: agent, Agent: true})
 }
 
 func (e *env) reserve(owner *commonpb.ReservationOwner, setup, hold uint32, links ...*registrypb.LinkBandwidth) *registrypb.ReserveResponse {

@@ -16,8 +16,10 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/segmentrouting/ddte/internal/config"
+	"github.com/segmentrouting/ddte/internal/mtls"
 	"github.com/segmentrouting/ddte/internal/registry/bandwidth"
 	"github.com/segmentrouting/ddte/internal/registry/group"
+	"github.com/segmentrouting/ddte/internal/registry/policy"
 )
 
 // bandwidthOptions is the part of the configuration the bandwidth registry
@@ -41,13 +43,25 @@ func (c Config) groupOptions() group.Options {
 type Config struct {
 	// Listen is the gRPC listen address.
 	Listen string `yaml:"listen"`
-	// Dev turns on dev mode: a loopback listener with no transport security.
-	// It is the only mode implemented so far; mTLS and the registry's roles
-	// arrive with the basic policy.
+	// Dev turns on dev mode: static tokens from the policy file are accepted,
+	// and with no TLS files the listener is plaintext and must be loopback.
+	// Without it the registry serves mTLS only and takes identities from
+	// client certificates.
 	Dev bool `yaml:"dev"`
-	// AllowNonLoopback lets dev mode listen beyond loopback. Dev mode has no
-	// transport security, so this is for lab use only.
+	// AllowNonLoopback lets a dev-mode plaintext listener bind beyond
+	// loopback. For lab use only.
 	AllowNonLoopback bool `yaml:"allow-non-loopback"`
+	// PolicyFile is the basic policy: the principals, their roles and
+	// certificate identities. The registry polls it and reloads on SIGHUP.
+	PolicyFile string `yaml:"policy-file"`
+	// PolicyPoll is how often the policy file is checked for a change.
+	PolicyPoll time.Duration `yaml:"policy-poll"`
+	// TLSCert, TLSKey and TLSClientCA make the listener mTLS: TLS 1.3, and a
+	// client certificate required and verified against TLSClientCA. Needed
+	// outside dev mode; in dev mode all three or none.
+	TLSCert     string `yaml:"tls-cert"`
+	TLSKey      string `yaml:"tls-key"`
+	TLSClientCA string `yaml:"tls-client-ca"`
 	// PostgresDSN is the registry's own database. It can hold a password, so
 	// prefer the environment variable (DDTE_REGISTRY_POSTGRES_DSN) to the
 	// flag, which shows in process lists. It is never logged.
@@ -89,6 +103,7 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 		EventRetention:   bandwidth.DefaultEventRetention,
 		CapacityHoldDown: bandwidth.DefaultCapacityHoldDown,
 		DesignationLease: group.DefaultLease,
+		PolicyPoll:       policy.DefaultPoll,
 	}
 	str := func(p *string) func(string) error { return func(v string) error { *p = v; return nil } }
 	boolean := func(p *bool) func(string) error {
@@ -107,6 +122,11 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 		{Name: "event-retention", Usage: "how long preemption and expiry events are kept (default 24h)", Set: duration(&cfg.EventRetention)},
 		{Name: "capacity-hold-down", Usage: "how long a link's capacity must stay below what is held before reservations are preempted (default 5m)", Set: duration(&cfg.CapacityHoldDown)},
 		{Name: "platform", Usage: "ddte-platform address, optional: checks operator attribute names in intent templates", Set: str(&cfg.Platform)},
+		{Name: "policy-file", Usage: "the basic policy file: principals, roles and certificate identities", Set: str(&cfg.PolicyFile)},
+		{Name: "policy-poll", Usage: "how often the policy file is checked for a change (default 10s)", Set: duration(&cfg.PolicyPoll)},
+		{Name: "tls-cert", Usage: "server certificate (PEM)", Set: str(&cfg.TLSCert)},
+		{Name: "tls-key", Usage: "server private key (PEM)", Set: str(&cfg.TLSKey)},
+		{Name: "tls-client-ca", Usage: "CA bundle that verifies client certificates", Set: str(&cfg.TLSClientCA)},
 		{Name: "designation-lease", Usage: "how long an association group's designated agent keeps its designation without renewing (default 30s)", Set: duration(&cfg.DesignationLease)},
 	}
 	err := config.Load("ddte-registry", "DDTE_REGISTRY_", keys, args, getenv, readFile, func(d *yaml.Decoder) error {
@@ -123,18 +143,25 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 // Validate rejects settings that cannot work or that would expose the dev-mode
 // listener by accident.
 func (c Config) Validate() error {
-	if !c.Dev {
-		return errors.New("only dev mode is implemented so far: pass -dev")
+	tls := mtls.Files{Cert: c.TLSCert, Key: c.TLSKey, CA: c.TLSClientCA}
+	if !c.Dev && !tls.Complete() {
+		return errors.New("outside dev mode the registry needs -tls-cert, -tls-key and -tls-client-ca: it serves mTLS only")
+	}
+	if tls.Set() && !tls.Complete() {
+		return errors.New("-tls-cert, -tls-key and -tls-client-ca go together")
+	}
+	if c.PolicyFile == "" {
+		return errors.New("the registry needs -policy-file: every method checks the caller's role against it")
 	}
 	for name, d := range map[string]time.Duration{
-		"sweep-interval": c.SweepInterval, "event-retention": c.EventRetention, "capacity-hold-down": c.CapacityHoldDown, "designation-lease": c.DesignationLease,
+		"policy-poll": c.PolicyPoll, "sweep-interval": c.SweepInterval, "event-retention": c.EventRetention, "capacity-hold-down": c.CapacityHoldDown, "designation-lease": c.DesignationLease,
 	} {
 		if d <= 0 {
 			return fmt.Errorf("%s must be positive, got %s", name, d)
 		}
 	}
 	if c.Platform != "" && c.PlatformToken == "" {
-		return fmt.Errorf("dev mode needs the platform token in the environment variable %s when a platform is configured", PlatformTokenEnv)
+		return fmt.Errorf("the platform connection runs in dev mode and needs the platform token in the environment variable %s when a platform is configured", PlatformTokenEnv)
 	}
 	if c.PostgresDSN == "" {
 		return errors.New("the registry needs -postgres-dsn: its state lives in its own database")
@@ -143,8 +170,8 @@ func (c Config) Validate() error {
 	if err != nil {
 		return fmt.Errorf("listen %q: %w", c.Listen, err)
 	}
-	if !c.AllowNonLoopback && !config.IsLoopback(host) {
-		return fmt.Errorf("listen %q is not loopback; dev mode binds to loopback unless -allow-non-loopback is set", c.Listen)
+	if !tls.Complete() && !c.AllowNonLoopback && !config.IsLoopback(host) {
+		return fmt.Errorf("listen %q is not loopback; a plaintext dev-mode listener binds to loopback unless -allow-non-loopback is set", c.Listen)
 	}
 	return nil
 }

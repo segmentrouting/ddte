@@ -19,7 +19,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials/insecure"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/status"
 
@@ -62,12 +61,12 @@ func TestRegistryServesHealthAndStops(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := Config{Dev: true, PostgresDSN: dsn(t), PostgresSchema: schemaName(t)}
+	cfg := devConfig(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- Serve(ctx, lis, cfg, quiet()) }()
 
-	conn, err := grpc.NewClient(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := dialDev(lis, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,12 +118,12 @@ func TestShutdownEndsOpenStreamsCleanly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := Config{Dev: true, PostgresDSN: dsn(t), PostgresSchema: schemaName(t)}
+	cfg := devConfig(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- Serve(ctx, lis, cfg, quiet()) }()
 
-	conn, err := grpc.NewClient(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := dialDev(lis, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +174,7 @@ func TestRegistryServesGroups(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := Config{Dev: true, PostgresDSN: dsn(t), PostgresSchema: schemaName(t)}
+	cfg := devConfig(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- Serve(ctx, lis, cfg, quiet()) }()
@@ -185,7 +184,7 @@ func TestRegistryServesGroups(t *testing.T) {
 			t.Errorf("Serve = %v", err)
 		}
 	}()
-	conn, err := grpc.NewClient(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := dialDev(lis, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +204,12 @@ func TestRegistryServesGroups(t *testing.T) {
 	if g, err := gc.GetDesignation(cctx, &registrypb.GetDesignationRequest{Key: key}); err != nil || g.GetDesignatedAgentAddress() != "a.example.net:9000" {
 		t.Fatalf("GetDesignation = %v, %v", g, err)
 	}
-	l, err := registrypb.NewRegistryViewServiceClient(conn).ListAssociationGroups(cctx, &registrypb.ListAssociationGroupsRequest{})
+	opsConn, err := dialDev(lis, opsToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = opsConn.Close() }() // nothing to lose on close
+	l, err := registrypb.NewRegistryViewServiceClient(opsConn).ListAssociationGroups(cctx, &registrypb.ListAssociationGroupsRequest{})
 	if err != nil || len(l.GetGroups()) != 1 {
 		t.Fatalf("ListAssociationGroups = %v, %v", l, err)
 	}
@@ -217,7 +221,7 @@ func TestRegistryServesTemplatesAndColors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := Config{Dev: true, PostgresDSN: dsn(t), PostgresSchema: schemaName(t)}
+	cfg := devConfig(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- Serve(ctx, lis, cfg, quiet()) }()
@@ -227,7 +231,7 @@ func TestRegistryServesTemplatesAndColors(t *testing.T) {
 			t.Errorf("Serve = %v", err)
 		}
 	}()
-	conn, err := grpc.NewClient(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := dialDev(lis, opsToken)
 	if err != nil {
 		t.Fatal(err)
 	}

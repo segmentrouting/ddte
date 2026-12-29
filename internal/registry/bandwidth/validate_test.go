@@ -11,12 +11,12 @@ import (
 	"time"
 
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/registry/caller"
 )
 
 func lb(key string, bps uint64) *registrypb.LinkBandwidth {
@@ -146,27 +146,11 @@ func TestValidateTimes(t *testing.T) {
 }
 
 func TestAgentName(t *testing.T) {
-	ctx := func(v ...string) context.Context {
-		return metadata.NewIncomingContext(context.Background(), metadata.MD{AgentMetadata: v})
+	if got := agentName(context.Background()); got != "" {
+		t.Errorf("an unauthenticated call has the name %q", got)
 	}
-	for _, tc := range []struct {
-		name string
-		ctx  context.Context
-		want string
-	}{
-		{"none", context.Background(), devAgent},
-		{"named", ctx("te-agent-1"), "te-agent-1"},
-		{"trimmed", ctx("  te-agent-1 "), "te-agent-1"},
-		{"empty", ctx(""), devAgent},
-		{"too long", ctx(strings.Repeat("a", MaxAgentNameBytes+1)), devAgent},
-		{"longest", ctx(strings.Repeat("a", MaxAgentNameBytes)), strings.Repeat("a", MaxAgentNameBytes)},
-		{"control character", ctx("a\nb"), devAgent},
-		{"not ASCII", ctx("agênt"), devAgent},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := agentName(tc.ctx); got != tc.want {
-				t.Errorf("agentName = %q, want %q", got, tc.want)
-			}
-		})
+	ctx := caller.NewContext(context.Background(), caller.Caller{ID: "te-agent-1", Agent: true})
+	if got := agentName(ctx); got != "te-agent-1" {
+		t.Errorf("agentName = %q, want te-agent-1", got)
 	}
 }

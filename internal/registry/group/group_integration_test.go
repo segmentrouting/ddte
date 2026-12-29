@@ -18,7 +18,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
@@ -83,7 +82,7 @@ func newEnv(t *testing.T, opts Options) *env {
 }
 
 func as(agent string) context.Context {
-	return metadata.NewIncomingContext(context.Background(), metadata.Pairs(caller.AgentMetadata, agent))
+	return caller.NewContext(context.Background(), caller.Caller{ID: agent, Agent: true})
 }
 
 func gkey(id string) *registrypb.AssociationKey {
