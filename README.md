@@ -1,16 +1,20 @@
 # DDTE
 
-This repository currently holds two projects that work together:
+This repository builds open-source software for OPEN, a framework for running SRv6 networks. It currently holds two projects that work together: DDTE, which provides OPEN's Engineer function, and the platform, an infrastructure platform for SDN applications, including the ones that will provide OPEN's Observe and Plan functions.
 
-1. **DDTE** (Decentralized Disaggregated Traffic Engineering), an open-source SRv6 traffic-engineering app, and the current primary focus of this repository.
+## Key concepts
 
-2. **The platform**, a use-case-agnostic SDN platform that DDTE and future apps plug into. Each use case can be thought of as an app, and WAN traffic engineering is the first. Eventually this infrastructure platform will move into its own repository.
+**OPEN** (Observe, Plan, and Engineer SRv6 Networks), described in [draft-clad-srv6ops-open](https://datatracker.ietf.org/doc/draft-clad-srv6ops-open/), is a framework of three functions for running an SRv6 infrastructure:
 
-- **DDTE** runs on its own. Distributed, topology-aware TE agents learn topology straight from the network and compute paths close to the headends they serve, and one central service, `ddte-registry`, holds the bandwidth and group registries and the intent templates.
+- **Observe**: measure the network from its data plane, with counters per locator on every node and per segment list on every headend, and STAMP probes for delay, loss and liveness.
+- **Plan**: capacity planning and what-if analysis for maintenance and growth, run on the demand matrix those counters give ([draft-williams-srv6ops-srv6-ddm](https://datatracker.ietf.org/doc/draft-williams-srv6ops-srv6-ddm/)).
+- **Engineer**: keep most traffic on IGP shortest paths, and steer the rest with Flex-Algo, SR Policies, tactical TE and auto-bandwidth, with paths computed by decentralized TE agents.
 
-- **The platform** extends DDTE and hosts other SDN apps: central topology collection (BGP and BGP-LS through BMP), operator-defined attributes, identity and policy, telemetry and analytics. DDTE never depends on it. With it, DDTE gains, for example, constraints on operator attributes and the central BGP tables for egress and internet TE.
+**DDTE** (Decentralized Disaggregated Traffic Engineering) is the distributed traffic-engineering app that provides OPEN's Engineer function, and the current primary focus of this repository. It is the open-source implementation of the architecture in [draft-sidor-spring-ddte](https://datatracker.ietf.org/doc/draft-sidor-spring-ddte/). DDTE runs on its own: distributed, topology-aware TE agents learn topology straight from the network and compute paths close to the headends they serve, and one central service, `ddte-registry`, holds the bandwidth and group registries and the intent templates. WAN traffic engineering is its first use case.
 
-DDTE is the open-source implementation of the DDTE architecture in [draft-sidor-spring-ddte](https://datatracker.ietf.org/doc/draft-sidor-spring-ddte/), within the OPEN framework (Observe, Plan, and Engineer SRv6 Networks) of [draft-clad-srv6ops-open](https://datatracker.ietf.org/doc/draft-clad-srv6ops-open/): DDTE is the core of Engineer, and the platform carries Observe and Plan. The [high-level design](docs/hld.md) explains how DDTE, the platform and OPEN fit together.
+**The platform** is an infrastructure platform for building SDN applications independent of their use case, including the apps that will provide OPEN's Observe and Plan functions. It offers central topology collection (BGP and BGP-LS through BMP), operator-defined attributes, identity and policy, telemetry and analytics, and each use case can be thought of as an app on it. DDTE never depends on the platform. With it, DDTE gains, for example, constraints on operator attributes and the central BGP tables for egress and internet TE. Eventually the platform will move into its own repository.
+
+The [high-level design](docs/hld.md) explains how OPEN, DDTE and the platform fit together.
 
 **Status (December 28, 2026):** pre-release, building v1.0 components.
 
