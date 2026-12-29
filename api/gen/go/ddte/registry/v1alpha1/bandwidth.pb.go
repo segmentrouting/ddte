@@ -1037,10 +1037,16 @@ func (x *LinkAvailability) GetAvailableBps() []uint64 {
 
 type WatchAvailableResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Increases with every change.
+	// Increases with every message the registry process sends, in send order.
+	// It is only an ordering within one registry process: a watcher never
+	// compares versions across a reconnect or a restart.
 	Version uint64 `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"`
-	// True for the first message, which lists every link; later messages list
-	// only the links that changed.
+	// True for the first message of every stream, which lists every link and
+	// replaces everything the watcher knows, whatever its version. Later
+	// messages list only the links that changed, each with its current values
+	// (not a delta). A link no agent has reported a capacity for is left out.
+	// A watcher that falls behind is closed with RESOURCE_EXHAUSTED and
+	// reconnects for a fresh snapshot.
 	Snapshot      bool                `protobuf:"varint,2,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
 	Links         []*LinkAvailability `protobuf:"bytes,3,rep,name=links,proto3" json:"links,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1134,11 +1140,19 @@ func (*WatchPreemptionsRequest) Descriptor() ([]byte, []int) {
 	return file_ddte_registry_v1alpha1_bandwidth_proto_rawDescGZIP(), []int{17}
 }
 
+// WatchPreemptionsResponse is one reservation released without its holder
+// asking. Every subscriber gets every event created after it subscribed.
+// There is no resume cursor, so after any (re)connect an agent calls Confirm
+// for the reservations it holds and treats each one reported missing as
+// released, sending its client a PathUpdate.
 type WatchPreemptionsResponse struct {
 	state protoimpl.MessageState     `protogen:"open.v1"`
 	Owner *v1alpha1.ReservationOwner `protobuf:"bytes,1,opt,name=owner,proto3" json:"owner,omitempty"`
-	// For REASON_PREEMPTED: the setup priority of the reservation that
-	// preempted it. Unset for REASON_LEASE_EXPIRED.
+	// For REASON_PREEMPTED by another reservation: the setup priority of the
+	// reservation that preempted it. Zero, meaning unset, for
+	// REASON_LEASE_EXPIRED and for a preemption after a capacity cut, which no
+	// reservation caused. Zero is also a valid priority, so only the reason
+	// tells an expiry from a priority-0 preemption.
 	PreemptingPriority uint32   `protobuf:"varint,2,opt,name=preempting_priority,json=preemptingPriority,proto3" json:"preempting_priority,omitempty"`
 	LinkKeys           []string `protobuf:"bytes,3,rep,name=link_keys,json=linkKeys,proto3" json:"link_keys,omitempty"`
 	// Why the reservation was released: REASON_PREEMPTED, or

@@ -51,13 +51,17 @@ func (c *clock) advance(d time.Duration) {
 }
 
 type env struct {
-	t   *testing.T
-	svc *Service
-	st  *store.Store
-	clk *clock
+	t      *testing.T
+	svc    *Service
+	st     *store.Store
+	clk    *clock
+	dsn    string
+	schema string
 }
 
-func newEnv(t *testing.T) *env {
+func newEnv(t *testing.T) *env { return newEnvOpts(t, Options{}) }
+
+func newEnvOpts(t *testing.T, opts Options) *env {
 	t.Helper()
 	dsn := os.Getenv(dsnEnv)
 	if dsn == "" {
@@ -72,13 +76,26 @@ func newEnv(t *testing.T) *env {
 		defer func() { _ = conn.Close(context.Background()) }() // nothing to lose on close
 		_, _ = conn.Exec(context.Background(), "DROP SCHEMA IF EXISTS "+schema+" CASCADE")
 	})
-	clk := &clock{t: time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)}
-	st, err := store.Open(context.Background(), store.Options{DSN: dsn, Schema: schema, Now: clk.now})
-	if err != nil {
-		t.Fatal(err)
+	e := &env{t: t, dsn: dsn, schema: schema,
+		clk: &clock{t: time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)}}
+	e.open(opts)
+	return e
+}
+
+// open (re)opens the registry's store and service on the env's schema and
+// clock, as a restarted registry would.
+func (e *env) open(opts Options) {
+	e.t.Helper()
+	if opts.Tick == nil {
+		opts.Tick = func(time.Duration) (<-chan time.Time, func()) { return make(chan time.Time), func() {} }
 	}
-	t.Cleanup(st.Close)
-	return &env{t: t, svc: New(st, slog.New(slog.NewTextHandler(io.Discard, nil))), st: st, clk: clk}
+	st, err := store.Open(context.Background(), store.Options{DSN: e.dsn, Schema: e.schema, Now: e.clk.now})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.t.Cleanup(st.Close)
+	e.st = st
+	e.svc = NewWith(st, slog.New(slog.NewTextHandler(io.Discard, nil)), opts)
 }
 
 func pol(color uint32, endpoint string) *commonpb.ReservationOwner {
@@ -157,24 +174,24 @@ func shortfalls(r *registrypb.Refusal) map[string]uint64 {
 	return m
 }
 
-type event struct {
+type eventRow struct {
 	ownerKey string
 	priority int16
 	links    []string
 	reason   int16
 }
 
-func (e *env) events() []event {
+func (e *env) events() []eventRow {
 	e.t.Helper()
 	rs, err := e.st.Pool().Query(context.Background(),
-		`SELECT owner_key, preempting_priority, link_keys, reason FROM reservation_events ORDER BY id`)
+		`SELECT owner_key, coalesce(preempting_priority, -1), link_keys, reason FROM reservation_events ORDER BY id`)
 	if err != nil {
 		e.t.Fatal(err)
 	}
 	defer rs.Close()
-	var out []event
+	var out []eventRow
 	for rs.Next() {
-		var ev event
+		var ev eventRow
 		if err := rs.Scan(&ev.ownerKey, &ev.priority, &ev.links, &ev.reason); err != nil {
 			e.t.Fatal(err)
 		}

@@ -46,11 +46,15 @@ func Serve(ctx context.Context, lis net.Listener, cfg Config, log *slog.Logger) 
 
 	srv := grpc.NewServer()
 	healthpb.RegisterHealthServer(srv, health{st})
-	registrypb.RegisterBandwidthServiceServer(srv, bandwidth.New(st, log))
+	bw := bandwidth.NewWith(st, log, cfg.bandwidthOptions())
+	registrypb.RegisterBandwidthServiceServer(srv, bw)
 	log.Warn("DEV MODE: plaintext gRPC and no caller authentication; never use this outside a lab",
 		"listen", lis.Addr().String())
 	if err := runner.RunAll(ctx, []func(context.Context) error{
 		func(ctx context.Context) error { return runner.ServeGRPC(ctx, srv, lis) },
+		// The streams and the sweep. When ctx ends, Run ends every stream, so
+		// the graceful stop above does not wait on them.
+		bw.Run,
 	}); err != nil {
 		return err
 	}

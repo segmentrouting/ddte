@@ -7,12 +7,27 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 )
 
 func env(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 
 func file(content string) func(string) ([]byte, error) {
 	return func(string) ([]byte, error) { return []byte(content), nil }
+}
+
+// withDefaults fills in the durations a Config has when nothing sets them.
+func withDefaults(c Config) Config {
+	if c.SweepInterval == 0 {
+		c.SweepInterval = 10 * time.Second
+	}
+	if c.EventRetention == 0 {
+		c.EventRetention = 24 * time.Hour
+	}
+	if c.CapacityHoldDown == 0 {
+		c.CapacityHoldDown = 5 * time.Minute
+	}
+	return c
 }
 
 func TestParseConfig(t *testing.T) {
@@ -26,26 +41,35 @@ func TestParseConfig(t *testing.T) {
 		wantErr string
 	}{
 		{name: "flags only", args: []string{"-dev", "-postgres-dsn", dsn},
-			want: Config{Listen: "127.0.0.1:8444", Dev: true, PostgresDSN: dsn}},
+			want: withDefaults(Config{Listen: "127.0.0.1:8444", Dev: true, PostgresDSN: dsn})},
 		{name: "environment", env: map[string]string{"DDTE_REGISTRY_DEV": "true", "DDTE_REGISTRY_POSTGRES_DSN": dsn},
-			want: Config{Listen: "127.0.0.1:8444", Dev: true, PostgresDSN: dsn}},
+			want: withDefaults(Config{Listen: "127.0.0.1:8444", Dev: true, PostgresDSN: dsn})},
 		{name: "flag beats environment beats file",
 			args: []string{"-config", "c.yaml", "-postgres-schema", "flag"},
 			env:  map[string]string{"DDTE_REGISTRY_POSTGRES_SCHEMA": "env", "DDTE_REGISTRY_LISTEN": "127.0.0.1:9000"},
 			file: "dev: true\npostgres-dsn: " + dsn + "\npostgres-schema: file\nlisten: 127.0.0.1:1\n",
-			want: Config{Listen: "127.0.0.1:9000", Dev: true, PostgresDSN: dsn, PostgresSchema: "flag"}},
+			want: withDefaults(Config{Listen: "127.0.0.1:9000", Dev: true, PostgresDSN: dsn, PostgresSchema: "flag"})},
 		{name: "bare -dev does not swallow the next flag", args: []string{"-dev", "-listen", "[::1]:9"},
 			file: "postgres-dsn: " + dsn + "\n", env: map[string]string{"DDTE_REGISTRY_CONFIG": "c.yaml"},
-			want: Config{Listen: "[::1]:9", Dev: true, PostgresDSN: dsn}},
+			want: withDefaults(Config{Listen: "[::1]:9", Dev: true, PostgresDSN: dsn})},
 		{name: "not dev mode", args: []string{"-postgres-dsn", dsn}, wantErr: "only dev mode"},
 		{name: "no database", args: []string{"-dev"}, wantErr: "postgres-dsn"},
 		{name: "non-loopback refused", args: []string{"-dev", "-postgres-dsn", dsn, "-listen", "0.0.0.0:8444"}, wantErr: "not loopback"},
 		{name: "empty host means all interfaces and is refused", args: []string{"-dev", "-postgres-dsn", dsn, "-listen", ":8444"}, wantErr: "not loopback"},
 		{name: "non-loopback allowed explicitly", args: []string{"-dev", "-postgres-dsn", dsn, "-listen", "10.0.0.1:8444", "-allow-non-loopback"},
-			want: Config{Listen: "10.0.0.1:8444", Dev: true, PostgresDSN: dsn, AllowNonLoopback: true}},
+			want: withDefaults(Config{Listen: "10.0.0.1:8444", Dev: true, PostgresDSN: dsn, AllowNonLoopback: true})},
 		{name: "localhost is loopback", args: []string{"-dev", "-postgres-dsn", dsn, "-listen", "localhost:8444"},
-			want: Config{Listen: "localhost:8444", Dev: true, PostgresDSN: dsn}},
+			want: withDefaults(Config{Listen: "localhost:8444", Dev: true, PostgresDSN: dsn})},
 		{name: "listen without a port", args: []string{"-dev", "-postgres-dsn", dsn, "-listen", "127.0.0.1"}, wantErr: "listen"},
+		{name: "durations from a file, the environment and a flag",
+			args: []string{"-config", "c.yaml", "-capacity-hold-down", "90s"},
+			env:  map[string]string{"DDTE_REGISTRY_EVENT_RETENTION": "48h"},
+			file: "dev: true\npostgres-dsn: " + dsn + "\nsweep-interval: 2s\ncapacity-hold-down: 1m\n",
+			want: Config{Listen: "127.0.0.1:8444", Dev: true, PostgresDSN: dsn,
+				SweepInterval: 2 * time.Second, EventRetention: 48 * time.Hour, CapacityHoldDown: 90 * time.Second}},
+		{name: "a zero hold-down is refused", args: []string{"-dev", "-postgres-dsn", dsn, "-capacity-hold-down", "0s"}, wantErr: "capacity-hold-down must be positive"},
+		{name: "a negative sweep interval is refused", args: []string{"-dev", "-postgres-dsn", dsn, "-sweep-interval", "-1s"}, wantErr: "sweep-interval must be positive"},
+		{name: "a duration that does not parse", args: []string{"-dev", "-postgres-dsn", dsn, "-event-retention", "soon"}, wantErr: "event-retention"},
 		{name: "unknown config file key", args: []string{"-config", "c.yaml"}, file: "dev: true\nbogus: 1\n", wantErr: "bogus"},
 	}
 	for _, tc := range tests {

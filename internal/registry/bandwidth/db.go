@@ -19,6 +19,9 @@ import (
 type linkRow struct {
 	key      string
 	capacity *uint64
+	// since is when the link's capacity first fell below what is held on it,
+	// nil if it fits (see the capacity hold-down).
+	since *time.Time
 }
 
 // holdingRow is one reservation's amount on one link.
@@ -44,7 +47,9 @@ type reservationRow struct {
 type txBody func(tx pgx.Tx, rows map[string]*linkRow) (expand []string, err error)
 
 // run executes body in a transaction that has locked, in key order, every link
-// in lock. ensure lists links that may not exist yet; their rows are created
+// in lock. It returns the links it locked in the transaction that committed:
+// the links the request may have changed, which the caller tells the watchers
+// about after the commit and never before. ensure lists links that may not exist yet; their rows are created
 // first (INSERT ... ON CONFLICT DO NOTHING), so there is a row to lock and
 // reservations can refer to it.
 //
@@ -53,32 +58,32 @@ type txBody func(tx pgx.Tx, rows map[string]*linkRow) (expand []string, err erro
 // requests deadlock and every sum a request reads is exact. A request that
 // preempts a reservation also holds all of that reservation's links; if it
 // finds it needs ones it has not locked, it widens the set and starts again.
-func run(ctx context.Context, pool *pgxpool.Pool, ensure, lock []string, body txBody) error {
+func run(ctx context.Context, pool *pgxpool.Pool, ensure, lock []string, body txBody) ([]string, error) {
 	set := make(map[string]bool, len(lock))
 	for _, k := range lock {
 		set[k] = true
 	}
 	for range maxAttempts {
-		expand, err := attempt(ctx, pool, ensure, sortedKeys(set), body)
+		expand, touched, err := attempt(ctx, pool, ensure, sortedKeys(set), body)
 		switch {
 		case err != nil && isRetryable(err):
 			continue
 		case err != nil:
-			return err
+			return nil, err
 		case len(expand) == 0:
-			return nil
+			return touched, nil
 		}
 		for _, k := range expand {
 			set[k] = true
 		}
 	}
-	return busy()
+	return nil, busy()
 }
 
-func attempt(ctx context.Context, pool *pgxpool.Pool, ensure, lock []string, body txBody) (expand []string, err error) {
+func attempt(ctx context.Context, pool *pgxpool.Pool, ensure, lock []string, body txBody) (expand, touched []string, err error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("begin: %w", err)
+		return nil, nil, fmt.Errorf("begin: %w", err)
 	}
 	committed := false
 	defer func() {
@@ -88,28 +93,33 @@ func attempt(ctx context.Context, pool *pgxpool.Pool, ensure, lock []string, bod
 	}()
 	if len(ensure) > 0 {
 		if _, err := tx.Exec(ctx, `INSERT INTO links (link_key) SELECT unnest($1::text[]) ON CONFLICT DO NOTHING`, ensure); err != nil {
-			return nil, fmt.Errorf("create link rows: %w", err)
+			return nil, nil, fmt.Errorf("create link rows: %w", err)
 		}
 	}
 	rows, err := lockLinks(ctx, tx, lock)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	expand, err = body(tx, rows)
 	if err != nil || len(expand) > 0 {
-		return expand, err
+		return expand, nil, err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return nil, fmt.Errorf("commit: %w", err)
+		return nil, nil, fmt.Errorf("commit: %w", err)
 	}
 	committed = true
-	return nil, nil
+	touched = make([]string, 0, len(rows))
+	for k := range rows {
+		touched = append(touched, k)
+	}
+	sort.Strings(touched)
+	return nil, touched, nil
 }
 
 // lockLinks locks the rows of keys in key order and returns them. Keys with no
 // row are absent from the result.
 func lockLinks(ctx context.Context, tx pgx.Tx, keys []string) (map[string]*linkRow, error) {
-	rs, err := tx.Query(ctx, `SELECT link_key, capacity_bps FROM links WHERE link_key = ANY($1) ORDER BY link_key FOR UPDATE`, keys)
+	rs, err := tx.Query(ctx, `SELECT link_key, capacity_bps, oversubscribed_since FROM links WHERE link_key = ANY($1) ORDER BY link_key FOR UPDATE`, keys)
 	if err != nil {
 		return nil, fmt.Errorf("lock links: %w", err)
 	}
@@ -118,10 +128,11 @@ func lockLinks(ctx context.Context, tx pgx.Tx, keys []string) (map[string]*linkR
 	for rs.Next() {
 		var key string
 		var c *int64
-		if err := rs.Scan(&key, &c); err != nil {
+		var since *time.Time
+		if err := rs.Scan(&key, &c, &since); err != nil {
 			return nil, fmt.Errorf("lock links: %w", err)
 		}
-		row := &linkRow{key: key}
+		row := &linkRow{key: key, since: since}
 		if c != nil {
 			u := uint64(*c)
 			row.capacity = &u

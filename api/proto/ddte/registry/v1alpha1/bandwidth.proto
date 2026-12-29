@@ -34,7 +34,8 @@ service BandwidthService {
   rpc WatchAvailable(WatchAvailableRequest) returns (stream WatchAvailableResponse);
   // WatchPreemptions streams reservations the registry released without the
   // holder asking (preempted, or past their end_time), so the holder's agent
-  // can push a PathUpdate.
+  // can push a PathUpdate. It streams only events from after the subscription
+  // starts: after any (re)connect the agent calls Confirm.
   rpc WatchPreemptions(WatchPreemptionsRequest) returns (stream WatchPreemptionsResponse);
 }
 
@@ -153,20 +154,34 @@ message LinkAvailability {
 }
 
 message WatchAvailableResponse {
-  // Increases with every change.
+  // Increases with every message the registry process sends, in send order.
+  // It is only an ordering within one registry process: a watcher never
+  // compares versions across a reconnect or a restart.
   uint64 version = 1;
-  // True for the first message, which lists every link; later messages list
-  // only the links that changed.
+  // True for the first message of every stream, which lists every link and
+  // replaces everything the watcher knows, whatever its version. Later
+  // messages list only the links that changed, each with its current values
+  // (not a delta). A link no agent has reported a capacity for is left out.
+  // A watcher that falls behind is closed with RESOURCE_EXHAUSTED and
+  // reconnects for a fresh snapshot.
   bool snapshot = 2;
   repeated LinkAvailability links = 3;
 }
 
 message WatchPreemptionsRequest {}
 
+// WatchPreemptionsResponse is one reservation released without its holder
+// asking. Every subscriber gets every event created after it subscribed.
+// There is no resume cursor, so after any (re)connect an agent calls Confirm
+// for the reservations it holds and treats each one reported missing as
+// released, sending its client a PathUpdate.
 message WatchPreemptionsResponse {
   ddte.common.v1alpha1.ReservationOwner owner = 1;
-  // For REASON_PREEMPTED: the setup priority of the reservation that
-  // preempted it. Unset for REASON_LEASE_EXPIRED.
+  // For REASON_PREEMPTED by another reservation: the setup priority of the
+  // reservation that preempted it. Zero, meaning unset, for
+  // REASON_LEASE_EXPIRED and for a preemption after a capacity cut, which no
+  // reservation caused. Zero is also a valid priority, so only the reason
+  // tells an expiry from a priority-0 preemption.
   uint32 preempting_priority = 2;
   repeated string link_keys = 3;
   // Why the reservation was released: REASON_PREEMPTED, or
