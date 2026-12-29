@@ -1,6 +1,6 @@
 # DDTE design: High availability, scale and deployment
 
-Part of the DDTE design. The [project HLD](../hld.md) sets the goals, principles, phasing and architecture this document works within, and lists the other component designs.
+Part of the project's design. The [overview](../hld.md) sets the goals, principles, phasing and architecture this document works within, and lists the other component designs. It covers both DDTE ([DDTE HLD](../ddte-hld.md)) and the platform ([platform HLD](../platform-hld.md)).
 
 No DDTE component synchronizes computation state with a peer. Agents recover from the topology feed plus client replay, and the small amount of durable state lives in replicated Postgres. The design target is millions of endpoint sessions.
 

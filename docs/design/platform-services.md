@@ -1,6 +1,6 @@
 # DDTE design: Platform services
 
-Part of the DDTE design. The [project HLD](../hld.md) sets the goals, principles, phasing and architecture this document works within, and lists the other component designs.
+Part of the project's design. The [overview](../hld.md) sets the goals, principles, phasing and architecture this document works within, and lists the other component designs. It covers the platform ([platform HLD](../platform-hld.md)).
 
 Four platform services sit between collection and the apps. All of their durable state lives in the platform's Postgres database, and none of them is on the per-request computation path except identity checks. DDTE does not need any of them: its own central service is [ddte-registry](registry.md).
 
@@ -17,7 +17,7 @@ Four platform services sit between collection and the apps. All of their durable
 
 ## Open questions
 
-Design questions for this component. When one is decided, the text above changes to say the answer and the item is removed. Cross-cutting questions are in the [project HLD](../hld.md#open-questions).
+Design questions for this component. When one is decided, the text above changes to say the answer and the item is removed. Cross-cutting questions are in the [overview](../hld.md#open-questions).
 
 **Deferred to the v2 design.**
 

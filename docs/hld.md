@@ -1,14 +1,29 @@
-# DDTE high-level design
+# High-level design: overview
 
-Dec 21, 2026 · @Bruce McDougall · Draft 0.2
+Dec 28, 2026 · @Bruce McDougall · Draft 0.3
 
-This is the project-level design: purpose, DDTE and the platform, OPEN, principles, phasing and architecture. Each component has its own design document (see Design documents).
+This is the project's overview: OPEN, DDTE and the platform, and the goals, principles, phasing and architecture they share. DDTE's design is in the [DDTE HLD](ddte-hld.md), the platform's in the [platform HLD](platform-hld.md), and each component has its own design in `docs/design/` (see Design documents).
 
 ## Purpose
 
 This project currently builds two things that work together: DDTE, an SRv6 traffic-engineering app, and the platform, a use-case-agnostic SDN platform that DDTE and other apps plug into. Together they give any endpoint (a router headend, a host, a pod, a CPE, an application) SRv6 instructions computed against a live, multi-layer model of the network. The design is a hybrid of decentralized and centralized SDN, closer to BGP route reflection than to either extreme: not every router computing for itself, as in Google's dSDN, and not one controller computing for the whole network, but distributed app agents (DDTE's TE agents, MRC, and future apps) that make real-time and near-real-time decisions close to the endpoints they serve, backed by small central services of their own, such as DDTE's registries, and, where wanted, by the platform's infrastructure services and data processing (central collection, the topology record, identity and policy, telemetry). Decoupling them is expected to bring the scale and responsiveness that motivate dSDN and the extensibility that motivated [Jalapeno](https://github.com/cisco-open/jalapeno): new apps, data sources and attributes plug into a shared data platform without changing its core.
 
-DDTE can interact with endpoints in either a pull or push model. In the pull model, which follows "Google Maps", the endpoint states what it needs, DDTE answers with forwarding instructions, and the endpoint programs its own forwarding. In the push model, DDTE programs the endpoint directly via standard mechanisms such as gRPC or at a later stage PCEP. The project is intended as the open reference and ecosystem layer for SRv6 decentralized SDN, hosted under [github.com/segmentrouting](https://github.com/segmentrouting).
+The project is intended as the open reference and ecosystem layer for SRv6 decentralized SDN, hosted under [github.com/segmentrouting](https://github.com/segmentrouting).
+
+## OPEN
+
+This project is the open-source implementation of DDTE within the OPEN framework. Both are described in Internet-Drafts published in December 2026; they are individual submissions, with no IETF standing yet.
+
+- **OPEN** ([draft-clad-srv6ops-open](https://datatracker.ietf.org/doc/draft-clad-srv6ops-open/)), Observe, Plan, and Engineer SRv6 Networks, is a framework of three functions. *Observe* uses data-plane counters and probes: every node counts traffic toward each locator prefix, every headend counts traffic per segment list, and STAMP measures delay, loss and liveness per ECMP path. *Plan* runs capacity planning and planned maintenance as what-if analysis on the demand matrix, which the Deterministic Demand Matrix draft ([draft-williams-srv6ops-srv6-ddm](https://datatracker.ietf.org/doc/draft-williams-srv6ops-srv6-ddm/)) computes from those counters. *Engineer* keeps most traffic on IGP shortest paths, uses Flex-Algo and SR Policies for specific requirements, handles congestion with tactical TE and auto-bandwidth ([draft-venkateswaran-spring-srv6-autobw](https://datatracker.ietf.org/doc/draft-venkateswaran-spring-srv6-autobw/)), and computes SR Policy paths with decentralized TE agents.
+- **DDTE** ([draft-sidor-spring-ddte](https://datatracker.ietf.org/doc/draft-sidor-spring-ddte/)), a Decentralized Disaggregated architecture for SRv6 Traffic Engineering, is the TE architecture of OPEN's Engineer function. The [DDTE HLD](ddte-hld.md) describes it and how this project builds it.
+
+| OPEN function | Provided by | Stage |
+| --- | --- | --- |
+| Observe | The platform: its collectors, topology service and telemetry pipeline ([platform HLD](platform-hld.md)) | v0.1, v1.1 |
+| Plan | The platform: its analytics app, demand matrix and what-if ([platform HLD](platform-hld.md)) | v2 |
+| Engineer | DDTE: TE agents and `ddte-registry` ([DDTE HLD](ddte-hld.md)); auto-bandwidth and tactical optimization in v2 | v0.1, v1.0 |
+
+The project and codebase took the DDTE name in December 2026, replacing DSDN, and use the drafts' terms throughout.
 
 ## DDTE and the platform
 
@@ -22,30 +37,19 @@ DDTE is an app, and it runs on its own. The platform is optional: it extends DDT
 | Endpoint and headend interfaces | IOS XR programmer, Linux and Cilium host agents, `ddtectl` | Southbound programmers for other apps, such as fabric ACLs and MRC NICs |
 | Smallest deployment | TE agents at each site; `ddte-registry` and Postgres centrally | The platform's central services, plus the apps it hosts |
 
-**What the platform adds to DDTE.** Operator-defined attributes, such as sovereignty or carbon footprint, in intent-template constraints; identity providers, tenants and security groups beyond DDTE's mTLS and policy file; measured link utilization for congestion response; a central collection of BGP tables (ipv4 and ipv6 unicast, VPN AFI/SAFIs, etc.) and EPE data for egress engineering or internet and cloud TE. The platform's topology feed can act as another source to augment TE agents. The platform would support additional applications like analytics, capacity planning, and what-if scenario modeling and demand matrix. DDTE uses each through a platform API, and goes without these kinds of services when the platform is absent.
+**What the platform adds to DDTE** is in the [DDTE HLD](ddte-hld.md#ddte-with-the-platform).
 
-**The rule.** DDTE never depends on the platform: no TE agent or registry needs a platform service to start, compute, reserve or program. Topology flows from the network to the TE agents, and the platform's topology record is built from its own feeds; the platform is never a step between the network and a TE agent. Both live in this repository for now, behind a boundary a lint rule enforces: DDTE packages never import platform packages. The platform moves to its own repository once the v1.0 DDTE core runs without it (see Codebase and community).
+**The rule.** DDTE never depends on the platform: no TE agent or registry needs a platform service to start, compute, reserve or program. Topology flows from the network to the TE agents, and the platform's topology record is built from its own feeds; the platform is never a step between the network and a TE agent. Both live in this repository for now, behind a boundary a lint rule enforces: DDTE packages never import platform packages. The platform moves to its own repository once the v1.0 DDTE core runs without it (see Codebase).
 
 In OPEN's terms, DDTE is the core of Engineer, and the platform carries Observe and Plan alongside the services other apps share.
 
-## OPEN and DDTE
+## Architecture overview
 
-This project is the open-source implementation of DDTE within the OPEN framework. Both are described in Internet-Drafts published in December 2026; they are individual submissions, with no IETF standing yet.
+DDTE's TE agents compute close to the endpoints they serve, each from its own in-memory copy of the topology taken straight from the network, and share one small central service, `ddte-registry`. The platform runs beside them: its collectors feed a central topology record, it merges operator attributes and telemetry, and it runs the shared services that extend DDTE and that other apps use. Endpoints and operators reach the apps through two gateways. Other apps, such as MRC, are distributed in the same way and use the platform where their use case needs it; the platform also supports centralized apps, such as analytics.
 
-- **OPEN** ([draft-clad-srv6ops-open](https://datatracker.ietf.org/doc/draft-clad-srv6ops-open/)), Observe, Plan, and Engineer SRv6 Networks, is a framework of three functions. *Observe* uses data-plane counters and probes: every node counts traffic toward each locator prefix, every headend counts traffic per segment list, and STAMP measures delay, loss and liveness per ECMP path. *Plan* runs capacity planning and planned maintenance as what-if analysis on the demand matrix, which the Deterministic Demand Matrix draft ([draft-williams-srv6ops-srv6-ddm](https://datatracker.ietf.org/doc/draft-williams-srv6ops-srv6-ddm/)) computes from those counters. *Engineer* keeps most traffic on IGP shortest paths, uses Flex-Algo and SR Policies for specific requirements, handles congestion with tactical TE and auto-bandwidth ([draft-venkateswaran-spring-srv6-autobw](https://datatracker.ietf.org/doc/draft-venkateswaran-spring-srv6-autobw/)), and computes SR Policy paths with decentralized TE agents.
-- **DDTE** ([draft-sidor-spring-ddte](https://datatracker.ietf.org/doc/draft-sidor-spring-ddte/)), a Decentralized Disaggregated architecture for SRv6 Traffic Engineering, is that TE architecture. Headends (routers or hosts) request paths from a TE agent over PCEP or an API, and install the segment lists and weights it returns. A TE agent serves a set of headends like a route reflector, learns topology from BGP-LS, and keeps no persistent state. A bandwidth registry keeps the ledger of reservations per link and per priority and admits each one atomically across every link of its segment lists, without knowing segment lists or intents. A group registry designates one TE agent per association group, so related SR Policies from different headends are computed together. Transit nodes keep no per-path state. The comparison with RSVP-TE over SR is in [draft-venkateswaran-spring-comparison-ddte-rsvp](https://datatracker.ietf.org/doc/draft-venkateswaran-spring-comparison-ddte-rsvp/).
+![DDTE architecture: DDTE and the optional platform](./images/ddte-architecture.svg)
 
-| Draft term | Where it is designed | Stage |
-| --- | --- | --- |
-| Observe | The platform's collectors, topology service and telemetry pipeline: [Topology and data collection](design/topology.md), [Observe and Plan](design/observe-plan.md) | v0.1, v1.1 |
-| Plan | The platform's analytics app, demand matrix and what-if, with counters collected from v1.0: [Observe and Plan](design/observe-plan.md) | v2 |
-| TE agent | DDTE's agent, `ddte-te-agent`: [Apps and path computation](design/apps.md) | v0.1 |
-| Intent template | [Apps and path computation](design/apps.md) | v0.1 |
-| Bandwidth registry, group registry | [ddte-registry](design/registry.md) | v1.0 |
-| Association group, designated TE agent | [Endpoint interaction and APIs](design/apis.md), [ddte-registry](design/registry.md) | v1.0 |
-| Headend | An endpoint: a router headend, or a host running an agent: [Endpoint interaction and APIs](design/apis.md) | v0.1 (hosts), v1.0 (routers) |
-
-Beyond the drafts, DDTE adds the pull model with leases for hosts and other endpoints, and intent templates written as CEL constraints; the platform adds a multi-source topology record, operator attributes, identity and trust tiers, and later MRC. The project and codebase took the DDTE name in December 2026, replacing DSDN, and use the drafts' terms throughout.
+Requests flow down from endpoints through the gateways to regional app agents. Topology flows from the network straight to each agent, and separately through the platform's collectors and bus to its topology record (see [Topology and data collection](design/topology.md)). Southbound programmers apply what apps decide and report back what is actually programmed.
 
 ## Goals and non-goals
 
@@ -58,12 +62,11 @@ Beyond the drafts, DDTE adds the pull model with leases for hosts and other endp
 - **SRv6-first, transport-extensible.** Paths are computed as abstract paths and rendered by encoders; SRv6 uSID is the first encoder.
 - **Secure by design.** Every request is authenticated and authorized, and every issued instruction is enforceable in the data plane.
 - **Production grade.** High availability, horizontal scale to millions of endpoints, and full observability are design requirements, not later features.
+- **Open to community UIs.** The APIs are designed so community projects can build a graphical UI; the project itself has no UI on its roadmap.
 - **Easy to contribute to.** A developer runs the stack and a small lab topology on one machine with Docker and containerlab, behind stable, versioned APIs. Production deployments run on Kubernetes (see [High availability, scale and deployment](design/deployment.md)).
 
 **Non-goals**
 
-- A graphical UI. The APIs are designed so community projects can build one.
-- Replacing the IGP or BGP where they run. In WAN and front-end data-center networks, natural routing stays the default for most traffic. AI backend fabrics running MRC may have no routing protocols at all; there, DDTE supplies the paths over static, topology-derived forwarding, and where no topology feed exists either, an operator supplies the topology as a file (see [Topology and data collection](design/topology.md)).
 - Making per-packet or per-flow forwarding decisions. DDTE hands endpoints paths or sets of paths, and the endpoint chooses which packet or flow uses which: for example, headend routers performing PBR-into-SRv6-policy, MRC spraying packets across its EV set, or a Cilium policy steering a matched flow onto an SRv6 path.
 - Depending on proprietary vendor features. DDTE consumes them as optional inputs where they are exposed.
 - Reproducing earlier prototypes. [Jalapeno](https://github.com/cisco-open/jalapeno) and [syd](https://github.com/jalapeno/syd) inform the design but do not constrain it. Reuse their ideas, such as Jalapeno's mapping of BGP AFI/SAFI data into the graph and syd's programming-ready response fields, not their code structure. syd's pinning of flows to paths predates MRC and does not apply to it.
@@ -73,10 +76,10 @@ Beyond the drafts, DDTE adds the pull model with leases for hosts and other endp
 These eleven principles guide component decisions. They are defaults, not absolutes: an app may depart from one when its use case requires it, and its design says so. When two principles conflict, the earlier one wins.
 
 1. **Secure by design.** No endpoint receives an instruction it is not authorized for. When an endpoint outside the operator's control writes its own carriers, every instruction issued to it can be checked at the first operator-controlled hop by a small, shape-based rule. For headends and operator-managed endpoints, data-plane checks are optional defense in depth.
-2. **Natural routing first, where routing runs.** In WAN and front-end data-center networks, most traffic follows IGP or BGP shortest paths and ECMP, broad intents use Flex-Algo, and explicit paths are issued only where a requirement needs them; bandwidth awareness is the exception. Apps for fabrics without routing protocols, such as MRC, issue explicit paths by design.
+2. **Natural routing first, where routing runs.** In WAN and front-end data-center networks, most traffic follows IGP or BGP shortest paths and ECMP, broad intents use Flex-Algo, and explicit paths are issued only where a requirement needs them; bandwidth awareness is the exception. Apps never replace the IGP or BGP where they run. Where a fabric runs no routing protocol, as some AI backend fabrics running MRC do, an app issues explicit paths by design over static, topology-derived forwarding, and where no topology feed exists either, an operator supplies the topology as a file (see [Topology and data collection](design/topology.md)).
 3. **Separate collection, state, computation and programming.** Data collection, topology storage, path computation and device programming are independent components joined by versioned schemas, so each evolves and scales on its own.
 4. **Apps on an optional platform.** Each use case is an app with its own engine, plus any small central services of its own, as DDTE has `ddte-registry`. The platform offers shared services (topology record, attributes, identity, allocation, telemetry); an app uses them where its use case needs them, and DDTE runs without any of them. Apps never use each other's internals.
-5. **Topology from the network to the agents.** An app's agents collect topology themselves, straight from the network, and keep working when anything central is down, following the fate-sharing argument of Google's decentralized SDN work. The platform collects topology centrally, with BMP through GoBMP, for its own record, for analytics, and for apps that need a central view, such as the BGP tables for egress TE; it consumes the network's topology and is never a step between the network and a TE agent. Every source produces the same model with the same keys.
+5. **Topology from the network to the agents.** An app's agents may collect topology themselves, straight from the network, and then keep working when anything central is down, as DDTE's TE agents always do, following the fate-sharing argument of Google's decentralized SDN work. The platform collects topology centrally, with BMP through GoBMP, for its own record, for analytics, and for apps that need a central view, such as the BGP tables for egress TE; it consumes the network's topology and is never a step between the network and a TE agent. Every source produces the same model with the same keys.
 6. **Stateless agents, recoverable state.** Computation agents keep no persistent state. On restart they rebuild from the topology feed plus state replayed by their clients. The only durable shared state is small: reservations and association group assignments in `ddte-registry`, and allocations and policy in the platform. MRC follows the same pattern: NIC agents replay the carrier sets they have installed, and tenant slice and carrier-set allocations live in the allocation service.
 7. **Distributed where scale or responsiveness requires it.** TE agents run regionally and close to their clients, in the style of BGP route reflectors, with no single computation bottleneck. MRC splits the same way at a finer grain: a central MRC service coordinates workloads at placement time, and an agent on every host or NIC computes that NIC's entropy-value set and programs its forwarding, SRv6 encapsulation and packet spraying.
 8. **Paths are abstract; encodings are pluggable.** Solvers produce paths over the graph. Encoders render them as SRv6 uSID carriers today and other transports later.
@@ -97,55 +100,50 @@ The project ships in six stages, starting with a lab milestone (v0.1) that prove
 | v2 | DDTE: auto-bandwidth, tactical optimization. Platform apps: MRC; analytics (persistent topology view, path analytics, what-if) | MRC on AMD RDMA NICs (possibly NVIDIA ConnectX); fabric ACLs on SONiC; PCEP and BGP SR-policy gateway | Allocation service with DC fabric plans, fabric policy emitter, ISE and SGT integration | Multi-tenant AI fabric with tenant-managed hosts enforced in the fabric |
 | Later | Service chains with SGTs, VPC and Isovalent Private Networks augmentation, federation, metering | Additional vendors, DPUs, VPP | Digital twin, additional transports | Driven by contributors and design partners |
 
-## Architecture overview
-
-DDTE's TE agents compute close to the endpoints they serve, each from its own in-memory copy of the topology taken straight from the network, and share one small central service, `ddte-registry`. The platform runs beside them: its collectors feed a central topology record, it merges operator attributes and telemetry, and it runs the shared services that extend DDTE and that other apps use. Endpoints and operators reach the apps through two gateways. Other apps, such as MRC, are distributed in the same way and use the platform where their use case needs it; the platform also supports centralized apps, such as analytics.
-
-![DDTE architecture: DDTE and the optional platform](./images/ddte-architecture.svg)
-
-Requests flow down from endpoints through the gateways to regional app agents. Topology flows from the network straight to each agent, and separately through the platform's collectors and bus to its topology record (see [Topology and data collection](design/topology.md)). Southbound programmers apply what apps decide and report back what is actually programmed.
-
 ## Design documents
 
-Each component has its own design in `docs/design/`, and each design lists its own open questions.
+DDTE's design is in the [DDTE HLD](ddte-hld.md) and the platform's in the [platform HLD](platform-hld.md). Each component has its own design in `docs/design/`, which says whether it covers DDTE, the platform or both, and lists its own open questions.
 
-| Document | Covers | Stages |
-| --- | --- | --- |
-| [Topology and data collection](design/topology.md) | Topology model, layers and portal edges, attributes, versioning and the graph store; TE agent feeds and the platform's central collection, collectors, source tracking; the message bus and schemas | v0.1 onward |
-| [ddte-registry](design/registry.md) | DDTE's central service: the bandwidth registry, the group registry, intent templates and the color map, the basic policy | v1.0 |
-| [Platform services](design/platform-services.md) | Topology service, identity and policy, allocation service and plans, fabric policy emitter | v0.1 to v2 |
-| [Apps and path computation](design/apps.md) | App contract and agents; DDTE's TE agent: weighted segment lists, colors and intent templates, congestion response, auto-bandwidth; MRC and analytics; the computation library and encoders | v0.1 to v2 |
-| [Endpoint interaction and APIs](design/apis.md) | Session lifecycle, request shapes and association groups, responses and status codes, notification at scale; API surfaces and gateways, common types, operator API, REST, MCP, CLI | v0.1 onward |
-| [Security and trust](design/security.md) | Trust tiers, authentication and authorization, data-plane enforcement, topology exposure, security groups and SGTs, debug and dev modes, platform hardening | v0.1 onward |
-| [Southbound programming](design/southbound.md) | Programmers for IOS XR, Linux, Cilium, SONiC and MRC NICs; Service Layer licensing and boundary | v0.1 to v2 |
-| [Observe and Plan](design/observe-plan.md) | Telemetry and demand collection, real-time and bulk paths, export; DDTE's own telemetry, path verification, analytics, what-if and metering | v1.1 to v2 |
-| [High availability, scale and deployment](design/deployment.md) | Failure handling, scaling dimensions, geographic distribution, deployable units and packaging | v1.0 |
+| Document | Covers | For | Stages |
+| --- | --- | --- | --- |
+| [Topology and data collection](design/topology.md) | Topology model, layers and portal edges, attributes, versioning and the graph store; TE agent feeds and the platform's central collection, collectors, source tracking; the message bus and schemas | Both | v0.1 onward |
+| [ddte-registry](design/registry.md) | DDTE's central service: the bandwidth registry, the group registry, intent templates and the color map, the basic policy | DDTE | v1.0 |
+| [Platform services](design/platform-services.md) | Topology service, identity and policy, allocation service and plans, fabric policy emitter | Platform | v0.1 to v2 |
+| [Apps and path computation](design/apps.md) | App contract and agents; DDTE's TE agent: weighted segment lists, colors and intent templates, congestion response, auto-bandwidth; MRC and analytics; the computation library and encoders | Both | v0.1 to v2 |
+| [Endpoint interaction and APIs](design/apis.md) | Session lifecycle, request shapes and association groups, responses and status codes, notification at scale; API surfaces and gateways, common types, operator API, REST, MCP, CLI | Both | v0.1 onward |
+| [Security and trust](design/security.md) | Trust tiers, authentication and authorization, data-plane enforcement, topology exposure, security groups and SGTs, debug and dev modes, platform hardening | Both | v0.1 onward |
+| [Southbound programming](design/southbound.md) | Programmers for IOS XR, Linux, Cilium, SONiC and MRC NICs; Service Layer licensing and boundary | Both | v0.1 to v2 |
+| [Observe and Plan](design/observe-plan.md) | Telemetry and demand collection, real-time and bulk paths, export; DDTE's own telemetry, path verification, analytics, what-if and metering | Platform | v1.1 to v2 |
+| [High availability, scale and deployment](design/deployment.md) | Failure handling, scaling dimensions, geographic distribution, deployable units and packaging | Both | v1.0 |
 
 ## Security in brief
 
 Every request is authenticated and authorized, and every instruction DDTE issues is enforceable at the first operator-controlled hop. Endpoints fall into three trust tiers. Operator-managed endpoints, such as headends, write their own carriers, and data-plane rules are optional defense in depth. Tenant-managed endpoints are confined by shape rules at the first operator hop in data-center fabrics, and write only binding SIDs in the WAN. Untrusted endpoints never see a path: at most they write a binding SID that steers their traffic to a PE or gateway. The endpoint API returns instructions, never topology, except that tier-1 endpoints may receive the segment types and node and adjacency identifiers of their own paths. The details are in [Security and trust](design/security.md).
 
-## Codebase and community
+## Codebase
 
 DDTE and the platform are written in Go in a single repository for now, `github.com/segmentrouting/ddte`, with one binary and container image per component. A proto change and the code that uses it land in one pull request, and coding agents and contributors see the whole system in one place. Components with a different owner, language or release cadence live in their own repositories.
 
-| Path | Contents | Stage |
-| --- | --- | --- |
-| `api/` | Protobuf schemas, buf configuration, generated Go code; a separate Go module so third-party agents import only the API | v0.1 |
-| `cmd/ddte-platform/` | The platform: topology service, identity and policy, operator API; later the allocation service and fabric policy emitter | v0.1 |
-| `cmd/ddte-registry/` | DDTE's central service: bandwidth registry, group registry, intent templates and the color map | v1.0 |
-| `cmd/ddte-replay/` | Replay collector | v0.1 |
-| `cmd/ddte-te-agent/` | DDTE's TE agent | v0.1 |
-| `cmd/ddte-agent-linux/` | Linux endpoint agent | v0.1 |
-| `cmd/ddtectl/` | Command-line tool | v0.1 |
-| `cmd/ddte-collector-slapi/`, `cmd/ddte-programmer-iosxr/` | Service Layer capture tool, which records the feed into datasets; IOS-XR programmer | v1.0 |
-| `cmd/ddte-agent-cilium/` | Cilium agent | v1.2 |
-| `cmd/ddte-mrc/` | MRC app | v2 |
-| `internal/` | Private implementation, one package tree per component | v0.1 |
-| `pkg/` | Public packages: graph, constraints, solvers, encoders | v0.1 |
-| `deploy/` | Container builds and Helm charts | v0.1 |
-| `lab/` | Datasets, generator, containerlab topologies, end-to-end and conformance tests | v0.1 |
-| `docs/` | HLD, component designs (`design/`), briefs, design proposals, handoffs, decisions, open questions | v0.1 |
+| Path | Contents | For | Stage |
+| --- | --- | --- | --- |
+| `api/` | Protobuf schemas, buf configuration, generated Go code; a separate Go module so third-party agents import only the API | Both, by package (see `AGENTS.md`) | v0.1 |
+| `cmd/ddte-platform/` | The platform: topology service, identity and policy, operator API; later the allocation service and fabric policy emitter | Platform | v0.1 |
+| `cmd/ddte-registry/` | DDTE's central service: bandwidth registry, group registry, intent templates and the color map | DDTE | v1.0 |
+| `cmd/ddte-replay/` | Replay collector | Platform | v0.1 |
+| `cmd/ddte-te-agent/` | DDTE's TE agent | DDTE | v0.1 |
+| `cmd/ddte-agent-linux/` | Linux endpoint agent | DDTE | v0.1 |
+| `cmd/ddtectl/` | Command-line tool | Both | v0.1 |
+| `cmd/ddte-collector-slapi/`, `cmd/ddte-programmer-iosxr/` | Service Layer capture tool, which records the feed into datasets; IOS-XR programmer | DDTE | v1.0 |
+| `cmd/ddte-agent-cilium/` | Cilium agent | DDTE | v1.2 |
+| `cmd/ddte-mrc/` | MRC app | Platform | v2 |
+| `internal/` | Private implementation, one package tree per component | Both, by package (see `AGENTS.md`) | v0.1 |
+| `pkg/` | Public packages: graph, constraints, solvers, encoders | DDTE; the platform imports it | v0.1 |
+| `third_party/` | Vendored third-party protos, unmodified: the Cisco Service Layer API (permission in `NOTICE`) | DDTE | v0.1 |
+| `deploy/` | Container builds and Helm charts | Both | v0.1 |
+| `lab/` | Datasets, generator, containerlab topologies, end-to-end and conformance tests | Both | v0.1 |
+| `docs/` | Overview, DDTE and platform HLDs, component designs (`design/`), briefs, design proposals, handoffs, decisions, open questions | Both | v0.1 |
+
+This table is the planned layout, with each component's stage; the README's layout table lists what exists today.
 
 Separate repositories: `ddte-sdk-python` (v1.1) and `ddte-gui`, community-owned, once the APIs stabilize.
 
@@ -153,15 +151,11 @@ Separate repositories: `ddte-sdk-python` (v1.1) and `ddte-gui`, community-owned,
 
 **Module paths.** The main Go module is `github.com/segmentrouting/ddte`; `api/` is a separate module, `github.com/segmentrouting/ddte/api`, which the main module consumes through a `replace` directive during development. A vanity import domain would change every import path, so it is either adopted before v1 or not at all.
 
-**Ownership and CI.** A `CODEOWNERS` file assigns reviewers per directory, and CI runs only the jobs a change's paths require.
-
-**Contributions.** Contributors certify each commit with a Developer Certificate of Origin (DCO) sign-off, a `Signed-off-by` line, rather than signing a contributor license agreement. CI checks every commit in a pull request for the sign-off.
+**Contributing.** How to propose and land a change, the DCO sign-off and code ownership are in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 **Plugins.** Out-of-process gRPC plugins for collectors, enrichers, southbound programmers, identity-provider adapters and global optimizers: these gain language freedom and fault isolation and are not latency-critical. In-process Go interfaces for solvers, constraint evaluation and encoders, which run on every request.
 
-**Lab and CI.** Containerlab topologies boot the stack in CI on every pull request. DDTE starts from the [7-node XRd topology](https://github.com/segmentrouting/srv6-labs/tree/main/2-use-case-topologies/xrd) in srv6-labs, and MRC from the [2-plane 4x8 Clos](https://github.com/segmentrouting/srv6-mrc-emulator/tree/main/topologies/2p-4x8) in srv6-mrc-emulator. Those may need more memory than a laptop has, so the lab also provides a minimal topology of a few FRR or Linux nodes for day-to-day development. A BGP-LS dataset, recorded from the XRd lab (as GoBMP messages, and later as a Service Layer capture) plus a generator for larger synthetic topologies, lives in `lab/`; a replay collector publishes it onto the bus, so CI, coding agents and contributors without routers or XRd images get a full topology. Two conformance suites grow with the project: one for the Endpoint API, so agent authors can claim compatibility, and one that runs crafted carriers of every kind against every rule the fabric policy emitter produces.
-
-**Community.** Apache 2.0 is the proposed license. Changes beyond small fixes go through lightweight design proposals in `docs/proposals/`. The project starts under segmentrouting and is structured so it can move to a neutral foundation such as LF Networking or the CNCF later.
+**Lab and CI.** Every pull request runs the unit and integration tests and a containerlab lab in CI. Recorded datasets in `lab/` (GoBMP recordings and Service Layer captures of the XRd labs) and a generator for larger synthetic topologies let CI, coding agents and contributors without routers run the stack end to end, through the platform's replay collector and, from v1.0, the TE agent's recorded feed. Two conformance suites grow with the project: one for the Endpoint API, so agent authors can claim compatibility, and one that tests the fabric policy emitter's rules. Running the stack and the lab is described in [quickstart.md](quickstart.md) and [lab/README.md](../lab/README.md).
 
 ## Prior art and public references
 

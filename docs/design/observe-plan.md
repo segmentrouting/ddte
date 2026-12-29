@@ -1,6 +1,6 @@
 # DDTE design: Observe and Plan
 
-Part of the DDTE design. The [project HLD](../hld.md) sets the goals, principles, phasing and architecture this document works within, and lists the other component designs.
+Part of the project's design. The [overview](../hld.md) sets the goals, principles, phasing and architecture this document works within, and lists the other component designs. It covers the platform ([platform HLD](../platform-hld.md)).
 
 This document covers the Observe and Plan functions of OPEN in DDTE: the data collected beyond topology and where it goes, DDTE's own telemetry, how DDTE proves that traffic took the path it issued, and the analytics and what-if analysis that plan capacity. Topology collection is in [Topology and data collection](topology.md).
 
@@ -42,6 +42,6 @@ DDTE must be able to prove that traffic took the path it issued, because constra
 
 ## Open questions
 
-Design questions for this component. When one is decided, the text above changes to say the answer and the item is removed. Cross-cutting questions are in the [project HLD](../hld.md#open-questions).
+Design questions for this component. When one is decided, the text above changes to say the answer and the item is removed. Cross-cutting questions are in the [overview](../hld.md#open-questions).
 
 - [ ] **IOS XR traffic accounting.** The model is `Cisco-IOS-XR-fib-common-oper:cef-accounting`, with per-locator counters per outgoing interface. Still to confirm with SR Eng before the v1.1 telemetry design: the release and configuration that enable it, whether a per-uSID view exists, streaming mode and minimum interval, and whether IOS XR also exposes the per-segment-list headend counters the DDM draft uses for SR Policies. Questions are listed in `docs/notes/srv6-traffic-accounting.md`.

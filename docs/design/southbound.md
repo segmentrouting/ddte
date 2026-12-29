@@ -1,6 +1,6 @@
 # DDTE design: Southbound programming
 
-Part of the DDTE design. The [project HLD](../hld.md) sets the goals, principles, phasing and architecture this document works within, and lists the other component designs.
+Part of the project's design. The [overview](../hld.md) sets the goals, principles, phasing and architecture this document works within, and lists the other component designs. It covers both DDTE ([DDTE HLD](../ddte-hld.md)) and the platform ([platform HLD](../platform-hld.md)).
 
 Southbound programmers are out-of-process plugins that apply desired state idempotently and report the state actually programmed. That report is what clients replay when they reconnect. Linux hosts are the v0.1 reference target, IOS-XR headends follow in v1.0, and eBPF/Cilium in v1.2.
 
