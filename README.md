@@ -22,7 +22,7 @@ The [high-level design overview](docs/hld.md) explains how OPEN, DDTE and the pl
 
 | Document | Path |
 | --- | --- |
-| **Quickstart**: run DDTE on one machine and send traffic over a path it computed | [docs/quickstart.md](docs/quickstart.md) |
+| **Quickstart**: run DDTE on your laptop over a replayed topology, or on a 7-node XRd lab with live traffic | [docs/quickstart.md](docs/quickstart.md) |
 | **High-level design**: the overview, then DDTE and the platform | [docs/hld.md](docs/hld.md), [docs/ddte-hld.md](docs/ddte-hld.md), [docs/platform-hld.md](docs/platform-hld.md) |
 | **Component designs**: topology, platform services, apps, endpoint API, security, southbound, Observe and Plan, deployment | [docs/design/](docs/design/) |
 | **API** (`v1alpha1` draft) and its changelog | [api/](api/), [api/CHANGELOG.md](api/CHANGELOG.md) |

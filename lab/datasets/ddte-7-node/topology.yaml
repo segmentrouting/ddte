@@ -1,6 +1,6 @@
 # The topology of the DDTE 7-node lab, from
 # github.com/segmentrouting/srv6-labs, 2-use-case-topologies/ddte/topology.yaml.
-# The routers are r01 to r07 (router N is rN, as xrdN is in the XRd lab), so the
+# The routers are r01 to r07 (router N is rN, as in the XRd lab), so the
 # dataset names no vendor. The generator reads only node names, the host label
 # and link endpoints; the images, addresses and startup-config files named below
 # belong to that lab and are not in this repository.
