@@ -1,6 +1,6 @@
 # Quickstart
 
-This page walks through two ways to get DDTE running on the same 7-router network: on your laptop, and on an Ubuntu host or VM with live XRd routers. Both run DDTE in dev mode, with static tokens and plaintext gRPC between some components, so use them only in a lab or on a development machine.
+This page walks through two ways to get DDTE running on the same 7-router network: on your laptop, and on an Ubuntu host or VM with live XRd routers. Both use throwaway dev credentials: the registry and the TE agent serve mTLS with certificates from a local dev CA, and the platform still takes static tokens over plaintext gRPC. Use them only in a lab or on a development machine.
 
 | | Option 1: your laptop | Option 2: an XRd lab |
 | --- | --- | --- |
@@ -95,9 +95,9 @@ Optional: to type `ddtectl` instead of `bin/ddtectl`, run `export PATH="$PWD/bin
 | --- | --- | --- |
 | `DDTE_OPS_TOKEN` in `.env` | The operator | Read the topology (the platform) |
 | `certs/operator-client.pem` | The operator | Create and list intent templates and colors (the registry, which serves mTLS only) |
-| `DDTE_HOST_TOKEN` in `.env` | A host | Ask for paths, with only the intent templates the policy allows. The operator APIs refuse it |
+| `certs/host-client.pem` | A host | Ask the TE agent for paths, with only the intent templates the policy allows. The operator APIs refuse it |
 
-The policy keeps only the tokens' hashes, so a leaked policy file is not a leaked token. You act as the operator to look around and create the intent templates, then as the host to ask for paths.
+The policy maps each certificate to its identity and keeps only the tokens' hashes, so a leaked policy file is not a leaked credential. You act as the operator to look around and create the intent templates, then as the host to ask for paths.
 
 ### Look at the topology
 
@@ -123,10 +123,10 @@ bin/ddtectl intent-template list
 
 ### Ask for paths
 
-Switch to the host token: you are now acting as `h1`. DDTE computes the answer; `ddtectl` prints it and programs nothing.
+Switch to the host certificate: you are now acting as `h1`. The TE agent maps the certificate to the host in the policy and decides the request from its own copy of the policy. DDTE computes the answer; `ddtectl` prints it and programs nothing.
 
 ```sh
-export DDTE_CTL_TOKEN=$(sed -n 's/^DDTE_HOST_TOKEN=//p' deploy/compose/.env)
+export DDTE_CTL_TLS_CERT=deploy/compose/certs/host-client.pem DDTE_CTL_TLS_KEY=deploy/compose/certs/host-client.key
 bin/ddtectl path request fc00:0:107:1::2 --intent-template low-delay --source fc00:0:101:1::2
 ```
 ```
@@ -211,14 +211,20 @@ The routers' BMP sessions come up within a minute of GoBMP starting. Then [look 
 
 ### Run the Linux agent on h1
 
-The agent reads the routes it should keep installed from a file, asks the TE agent for each, and programs the answer as a seg6 route. Build it with no C library dependency, since `h1` runs Alpine, and copy it in:
+The agent reads the routes it should keep installed from a file, asks the TE agent for each over mTLS, and programs the answer as a seg6 route. Build it with no C library dependency, since `h1` runs Alpine, and copy it in with the host's certificate:
 
 ```sh
 CGO_ENABLED=0 go build -o bin/ddte-agent-linux ./cmd/ddte-agent-linux
 docker cp bin/ddte-agent-linux h1:/usr/local/bin/
+docker exec h1 mkdir -p /certs
+for f in ca.pem host-client.pem host-client.key; do docker cp deploy/compose/certs/$f h1:/certs/; done
+```
 
-AGENT=$(docker inspect -f '{{(index .NetworkSettings.Networks "mgmt7").IPAddress}}' ddte-te-agent-1):8444
-HOST_TOKEN=$(sed -n 's/^DDTE_HOST_TOKEN=//p' deploy/compose/.env)
+The TE agent's certificate is issued for the name `te-agent`, so `h1` must reach it by that name. Point the name at the TE agent's address on `mgmt7`:
+
+```sh
+AGENT_IP=$(docker inspect -f '{{(index .NetworkSettings.Networks "mgmt7").IPAddress}}' ddte-te-agent-1)
+docker exec h1 sh -c "echo '$AGENT_IP te-agent' >> /etc/hosts"
 
 cat > /tmp/routes.yaml <<'YAML'
 routes:
@@ -230,8 +236,8 @@ routes:
 YAML
 
 start_agent() {
-  docker exec -d -e DDTE_AGENT_LINUX_TOKEN=$HOST_TOKEN h1 sh -c \
-    "exec ddte-agent-linux -dev -allow-non-loopback -agents $AGENT -routes-file /routes.yaml -source-addresses fc00:0:101:1::2 -endpoint-name h1 >/agent.log 2>&1"
+  docker exec -d h1 sh -c \
+    "exec ddte-agent-linux -agents te-agent:8444 -tls-ca /certs/ca.pem -tls-cert /certs/host-client.pem -tls-key /certs/host-client.key -routes-file /routes.yaml -source-addresses fc00:0:101:1::2 -endpoint-name h1 >/agent.log 2>&1"
 }
 use_template() {     # use_template <intent template>: restart the agent with another intent template
   sed -i "s/intent_template: .*/intent_template: $1/" /tmp/routes.yaml
@@ -295,14 +301,14 @@ The topology change reaches the platform through BMP, the TE agent finds that `h
 
 `docker exec h1 pkill ping`, `docker exec h1 pkill -TERM -f ddte-agent-linux` (the agent removes its routes), `$COMPOSE down -v`, and `sudo containerlab destroy -t topology.yaml --cleanup` in the lab's folder.
 
-**What changes next.** Here the TE agent still takes its topology from the platform, as in v0.1. With the Service Layer feed (roadmap item 1a), the TE agent reads the topology straight from `r05` and `r06`, and option 2 runs with no platform and no GoBMP. After roadmap item 20 package 6b, the host authenticates to the TE agent with a client certificate instead of the token. Roadmap item 7 then installs SR policies on `r01` and `r07` themselves.
+**What changes next.** Here the TE agent still takes its topology from the platform, as in v0.1. With the Service Layer feed (roadmap item 1a), the TE agent reads the topology straight from `r05` and `r06`, and option 2 runs with no platform and no GoBMP. Roadmap item 7 then installs SR policies on `r01` and `r07` themselves.
 
 ## Troubleshooting
 
 | What you see | Why, and what to do |
 | --- | --- |
 | `OUT_OF_POLICY` on `path request`, or in the Linux agent's log | The intent template is not in the policy, or an address is outside the policy's prefixes (default `fc00::/16`). Run `gen-dev-config.sh --force` with the right `--intent-templates`, then recreate the platform, registry and TE agent (`up -d --force-recreate platform registry te-agent`) |
-| `permission denied` or `OUT_OF_POLICY` on `topology show` or `intent-template` | You used the host token, or a certificate that is not an operator's. `topology` needs the operator token; `intent-template` and `color` need the operator certificate |
+| `permission denied` or `OUT_OF_POLICY` on `topology show` or `intent-template` | You used the host certificate, or a certificate that is not an operator's. `topology` needs the operator token; `intent-template` and `color` need the operator certificate |
 | `set DDTE_CTL_TOKEN to your dev-mode token` | Export the token: `ddtectl` reads it only from the environment, never a flag |
 | `... is not a loopback address; ... pass --allow-non-loopback` | Dev mode sends the token in clear text, so `ddtectl` refuses a remote address unless you say so. Use the published loopback ports, or the flag on a trusted network |
 | `UNAVAILABLE` on `path request`, or `no path` right after start | The TE agent has not loaded the topology or the intent templates yet. Wait a few seconds and retry |
@@ -310,7 +316,7 @@ The topology change reaches the platform through BMP, the TE agent finds that `h
 | Option 1: the platform keeps restarting, or `topology show` shows nothing | The replay has not created the bus stream or has failed: `docker compose -f deploy/compose/compose.yaml logs replay`, and run it again with `docker compose -f deploy/compose/compose.yaml run --rm replay` |
 | Option 2: the topology stays empty | GoBMP has no BMP sessions: `$COMPOSE logs gobmp`, and check BMP on `r05` and `r06` |
 | Option 2: the Linux agent's log shows that the source has no router, or `NO_PATH` | A host network is not in the topology: check `topology show prefixes` |
-| Option 2: the Linux agent cannot connect | Check `$AGENT`: the TE agent must be on `mgmt7` (the override file) |
+| Option 2: the Linux agent cannot connect | The TE agent must be on `mgmt7` (the override file), and `te-agent` in `h1`'s `/etc/hosts` must be its address there. A certificate error naming another address means the agent was given an IP instead of `te-agent` |
 | Option 2: `ping` fails once the route is installed | Check `h2`'s IPv6 default route through `r07`, and that `show segment-routing srv6 sid` on `r07` lists its uN with the USD flavor, so it decapsulates |
 | Option 2: `cap` prints nothing anywhere | Check that the ping is still running (`docker exec h1 pgrep ping`) and that `ip netns list` shows the containers |
 

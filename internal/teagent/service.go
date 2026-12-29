@@ -24,9 +24,9 @@ import (
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	endpointpb "github.com/segmentrouting/ddte/api/gen/go/ddte/endpoint/v1alpha1"
-	identitypb "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
 	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/policy"
 	"github.com/segmentrouting/ddte/pkg/compute"
 	"github.com/segmentrouting/ddte/pkg/constraints"
 	"github.com/segmentrouting/ddte/pkg/graph"
@@ -48,10 +48,11 @@ type Options struct {
 	Graph *graph.Graph
 	// Services maps a service name to its prefix (the static map of the brief).
 	Services map[string]netip.Prefix
-	// Identity authenticates callers and authorizes what they ask.
-	Identity identitypb.IdentityServiceClient
-	Config   Config
-	Log      *slog.Logger
+	// Policy is the basic policy the agent decides with: who may use which
+	// source addresses and intent templates. Nothing is asked of another service.
+	Policy PolicySource
+	Config Config
+	Log    *slog.Logger
 }
 
 // intent template is an intent template compiled for use.
@@ -85,7 +86,7 @@ type Service struct {
 	log      *slog.Logger
 	g        *graph.Graph
 	resolver *Resolver
-	identity identitypb.IdentityServiceClient
+	policy   PolicySource
 
 	state atomic.Pointer[registry]
 	// regMu guards the inputs of the compiled registry: the platform's
@@ -99,6 +100,7 @@ type Service struct {
 	// notCompiled counts the templates left out because they did not compile.
 	notCompiled atomic.Uint64
 	ready       atomic.Bool
+	waiting     atomic.Value // func() string
 	leases      *leaseTable
 	// newID makes an opaque ID with a prefix. Tests replace it.
 	newID func(prefix string) string
@@ -117,15 +119,15 @@ type Service struct {
 // New returns a Service. Call SetRegistry before it serves, or every path
 // request answers with an unknown-intent-template error.
 func New(o Options) (*Service, error) {
-	if o.Graph == nil || o.Identity == nil {
-		return nil, errors.New("teagent: a graph and an identity client are required")
+	if o.Graph == nil || o.Policy == nil {
+		return nil, errors.New("teagent: a graph and a policy source are required")
 	}
 	log := o.Log
 	if log == nil {
 		log = slog.Default()
 	}
 	s := &Service{
-		cfg: o.Config.withDefaults(), log: log, g: o.Graph, identity: o.Identity,
+		cfg: o.Config.withDefaults(), log: log, g: o.Graph, policy: o.Policy,
 		resolver: &Resolver{Graph: o.Graph, Services: o.Services},
 		leases:   newLeaseTable(), newID: randomID,
 		sessions: map[string]*session{}, limits: map[string]*bucket{}, retry: map[string]struct{}{},
@@ -220,8 +222,18 @@ func (s *Service) notReady() error {
 	if s.ready.Load() {
 		return nil
 	}
-	return status.Error(codes.Unavailable, "the agent is starting")
+	msg := "the agent is starting"
+	if f, ok := s.waiting.Load().(func() string); ok && f != nil {
+		if d := f(); d != "" {
+			msg += ": " + d
+		}
+	}
+	return status.Error(codes.Unavailable, msg)
 }
+
+// SetWaiting installs a function that says what the agent is still waiting
+// for, so the answer to a call before MarkReady names it.
+func (s *Service) SetWaiting(f func() string) { s.waiting.Store(f) }
 
 // Run removes expired and abandoned leases until ctx ends.
 func (s *Service) Run(ctx context.Context) error {
@@ -386,16 +398,15 @@ func parseSources(in []string) ([]netip.Addr, *apiError) {
 }
 
 // authorizeSession checks declared source addresses against policy.
-func (s *Service) authorizeSession(ctx context.Context, caller *commonpb.Principal, sources []netip.Addr) *apiError {
-	var addrs []string
-	for _, a := range sources {
-		addrs = append(addrs, a.String())
+func (s *Service) authorizeSession(caller *commonpb.Principal, sources []netip.Addr) *apiError {
+	pol := s.policy.Current()
+	if pol == nil {
+		return unavailable("authorization is unavailable: no policy is held")
 	}
-	resp, err := s.identity.Authorize(ctx, &identitypb.AuthorizeRequest{
-		PrincipalId: caller.GetPrincipalId(),
-		Action:      &identitypb.AuthorizeRequest_Session{Session: &identitypb.SessionAuthorization{SourceAddresses: addrs}},
-	})
-	return authorizeOutcome(resp, err)
+	if !pol.AuthorizeSession(caller.GetPrincipalId(), sources) {
+		return outOfPolicy()
+	}
+	return nil
 }
 
 // --- Leases ----------------------------------------------------------------------
@@ -411,6 +422,12 @@ func (s *Service) renew(principal string, in []*endpointpb.LeaseRenewal) (*endpo
 		if !validName(r.GetLeaseId(), maxIDLen) {
 			return nil, invalid("lease_id is too long or not printable")
 		}
+		// A policy change takes effect here: a lease its owner may no longer
+		// hold is reported expired and left to run out. Nothing is withdrawn.
+		if !s.mayRenew(principal, r.GetLeaseId()) {
+			out.ExpiredLeaseIds = append(out.ExpiredLeaseIds, r.GetLeaseId())
+			continue
+		}
 		// observed_bps is accepted and ignored: nothing is reserved in v0.1.
 		l, ok := s.leases.renew(principal, r.GetLeaseId(), now, s.cfg.LeaseDuration)
 		if !ok {
@@ -423,6 +440,36 @@ func (s *Service) renew(principal string, in []*endpointpb.LeaseRenewal) (*endpo
 		})
 	}
 	return out, nil
+}
+
+// mayRenew reports whether the current policy still allows the lease's owner
+// what the lease was issued for. With no policy held it fails closed, as every
+// other decision does: the lease is not renewed, and is not withdrawn either.
+func (s *Service) mayRenew(principal, leaseID string) bool {
+	pol := s.policy.Current()
+	if pol == nil {
+		return false
+	}
+	l, ok := s.leases.get(principal, leaseID)
+	if !ok {
+		return true // the table reports it expired
+	}
+	if !pol.AuthorizeSession(principal, []netip.Addr{l.Spec.Source}) {
+		return false
+	}
+	req := policy.PathRequest{
+		IntentTemplate: l.Spec.IntentTemplate, Source: l.Spec.Source, SecurityGroup: l.Spec.SecurityGroup,
+	}
+	if t, err := s.resolver.Destination(l.Spec.Dest); err == nil {
+		req.Destination = t.Prefix
+	} else if lit, ok := s.literalPrefix(l.Spec.Dest); ok {
+		req.Destination = lit
+	} else {
+		// The destination is not routed now and the recheck decides what
+		// happens to the path; only the intent template is checked here.
+		return pol.AuthorizeAssociationGroup(principal, l.Spec.IntentTemplate)
+	}
+	return pol.AuthorizePath(principal, req)
 }
 
 // release releases leases for principal. The agent holds no forwarding state,
@@ -618,7 +665,7 @@ func (s *Service) RequestPath(ctx context.Context, req *endpointpb.RequestPathRe
 	}
 	sources, aerr := parseSources(req.GetSourceAddresses())
 	if aerr == nil {
-		aerr = s.authorizeSession(ctx, caller, sources)
+		aerr = s.authorizeSession(caller, sources)
 	}
 	if aerr != nil {
 		return nil, aerr.status()

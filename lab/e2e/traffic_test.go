@@ -124,7 +124,7 @@ func startCapture(t *testing.T, node string) *capture {
 
 // runAgent starts ddte-agent-linux in host-a for a route file and returns a
 // function that stops it, which also removes the routes it installed.
-func runAgent(t *testing.T, agentAddr, routes string) (stop func()) {
+func runAgent(t *testing.T, s stack, routes string) (stop func()) {
 	t.Helper()
 	dir := t.TempDir()
 	rf := filepath.Join(dir, "routes.yaml")
@@ -132,8 +132,13 @@ func runAgent(t *testing.T, agentAddr, routes string) (stop func()) {
 		t.Fatal(err)
 	}
 	mustDocker(t, "cp", rf, container("host-a")+":/routes.yaml")
-	mustDocker(t, "exec", "-d", "-e", "DDTE_AGENT_LINUX_TOKEN="+hostToken, container("host-a"), "sh", "-c",
-		"exec ddte-agent-linux -dev -allow-non-loopback -agents "+agentAddr+" -routes-file /routes.yaml"+
+	// The host's certificate is its identity; the TE agent's is checked against
+	// the CA. The files are copied in, as the routes are.
+	for src, dst := range map[string]string{s.Host.Cert: "/tls-host.pem", s.Host.Key: "/tls-host.key", s.Host.CA: "/tls-ca.pem"} {
+		mustDocker(t, "cp", src, container("host-a")+":"+dst)
+	}
+	mustDocker(t, "exec", "-d", container("host-a"), "sh", "-c",
+		"exec ddte-agent-linux -agents "+s.Agent+" -tls-ca /tls-ca.pem -tls-cert /tls-host.pem -tls-key /tls-host.key -routes-file /routes.yaml"+
 			" -source-addresses "+HostASource+" -endpoint-name host-a -retry-interval 1s -reconnect-delay 1s >/agent.log 2>&1")
 	return func() {
 		_, _ = inNode(t, "host-a", "pkill", "-TERM", "-f", agentCmdline)
@@ -236,7 +241,7 @@ func TestTrafficFollowsTheInstruction(t *testing.T) {
 	}
 
 	t.Run(IntentTemplateLowDelay, func(t *testing.T) {
-		stop := runAgent(t, s.Agent, route(IntentTemplateLowDelay))
+		stop := runAgent(t, s, route(IntentTemplateLowDelay))
 		defer stop()
 		routeShown(t, CarrierLowDelay)
 		r1, r2, r3, r4, r5 := startCapture(t, "r1"), startCapture(t, "r2"), startCapture(t, "r3"), startCapture(t, "r4"), startCapture(t, "r5")
@@ -256,7 +261,7 @@ func TestTrafficFollowsTheInstruction(t *testing.T) {
 	})
 
 	t.Run(IntentTemplateAvoidR2, func(t *testing.T) {
-		stop := runAgent(t, s.Agent, route(IntentTemplateAvoidR2))
+		stop := runAgent(t, s, route(IntentTemplateAvoidR2))
 		defer stop()
 		routeShown(t, CarrierAvoidR2)
 		r1, r2, r3, r4, r5 := startCapture(t, "r1"), startCapture(t, "r2"), startCapture(t, "r3"), startCapture(t, "r4"), startCapture(t, "r5")
@@ -281,7 +286,7 @@ func TestTrafficFollowsTheInstruction(t *testing.T) {
 	// the operator API, and this intent template excludes such links. The
 	// traffic must take the same r3-r4 path as avoid-r2, with the same carrier.
 	t.Run(IntentTemplateAvoidBelgium, func(t *testing.T) {
-		stop := runAgent(t, s.Agent, route(IntentTemplateAvoidBelgium))
+		stop := runAgent(t, s, route(IntentTemplateAvoidBelgium))
 		defer stop()
 		routeShown(t, CarrierAvoidBelgium)
 		r1, r2, r3, r4, r5 := startCapture(t, "r1"), startCapture(t, "r2"), startCapture(t, "r3"), startCapture(t, "r4"), startCapture(t, "r5")

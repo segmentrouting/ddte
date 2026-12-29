@@ -13,11 +13,10 @@ import (
 	"strings"
 
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
-	identitypb "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/policy"
 	"github.com/segmentrouting/ddte/pkg/compute"
 	"github.com/segmentrouting/ddte/pkg/encoders"
 )
@@ -119,32 +118,16 @@ func (s *Service) literalPrefix(d *commonpb.Destination) (netip.Prefix, bool) {
 	return netip.Prefix{}, false
 }
 
-// authorizePath asks the identity service whether the path is inside policy.
-func (s *Service) authorizePath(ctx context.Context, sp pathSpec, resolved netip.Prefix) *apiError {
-	resp, err := s.identity.Authorize(ctx, &identitypb.AuthorizeRequest{
-		PrincipalId: sp.Principal.GetPrincipalId(),
-		Action: &identitypb.AuthorizeRequest_Path{Path: &identitypb.PathAuthorization{
-			IntentTemplate:            &commonpb.IntentTemplateRef{Name: sp.IntentTemplate},
-			Destination:               sp.Dest,
-			ResolvedDestinationPrefix: resolved.String(),
-			SourceAddress:             sp.Source.String(),
-			BandwidthBps:              sp.Bandwidth,
-			SecurityGroup:             sp.SecurityGroup,
-		}},
-	})
-	return authorizeOutcome(resp, err)
-}
-
-// authorizeOutcome turns an Authorize answer into an error, failing closed: a
-// service that cannot be asked denies nothing and allows nothing.
-func authorizeOutcome(resp *identitypb.AuthorizeResponse, err error) *apiError {
-	if err != nil {
-		if status.Code(err) == codes.InvalidArgument {
-			return invalid("the request was malformed")
-		}
-		return unavailable("authorization is unavailable")
+// authorizePath decides from the held policy whether the path is inside it.
+// With no policy held the answer is unavailable, never allowed.
+func (s *Service) authorizePath(_ context.Context, sp pathSpec, resolved netip.Prefix) *apiError {
+	pol := s.policy.Current()
+	if pol == nil {
+		return unavailable("authorization is unavailable: no policy is held")
 	}
-	if !resp.GetAllowed() {
+	if !pol.AuthorizePath(sp.Principal.GetPrincipalId(), policy.PathRequest{
+		IntentTemplate: sp.IntentTemplate, Destination: resolved, Source: sp.Source, SecurityGroup: sp.SecurityGroup,
+	}) {
 		return outOfPolicy()
 	}
 	return nil

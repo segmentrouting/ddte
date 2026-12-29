@@ -32,6 +32,7 @@ var scenarioSets = []struct {
 }{
 	{"srv6-labs-22", 12, 15, false},
 	{"srv6-labs-7-node-parallel", 7, 15, true},
+	{"ddte-7-node", 6, 15, true},
 }
 
 func scenarioDir(set string) string { return "../../lab/datasets/" + set + "/scenarios" }

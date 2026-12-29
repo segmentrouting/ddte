@@ -78,10 +78,13 @@ host=$(secret host-token)
 # ddtectl runs in the cluster as a one-off pod, so no port-forward is needed.
 ctl() {
 	token=$1
-	shift
+	# The secret that holds the certificate ddtectl presents: the operator's for
+	# the registry, the host's for a path request to the TE agent.
+	tlssecret=$2
+	shift 2
 	pod="ctl-$$-$(date +%s%N | tail -c 6)"
-	# The registry serves mTLS only, so the operator certificate is mounted from
-	# its secret. A volume cannot be added with kubectl run's flags, so the whole
+	# The registry and the TE agent serve mTLS only, so a certificate is mounted
+	# from its secret. A volume cannot be added with kubectl run's flags, so the whole
 	# container is given in --overrides (the container is named for the pod).
 	args=""
 	for a in "$@"; do
@@ -93,7 +96,7 @@ ctl() {
 	envs="$envs$(kv DDTE_CTL_TLS_CA /tls/ca.crt)$(kv DDTE_CTL_TLS_CERT /tls/tls.crt)$(kv DDTE_CTL_TLS_KEY /tls/tls.key)"
 	envs="$envs$(kv DDTE_CTL_ALLOW_NON_LOOPBACK true)$(kv DDTE_CTL_TOKEN "$token")"
 	kubectl -n "$ns" run "$pod" --rm -i --quiet --restart=Never --image=ddte/ctl:dev --image-pull-policy=Never \
-		--overrides="{\"spec\":{\"containers\":[{\"name\":\"$pod\",\"image\":\"ddte/ctl:dev\",\"imagePullPolicy\":\"Never\",\"stdin\":true,\"args\":[$args],\"env\":[${envs%,}],\"volumeMounts\":[{\"name\":\"tls\",\"mountPath\":\"/tls\",\"readOnly\":true}]}],\"volumes\":[{\"name\":\"tls\",\"secret\":{\"secretName\":\"$rel-operator-tls\"}}]}}"
+		--overrides="{\"spec\":{\"containers\":[{\"name\":\"$pod\",\"image\":\"ddte/ctl:dev\",\"imagePullPolicy\":\"Never\",\"stdin\":true,\"args\":[$args],\"env\":[${envs%,}],\"volumeMounts\":[{\"name\":\"tls\",\"mountPath\":\"/tls\",\"readOnly\":true}]}],\"volumes\":[{\"name\":\"tls\",\"secret\":{\"secretName\":\"$tlssecret\"}}]}}"
 }
 
 echo "== NATS access rules"
@@ -141,21 +144,21 @@ helm upgrade "$rel" deploy/helm/ddte --namespace "$ns" --wait --timeout 5m --reu
 
 echo "== waiting for the platform to hold the dataset"
 i=0
-until ctl "$ops" topology show 2>/dev/null | grep -q '^nodes *5$'; do
+until ctl "$ops" "$rel-operator-tls" topology show 2>/dev/null | grep -q '^nodes *5$'; do
 	i=$((i + 1))
 	[ "$i" -lt 60 ] || { echo "the platform never reported 5 nodes" >&2; exit 1; }
 	sleep 2
 done
-ctl "$ops" topology show
+ctl "$ops" "$rel-operator-tls" topology show
 
-ctl "$ops" intent-template create low-delay --flex-algo 128
-ctl "$ops" intent-template create avoid-r2 --node-filter '!(node.name in ["r2"])'
+ctl "$ops" "$rel-operator-tls" intent-template create low-delay --flex-algo 128
+ctl "$ops" "$rel-operator-tls" intent-template create avoid-r2 --node-filter '!(node.name in ["r2"])'
 
 ask() {
 	intent_template=$1 want=$2
 	i=0
 	while :; do
-		out=$(ctl "$host" path request 2001:db8:bb::2 --intent-template "$intent_template" --source 2001:db8:aa::2 2>/dev/null || true)
+		out=$(ctl "$host" "$rel-host-tls" path request 2001:db8:bb::2 --intent-template "$intent_template" --source 2001:db8:aa::2 2>/dev/null || true)
 		if echo "$out" | grep -q "Outer destination: $want\$"; then
 			echo "$intent_template -> $want"
 			return 0

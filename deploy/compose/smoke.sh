@@ -37,14 +37,17 @@ cleanup() {
 }
 trap cleanup EXIT
 
-../dev/gen-dev-config.sh --dataset srv6-labs-5-node --src 2001:db8:aa::/64 --dest 2001:db8:bb::/64
+../dev/gen-dev-config.sh --dataset srv6-labs-5-node --src 2001:db8:aa::/64 --dest 2001:db8:bb::/64 \
+	--intent-templates plain,low-delay,avoid-r2
 $compose up --build -d
 # ddtectl is in the tools profile, which up does not build; a stale image from an
 # earlier run would talk to the wrong service.
 $compose --profile tools build ctl
 
 ctl() { $compose run --rm -T ctl "$@"; }
-hostctl() { $compose run --rm -T -e DDTE_CTL_TOKEN="$(sed -n 's/^DDTE_HOST_TOKEN=//p' .env)" ctl "$@"; }
+# A host asks the TE agent with its own certificate, whose identity the policy
+# maps to the lab-host principal.
+hostctl() { $compose run --rm -T ctl "$@" --tls-cert /certs/host-client.pem --tls-key /certs/host-client.key; }
 
 echo "== waiting for the platform to hold the dataset"
 i=0

@@ -5,7 +5,7 @@
 # output differs from the committed lab/datasets/srv6-labs-22/scenarios/
 # expected_paths.json. The oracle is Python and networkx, shares no code with
 # DDTE. It reads the raw ArangoDB export for srv6-labs-22 and the generated
-# GoBMP files for srv6-labs-7-node-parallel. It runs when the dataset, the
+# GoBMP files for srv6-labs-7-node-parallel and ddte-7-node. It runs when the dataset, the
 # requests or the oracle change, and weekly, so a change in networkx or Python
 # that alters its output is noticed even when nothing in the repository moved.
 # Go tests need no Python: they read the committed file.
@@ -18,6 +18,7 @@ on:
       - 'lab/datasets/srv6-labs-22/arango/**'
       - 'lab/datasets/srv6-labs-22/scenarios/**'
       - 'lab/datasets/srv6-labs-7-node-parallel/**'
+      - 'lab/datasets/ddte-7-node/**'
       - '.github/workflows/scenario-oracle.yml'
   push:
     branches: [main]
@@ -25,6 +26,7 @@ on:
       - 'lab/datasets/srv6-labs-22/arango/**'
       - 'lab/datasets/srv6-labs-22/scenarios/**'
       - 'lab/datasets/srv6-labs-7-node-parallel/**'
+      - 'lab/datasets/ddte-7-node/**'
   schedule:
     - cron: '17 5 * * 1'
   workflow_dispatch:
@@ -49,6 +51,9 @@ jobs:
             format: arango
             export: ../arango
           - dataset: srv6-labs-7-node-parallel
+            format: gobmp
+            export: ../gobmp
+          - dataset: ddte-7-node
             format: gobmp
             export: ../gobmp
     defaults:

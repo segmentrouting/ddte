@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DDTE Authors
+#
+# Parameters for generating the ddte-7-node dataset from topology.yaml with
+# lab/tools/gendataset. They match the DDTE 7-node lab of srv6-labs:
+# Flex-Algo 128 (lowest delay, include-any red) and 129 (IGP metric, include-any
+# green). Affinity is a bit mask: red = 2, green = 4. A link with affinity 6 is
+# both, so 128 uses every link and 129 only the red-and-green ones.
+
+dataset: ddte-7-node
+
+algorithms:
+  - {id: 128, metric_type: 1, include_any: [2]}   # lowest delay, red
+  - {id: 129, metric_type: 0, include_any: [4]}   # IGP metric, green
+
+defaults: {metric: 1, delay_us: 10, bandwidth_bps: 1000000000}
+
+# The hosts' networks, each hanging off one router. The host is address 2 of its
+# network and the router address 1.
+stubs:
+  - {host: h1, prefix: "fc00:0:101:1::/64"}
+  - {host: h2, prefix: "fc00:0:107:1::/64"}
+
+links:
+  - {endpoints: ["r01", "r02"], affinity: 6}
+  - {endpoints: ["r01", "r05"], affinity: 2}
+  - {endpoints: ["r02", "r03"], affinity: 6}
+  # Two parallel links, picked by interface, with the same values.
+  - {endpoints: ["r02:Gi0-0-0-2", "r06:Gi0-0-0-1"], affinity: 6, delay_us: 50}
+  - {endpoints: ["r02:Gi0-0-0-3", "r06:Gi0-0-0-3"], affinity: 6, delay_us: 50}
+  - {endpoints: ["r03", "r04"], affinity: 6}
+  - {endpoints: ["r04", "r07"], affinity: 6}
+  - {endpoints: ["r05", "r04"], affinity: 2, delay_us: 50}
+  - {endpoints: ["r05", "r06"], affinity: 2, delay_us: 50}
+  - {endpoints: ["r06", "r07"], affinity: 6}

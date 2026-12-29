@@ -58,9 +58,13 @@ type Service struct {
 
 	cur     atomic.Pointer[held]
 	reloadM sync.Mutex // one reload at a time
-	trigger chan struct{}
-	hub     *hub
-	metrics counters
+	// rejected is the hash of the last file that was refused, so a bad file
+	// that stays on disk is reported once, not on every poll.
+	rejected    [sha256.Size]byte
+	hasRejected bool
+	trigger     chan struct{}
+	hub         *hub
+	metrics     counters
 }
 
 // Load reads the policy file for the first time. A file that is missing,
@@ -81,6 +85,7 @@ func Load(path string, opts Options, log *slog.Logger) (*Service, error) {
 	if h.pol.Version() < 1 {
 		return nil, fmt.Errorf("policy file %s: version must be at least 1", path)
 	}
+	s.hasRejected = false
 	s.cur.Store(h)
 	s.metrics.version.Store(h.pol.Version())
 	s.metrics.loads.Add(1)
@@ -125,19 +130,25 @@ func (s *Service) Reload() error {
 	defer s.reloadM.Unlock()
 	b, err := os.ReadFile(s.path)
 	if err != nil {
-		return s.reject(fmt.Errorf("read: %w", err))
+		return s.reject(nil, fmt.Errorf("read: %w", err))
 	}
 	old := s.cur.Load()
-	if sha256.Sum256(b) == old.hash {
+	sum := sha256.Sum256(b)
+	if sum == old.hash {
+		s.hasRejected = false
 		return nil
+	}
+	if s.hasRejected && sum == s.rejected {
+		return nil // already reported
 	}
 	h, err := s.read()
 	if err != nil {
-		return s.reject(err)
+		return s.reject(&sum, err)
 	}
 	if h.pol.Version() <= old.pol.Version() {
-		return s.reject(fmt.Errorf("version %d is not higher than the version served, %d", h.pol.Version(), old.pol.Version()))
+		return s.reject(&sum, fmt.Errorf("version %d is not higher than the version served, %d", h.pol.Version(), old.pol.Version()))
 	}
+	s.hasRejected = false
 	s.cur.Store(h)
 	s.metrics.version.Store(h.pol.Version())
 	s.metrics.loads.Add(1)
@@ -146,7 +157,12 @@ func (s *Service) Reload() error {
 	return nil
 }
 
-func (s *Service) reject(err error) error {
+// reject logs and counts a refused file and remembers its hash (sum, nil for a
+// file that could not be read, which is retried and reported each time).
+func (s *Service) reject(sum *[sha256.Size]byte, err error) error {
+	if sum != nil {
+		s.rejected, s.hasRejected = *sum, true
+	}
 	s.metrics.rejected.Add(1)
 	// The error names a field or a version, never the file's contents.
 	s.log.Warn("policy file rejected; the last good policy is still served", "error", err.Error(), "version", s.Current().Version())

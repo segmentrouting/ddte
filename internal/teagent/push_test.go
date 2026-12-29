@@ -208,7 +208,7 @@ func TestAPathThatCannotBeCheckedIsRetried(t *testing.T) {
 	a := e.open(t, hostToken, &endpointpb.Hello{Capabilities: bothModes, SourceAddresses: []string{loopback(3)}})
 	ra := a.ask(t, pathReq("a", toAddress(loopback(4)), "g10-uA-hop-off-shortest-path")).GetResult()
 
-	e.id.setDown(true)
+	e.pol.set(nil)
 	e.removeLinks(e.linksBetween("xrd03", "xrd04")...)
 	if got := a.nextPushed(t); got != nil {
 		t.Fatalf("a path was pushed while the identity service was down: %v", got)
@@ -227,7 +227,7 @@ func TestAPathThatCannotBeCheckedIsRetried(t *testing.T) {
 		t.Fatalf("%d paths queued after a failed retry", queued)
 	}
 
-	e.id.setDown(false)
+	e.pol.set(e.policy)
 	e.svc.Retry()
 	u := a.nextPushed(t)
 	if u == nil || u.GetPathId() != ra.GetPathId() {

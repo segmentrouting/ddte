@@ -20,6 +20,7 @@ import (
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/config"
+	"github.com/segmentrouting/ddte/internal/mtls"
 )
 
 // TokenEnv is the environment variable that holds the agent's credential for
@@ -39,9 +40,16 @@ const mainTable = 254
 type Config struct {
 	// Agents are the TE agents to use, in order of preference.
 	Agents []string `yaml:"agents"`
-	// Dev turns on dev mode: plaintext gRPC and a static token. It is the only
-	// mode implemented in v0.1.
+	// Dev turns on dev mode: plaintext gRPC and a static token, when no client
+	// certificate is configured. With one, the host talks mTLS in either mode.
 	Dev bool `yaml:"dev"`
+	// TLS is the host's client certificate, its key and the CA bundle that
+	// verifies the TE agent. All three, or none in dev mode.
+	TLS mtls.Files `yaml:"-"`
+	// TLSCA, TLSCert and TLSKey are TLS's files.
+	TLSCA   string `yaml:"tls-ca"`
+	TLSCert string `yaml:"tls-cert"`
+	TLSKey  string `yaml:"tls-key"`
 	// AllowNonLoopback lets dev mode talk to an agent beyond loopback. The
 	// static token then crosses the network in clear text, so this is for lab
 	// use only.
@@ -98,8 +106,11 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 	}
 	keys := []config.Key{
 		{Name: "agents", Usage: "TE agent addresses, comma separated, most preferred first", Set: list(&cfg.Agents)},
-		{Name: "dev", Usage: "dev mode: plaintext gRPC and a static token", Boolean: true, Set: func(v string) (err error) { cfg.Dev, err = strconv.ParseBool(v); return err }},
+		{Name: "dev", Usage: "dev mode: plaintext gRPC and a static token when no client certificate is set", Boolean: true, Set: func(v string) (err error) { cfg.Dev, err = strconv.ParseBool(v); return err }},
 		{Name: "allow-non-loopback", Usage: "let dev mode talk to a non-loopback agent", Boolean: true, Set: func(v string) (err error) { cfg.AllowNonLoopback, err = strconv.ParseBool(v); return err }},
+		{Name: "tls-ca", Usage: "CA bundle that verifies the TE agent's certificate", Set: str(&cfg.TLSCA)},
+		{Name: "tls-cert", Usage: "this host's client certificate for the TE agent", Set: str(&cfg.TLSCert)},
+		{Name: "tls-key", Usage: "private key of the host's client certificate", Set: str(&cfg.TLSKey)},
 		{Name: "routes-file", Usage: "the paths to keep installed (YAML)", Set: str(&cfg.RoutesFile)},
 		{Name: "endpoint-name", Usage: "a name for this host, for logs", Set: str(&cfg.EndpointName)},
 		{Name: "source-addresses", Usage: "this host's data-plane addresses, comma separated", Set: list(&cfg.SourceAddresses)},
@@ -135,11 +146,17 @@ var flavors = map[string]commonpb.EncapFlavor{
 // Validate rejects settings that cannot work or that would expose the static
 // token by accident.
 func (c Config) Validate() error {
-	if !c.Dev {
-		return errors.New("only dev mode is implemented in v0.1: pass -dev")
+	tls := c.tlsFiles()
+	if tls.Set() && !tls.Complete() {
+		return errors.New("tls-ca, tls-cert and tls-key go together")
 	}
-	if c.Token == "" {
-		return fmt.Errorf("dev mode needs the token in the environment variable %s", TokenEnv)
+	if !tls.Set() {
+		if !c.Dev {
+			return errors.New("outside dev mode the TE agent connection needs mTLS: set tls-ca, tls-cert and tls-key")
+		}
+		if c.Token == "" {
+			return fmt.Errorf("dev mode with no client certificate needs the token in the environment variable %s", TokenEnv)
+		}
 	}
 	if len(c.Agents) == 0 {
 		return errors.New("agents is required")
@@ -149,7 +166,7 @@ func (c Config) Validate() error {
 		if err != nil {
 			return fmt.Errorf("agent %q: %w", a, err)
 		}
-		if !c.AllowNonLoopback && !config.IsLoopback(host) {
+		if !tls.Set() && !c.AllowNonLoopback && !config.IsLoopback(host) {
 			return fmt.Errorf("agent %q is not loopback; dev mode sends its token in clear text, so it talks only to loopback unless -allow-non-loopback is set", a)
 		}
 	}
@@ -193,4 +210,13 @@ func (c Config) capabilities() *commonpb.Capabilities {
 		caps.EncapFlavors = append(caps.EncapFlavors, flavors[f])
 	}
 	return caps
+}
+
+// tlsFiles is the client certificate settings, from either the struct field or
+// the file keys.
+func (c Config) tlsFiles() mtls.Files {
+	if c.TLS.Set() {
+		return c.TLS
+	}
+	return mtls.Files{CA: c.TLSCA, Cert: c.TLSCert, Key: c.TLSKey}
 }

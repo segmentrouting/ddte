@@ -1,0 +1,14 @@
+{
+  "_comment": "The ddte-7-node dataset has no operator attributes: none of its scenarios filters on one. The file exists because the scenario tests read it; country_codes is the registry's only built-in scenario attribute and has no values here.",
+  "attributes": [
+    {
+      "name": "country_codes",
+      "scope": "link",
+      "type": "list<string>",
+      "missing": "exclude"
+    }
+  ],
+  "values": {
+    "link": {}
+  }
+}

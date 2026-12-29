@@ -1,6 +1,6 @@
 # deploy/helm
 
-One Helm chart for the v0.1 stack, `ddte/`. Dev mode only: static tokens and plaintext gRPC between the DDTE components. It runs each component as its own workload:
+One Helm chart for the stack, `ddte/`. The registry and the TE agent's Endpoint API serve mTLS; the platform is still dev mode (static tokens, plaintext gRPC), and the TE agent warns about that at startup. It runs each component as its own workload:
 
 | Workload | Kind | Replicas | Notes |
 | --- | --- | --- | --- |
@@ -16,8 +16,8 @@ One Helm chart for the v0.1 stack, `ddte/`. Dev mode only: static tokens and pla
 No secret is in this repository or in `values.yaml`. At install the chart makes, and keeps across upgrades:
 
 - the operator and host tokens and the database password, in the secret `<release>-tokens`;
-- a policy file holding only the tokens' hashes and the certificate identities of the TE agent and the operator, in the config map `<release>-policy`;
-- the registry's mTLS certificates: a server certificate for the registry and client certificates for the TE agent and an operator, from a throwaway dev CA, in the secrets `<release>-registry-tls`, `-agent-tls` and `-operator-tls` (laid out as cert-manager lays out a Certificate). The registry serves mTLS only and takes each caller's identity and roles from its certificate and the policy. To use your own PKI or cert-manager, name the three secrets in `tls.existingSecrets` (all three or none); the chart then makes no certificates, and `policy.agent.certificates` and `policy.operator.certificates` must name your certificates' identities. The chart's dev client certificates are identified by subject (`CN=ddte-te-agent`, `CN=ddte-operator`), because Helm's certificate functions cannot add a URI name; the Compose stack's use SPIFFE-form URI names;
+- a policy file holding only the tokens' hashes and the certificate identities of the TE agent, the operator and the host, in the config map `<release>-policy`;
+- the mTLS certificates: a server certificate for the registry, client certificates for the TE agent (toward the registry), an operator and a host, and a server certificate for the TE agent's Endpoint API, from a throwaway dev CA, in the secrets `<release>-registry-tls`, `-agent-tls`, `-operator-tls`, `-endpoint-tls` and `-host-tls` (laid out as cert-manager lays out a Certificate). The registry and the TE agent take each caller's identity from its certificate and the policy, and the TE agent decides from the policy it gets from the registry, keeping a copy on its `emptyDir`. To use your own PKI or cert-manager, name the five secrets in `tls.existingSecrets` (all five or none); the chart then makes no certificates, and `policy.agent.certificates`, `policy.operator.certificates` and `policy.host.certificates` must name your certificates' identities. The chart's dev client certificates are identified by subject (`CN=ddte-te-agent`, `CN=ddte-operator`, `CN=ddte-host`), because Helm's certificate functions cannot add a URI name; the Compose stack's use SPIFFE-form URI names;
 - a throwaway CA, a NATS server certificate and a client certificate, in `<release>-nats-tls`.
 
 Because the chart reads the existing secrets to keep them, `helm template` shows new random values every time and `helm install --dry-run` cannot show what an upgrade keeps.

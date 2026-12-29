@@ -1,0 +1,137 @@
+{
+  "_comment": "Derived by hand from expected_paths.json, the SIDs in gobmp/ and the SRv6 encoding rules in docs/ddte-hld.md. No script writes this file; only the maintainer approves changes to it. A carrier is the F3216 outer destination address: the algorithm's 32-bit block, then one 16-bit slot per SID (a uN's node field, a uA's function field), the rest zero. The source and destination are the routers the hosts h1 and h2 hang off; the carrier is the same for any address behind them.",
+  "requests": [
+    {
+      "id": "d01-plain",
+      "source": "r01",
+      "destination": "r07",
+      "carriers": [
+        {
+          "algorithm": 0,
+          "carrier": "fc00:0:7::",
+          "sids": [
+            {
+              "kind": "un",
+              "node": "r07",
+              "sid": "fc00:0:7::",
+              "rule": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "d02-low-delay",
+      "source": "r01",
+      "destination": "r07",
+      "carriers": [
+        {
+          "algorithm": 0,
+          "carrier": "fc00:0:3:7::",
+          "sids": [
+            {
+              "kind": "un",
+              "node": "r03",
+              "sid": "fc00:0:3::",
+              "rule": 2
+            },
+            {
+              "kind": "un",
+              "node": "r07",
+              "sid": "fc00:0:7::",
+              "rule": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "d03-flex-128",
+      "source": "r01",
+      "destination": "r07",
+      "carriers": [
+        {
+          "algorithm": 128,
+          "carrier": "fc00:1:7::",
+          "sids": [
+            {
+              "kind": "un",
+              "node": "r07",
+              "sid": "fc00:1:7::",
+              "rule": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "d04-avoid-r05",
+      "source": "r01",
+      "destination": "r07",
+      "carriers": [
+        {
+          "algorithm": 0,
+          "carrier": "fc00:0:2:7::",
+          "sids": [
+            {
+              "kind": "un",
+              "node": "r02",
+              "sid": "fc00:0:2::",
+              "rule": 2
+            },
+            {
+              "kind": "un",
+              "node": "r07",
+              "sid": "fc00:0:7::",
+              "rule": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "d05-flex-129",
+      "source": "r01",
+      "destination": "r07",
+      "carriers": [
+        {
+          "algorithm": 129,
+          "carrier": "fc00:2:7::",
+          "sids": [
+            {
+              "kind": "un",
+              "node": "r07",
+              "sid": "fc00:2:7::",
+              "rule": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "d06-avoid-r06",
+      "source": "r01",
+      "destination": "r07",
+      "carriers": [
+        {
+          "algorithm": 0,
+          "carrier": "fc00:0:4:7::",
+          "sids": [
+            {
+              "kind": "un",
+              "node": "r04",
+              "sid": "fc00:0:4::",
+              "rule": 2
+            },
+            {
+              "kind": "un",
+              "node": "r07",
+              "sid": "fc00:0:7::",
+              "rule": 2
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

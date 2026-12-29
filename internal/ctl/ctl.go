@@ -113,15 +113,16 @@ Common flags:
   --registry ADDR        the registry, for intent-template and color (default 127.0.0.1:8445, or DDTE_CTL_REGISTRY)
   --platform ADDR        the platform, for topology and attribute (default 127.0.0.1:8443, or DDTE_CTL_PLATFORM)
   --agent ADDR           the TE agent, for path request (default 127.0.0.1:8444, or DDTE_CTL_AGENT)
-  --tls-ca FILE          CA bundle that verifies the registry (default DDTE_CTL_TLS_CA)
-  --tls-cert FILE        your client certificate for the registry (default DDTE_CTL_TLS_CERT)
+  --tls-ca FILE          CA bundle that verifies the registry or the TE agent (default DDTE_CTL_TLS_CA)
+  --tls-cert FILE        your client certificate for the registry or the TE agent (default DDTE_CTL_TLS_CERT)
   --tls-key FILE         its private key (default DDTE_CTL_TLS_KEY)
   --allow-non-loopback   talk to a non-loopback address; the token then crosses the network in clear text
   -o table|json          output format (default table)
 
-With --tls-ca, --tls-cert and --tls-key (all three) the registry is reached over
-mTLS and the certificate is the identity; no token is sent to it. The platform
-is always reached with the token (dev mode).
+With --tls-ca, --tls-cert and --tls-key (all three) the registry and the TE agent
+are reached over mTLS and the certificate is the identity; no token is sent to
+them. Use an operator's certificate for the registry and an endpoint's for path
+request. The platform is always reached with the token (dev mode).
 
 The token comes from DDTE_CTL_TOKEN: an operator token for topology, attribute,
 intent template and color; an endpoint's token for path request.
@@ -176,7 +177,7 @@ func newFlags(name string, o Options, c *common) *flag.FlagSet {
 	fs.StringVar(&c.platform, "platform", envOr(o, PlatformEnv, defaultPlatform), "the platform address")
 	fs.StringVar(&c.agent, "agent", envOr(o, AgentEnv, defaultAgent), "the TE agent address")
 	fs.BoolVar(&c.allowRemote, "allow-non-loopback", o.Getenv(AllowRemoteEnv) == "true", "talk to a non-loopback address (the token travels in clear text)")
-	fs.StringVar(&c.tls.CA, "tls-ca", o.Getenv(TLSCAEnv), "CA bundle that verifies the registry")
+	fs.StringVar(&c.tls.CA, "tls-ca", o.Getenv(TLSCAEnv), "CA bundle that verifies the registry or the TE agent")
 	fs.StringVar(&c.tls.Cert, "tls-cert", o.Getenv(TLSCertEnv), "client certificate for the registry")
 	fs.StringVar(&c.tls.Key, "tls-key", o.Getenv(TLSKeyEnv), "private key of the client certificate")
 	fs.StringVar(&c.output, "o", "table", "output format: table or json")

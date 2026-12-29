@@ -1,6 +1,6 @@
 # deploy/compose
 
-The v0.1 stack on one machine with Docker Compose. Dev mode only: static tokens and plaintext gRPC between the DDTE components, bound to loopback on the host. NATS requires mutual TLS from every client, goBMP included.
+The stack on one machine with Docker Compose. The registry and the TE agent's Endpoint API serve mutual TLS, and the TE agent decides from the policy it gets from the registry (and keeps a copy of on disk). The platform is still dev mode: static tokens and plaintext gRPC, bound to loopback on the host, and the TE agent warns about that at startup. NATS requires mutual TLS from every client, goBMP included.
 
 | Service | What it is | Host port |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ Each DDTE service is its own container; none is replicated. The platform is one 
 You need Docker with compose, and openssl.
 
 ```sh
-deploy/dev/gen-dev-config.sh --dataset srv6-labs-7-node     # tokens, policy, certificates
+deploy/dev/gen-dev-config.sh                                  # tokens, policy, certificates
 docker compose -f deploy/compose/compose.yaml up --build -d
 ```
 
@@ -28,11 +28,11 @@ docker compose -f deploy/compose/compose.yaml up --build -d
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--dataset` | `srv6-labs-7-node` | `srv6-labs-5-node`, `srv6-labs-7-node`, `srv6-labs-7-node-parallel` or `srv6-labs-22` |
+| `--dataset` | `ddte-7-node` | `ddte-7-node`, `srv6-labs-5-node`, `srv6-labs-7-node`, `srv6-labs-7-node-parallel` or `srv6-labs-22` |
 | `--src`, `--dest` | `fc00::/16` | the prefixes the host principal may request from and to |
-| `--intent-templates` | `plain,low-delay,avoid-r2` | the intent templates it may use |
+| `--intent-templates` | `plain,low-delay,flex-128,avoid-r05,flex-129,avoid-r06` | the intent templates it may use (the names `ddte-7-node`'s scenarios use; the 5-node lab uses `plain,low-delay,avoid-r2`) |
 
-For the 5-node lab use `--src 2001:db8:aa::/64 --dest 2001:db8:bb::/64`. The 7 and 22 node datasets advertise loopbacks in `fc00::/16`, so the defaults fit.
+For the 5-node lab use `--src 2001:db8:aa::/64 --dest 2001:db8:bb::/64`. The `ddte-7-node`, 7 and 22 node datasets advertise loopbacks in `fc00::/16`, so the defaults fit.
 
 ## Use it
 
@@ -52,12 +52,14 @@ docker compose -f deploy/compose/compose.yaml run --rm ctl topology show
 docker compose -f deploy/compose/compose.yaml run --rm ctl intent-template create low-delay --flex-algo 128
 ```
 
-A path request uses the host token, not the operator token:
+A path request uses the host's certificate, not the operator's. The TE agent maps it to the `lab-host` principal in the policy and decides the request itself:
 
 ```sh
-DDTE_CTL_TOKEN=$(sed -n 's/^DDTE_HOST_TOKEN=//p' deploy/compose/.env) \
-  bin/ddtectl path request 2001:db8:bb::2 --intent-template low-delay --source 2001:db8:aa::2
+bin/ddtectl path request 2001:db8:bb::2 --intent-template low-delay --source 2001:db8:aa::2 \
+  --tls-ca deploy/compose/certs/ca.pem --tls-cert deploy/compose/certs/host-client.pem --tls-key deploy/compose/certs/host-client.key
 ```
+
+`ddte-agent-linux` takes the same three files (`-tls-ca`, `-tls-cert`, `-tls-key`). The host token in `.env` works only against an agent started with `-dev` and no listener certificate.
 
 To publish the dataset again: `docker compose -f deploy/compose/compose.yaml run --rm replay`. To stop and delete everything, including the stored topology: `docker compose -f deploy/compose/compose.yaml down -v`.
 

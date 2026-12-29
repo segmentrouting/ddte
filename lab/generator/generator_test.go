@@ -78,7 +78,7 @@ func TestCommittedDatasetsAreReproducible(t *testing.T) {
 	// The inputs of most datasets sit beside them; the end-to-end lab's are the
 	// lab's own files, which also drive its routers' scripts.
 	for _, c := range []struct{ name, inputs string }{
-		{"srv6-labs-7-node", ""}, {"srv6-labs-7-node-parallel", ""}, {"srv6-labs-5-node", filepath.Join("..", "e2e")},
+		{"srv6-labs-7-node", ""}, {"srv6-labs-7-node-parallel", ""}, {"ddte-7-node", ""}, {"srv6-labs-5-node", filepath.Join("..", "e2e")},
 	} {
 		name := c.name
 		t.Run(name, func(t *testing.T) {
