@@ -45,11 +45,11 @@ spec:
             - -registry-tls-key
             - /registry-tls/tls.key
             - -tls-cert
-            - /endpoint-tls/tls.crt
+            - /agent-server-tls/tls.crt
             - -tls-key
-            - /endpoint-tls/tls.key
+            - /agent-server-tls/tls.key
             - -tls-client-ca
-            - /endpoint-tls/ca.crt
+            - /agent-server-tls/ca.crt
             - -templates-file
             - /var/lib/ddte/templates.pb
             - -policy-file
@@ -73,12 +73,12 @@ spec:
             # restart while the registry is down still serves. Lost with the pod.
             - {name: state, mountPath: /var/lib/ddte}
             - {name: registry-tls, mountPath: /registry-tls, readOnly: true}
-            - {name: endpoint-tls, mountPath: /endpoint-tls, readOnly: true}
+            - {name: agent-server-tls, mountPath: /agent-server-tls, readOnly: true}
           resources: {{- toYaml .Values.resources | nindent 12 }}
       volumes:
         - name: state
           emptyDir: {}
         - name: registry-tls
           secret: {secretName: {{ default (printf "%s-agent-tls" $n) .Values.tls.existingSecrets.agent }}}
-        - name: endpoint-tls
-          secret: {secretName: {{ default (printf "%s-endpoint-tls" $n) .Values.tls.existingSecrets.endpoint }}}
+        - name: agent-server-tls
+          secret: {secretName: {{ default (printf "%s-agent-server-tls" $n) .Values.tls.existingSecrets.agentServer }}}

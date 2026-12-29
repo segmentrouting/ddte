@@ -163,7 +163,7 @@ bin/ddtectl intent-template -h
 Switch to the endpoint's certificate: you are now acting as `h1`. The TE agent maps the certificate to the endpoint in the policy, decides the request from its own copy of the policy, and computes the path.
 
 ```sh
-export DDTE_CTL_TLS_CERT=deploy/compose/certs/host-client.pem DDTE_CTL_TLS_KEY=deploy/compose/certs/host-client.key
+export DDTE_CTL_TLS_CERT=deploy/compose/certs/endpoint-client.pem DDTE_CTL_TLS_KEY=deploy/compose/certs/endpoint-client.key
 ```
 
 Request a path (from `h1` to `h2`)
@@ -262,7 +262,7 @@ The agent reads the routes it should keep installed from a file, asks the TE age
 CGO_ENABLED=0 go build -o bin/ddte-agent-linux ./cmd/ddte-agent-linux
 docker cp bin/ddte-agent-linux h1:/usr/local/bin/
 docker exec h1 mkdir -p /certs
-for f in ca.pem host-client.pem host-client.key; do docker cp deploy/compose/certs/$f h1:/certs/; done
+for f in ca.pem endpoint-client.pem endpoint-client.key; do docker cp deploy/compose/certs/$f h1:/certs/; done
 ```
 
 The TE agent's certificate is issued for the name `te-agent`, so `h1` must reach it by that name. Point the name at the TE agent's address on `mgmt7`:
@@ -282,7 +282,7 @@ YAML
 
 start_agent() {
   docker exec -d h1 sh -c \
-    "exec ddte-agent-linux -agents te-agent:8444 -tls-ca /certs/ca.pem -tls-cert /certs/host-client.pem -tls-key /certs/host-client.key -routes-file /routes.yaml -source-addresses fc00:0:101:1::2 -endpoint-name h1 >/agent.log 2>&1"
+    "exec ddte-agent-linux -agents te-agent:8444 -tls-ca /certs/ca.pem -tls-cert /certs/endpoint-client.pem -tls-key /certs/endpoint-client.key -routes-file /routes.yaml -source-addresses fc00:0:101:1::2 -endpoint-name h1 >/agent.log 2>&1"
 }
 use_template() {     # use_template <intent template>: restart the agent with another intent template
   sed -i "s/intent_template: .*/intent_template: $1/" /tmp/routes.yaml

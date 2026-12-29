@@ -29,7 +29,7 @@ docker compose -f deploy/compose/compose.yaml up --build -d
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `--dataset` | `ddte-7-node` | `ddte-7-node`, `srv6-labs-5-node`, `srv6-labs-7-node`, `srv6-labs-7-node-parallel` or `srv6-labs-22` |
-| `--src`, `--dest` | `fc00::/16` | the prefixes the host principal may request from and to |
+| `--src`, `--dest` | `fc00::/16` | the prefixes the endpoint principal may request from and to |
 | `--intent-templates` | `plain,low-delay,flex-128,avoid-r05,flex-129,avoid-r06` | the intent templates it may use (the names `ddte-7-node`'s scenarios use; the 5-node lab uses `plain,low-delay,avoid-r2`) |
 
 For the 5-node lab use `--src 2001:db8:aa::/64 --dest 2001:db8:bb::/64`. The `ddte-7-node`, 7 and 22 node datasets advertise loopbacks in `fc00::/16`, so the defaults fit.
@@ -52,14 +52,14 @@ docker compose -f deploy/compose/compose.yaml run --rm ctl topology show
 docker compose -f deploy/compose/compose.yaml run --rm ctl intent-template create low-delay --flex-algo 128
 ```
 
-A path request uses the host's certificate, not the operator's. The TE agent maps it to the `lab-host` principal in the policy and decides the request itself:
+A path request uses the endpoint's certificate, not the operator's. The TE agent maps it to the `lab-endpoint` principal in the policy and decides the request itself:
 
 ```sh
 bin/ddtectl path request 2001:db8:bb::2 --intent-template low-delay --source 2001:db8:aa::2 \
-  --tls-ca deploy/compose/certs/ca.pem --tls-cert deploy/compose/certs/host-client.pem --tls-key deploy/compose/certs/host-client.key
+  --tls-ca deploy/compose/certs/ca.pem --tls-cert deploy/compose/certs/endpoint-client.pem --tls-key deploy/compose/certs/endpoint-client.key
 ```
 
-`ddte-agent-linux` takes the same three files (`-tls-ca`, `-tls-cert`, `-tls-key`). The host token in `.env` works only against an agent started with `-dev` and no listener certificate.
+`ddte-agent-linux` takes the same three files (`-tls-ca`, `-tls-cert`, `-tls-key`). The endpoint token in `.env` works only against an agent started with `-dev` and no listener certificate.
 
 To publish the dataset again: `docker compose -f deploy/compose/compose.yaml run --rm replay`. To stop and delete everything, including the stored topology: `docker compose -f deploy/compose/compose.yaml down -v`.
 

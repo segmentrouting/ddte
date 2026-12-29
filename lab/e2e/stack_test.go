@@ -51,10 +51,10 @@ const (
 	natsEnv = "DDTE_TEST_NATS_URL"
 
 	// Dummy tokens: they exist only for the lifetime of a test run.
-	opsToken   = "dummy-e2e-ops-token"
-	agentToken = "dummy-e2e-agent-token"
-	hostToken  = "dummy-e2e-host-a-token"
-	hostURI    = "spiffe://ddte.dev/host/host-a"
+	opsToken    = "dummy-e2e-ops-token"
+	agentToken  = "dummy-e2e-agent-token"
+	hostToken   = "dummy-e2e-host-a-token"
+	endpointURI = "spiffe://ddte.dev/endpoint/host-a"
 )
 
 type syncLog struct {
@@ -130,10 +130,10 @@ func resetBus(t *testing.T) {
 type stack struct {
 	// Agent is the address hosts reach the TE agent at.
 	Agent string
-	// Host is host-a's client certificate, its key and the CA that verifies the
+	// Endpoint is host-a's client certificate, its key and the CA that verifies the
 	// TE agent. The Endpoint API serves mTLS, and the certificate is the
 	// identity the policy maps to host-a.
-	Host mtls.Files
+	Endpoint mtls.Files
 }
 
 // startStack runs the control plane in this process. The TE agent listens
@@ -162,7 +162,7 @@ func startStack(t *testing.T, agentHost string) stack {
 		{
 			ID: "host-a", Tenant: "lab", Tier: "operator_managed", TokenSHA256: identity.HashToken(hostToken), IntentTemplates: names,
 			SrcPrefix: []string{HostANet}, DestPrefix: []string{HostBNet},
-			Certificates: []basepolicy.CertificateSpec{{SANURI: hostURI}},
+			Certificates: []basepolicy.CertificateSpec{{SANURI: endpointURI}},
 		},
 	}}
 	raw, err := yaml.Marshal(policy)
@@ -258,7 +258,7 @@ func startStack(t *testing.T, agentHost string) stack {
 		agentIP = net.ParseIP(host)
 	}
 	srv := pki.ServerAt("agent-server", agentIP)
-	hostFiles := pki.Client("host-a", hostURI)
+	endpointFiles := pki.Client("host-a", endpointURI)
 	cfg, err := teagent.ParseConfig([]string{"--dev", "--platform", platLis.Addr().String(), "--registry", regLis.Addr().String(),
 		"--tls-cert", srv.Cert, "--tls-key", srv.Key, "--tls-client-ca", pki.CAFile,
 		"--templates-file", filepath.Join(t.TempDir(), "templates.pb"), "--policy-file", filepath.Join(t.TempDir(), "policy.pb"),
@@ -278,14 +278,14 @@ func startStack(t *testing.T, agentHost string) stack {
 	startGo(t, "the TE agent", func(ctx context.Context) error {
 		return teagent.Run(ctx, agentLis, cfg, os.ReadFile, slog.New(slog.NewTextHandler(&syncLog{}, nil)))
 	})
-	return stack{Agent: agentLis.Addr().String(), Host: hostFiles}
+	return stack{Agent: agentLis.Addr().String(), Endpoint: endpointFiles}
 }
 
 // ask requests the path to host-b with an intent template, as host-a would, and waits
 // until the agent has the topology to answer.
 func (s stack) ask(t *testing.T, intentTemplate string) *commonpb.PathResult {
 	t.Helper()
-	tc, err := mtls.Client(s.Host)
+	tc, err := mtls.Client(s.Endpoint)
 	if err != nil {
 		t.Fatal(err)
 	}

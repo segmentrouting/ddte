@@ -25,17 +25,17 @@ images:
 # srv6-labs-7-node-parallel or srv6-labs-22.
 dataset: srv6-labs-7-node
 
-# The host principal: the identity a path request uses. It authenticates to the
+# The endpoint principal: the identity a path request uses. It authenticates to the
 # TE agent with a client certificate (the entries below, as for the others); its
 # token, in the <release>-tokens secret, works only against an agent in dev mode
 # (see NOTES.txt).
 policy:
-  host:
+  endpoint:
     sourcePrefixes: ["fc00::/16"]
     destinationPrefixes: ["fc00::/16"]
     intentTemplates: [plain, low-delay, avoid-r2]
     certificates:
-      - subject_dn: "CN=ddte-host"
+      - subject_dn: "CN=ddte-endpoint"
   # The TE agent and the operator, who reach the registry with a client
   # certificate. Each certificate entry is one of san_uri, san_dns or
   # subject_dn (RFC 2253), matched exactly. The defaults are the chart's own dev
@@ -51,20 +51,20 @@ policy:
 # default the chart makes a throwaway dev CA and a server certificate for the
 # registry, a client certificate for the TE agent and one for an operator, a
 # server certificate for the TE agent's Endpoint API and a client certificate
-# for a host, keeps them across upgrades, and puts them in the secrets
-# <release>-registry-tls, -agent-tls, -operator-tls, -endpoint-tls and
-# -host-tls. To use your own PKI or cert-manager, name all five secrets here
+# for an endpoint, keeps them across upgrades, and puts them in the secrets
+# <release>-registry-tls, -agent-tls, -operator-tls, -agent-server-tls and
+# -endpoint-tls. To use your own PKI or cert-manager, name all five secrets here
 # (each with tls.crt, tls.key and ca.crt, as cert-manager writes them); the
 # chart then makes none, and policy.agent.certificates,
-# policy.operator.certificates and policy.host.certificates must name your
+# policy.operator.certificates and policy.endpoint.certificates must name your
 # certificates' identities.
 tls:
   existingSecrets:
     registry: ""
     agent: ""
     operator: ""
+    agentServer: ""
     endpoint: ""
-    host: ""
 
 platform:
   # One replica. The platform is a single process in v0.1; running two against

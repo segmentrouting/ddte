@@ -68,18 +68,18 @@ echo "== installing the chart with goBMP"
 helm upgrade --install "$rel" deploy/helm/ddte --namespace "$ns" --create-namespace --wait --timeout 5m \
 	--set dataset=srv6-labs-5-node \
 	--set gobmp.enabled=true --set replay.enabled=false \
-	--set 'policy.host.sourcePrefixes={2001:db8:aa::/64}' \
-	--set 'policy.host.destinationPrefixes={2001:db8:bb::/64}'
+	--set 'policy.endpoint.sourcePrefixes={2001:db8:aa::/64}' \
+	--set 'policy.endpoint.destinationPrefixes={2001:db8:bb::/64}'
 
 secret() { kubectl -n "$ns" get secret "$rel-tokens" -o jsonpath="{.data.$1}" | base64 -d; }
 ops=$(secret operator-token)
-host=$(secret host-token)
+endpoint=$(secret endpoint-token)
 
 # ddtectl runs in the cluster as a one-off pod, so no port-forward is needed.
 ctl() {
 	token=$1
 	# The secret that holds the certificate ddtectl presents: the operator's for
-	# the registry, the host's for a path request to the TE agent.
+	# the registry, the endpoint's for a path request to the TE agent.
 	tlssecret=$2
 	shift 2
 	pod="ctl-$$-$(date +%s%N | tail -c 6)"
@@ -158,7 +158,7 @@ ask() {
 	intent_template=$1 want=$2
 	i=0
 	while :; do
-		out=$(ctl "$host" "$rel-host-tls" path request 2001:db8:bb::2 --intent-template "$intent_template" --source 2001:db8:aa::2 2>/dev/null || true)
+		out=$(ctl "$endpoint" "$rel-endpoint-tls" path request 2001:db8:bb::2 --intent-template "$intent_template" --source 2001:db8:aa::2 2>/dev/null || true)
 		if echo "$out" | grep -q "Outer destination: $want\$"; then
 			echo "$intent_template -> $want"
 			return 0
