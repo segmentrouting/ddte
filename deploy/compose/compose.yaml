@@ -80,11 +80,17 @@ services:
     image: ddte/registry:dev
     depends_on:
       postgres: {condition: service_healthy}
-    command: ["-dev", "-allow-non-loopback", "-listen", "0.0.0.0:8445",
-              "-postgres-schema", "registry", "-platform", "platform:8443"]
+    # mTLS, not dev mode: a caller is the client certificate it presents, which
+    # the policy maps to a principal and its roles (agent, operator).
+    command: ["-listen", "0.0.0.0:8445", "-postgres-schema", "registry", "-platform", "platform:8443",
+              "-policy-file", "/etc/ddte/policy.yaml",
+              "-tls-cert", "/certs/registry.pem", "-tls-key", "/certs/registry.key", "-tls-client-ca", "/certs/ca.pem"]
     environment:
       DDTE_REGISTRY_POSTGRES_DSN: postgres://ddte:${DDTE_PG_PASSWORD:?}@postgres:5432/ddte?sslmode=disable
       DDTE_REGISTRY_PLATFORM_TOKEN: ${DDTE_OPS_TOKEN:?}
+    volumes:
+      - ./policy.yaml:/etc/ddte/policy.yaml:ro
+      - ./certs:/certs:ro
     ports:
       - "127.0.0.1:8445:8445"
     restart: on-failure
@@ -101,9 +107,12 @@ services:
     # while the registry is down still serves.
     command: ["-dev", "-allow-non-loopback", "-listen", "0.0.0.0:8444", "-platform", "platform:8443",
               "-registry", "registry:8445", "-templates-file", "/tmp/ddte-te-agent-templates.pb",
-              "-attribute-poll", "2s"]
+              "-registry-tls-ca", "/certs/ca.pem", "-registry-tls-cert", "/certs/agent-client.pem",
+              "-registry-tls-key", "/certs/agent-client.key", "-attribute-poll", "2s"]
     environment:
       DDTE_TE_AGENT_PLATFORM_TOKEN: ${DDTE_OPS_TOKEN:?}
+    volumes:
+      - ./certs:/certs:ro
     ports:
       - "127.0.0.1:8444:8444"
     restart: on-failure
@@ -135,9 +144,16 @@ services:
     environment:
       DDTE_CTL_PLATFORM: platform:8443
       DDTE_CTL_REGISTRY: registry:8445
+      # The registry is reached with the operator certificate; the platform and
+      # the agent still take the token.
+      DDTE_CTL_TLS_CA: /certs/ca.pem
+      DDTE_CTL_TLS_CERT: /certs/operator-client.pem
+      DDTE_CTL_TLS_KEY: /certs/operator-client.key
       DDTE_CTL_AGENT: te-agent:8444
       DDTE_CTL_ALLOW_NON_LOOPBACK: "true"
       DDTE_CTL_TOKEN: ${DDTE_OPS_TOKEN:?}
+    volumes:
+      - ./certs:/certs:ro
 
   # The live BGP-LS collector: point your routers' BMP sessions at this host's
   # port 5000. Use it instead of replay, not with it. Start with:

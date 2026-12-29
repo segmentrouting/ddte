@@ -79,10 +79,21 @@ host=$(secret host-token)
 ctl() {
 	token=$1
 	shift
-	kubectl -n "$ns" run "ctl-$$-$(date +%s%N | tail -c 6)" --rm -i --quiet --restart=Never \
-		--image=ddte/ctl:dev --image-pull-policy=Never \
-		--env=DDTE_CTL_PLATFORM="$rel-platform:8443" --env=DDTE_CTL_REGISTRY="$rel-registry:8445" --env=DDTE_CTL_AGENT="$rel-te-agent:8444" \
-		--env=DDTE_CTL_ALLOW_NON_LOOPBACK=true --env=DDTE_CTL_TOKEN="$token" -- "$@"
+	pod="ctl-$$-$(date +%s%N | tail -c 6)"
+	# The registry serves mTLS only, so the operator certificate is mounted from
+	# its secret. A volume cannot be added with kubectl run's flags, so the whole
+	# container is given in --overrides (the container is named for the pod).
+	args=""
+	for a in "$@"; do
+		esc=$(printf '%s' "$a" | sed 's/\\/\\\\/g; s/"/\\"/g')
+		args="$args${args:+,}\"$esc\""
+	done
+	kv() { printf '{"name":"%s","value":"%s"},' "$1" "$2"; }
+	envs="$(kv DDTE_CTL_PLATFORM "$rel-platform:8443")$(kv DDTE_CTL_REGISTRY "$rel-registry:8445")$(kv DDTE_CTL_AGENT "$rel-te-agent:8444")"
+	envs="$envs$(kv DDTE_CTL_TLS_CA /tls/ca.crt)$(kv DDTE_CTL_TLS_CERT /tls/tls.crt)$(kv DDTE_CTL_TLS_KEY /tls/tls.key)"
+	envs="$envs$(kv DDTE_CTL_ALLOW_NON_LOOPBACK true)$(kv DDTE_CTL_TOKEN "$token")"
+	kubectl -n "$ns" run "$pod" --rm -i --quiet --restart=Never --image=ddte/ctl:dev --image-pull-policy=Never \
+		--overrides="{\"spec\":{\"containers\":[{\"name\":\"$pod\",\"image\":\"ddte/ctl:dev\",\"imagePullPolicy\":\"Never\",\"stdin\":true,\"args\":[$args],\"env\":[${envs%,}],\"volumeMounts\":[{\"name\":\"tls\",\"mountPath\":\"/tls\",\"readOnly\":true}]}],\"volumes\":[{\"name\":\"tls\",\"secret\":{\"secretName\":\"$rel-operator-tls\"}}]}}"
 }
 
 echo "== NATS access rules"

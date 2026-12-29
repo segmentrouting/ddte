@@ -4,7 +4,7 @@ Status: scope only. Roadmap item 27; target release: after the v1.0 DDTE core ru
 
 ## Scope
 
-Move the platform (the topology service, the central BMP feed, identity providers, the attribute registry and enrichers, telemetry and later services) to its own repository, which imports DDTE's modules; this repository keeps DDTE. The work chooses the platform's name (open in the HLD), splits the mixed packages the boundary lint rule lists, moves CI and the compose and Helm material, and keeps the integration test of DDTE with the platform running from the platform's repository.
+Move the platform (the topology service, the central BMP feed, identity providers, the attribute registry and enrichers, telemetry and later services) to its own repository, which imports DDTE's modules; this repository keeps DDTE. The work chooses the platform's name (open in the HLD), splits the mixed packages the boundary lint rule lists, moves CI and the compose and Helm material, and keeps the integration test of DDTE with the platform running from the platform's repository. The platform's identity service imports `internal/policy`, the policy file and its decisions, which DDTE's agent and registry use too; the split must publish that package (for example under `pkg/`) or copy it.
 
 ## Depends on
 

@@ -90,7 +90,7 @@ func runAttribute(ctx context.Context, args []string, o Options) error {
 			return err
 		}
 	}
-	conn, closeConn, err := connect(o, c, c.platform)
+	conn, closeConn, err := connect(o, c, c.platform, false)
 	if err != nil {
 		return err
 	}

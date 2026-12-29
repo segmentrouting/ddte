@@ -52,7 +52,7 @@ func runPath(ctx context.Context, args []string, o Options) error {
 	if bandwidth > 0 {
 		req.BandwidthBps = &bandwidth
 	}
-	conn, closeConn, err := connect(o, c, c.agent)
+	conn, closeConn, err := connect(o, c, c.agent, false)
 	if err != nil {
 		return err
 	}

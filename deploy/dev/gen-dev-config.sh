@@ -7,9 +7,14 @@
 # holds only the tokens' SHA-256 hashes, and a throwaway CA with a server
 # certificate and two client certificates for NATS: one shared by the DDTE
 # components and one for goBMP, which NATS limits to publishing under gobmp.>
-# (deploy/compose/nats.conf). Output goes to deploy/compose/.env,
-# policy.yaml and certs/, all ignored by git. Needs openssl. Dev mode is for
-# the lab.
+# (deploy/compose/nats.conf). The same CA issues the DDTE certificates, whose
+# identities are SPIFFE-form URI names that the policy maps to principals:
+# registry.pem (the registry's server certificate), agent-client.pem
+# (spiffe://ddte.dev/te-agent/dev-agent, the agent role) and operator-client.pem
+# (spiffe://ddte.dev/operator/dev-operator, the operator role). The NATS client
+# certificate has no such name, so the registry refuses it. Output goes to
+# deploy/compose/.env, policy.yaml and certs/, all ignored by git. Needs
+# openssl. Dev mode is for the lab.
 #
 # Usage: deploy/dev/gen-dev-config.sh [options]
 #   --dataset NAME      dataset the replay service publishes (default srv6-labs-7-node)
@@ -77,6 +82,16 @@ mkdir -p "$certs"
 	openssl x509 -req -in server.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 30 -sha256 -extfile server.ext -out server.pem 2>/dev/null
 	openssl x509 -req -in client.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 30 -sha256 -extfile client.ext -out client.pem 2>/dev/null
 	openssl x509 -req -in gobmp.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 30 -sha256 -extfile client.ext -out gobmp.pem 2>/dev/null
+
+	# The DDTE certificates. A client's identity is its URI name.
+	printf 'subjectAltName=DNS:registry,DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\n' >registry.ext
+	printf 'subjectAltName=URI:spiffe://ddte.dev/te-agent/dev-agent\nextendedKeyUsage=clientAuth\n' >agent-client.ext
+	printf 'subjectAltName=URI:spiffe://ddte.dev/operator/dev-operator\nextendedKeyUsage=clientAuth\n' >operator-client.ext
+	for who in registry agent-client operator-client; do
+		openssl ecparam -name prime256v1 -genkey -noout -out "$who.key"
+		openssl req -new -key "$who.key" -subj "/CN=ddte-dev-$who" -out "$who.csr"
+		openssl x509 -req -in "$who.csr" -CA ca.pem -CAkey ca.key -CAcreateserial -days 30 -sha256 -extfile "$who.ext" -out "$who.pem" 2>/dev/null
+	done
 	rm -f ca.key ca.srl *.csr *.ext
 	chmod 755 .
 	chmod 644 ./*
@@ -100,6 +115,14 @@ ENV
 	echo "    tenant: platform"
 	echo "    tier: operator_managed"
 	echo "    operator: true"
+	echo "    certificates:"
+	echo "      - san_uri: spiffe://ddte.dev/operator/dev-operator"
+	echo "  - id: dev-agent"
+	echo "    tenant: platform"
+	echo "    tier: operator_managed"
+	echo "    agent: true"
+	echo "    certificates:"
+	echo "      - san_uri: spiffe://ddte.dev/te-agent/dev-agent"
 	echo "  - id: lab-host"
 	echo "    token_sha256: \"$(sha "$host")\""
 	echo "    tenant: lab"
@@ -113,5 +136,6 @@ ENV
 chmod 644 "$out/policy.yaml"
 
 echo "wrote $out/.env and $out/policy.yaml for dataset $dataset"
-echo "operator token (for ddtectl topology, attribute, intent-template, color): DDTE_OPS_TOKEN in .env"
+echo "operator token (for ddtectl topology and attribute): DDTE_OPS_TOKEN in .env"
+echo "operator certificate (for ddtectl intent-template and color, which go to the registry): certs/operator-client.pem, with certs/ca.pem"
 echo "host token (for ddtectl path request): DDTE_HOST_TOKEN in .env"

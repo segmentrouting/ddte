@@ -47,8 +47,9 @@ const (
 	natsEnv = "DDTE_TEST_NATS_URL"
 
 	// Dummy tokens: they exist only for the lifetime of a test run.
-	opsToken  = "dummy-e2e-ops-token"
-	hostToken = "dummy-e2e-host-a-token"
+	opsToken   = "dummy-e2e-ops-token"
+	agentToken = "dummy-e2e-agent-token"
+	hostToken  = "dummy-e2e-host-a-token"
 )
 
 type syncLog struct {
@@ -148,6 +149,7 @@ func startStack(t *testing.T, agentHost string) stack {
 	}
 	policy := identity.PolicyFile{Version: 1, Principals: []identity.PrincipalSpec{
 		{ID: "ops", Tenant: "platform", Tier: "operator_managed", Operator: true, TokenSHA256: identity.HashToken(opsToken)},
+		{ID: "te-agent", Tenant: "platform", Tier: "operator_managed", Agent: true, TokenSHA256: identity.HashToken(agentToken)},
 		{
 			ID: "host-a", Tenant: "lab", Tier: "operator_managed", TokenSHA256: identity.HashToken(hostToken), IntentTemplates: names,
 			SrcPrefix: []string{HostANet}, DestPrefix: []string{HostBNet},
@@ -213,7 +215,7 @@ func startStack(t *testing.T, agentHost string) stack {
 		t.Fatal(err)
 	}
 	rcfg := registry.Config{Dev: true, PostgresDSN: os.Getenv(pgEnv), PostgresSchema: schema + "_registry",
-		Platform: platLis.Addr().String(), PlatformToken: opsToken,
+		Platform: platLis.Addr().String(), PlatformToken: opsToken, PolicyFile: policyPath, PolicyPoll: time.Minute,
 		SweepInterval: time.Minute, EventRetention: time.Hour, CapacityHoldDown: 5 * time.Minute, DesignationLease: 30 * time.Second}
 	startGo(t, "the registry", func(ctx context.Context) error {
 		return registry.Serve(ctx, regLis, rcfg, slog.New(slog.NewTextHandler(&syncLog{}, nil)))
@@ -241,8 +243,11 @@ func startStack(t *testing.T, agentHost string) stack {
 	cfg, err := teagent.ParseConfig([]string{"--dev", "--allow-non-loopback", "--platform", platLis.Addr().String(), "--registry", regLis.Addr().String(),
 		"--templates-file", filepath.Join(t.TempDir(), "templates.pb"), "--attribute-poll", "200ms"},
 		func(k string) string {
-			if k == teagent.TokenEnv {
+			switch k {
+			case teagent.TokenEnv:
 				return opsToken
+			case teagent.RegistryTokenEnv:
+				return agentToken
 			}
 			return ""
 		}, os.ReadFile, io.Discard)

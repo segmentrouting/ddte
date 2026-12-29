@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DDTE Authors
+{{- /*
+The certificates for the registry's mTLS listener: its server certificate, the
+TE agent's client certificate and an operator's client certificate, in three
+secrets laid out as cert-manager lays out a Certificate (tls.crt, tls.key,
+ca.crt). The policy maps the clients' names to principals (policy.agent and
+policy.operator in values.yaml).
+
+By default the chart makes a throwaway dev CA and the three certificates, once,
+and keeps them across upgrades. The CA's key is not kept: nothing needs it after
+the certificates are signed, so a release that lacks any of the three gets a new
+set of all three. To use your own PKI or cert-manager, name all three secrets in
+tls.existingSecrets; the chart then generates no certificates.
+*/ -}}
+{{- $n := include "ddte.name" . }}
+{{- $ex := .Values.tls.existingSecrets }}
+{{- if or $ex.registry $ex.agent $ex.operator }}
+{{- if not (and $ex.registry $ex.agent $ex.operator) }}
+{{- fail "tls.existingSecrets: name all three of registry, agent and operator, or none" }}
+{{- end }}
+{{- else }}
+{{- $names := dict "registry" (printf "%s-registry-tls" $n) "agent" (printf "%s-agent-tls" $n) "operator" (printf "%s-operator-tls" $n) }}
+{{- $old := dict }}
+{{- $complete := true }}
+{{- range $k, $name := $names }}
+{{- $s := lookup "v1" "Secret" $.Release.Namespace $name }}
+{{- if and $s (hasKey $s.data "tls.crt") (hasKey $s.data "ca.crt") }}
+{{- $_ := set $old $k (dict "ca" (index $s.data "ca.crt" | b64dec) "crt" (index $s.data "tls.crt" | b64dec) "key" (index $s.data "tls.key" | b64dec)) }}
+{{- else }}
+{{- $complete = false }}
+{{- end }}
+{{- end }}
+{{- $out := dict }}
+{{- if $complete }}
+{{- $out = $old }}
+{{- else }}
+{{- $ca := genCA "ddte-dev-ca" 3650 }}
+{{- $reg := genSignedCert "ddte-registry" (list "127.0.0.1") (list "localhost" (printf "%s-registry" $n) (printf "%s-registry.%s.svc" $n $.Release.Namespace)) 3650 $ca }}
+{{- /* Helm's certificate functions cannot add a URI name, so the dev client certificates are identified by their subject (CN=ddte-te-agent, CN=ddte-operator); the policy values below match those. The compose stack's dev certificates use SPIFFE URI names. */ -}}
+{{- $agent := genSignedCert "ddte-te-agent" nil nil 3650 $ca }}
+{{- $op := genSignedCert "ddte-operator" nil nil 3650 $ca }}
+{{- $out = dict "registry" (dict "ca" $ca.Cert "crt" $reg.Cert "key" $reg.Key) "agent" (dict "ca" $ca.Cert "crt" $agent.Cert "key" $agent.Key) "operator" (dict "ca" $ca.Cert "crt" $op.Cert "key" $op.Key) }}
+{{- end }}
+{{- range $k, $name := $names }}
+{{- $c := index $out $k }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  labels: {{- include "ddte.labels" $ | nindent 4 }}
+type: kubernetes.io/tls
+stringData:
+  ca.crt: {{ $c.ca | quote }}
+  tls.crt: {{ $c.crt | quote }}
+  tls.key: {{ $c.key | quote }}
+---
+{{- end }}
+{{- end }}

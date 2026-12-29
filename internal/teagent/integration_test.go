@@ -205,6 +205,7 @@ func agentAgainstThePlatform(t *testing.T, set string) {
 
 	policy := identity.PolicyFile{Version: 3, Principals: []identity.PrincipalSpec{
 		{ID: "ops", Tenant: "platform", Tier: "operator_managed", Operator: true, TokenSHA256: identity.HashToken(opsToken)},
+		{ID: "te-agent", Tenant: "platform", Tier: "operator_managed", Agent: true, TokenSHA256: identity.HashToken(agentToken)},
 		{
 			ID: "host-a", Tenant: "acme", Tier: "operator_managed", TokenSHA256: identity.HashToken(hostToken), IntentTemplates: names,
 			DestPrefix: []string{"fc00::/16"}, SrcPrefix: []string{"fc00::/16"},
@@ -268,7 +269,7 @@ func agentAgainstThePlatform(t *testing.T, set string) {
 	// attributes are registered.
 	regLis := listen(t)
 	rcfg := ddteregistry.Config{Dev: true, PostgresDSN: os.Getenv(pgEnv), PostgresSchema: schema + "_registry",
-		Platform: platLis.Addr().String(), PlatformToken: opsToken,
+		Platform: platLis.Addr().String(), PlatformToken: opsToken, PolicyFile: policyPath, PolicyPoll: time.Minute,
 		SweepInterval: time.Minute, EventRetention: time.Hour, CapacityHoldDown: 5 * time.Minute, DesignationLease: 30 * time.Second}
 	startGo(t, "the registry", func(ctx context.Context) error {
 		return ddteregistry.Serve(ctx, regLis, rcfg, slog.New(slog.NewTextHandler(&syncLog{}, nil)))
@@ -293,8 +294,11 @@ func agentAgainstThePlatform(t *testing.T, set string) {
 	agentLis := listen(t)
 	cfg, err := ParseConfig([]string{"--dev", "--platform", platLis.Addr().String(), "--registry", regLis.Addr().String(), "--templates-file", filepath.Join(t.TempDir(), "templates.pb"), "--attribute-poll", "200ms"},
 		func(k string) string {
-			if k == TokenEnv {
+			switch k {
+			case TokenEnv:
 				return opsToken
+			case RegistryTokenEnv:
+				return agentToken
 			}
 			return ""
 		}, os.ReadFile, io.Discard)
