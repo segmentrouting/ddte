@@ -42,7 +42,7 @@ The platform's part of each stage is in the overview's [phasing table](hld.md#sc
 
 ## Repository
 
-The platform lives in this repository for now, behind the boundary described in the overview's [Codebase and community](hld.md#codebase-and-community) section. It moves to its own repository once the v1.0 DDTE core runs without it; that repository imports DDTE's modules, never the reverse.
+The platform lives in this repository for now, behind the boundary described in the overview's [Codebase](hld.md#codebase) section. It moves to its own repository once the v1.0 DDTE core runs without it; that repository imports DDTE's modules, never the reverse.
 
 ## Design documents
 

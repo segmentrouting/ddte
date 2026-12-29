@@ -47,7 +47,7 @@ The [high-level design overview](docs/hld.md) explains how OPEN, DDTE and the pl
 | `third_party/` | Vendored third-party protos (the Cisco Service Layer API, others) |
 | `deploy/` | Container builds, Docker Compose and Helm charts |
 | `lab/` | Datasets, the dataset generator, containerlab topologies, end-to-end tests |
-| `docs/` | HLD and component designs, briefs, proposals, notes, handoffs, the archive of finished milestones, decisions, images |
+| `docs/` | The HLD overview, DDTE and platform HLDs, component designs, briefs, proposals, notes, handoffs, the archive of finished milestones, decisions, images |
 | `.github/` | CI workflows, including the DCO sign-off check, CODEOWNERS and templates |
 
 ## Development
@@ -71,3 +71,7 @@ Every commit carries a DCO `Signed-off-by` line; see [CONTRIBUTING.md](CONTRIBUT
 ## License
 
 Apache 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+## Community
+
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Changes beyond small fixes start with a short design proposal in `docs/proposals/`. The project starts under segmentrouting and is structured so it can move to a neutral foundation, such as LF Networking or the CNCF, later.
