@@ -970,7 +970,12 @@ func (*WatchTemplatesRequest) Descriptor() ([]byte, []int) {
 
 type WatchTemplatesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Increases with every change to a template or a color entry.
+	// Increases with every message the registry process sends on a stream, in
+	// order, and is only an ordering within one registry process: a watcher
+	// ignores a message older than the last it received on the same stream, and
+	// never compares versions across a reconnect or a restart. Every message is
+	// the whole set and replaces what the watcher holds; a registry tells its
+	// watchers only after a change has committed.
 	Version         uint64            `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"`
 	IntentTemplates []*IntentTemplate `protobuf:"bytes,2,rep,name=intent_templates,json=intentTemplates,proto3" json:"intent_templates,omitempty"`
 	Colors          []*ColorEntry     `protobuf:"bytes,3,rep,name=colors,proto3" json:"colors,omitempty"`

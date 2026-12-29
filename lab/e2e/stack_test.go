@@ -34,6 +34,7 @@ import (
 	"github.com/segmentrouting/ddte/internal/datasettest"
 	"github.com/segmentrouting/ddte/internal/identity"
 	"github.com/segmentrouting/ddte/internal/platform"
+	"github.com/segmentrouting/ddte/internal/registry"
 	"github.com/segmentrouting/ddte/internal/replay"
 	"github.com/segmentrouting/ddte/internal/teagent"
 	"github.com/segmentrouting/ddte/internal/topology/service"
@@ -203,8 +204,27 @@ func startStack(t *testing.T, agentHost string) stack {
 		}
 		return resp.Pending == 0 && int(resp.Applied) == len(assigns), fmt.Sprintf("%d applied, %d pending of %d", resp.Applied, resp.Pending, len(assigns))
 	})
-	cps := registrypb.NewIntentTemplateServiceClient(pconn)
-	eventually(t, "the platform to take the intent templates", func() (bool, string) {
+
+	// The registry, which holds the intent templates. It checks the operator
+	// attribute names in them against the platform's attribute registry, so it
+	// starts after the attributes are registered.
+	regLis, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rcfg := registry.Config{Dev: true, PostgresDSN: os.Getenv(pgEnv), PostgresSchema: schema + "_registry",
+		Platform: platLis.Addr().String(), PlatformToken: opsToken,
+		SweepInterval: time.Minute, EventRetention: time.Hour, CapacityHoldDown: 5 * time.Minute, DesignationLease: 30 * time.Second}
+	startGo(t, "the registry", func(ctx context.Context) error {
+		return registry.Serve(ctx, regLis, rcfg, slog.New(slog.NewTextHandler(&syncLog{}, nil)))
+	})
+	rconn, err := grpc.NewClient(regLis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = rconn.Close() })
+	cps := registrypb.NewIntentTemplateServiceClient(rconn)
+	eventually(t, "the registry to take the intent templates", func() (bool, string) {
 		for _, p := range intentTemplates {
 			_, err := cps.CreateIntentTemplate(withToken(ctx, opsToken), &registrypb.CreateIntentTemplateRequest{IntentTemplate: p})
 			if err != nil && !strings.Contains(err.Error(), "already") {
@@ -218,7 +238,8 @@ func startStack(t *testing.T, agentHost string) stack {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := teagent.ParseConfig([]string{"--dev", "--allow-non-loopback", "--platform", platLis.Addr().String(), "--registry-poll", "200ms"},
+	cfg, err := teagent.ParseConfig([]string{"--dev", "--allow-non-loopback", "--platform", platLis.Addr().String(), "--registry", regLis.Addr().String(),
+		"--templates-file", filepath.Join(t.TempDir(), "templates.pb"), "--attribute-poll", "200ms"},
 		func(k string) string {
 			if k == teagent.TokenEnv {
 				return opsToken

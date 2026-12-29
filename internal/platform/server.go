@@ -14,7 +14,6 @@ import (
 
 	identitypb "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
-	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/identity"
 	"github.com/segmentrouting/ddte/internal/operator"
@@ -63,12 +62,11 @@ func Serve(ctx context.Context, lis net.Listener, cfg Config, log *slog.Logger) 
 		Public: []string{"/ddte.identity.v1alpha1.IdentityService/"},
 		// The topology API is internal: an endpoint must never see the graph.
 		// In dev mode only an operator-role token may read it.
-		OperatorOnly: []string{"/ddte.operator.v1alpha1.", "/ddte.registry.v1alpha1.", "/ddte.topology.v1alpha1."},
+		OperatorOnly: []string{"/ddte.operator.v1alpha1.", "/ddte.topology.v1alpha1."},
 	}, log)
 	srv := grpc.NewServer(grpc.ChainUnaryInterceptor(ic.Unary), grpc.ChainStreamInterceptor(ic.Stream))
 	identitypb.RegisterIdentityServiceServer(srv, identity.NewService(policy, log))
 	operatorpb.RegisterAttributeServiceServer(srv, opsvc)
-	registrypb.RegisterIntentTemplateServiceServer(srv, opsvc)
 	runners := []func(context.Context) error{func(ctx context.Context) error { return runner.ServeGRPC(ctx, srv, lis) }}
 	if topo != nil {
 		topologypb.RegisterTopologyServiceServer(srv, topo.svc)

@@ -14,8 +14,6 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
-	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
 	"github.com/segmentrouting/ddte/pkg/graph"
 )
@@ -228,111 +226,5 @@ func waitFor(t *testing.T, cond func() bool) {
 			t.Fatal("timed out waiting")
 		}
 		time.Sleep(time.Millisecond)
-	}
-}
-
-// --- Registry sync --------------------------------------------------------------
-
-type fakeOperator struct {
-	operatorpb.UnimplementedAttributeServiceServer
-	registrypb.UnimplementedIntentTemplateServiceServer
-	mu              sync.Mutex
-	defs            []*operatorpb.AttributeDefinition
-	intentTemplates []*registrypb.IntentTemplate
-	fail            bool
-}
-
-func (f *fakeOperator) set(d []*operatorpb.AttributeDefinition, p []*registrypb.IntentTemplate, fail bool) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.defs, f.intentTemplates, f.fail = d, p, fail
-}
-
-func (f *fakeOperator) ListAttributes(context.Context, *operatorpb.ListAttributesRequest) (*operatorpb.ListAttributesResponse, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.fail {
-		return nil, status.Error(codes.Unavailable, "down")
-	}
-	return &operatorpb.ListAttributesResponse{Definitions: f.defs}, nil
-}
-
-func (f *fakeOperator) ListIntentTemplates(context.Context, *registrypb.ListIntentTemplatesRequest) (*registrypb.ListIntentTemplatesResponse, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return &registrypb.ListIntentTemplatesResponse{IntentTemplates: f.intentTemplates}, nil
-}
-
-func TestRegistrySync(t *testing.T) {
-	op := &fakeOperator{}
-	conn := serve(t, func(s *grpc.Server) {
-		operatorpb.RegisterAttributeServiceServer(s, op)
-		registrypb.RegisterIntentTemplateServiceServer(s, op)
-	})
-	var applied int
-	var applyErr error
-	var lastIntentTemplates []*registrypb.IntentTemplate
-	r := &RegistrySync{
-		Attributes: operatorpb.NewAttributeServiceClient(conn), IntentTemplates: registrypb.NewIntentTemplateServiceClient(conn), Log: quiet,
-		Apply: func(_ []*operatorpb.AttributeDefinition, p []*registrypb.IntentTemplate) error {
-			applied++
-			lastIntentTemplates = p
-			return applyErr
-		},
-	}
-	select {
-	case <-r.Ready():
-		t.Fatal("ready before any sync")
-	default:
-	}
-	op.set(nil, []*registrypb.IntentTemplate{{Name: "a"}}, false)
-	r.SyncOnce(t.Context())
-	<-r.Ready()
-	if applied != 1 {
-		t.Fatalf("applied %d times", applied)
-	}
-	r.SyncOnce(t.Context())
-	if applied != 1 {
-		t.Errorf("an unchanged registry was applied again (%d)", applied)
-	}
-	op.set(nil, []*registrypb.IntentTemplate{{Name: "a"}, {Name: "b"}}, false)
-	r.SyncOnce(t.Context())
-	if applied != 2 || len(lastIntentTemplates) != 2 {
-		t.Errorf("a changed registry: applied %d, %d intent templates", applied, len(lastIntentTemplates))
-	}
-	// An operator that cannot be read leaves the last registry in place.
-	op.set(nil, nil, true)
-	r.SyncOnce(t.Context())
-	if applied != 2 {
-		t.Errorf("a failed read applied a registry (%d)", applied)
-	}
-	// A registry the agent only partly accepts still counts as applied.
-	op.set(nil, []*registrypb.IntentTemplate{{Name: "bad"}}, false)
-	applyErr = errors.New("intent template bad does not compile")
-	r.SyncOnce(t.Context())
-	r.SyncOnce(t.Context())
-	if applied != 3 {
-		t.Errorf("a partly applied registry was retried each poll (%d)", applied)
-	}
-}
-
-func TestRegistrySyncRunStops(t *testing.T) {
-	op := &fakeOperator{}
-	conn := serve(t, func(s *grpc.Server) {
-		operatorpb.RegisterAttributeServiceServer(s, op)
-		registrypb.RegisterIntentTemplateServiceServer(s, op)
-	})
-	r := &RegistrySync{
-		Attributes: operatorpb.NewAttributeServiceClient(conn), IntentTemplates: registrypb.NewIntentTemplateServiceClient(conn),
-		Interval: time.Hour, Log: quiet,
-		Apply: func([]*operatorpb.AttributeDefinition, []*registrypb.IntentTemplate) error { return nil },
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	done := make(chan error, 1)
-	go func() { done <- r.Run(ctx) }()
-	<-r.Ready()
-	cancel()
-	if err := <-done; !errors.Is(err, context.Canceled) {
-		t.Errorf("Run returned %v", err)
 	}
 }

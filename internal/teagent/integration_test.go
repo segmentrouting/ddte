@@ -38,6 +38,7 @@ import (
 	"github.com/segmentrouting/ddte/internal/datasettest"
 	"github.com/segmentrouting/ddte/internal/identity"
 	"github.com/segmentrouting/ddte/internal/platform"
+	ddteregistry "github.com/segmentrouting/ddte/internal/registry"
 	"github.com/segmentrouting/ddte/internal/replay"
 	"github.com/segmentrouting/ddte/internal/topology/service"
 )
@@ -262,16 +263,35 @@ func agentAgainstThePlatform(t *testing.T, set string) {
 		}
 		return resp.Pending == 0, fmt.Sprintf("%d applied, %d pending", resp.Applied, resp.Pending)
 	})
-	cps := registrypb.NewIntentTemplateServiceClient(pconn)
-	for _, p := range intentTemplates {
-		if _, err := cps.CreateIntentTemplate(opsCtx(ctx), &registrypb.CreateIntentTemplateRequest{IntentTemplate: p}); err != nil {
-			t.Fatalf("create intent template %s: %v", p.GetName(), err)
-		}
+	// The registry, which holds the intent templates. It checks the operator
+	// attribute names in them against the platform, so it starts after the
+	// attributes are registered.
+	regLis := listen(t)
+	rcfg := ddteregistry.Config{Dev: true, PostgresDSN: os.Getenv(pgEnv), PostgresSchema: schema + "_registry",
+		Platform: platLis.Addr().String(), PlatformToken: opsToken,
+		SweepInterval: time.Minute, EventRetention: time.Hour, CapacityHoldDown: 5 * time.Minute, DesignationLease: 30 * time.Second}
+	startGo(t, "the registry", func(ctx context.Context) error {
+		return ddteregistry.Serve(ctx, regLis, rcfg, slog.New(slog.NewTextHandler(&syncLog{}, nil)))
+	})
+	rconn, err := grpc.NewClient(regLis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
 	}
+	defer func() { _ = rconn.Close() }()
+	cps := registrypb.NewIntentTemplateServiceClient(rconn)
+	eventually(t, "the registry to take the intent templates", func() (bool, string) {
+		for _, p := range intentTemplates {
+			_, err := cps.CreateIntentTemplate(opsCtx(ctx), &registrypb.CreateIntentTemplateRequest{IntentTemplate: p})
+			if err != nil && !strings.Contains(err.Error(), "already") {
+				return false, err.Error()
+			}
+		}
+		return true, ""
+	})
 
 	// The agent.
 	agentLis := listen(t)
-	cfg, err := ParseConfig([]string{"--dev", "--platform", platLis.Addr().String(), "--registry-poll", "200ms"},
+	cfg, err := ParseConfig([]string{"--dev", "--platform", platLis.Addr().String(), "--registry", regLis.Addr().String(), "--templates-file", filepath.Join(t.TempDir(), "templates.pb"), "--attribute-poll", "200ms"},
 		func(k string) string {
 			if k == TokenEnv {
 				return opsToken

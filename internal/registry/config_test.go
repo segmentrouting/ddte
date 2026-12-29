@@ -44,9 +44,9 @@ func TestParseConfig(t *testing.T) {
 		wantErr string
 	}{
 		{name: "flags only", args: []string{"-dev", "-postgres-dsn", dsn},
-			want: withDefaults(Config{Listen: "127.0.0.1:8444", Dev: true, PostgresDSN: dsn})},
+			want: withDefaults(Config{Listen: "127.0.0.1:8445", Dev: true, PostgresDSN: dsn})},
 		{name: "environment", env: map[string]string{"DDTE_REGISTRY_DEV": "true", "DDTE_REGISTRY_POSTGRES_DSN": dsn},
-			want: withDefaults(Config{Listen: "127.0.0.1:8444", Dev: true, PostgresDSN: dsn})},
+			want: withDefaults(Config{Listen: "127.0.0.1:8445", Dev: true, PostgresDSN: dsn})},
 		{name: "flag beats environment beats file",
 			args: []string{"-config", "c.yaml", "-postgres-schema", "flag"},
 			env:  map[string]string{"DDTE_REGISTRY_POSTGRES_SCHEMA": "env", "DDTE_REGISTRY_LISTEN": "127.0.0.1:9000"},
@@ -68,13 +68,17 @@ func TestParseConfig(t *testing.T) {
 			args: []string{"-config", "c.yaml", "-capacity-hold-down", "90s"},
 			env:  map[string]string{"DDTE_REGISTRY_EVENT_RETENTION": "48h"},
 			file: "dev: true\npostgres-dsn: " + dsn + "\nsweep-interval: 2s\ncapacity-hold-down: 1m\ndesignation-lease: 45s\n",
-			want: Config{Listen: "127.0.0.1:8444", Dev: true, PostgresDSN: dsn,
+			want: Config{Listen: "127.0.0.1:8445", Dev: true, PostgresDSN: dsn,
 				SweepInterval: 2 * time.Second, EventRetention: 48 * time.Hour, CapacityHoldDown: 90 * time.Second,
 				DesignationLease: 45 * time.Second}},
 		{name: "a zero designation lease is refused", args: []string{"-dev", "-postgres-dsn", dsn, "-designation-lease", "0s"}, wantErr: "designation-lease must be positive"},
 		{name: "a zero hold-down is refused", args: []string{"-dev", "-postgres-dsn", dsn, "-capacity-hold-down", "0s"}, wantErr: "capacity-hold-down must be positive"},
 		{name: "a negative sweep interval is refused", args: []string{"-dev", "-postgres-dsn", dsn, "-sweep-interval", "-1s"}, wantErr: "sweep-interval must be positive"},
 		{name: "a duration that does not parse", args: []string{"-dev", "-postgres-dsn", dsn, "-event-retention", "soon"}, wantErr: "event-retention"},
+		{name: "a platform needs its token in the environment", args: []string{"-dev", "-postgres-dsn", dsn, "-platform", "p:8443"}, wantErr: "DDTE_REGISTRY_PLATFORM_TOKEN"},
+		{name: "a platform with its token", args: []string{"-dev", "-postgres-dsn", dsn, "-platform", "p:8443"},
+			env:  map[string]string{"DDTE_REGISTRY_PLATFORM_TOKEN": "t"},
+			want: withDefaults(Config{Listen: "127.0.0.1:8445", Dev: true, PostgresDSN: dsn, Platform: "p:8443", PlatformToken: "t"})},
 		{name: "unknown config file key", args: []string{"-config", "c.yaml"}, file: "dev: true\nbogus: 1\n", wantErr: "bogus"},
 	}
 	for _, tc := range tests {

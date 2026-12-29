@@ -26,12 +26,12 @@ Because the chart reads the existing secrets to keep them, `helm template` shows
 You need the images in the cluster. Build them (see `deploy/docker/Dockerfile`) and either push them to a registry and set `images.*`, or load them into a local cluster:
 
 ```sh
-for c in ddte-platform ddte-te-agent ddtectl; do
+for c in ddte-platform ddte-registry ddte-te-agent ddtectl; do
   docker build -f deploy/docker/Dockerfile --build-arg CMD=$c -t ddte/${c#ddte-}:dev .
 done
 docker build -f deploy/docker/Dockerfile --build-arg CMD=ddte-replay --target replay -t ddte/replay:dev .
 docker tag ddte/ddtectl:dev ddte/ctl:dev
-kind load docker-image ddte/platform:dev ddte/te-agent:dev ddte/replay:dev ddte/ctl:dev   # kind only
+kind load docker-image ddte/platform:dev ddte/registry:dev ddte/te-agent:dev ddte/replay:dev ddte/ctl:dev   # kind only
 ```
 
 Then:

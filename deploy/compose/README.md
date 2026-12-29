@@ -7,6 +7,7 @@ The v0.1 stack on one machine with Docker Compose. Dev mode only: static tokens 
 | `nats` | NATS with JetStream (the bus) | 4222 (mutual TLS) |
 | `postgres` | Postgres on the Apache AGE image (v0.1 writes plain tables; the graph is v1.0) | none |
 | `platform` | `ddte-platform`: topology service, identity and policy, operator API | 8443 |
+| `registry` | `ddte-registry`: intent templates and the color map, bandwidth and group registries (own schema in the same Postgres) | 8445 |
 | `te-agent` | `ddte-te-agent`: the TE agent (the Endpoint API) | 8444 |
 | `replay` | `ddte-replay`: publishes a dataset to NATS once and exits | none |
 | `ctl` (profile `tools`) | `ddtectl` inside the network | none |
@@ -35,7 +36,7 @@ For the 5-node lab use `--src 2001:db8:aa::/64 --dest 2001:db8:bb::/64`. The 7 a
 
 ## Use it
 
-The platform reads the dataset from NATS as soon as it is up; give it a few seconds. Then, with `ddtectl` built (`make build`) and the operator token from `.env`:
+The platform reads the dataset from NATS as soon as it is up; give it a few seconds. Then, with `ddtectl` built (`make build`) and the operator token from `.env` (templates and colors live in the registry, port 8445, which `ddtectl` reaches by default):
 
 ```sh
 export DDTE_CTL_TOKEN=$(sed -n 's/^DDTE_OPS_TOKEN=//p' deploy/compose/.env)

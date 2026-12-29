@@ -66,14 +66,25 @@ type Config struct {
 	// DesignationLease is how long an association group's designated agent
 	// keeps its designation without renewing; agents renew at a third of it.
 	DesignationLease time.Duration `yaml:"designation-lease"`
+	// Platform is the address of ddte-platform, which is optional. With one,
+	// a template that names an operator attribute is checked against the
+	// platform's attribute registry; without one it is refused.
+	Platform string `yaml:"platform"`
+	// PlatformToken is the dev-mode token for the platform, read from
+	// PlatformTokenEnv, never from a flag or a file.
+	PlatformToken string `yaml:"-"`
 }
+
+// PlatformTokenEnv is the environment variable that holds the registry's
+// credential for the platform.
+const PlatformTokenEnv = "DDTE_REGISTRY_PLATFORM_TOKEN"
 
 // ParseConfig reads the configuration from the config file named by -config
 // or DDTE_REGISTRY_CONFIG, the environment, and args, in increasing order of
 // precedence, and validates it.
 func ParseConfig(args []string, getenv func(string) string, readFile func(string) ([]byte, error), usageOut io.Writer) (Config, error) {
 	cfg := Config{
-		Listen:           "127.0.0.1:8444",
+		Listen:           "127.0.0.1:8445",
 		SweepInterval:    bandwidth.DefaultSweepInterval,
 		EventRetention:   bandwidth.DefaultEventRetention,
 		CapacityHoldDown: bandwidth.DefaultCapacityHoldDown,
@@ -95,6 +106,7 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 		{Name: "sweep-interval", Usage: "how often expired reservations are released, the capacity hold-down enforced and old events pruned (default 10s)", Set: duration(&cfg.SweepInterval)},
 		{Name: "event-retention", Usage: "how long preemption and expiry events are kept (default 24h)", Set: duration(&cfg.EventRetention)},
 		{Name: "capacity-hold-down", Usage: "how long a link's capacity must stay below what is held before reservations are preempted (default 5m)", Set: duration(&cfg.CapacityHoldDown)},
+		{Name: "platform", Usage: "ddte-platform address, optional: checks operator attribute names in intent templates", Set: str(&cfg.Platform)},
 		{Name: "designation-lease", Usage: "how long an association group's designated agent keeps its designation without renewing (default 30s)", Set: duration(&cfg.DesignationLease)},
 	}
 	err := config.Load("ddte-registry", "DDTE_REGISTRY_", keys, args, getenv, readFile, func(d *yaml.Decoder) error {
@@ -104,6 +116,7 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 	if err != nil {
 		return cfg, err
 	}
+	cfg.PlatformToken = getenv(PlatformTokenEnv)
 	return cfg, cfg.Validate()
 }
 
@@ -119,6 +132,9 @@ func (c Config) Validate() error {
 		if d <= 0 {
 			return fmt.Errorf("%s must be positive, got %s", name, d)
 		}
+	}
+	if c.Platform != "" && c.PlatformToken == "" {
+		return fmt.Errorf("dev mode needs the platform token in the environment variable %s when a platform is configured", PlatformTokenEnv)
 	}
 	if c.PostgresDSN == "" {
 		return errors.New("the registry needs -postgres-dsn: its state lives in its own database")

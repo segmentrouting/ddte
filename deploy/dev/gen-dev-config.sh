@@ -113,5 +113,5 @@ ENV
 chmod 644 "$out/policy.yaml"
 
 echo "wrote $out/.env and $out/policy.yaml for dataset $dataset"
-echo "operator token (for ddtectl topology, attribute, intent-template): DDTE_OPS_TOKEN in .env"
+echo "operator token (for ddtectl topology, attribute, intent-template, color): DDTE_OPS_TOKEN in .env"
 echo "host token (for ddtectl path request): DDTE_HOST_TOKEN in .env"

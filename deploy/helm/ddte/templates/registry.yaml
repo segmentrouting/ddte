@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DDTE Authors
+{{- $n := include "ddte.name" . }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $n }}-registry
+  labels: {{- include "ddte.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "ddte.selector" (dict "root" . "name" "registry") | nindent 4 }}
+  ports:
+    - {name: grpc, port: 8445}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $n }}-registry
+  labels: {{- include "ddte.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.registry.replicas }}
+  selector:
+    matchLabels: {{- include "ddte.selector" (dict "root" . "name" "registry") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "ddte.selector" (dict "root" . "name" "registry") | nindent 8 }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: registry
+          image: {{ .Values.images.registry }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          # Its tables are in the registry schema of the platform's database.
+          # -platform lets it check operator attribute names in templates.
+          args:
+            - -dev
+            - -allow-non-loopback
+            - -listen
+            - 0.0.0.0:8445
+            - -postgres-schema
+            - registry
+            - -platform
+            - {{ $n }}-platform:8443
+          env:
+            - name: PG_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ $n }}-tokens, key: postgres-password}}
+            - name: DDTE_REGISTRY_POSTGRES_DSN
+              value: postgres://ddte:$(PG_PASSWORD)@{{ $n }}-postgres:5432/ddte?sslmode=disable
+            - name: DDTE_REGISTRY_PLATFORM_TOKEN
+              valueFrom: {secretKeyRef: {name: {{ $n }}-tokens, key: operator-token}}
+          ports:
+            - {name: grpc, containerPort: 8445}
+          readinessProbe:
+            tcpSocket: {port: 8445}
+            periodSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources: {{- toYaml .Values.resources | nindent 12 }}

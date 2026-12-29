@@ -6,14 +6,12 @@ package operator
 import (
 	"math"
 	"regexp"
-	"strings"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
-	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 )
 
 // Input limits, enforced at the API boundary.
@@ -22,14 +20,11 @@ const (
 	maxKeyLen        = 512
 	maxStringValue   = 1024
 	maxListItems     = 256
-	maxExprLen       = 4096
-	maxWaypoints     = 64
 	maxDescriptorLen = 1024
 )
 
 var (
-	attrNameRE           = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
-	intentTemplateNameRE = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,62}$`)
+	attrNameRE = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
 	// CEL reserved words cannot be field names in `link.attributes.<name>`.
 	celReserved = map[string]bool{
 		"true": true, "false": true, "null": true, "in": true, "as": true, "break": true,
@@ -124,35 +119,4 @@ func valueMatches(v *commonpb.AttributeValue, t operatorpb.AttributeType) bool {
 		return t == operatorpb.AttributeType_ATTRIBUTE_TYPE_STRING_LIST
 	}
 	return false
-}
-
-// validateIntentTemplateshape checks everything except the CEL expressions.
-func validateIntentTemplateshape(p *registrypb.IntentTemplate) error {
-	switch {
-	case p == nil:
-		return invalid("intent template is required")
-	case !intentTemplateNameRE.MatchString(p.GetName()):
-		return invalid("name must be lower case letters, digits, '-' or '_', starting with a letter, up to 63 characters")
-	case len(p.GetDescription()) > maxDescriptorLen:
-		return invalid("description is too long")
-	case len(p.GetNodeFilter()) > maxExprLen || len(p.GetLinkFilter()) > maxExprLen || len(p.GetCost()) > maxExprLen:
-		return invalid("expression is longer than %d bytes", maxExprLen)
-	case p.GetFlexAlgo() != 0 && (p.GetFlexAlgo() < 128 || p.GetFlexAlgo() > 255):
-		return invalid("flex_algo must be 0 (unset) or in 128..255")
-	case commonpb.Diversity_name[int32(p.GetDefaultDiversity())] == "":
-		return invalid("default_diversity is not a known value")
-	case len(p.GetWaypointNodeKeys()) > maxWaypoints:
-		return invalid("at most %d waypoints", maxWaypoints)
-	}
-	seen := map[string]bool{}
-	for _, w := range p.GetWaypointNodeKeys() {
-		if strings.TrimSpace(w) == "" || len(w) > maxKeyLen {
-			return invalid("waypoint_node_keys entries must be non-empty and at most %d bytes", maxKeyLen)
-		}
-		if seen[w] {
-			return invalid("waypoint %q appears twice", w)
-		}
-		seen[w] = true
-	}
-	return nil
 }

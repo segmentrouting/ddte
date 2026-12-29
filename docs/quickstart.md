@@ -7,7 +7,7 @@ DDTE v0.1 is dev mode only: static tokens and plaintext gRPC between components.
 ## How the pieces fit
 
 ```
- dataset ──replay──▶ NATS ──▶ platform ◀──── ddtectl (operator: topology, intent templates)
+ dataset ──replay──▶ NATS ──▶ platform ◀──── ddtectl (operator: topology)
  (BGP-LS messages)           (topology,           ▲
                               identity,           │ topology feed
                               operator API)       │
@@ -17,7 +17,7 @@ DDTE v0.1 is dev mode only: static tokens and plaintext gRPC between components.
 ```
 
 - **Replay** (`ddte-replay`) publishes a recorded or generated BGP-LS dataset to NATS, the way a gRPC collector or GoBMP would from live routers. The platform builds the same graph either way.
-- **Platform** (`ddte-platform`) turns those messages into a topology graph in Postgres and serves it, the identity policy and the operator API (attributes, intent templates).
+- **Platform** (`ddte-platform`) turns those messages into a topology graph in Postgres and serves it, the identity policy and the operator API (attributes). The **registry** (`ddte-registry`) holds the intent templates and the color map, and the TE agent watches it.
 - **TE agent** (`ddte-te-agent`) follows the platform's topology and answers path requests from endpoints with an SRv6 instruction.
 - **Endpoints** ask for paths. `ddtectl path request` asks as a one-off; the Linux agent (`ddte-agent-linux`) asks and programs the route on a real host.
 
@@ -115,7 +115,7 @@ Real links: xrd01-xrd03, xrd01-xrd04, xrd03-xrd04, xrd03-xrd15, xrd03-xrd18, xrd
 
 | Token (in `deploy/compose/.env`) | Identity | What it can do |
 | --- | --- | --- |
-| `DDTE_OPS_TOKEN` | operator / admin | Read the topology, register attributes, create and delete intent templates. |
+| `DDTE_OPS_TOKEN` | operator / admin | Read the topology, register attributes, create and delete intent templates and colors (templates go to the registry). |
 | `DDTE_HOST_TOKEN` | a host endpoint | Ask for paths, but only with the intent templates the policy allows for it. The operator APIs (topology, attributes, intent templates) refuse it. |
 
 The platform keeps only the tokens' hashes (in `policy.yaml`), so a leaked policy file is not a leaked token. In this guide you use the operator token to look around and set up intent templates, then the host token to ask for paths, as a real host would.
@@ -239,6 +239,7 @@ The chart makes its own tokens, a policy of token hashes, and NATS certificates,
 export OPS=$(kubectl -n ddte get secret ddte-tokens -o jsonpath='{.data.operator-token}' | base64 -d)
 export HOST=$(kubectl -n ddte get secret ddte-tokens -o jsonpath='{.data.host-token}' | base64 -d)
 kubectl -n ddte port-forward svc/ddte-platform 8443:8443 &
+kubectl -n ddte port-forward svc/ddte-registry 8445:8445 &
 kubectl -n ddte port-forward svc/ddte-te-agent 8444:8444 &
 
 DDTE_CTL_TOKEN=$OPS  bin/ddtectl topology show

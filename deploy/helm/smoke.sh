@@ -48,7 +48,7 @@ cleanup() {
 trap cleanup EXIT
 
 echo "== building the images"
-for cmd in ddte-platform ddte-te-agent ddtectl; do
+for cmd in ddte-platform ddte-registry ddte-te-agent ddtectl; do
 	docker build -q -f deploy/docker/Dockerfile --build-arg CMD="$cmd" -t "ddte/${cmd#ddte-}:dev" .
 done
 docker build -q -f deploy/docker/Dockerfile --build-arg CMD=ddte-replay --target replay -t ddte/replay:dev .
@@ -58,7 +58,7 @@ docker tag ddte/ddtectl:dev ddte/ctl:dev
 
 echo "== creating the cluster"
 kind create cluster --name "$cluster" --wait 120s
-kind load docker-image --name "$cluster" ddte/platform:dev ddte/te-agent:dev ddte/replay:dev ddte/ctl:dev
+kind load docker-image --name "$cluster" ddte/platform:dev ddte/registry:dev ddte/te-agent:dev ddte/replay:dev ddte/ctl:dev
 
 # goBMP is used instead of the replay job: the replay job creates the goBMP
 # stream with a subject goBMP cannot extend, and goBMP then fails. So the chart
@@ -81,7 +81,7 @@ ctl() {
 	shift
 	kubectl -n "$ns" run "ctl-$$-$(date +%s%N | tail -c 6)" --rm -i --quiet --restart=Never \
 		--image=ddte/ctl:dev --image-pull-policy=Never \
-		--env=DDTE_CTL_PLATFORM="$rel-platform:8443" --env=DDTE_CTL_AGENT="$rel-te-agent:8444" \
+		--env=DDTE_CTL_PLATFORM="$rel-platform:8443" --env=DDTE_CTL_REGISTRY="$rel-registry:8445" --env=DDTE_CTL_AGENT="$rel-te-agent:8444" \
 		--env=DDTE_CTL_ALLOW_NON_LOOPBACK=true --env=DDTE_CTL_TOKEN="$token" -- "$@"
 }
 

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/netip"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -67,7 +68,13 @@ type intentTemplate struct {
 type registry struct {
 	engine          *compute.Engine
 	intentTemplates map[string]*intentTemplate
-	classes         *classCache
+	// unusable maps the name of a template the agent could not compile to why,
+	// so a request for it is refused with a reason and not as unknown.
+	unusable map[string]string
+	// colors is the registry's color map, kept for the requests that name a
+	// color.
+	colors  []*registrypb.ColorEntry
+	classes *classCache
 }
 
 // Service is the EndpointService server.
@@ -80,9 +87,19 @@ type Service struct {
 	resolver *Resolver
 	identity identitypb.IdentityServiceClient
 
-	state  atomic.Pointer[registry]
-	ready  atomic.Bool
-	leases *leaseTable
+	state atomic.Pointer[registry]
+	// regMu guards the inputs of the compiled registry: the platform's
+	// attributes, and the registry's templates and colors. Either may change on
+	// its own, and each change recompiles from both.
+	regMu sync.Mutex
+	attrs []*operatorpb.AttributeDefinition
+	tmpls []*registrypb.IntentTemplate
+	// colors is the last color map received.
+	colors []*registrypb.ColorEntry
+	// notCompiled counts the templates left out because they did not compile.
+	notCompiled atomic.Uint64
+	ready       atomic.Bool
+	leases      *leaseTable
 	// newID makes an opaque ID with a prefix. Tests replace it.
 	newID func(prefix string) string
 
@@ -125,21 +142,56 @@ func randomID(prefix string) string {
 	return prefix + hex.EncodeToString(b[:])
 }
 
-// SetRegistry replaces the attribute registry and the intent templates. A
-// intent template that does not compile is left out and its error returned alongside;
-// the rest take effect. Requests under a changed intent template are recomputed on next
-// use, because the class cache starts empty.
+// SetRegistry replaces the attributes and the intent templates together, with
+// no colors. A template that does not compile is left out and its error
+// returned alongside; the rest take effect. Requests under a changed template
+// are recomputed on next use, because the class cache starts empty.
 func (s *Service) SetRegistry(defs []*operatorpb.AttributeDefinition, intentTemplates []*registrypb.IntentTemplate) error {
-	env, err := constraints.NewEnv(defs)
+	s.regMu.Lock()
+	defer s.regMu.Unlock()
+	s.attrs, s.tmpls, s.colors = defs, intentTemplates, nil
+	return s.recompileLocked()
+}
+
+// SetAttributes replaces the platform's attribute definitions and recompiles
+// the templates against them.
+func (s *Service) SetAttributes(defs []*operatorpb.AttributeDefinition) error {
+	s.regMu.Lock()
+	defer s.regMu.Unlock()
+	s.attrs = defs
+	return s.recompileLocked()
+}
+
+// SetTemplates replaces the registry's templates and color map and recompiles.
+// A template that does not compile is left out, counted, and returned in the
+// error; the rest take effect.
+func (s *Service) SetTemplates(intentTemplates []*registrypb.IntentTemplate, colors []*registrypb.ColorEntry) error {
+	s.regMu.Lock()
+	defer s.regMu.Unlock()
+	s.tmpls, s.colors = intentTemplates, colors
+	return s.recompileLocked()
+}
+
+// TemplatesNotCompiled is how many templates the agent has left out because
+// they did not compile, counted at each recompile.
+func (s *Service) TemplatesNotCompiled() uint64 { return s.notCompiled.Load() }
+
+// recompileLocked builds the registry from the current inputs; regMu is held.
+func (s *Service) recompileLocked() error {
+	env, err := constraints.NewEnv(s.attrs)
 	if err != nil {
 		return fmt.Errorf("attribute registry: %w", err)
 	}
 	eng := &compute.Engine{Graph: s.g, Env: env, Solver: solvers.SPF{}, Now: s.cfg.Now}
-	reg := &registry{engine: eng, intentTemplates: map[string]*intentTemplate{}, classes: newClassCache(s.cfg.MaxClasses, s.cfg.ClassMaxAge)}
+	reg := &registry{engine: eng, intentTemplates: map[string]*intentTemplate{}, unusable: map[string]string{},
+		colors: s.colors, classes: newClassCache(s.cfg.MaxClasses, s.cfg.ClassMaxAge)}
 	var errs []error
-	for _, p := range intentTemplates {
+	for _, p := range s.tmpls {
 		prep, _, err := eng.Prepare(p)
 		if err != nil {
+			s.notCompiled.Add(1)
+			reg.unusable[p.GetName()] = s.whyUnusable(p)
+			s.log.Warn("an intent template cannot be compiled and is left out", "intent_template", p.GetName(), "error", err)
 			errs = append(errs, fmt.Errorf("intent template %q: %w", p.GetName(), err))
 			continue
 		}
@@ -147,6 +199,15 @@ func (s *Service) SetRegistry(defs []*operatorpb.AttributeDefinition, intentTemp
 	}
 	s.state.Store(reg)
 	return errors.Join(errs...)
+}
+
+// whyUnusable is the reason a request for an uncompilable template is refused.
+// It says what the operator can act on without repeating the template.
+func (s *Service) whyUnusable(p *registrypb.IntentTemplate) string {
+	if !s.cfg.PlatformAttributes && strings.Contains(p.GetNodeFilter()+p.GetLinkFilter()+p.GetCost(), "attributes") {
+		return "it names an operator attribute, and this agent has no platform attribute registry"
+	}
+	return "this agent could not compile it"
 }
 
 // MarkReady lets the agent serve. It starts not ready: until the topology and

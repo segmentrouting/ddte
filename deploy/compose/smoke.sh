@@ -29,7 +29,7 @@ cleanup() {
 	status=$?
 	if [ "$status" -ne 0 ]; then
 		$live ps -a || true
-		$live logs --tail 40 platform te-agent replay nats gobmp || true
+		$live logs --tail 40 platform registry te-agent replay nats gobmp || true
 	fi
 	$live down -v >/dev/null 2>&1 || true
 	rm -rf .env policy.yaml certs
@@ -39,6 +39,9 @@ trap cleanup EXIT
 
 ../dev/gen-dev-config.sh --dataset srv6-labs-5-node --src 2001:db8:aa::/64 --dest 2001:db8:bb::/64
 $compose up --build -d
+# ddtectl is in the tools profile, which up does not build; a stale image from an
+# earlier run would talk to the wrong service.
+$compose --profile tools build ctl
 
 ctl() { $compose run --rm -T ctl "$@"; }
 hostctl() { $compose run --rm -T -e DDTE_CTL_TOKEN="$(sed -n 's/^DDTE_HOST_TOKEN=//p' .env)" ctl "$@"; }
@@ -55,7 +58,7 @@ ctl topology show
 ctl intent-template create low-delay --flex-algo 128
 ctl intent-template create avoid-r2 --node-filter '!(node.name in ["r2"])'
 
-# The TE agent reads the registry and the topology on a timer.
+# The TE agent watches the registry and reads the topology on a timer.
 ask() {
 	intent_template=$1 want=$2
 	i=0

@@ -38,8 +38,12 @@ spec:
             - 0.0.0.0:8444
             - -platform
             - {{ $n }}-platform:8443
-            - -registry-poll
-            - {{ .Values.teAgent.registryPoll }}
+            - -registry
+            - {{ $n }}-registry:8445
+            - -templates-file
+            - /var/lib/ddte/templates.pb
+            - -attribute-poll
+            - {{ .Values.teAgent.attributePoll }}
           env:
             - name: DDTE_TE_AGENT_PLATFORM_TOKEN
               valueFrom: {secretKeyRef: {name: {{ $n }}-tokens, key: operator-token}}
@@ -52,4 +56,11 @@ spec:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}
+          volumeMounts:
+            # The template set the agent last received, kept so a restart while
+            # the registry is down still serves. Lost with the pod.
+            - {name: state, mountPath: /var/lib/ddte}
           resources: {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        - name: state
+          emptyDir: {}
