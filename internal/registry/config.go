@@ -84,7 +84,7 @@ const PlatformTokenEnv = "DDTE_REGISTRY_PLATFORM_TOKEN"
 // precedence, and validates it.
 func ParseConfig(args []string, getenv func(string) string, readFile func(string) ([]byte, error), usageOut io.Writer) (Config, error) {
 	cfg := Config{
-		Listen:           "127.0.0.1:8444",
+		Listen:           "127.0.0.1:8445",
 		SweepInterval:    bandwidth.DefaultSweepInterval,
 		EventRetention:   bandwidth.DefaultEventRetention,
 		CapacityHoldDown: bandwidth.DefaultCapacityHoldDown,

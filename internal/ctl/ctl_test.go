@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
@@ -15,7 +16,9 @@ import (
 	"time"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -25,6 +28,7 @@ import (
 	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/operator"
+	"github.com/segmentrouting/ddte/pkg/constraints"
 )
 
 type fakeTopology struct {
@@ -54,6 +58,96 @@ func (f *fakeEndpoint) RequestPath(_ context.Context, r *endpointpb.RequestPathR
 	return &endpointpb.RequestPathResponse{Response: f.resp}, nil
 }
 
+// fakeRegistry is an in-memory intent template service that checks templates
+// with the real constraint compiler, as the registry does with no platform.
+type fakeRegistry struct {
+	registrypb.UnimplementedIntentTemplateServiceServer
+	templates map[string]*registrypb.IntentTemplate
+	colors    map[uint32]*registrypb.ColorEntry
+}
+
+func (f *fakeRegistry) CreateIntentTemplate(_ context.Context, r *registrypb.CreateIntentTemplateRequest) (*registrypb.CreateIntentTemplateResponse, error) {
+	p := r.GetIntentTemplate()
+	env, err := constraints.NewEnv(nil)
+	if err != nil {
+		return nil, err
+	}
+	warns, err := env.CheckIntentTemplate(p)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid expression: %v", err)
+	}
+	if _, dup := f.templates[p.GetName()]; dup {
+		return nil, status.Errorf(codes.AlreadyExists, "intent template %q already exists", p.GetName())
+	}
+	f.templates[p.GetName()] = p
+	return &registrypb.CreateIntentTemplateResponse{IntentTemplate: p, Warnings: warns}, nil
+}
+
+func (f *fakeRegistry) GetIntentTemplate(_ context.Context, r *registrypb.GetIntentTemplateRequest) (*registrypb.GetIntentTemplateResponse, error) {
+	p, ok := f.templates[r.GetName()]
+	if !ok {
+		return nil, status.Errorf(codes.NotFound, "intent template %q not found", r.GetName())
+	}
+	return &registrypb.GetIntentTemplateResponse{IntentTemplate: p}, nil
+}
+
+func (f *fakeRegistry) ListIntentTemplates(context.Context, *registrypb.ListIntentTemplatesRequest) (*registrypb.ListIntentTemplatesResponse, error) {
+	out := &registrypb.ListIntentTemplatesResponse{}
+	for _, p := range f.templates {
+		out.IntentTemplates = append(out.IntentTemplates, p)
+	}
+	return out, nil
+}
+
+func (f *fakeRegistry) DeleteIntentTemplate(_ context.Context, r *registrypb.DeleteIntentTemplateRequest) (*registrypb.DeleteIntentTemplateResponse, error) {
+	if _, ok := f.templates[r.GetName()]; !ok {
+		return nil, status.Errorf(codes.NotFound, "intent template %q not found", r.GetName())
+	}
+	for _, c := range f.colors {
+		if c.GetTemplateName() == r.GetName() {
+			return nil, status.Errorf(codes.FailedPrecondition, "intent template %q is used by color %d", r.GetName(), c.GetColor())
+		}
+	}
+	delete(f.templates, r.GetName())
+	return &registrypb.DeleteIntentTemplateResponse{}, nil
+}
+
+func (f *fakeRegistry) SetColor(_ context.Context, r *registrypb.SetColorRequest) (*registrypb.SetColorResponse, error) {
+	e := r.GetEntry()
+	if e.GetColor() == 0 {
+		return nil, status.Error(codes.InvalidArgument, "color must be non-zero")
+	}
+	if _, ok := f.templates[e.GetTemplateName()]; !ok {
+		return nil, status.Errorf(codes.InvalidArgument, "intent template %q does not exist", e.GetTemplateName())
+	}
+	f.colors[e.GetColor()] = e
+	return &registrypb.SetColorResponse{Entry: e}, nil
+}
+
+func (f *fakeRegistry) GetColor(_ context.Context, r *registrypb.GetColorRequest) (*registrypb.GetColorResponse, error) {
+	e, ok := f.colors[r.GetColor()]
+	if !ok {
+		return nil, status.Errorf(codes.NotFound, "color %d not found", r.GetColor())
+	}
+	return &registrypb.GetColorResponse{Entry: e}, nil
+}
+
+func (f *fakeRegistry) ListColors(context.Context, *registrypb.ListColorsRequest) (*registrypb.ListColorsResponse, error) {
+	out := &registrypb.ListColorsResponse{}
+	for _, e := range f.colors {
+		out.Entries = append(out.Entries, e)
+	}
+	return out, nil
+}
+
+func (f *fakeRegistry) DeleteColor(_ context.Context, r *registrypb.DeleteColorRequest) (*registrypb.DeleteColorResponse, error) {
+	if _, ok := f.colors[r.GetColor()]; !ok {
+		return nil, status.Errorf(codes.NotFound, "color %d not found", r.GetColor())
+	}
+	delete(f.colors, r.GetColor())
+	return &registrypb.DeleteColorResponse{}, nil
+}
+
 // rig runs the real operator service and fakes for the rest on one in-memory
 // network, and records what the CLI dialed.
 type rig struct {
@@ -74,7 +168,7 @@ func newRig(t *testing.T) *rig {
 	}
 	srv := grpc.NewServer()
 	operatorpb.RegisterAttributeServiceServer(srv, svc)
-	registrypb.RegisterIntentTemplateServiceServer(srv, svc)
+	registrypb.RegisterIntentTemplateServiceServer(srv, &fakeRegistry{templates: map[string]*registrypb.IntentTemplate{}, colors: map[uint32]*registrypb.ColorEntry{}})
 	topologypb.RegisterTopologyServiceServer(srv, r.topo)
 	endpointpb.RegisterEndpointServiceServer(srv, r.endpoint)
 	lis := bufconn.Listen(1 << 20)
@@ -158,7 +252,7 @@ func TestTheTokenComesFromTheEnvironmentAndNeverAFlag(t *testing.T) {
 	if _, _, err := r.run("intent-template", "list", "--token", "x"); err == nil {
 		t.Error("a --token flag was accepted")
 	}
-	if _, _, err := r.runEnv(map[string]string{TokenEnv: "secret-1", PlatformEnv: "127.0.0.1:9999"}, "intent-template", "list"); err != nil {
+	if _, _, err := r.runEnv(map[string]string{TokenEnv: "secret-1", RegistryEnv: "127.0.0.1:9999"}, "intent-template", "list"); err != nil {
 		t.Fatal(err)
 	}
 	if got := r.dialed; len(got) != 1 || got[0] != "127.0.0.1:9999 secret-1" {
@@ -169,7 +263,7 @@ func TestTheTokenComesFromTheEnvironmentAndNeverAFlag(t *testing.T) {
 func TestDevModeStaysOnLoopbackUnlessOverridden(t *testing.T) {
 	r := newRig(t)
 	for _, addr := range []string{"10.0.0.5:8443", "ddte.example.com:8443", "[2001:db8::1]:8443"} {
-		if _, _, err := r.run("intent-template", "list", "--platform", addr); err == nil || !strings.Contains(err.Error(), "allow-non-loopback") {
+		if _, _, err := r.run("intent-template", "list", "--registry", addr); err == nil || !strings.Contains(err.Error(), "allow-non-loopback") {
 			t.Errorf("%s: %v", addr, err)
 		}
 	}
@@ -177,14 +271,14 @@ func TestDevModeStaysOnLoopbackUnlessOverridden(t *testing.T) {
 		t.Fatalf("dialed %v before the check", r.dialed)
 	}
 	for _, addr := range []string{"127.0.0.1:1", "localhost:1", "[::1]:1"} {
-		if _, _, err := r.run("intent-template", "list", "--platform", addr); err != nil {
+		if _, _, err := r.run("intent-template", "list", "--registry", addr); err != nil {
 			t.Errorf("%s: %v", addr, err)
 		}
 	}
-	if _, _, err := r.run("intent-template", "list", "--platform", "10.0.0.5:8443", "--allow-non-loopback"); err != nil {
+	if _, _, err := r.run("intent-template", "list", "--registry", "10.0.0.5:8443", "--allow-non-loopback"); err != nil {
 		t.Errorf("override: %v", err)
 	}
-	env := map[string]string{TokenEnv: "t", PlatformEnv: "10.0.0.5:8443", AllowRemoteEnv: "true"}
+	env := map[string]string{TokenEnv: "t", RegistryEnv: "10.0.0.5:8443", AllowRemoteEnv: "true"}
 	if _, _, err := r.runEnv(env, "intent-template", "list"); err != nil {
 		t.Errorf("override by environment: %v", err)
 	}
@@ -509,4 +603,71 @@ func TestPathRequestRefused(t *testing.T) {
 		t.Fatal("a refusal exited cleanly: scripts could not tell")
 	}
 	mustContain(t, "error", err.Error(), "NO_PATH", "no route to the destination")
+}
+
+func TestColors(t *testing.T) {
+	r := newRig(t)
+	if _, _, err := r.run("intent-template", "create", "low-delay"); err != nil {
+		t.Fatal(err)
+	}
+	out, _, err := r.run("color", "set", "100", "--intent-template", "low-delay", "--setup-priority", "3", "--hold-priority", "2",
+		"--bandwidth", "1000000", "--association", "co-routed")
+	if err != nil || !strings.Contains(out, "color 100 set to intent template low-delay") {
+		t.Fatalf("set: %q %v", out, err)
+	}
+	if _, _, err := r.run("color", "set", "7", "--intent-template", "low-delay"); err != nil {
+		t.Fatal(err)
+	}
+	out, _, err = r.run("color", "list")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, "color list", out, "COLOR", "INTENT-TEMPLATE", "low-delay", "co-routed", "1000000")
+	if strings.Index(out, "\n7 ") > strings.Index(out, "\n100 ") {
+		t.Errorf("colors are not in order:\n%s", out)
+	}
+	js, _, err := r.run("color", "list", "-o", "json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, "json", js, `"color": 100`, `"templateName": "low-delay"`, `"defaultAssociationType": "ASSOCIATION_TYPE_CO_ROUTED"`)
+	got, _, err := r.run("color", "get", "100")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, "color get", got, `"templateName": "low-delay"`)
+	if _, _, err := r.run("color", "get", "5"); err == nil || !strings.Contains(err.Error(), "not found") {
+		t.Errorf("get of an unknown color: %v", err)
+	}
+	// A template a color uses cannot be deleted; the registry's reason reaches the operator.
+	if _, _, err := r.run("intent-template", "delete", "low-delay"); err == nil || !strings.Contains(err.Error(), "used by color") {
+		t.Errorf("deleting a template in use: %v", err)
+	}
+	if out, _, err := r.run("color", "delete", "100"); err != nil || !strings.Contains(out, "color 100 deleted") {
+		t.Errorf("delete: %q %v", out, err)
+	}
+	if _, _, err := r.run("color", "delete", "100"); err == nil {
+		t.Error("deleting a color twice succeeded")
+	}
+	// Mistakes in the command line are usage errors, before anything is dialed.
+	r.dialed = nil
+	for _, args := range [][]string{
+		{"color"}, {"color", "set"}, {"color", "set", "0", "--intent-template", "x"}, {"color", "set", "abc", "--intent-template", "x"},
+		{"color", "set", "5"}, {"color", "set", "5", "--intent-template", "x", "--association", "ring"}, {"color", "get"},
+		{"color", "list", "extra"}, {"color", "frobnicate"},
+	} {
+		if _, _, err := r.run(args...); err == nil || !errors.Is(err, errUsage) {
+			t.Errorf("%v: %v, want a usage error", args, err)
+		}
+	}
+	if len(r.dialed) != 0 {
+		t.Errorf("dialed %v for a malformed command", r.dialed)
+	}
+	// Colors are at the registry, not the platform.
+	if _, _, err := r.run("color", "list", "--platform", "127.0.0.1:1"); err != nil {
+		t.Fatal(err)
+	}
+	if last := r.dialed[len(r.dialed)-1]; !strings.HasPrefix(last, defaultRegistry+" ") {
+		t.Errorf("color list dialed %q, want the registry at %s", last, defaultRegistry)
+	}
 }

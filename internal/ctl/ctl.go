@@ -27,6 +27,7 @@ import (
 const (
 	TokenEnv    = "DDTE_CTL_TOKEN"
 	PlatformEnv = "DDTE_CTL_PLATFORM"
+	RegistryEnv = "DDTE_CTL_REGISTRY"
 	AgentEnv    = "DDTE_CTL_AGENT"
 	// AllowRemoteEnv set to "true" is the same as --allow-non-loopback, for a
 	// container that reaches the servers over a private network.
@@ -35,6 +36,7 @@ const (
 
 const (
 	defaultPlatform = "127.0.0.1:8443"
+	defaultRegistry = "127.0.0.1:8445"
 	defaultAgent    = "127.0.0.1:8444"
 )
 
@@ -67,7 +69,7 @@ func defaultDial(addr, token string) (grpc.ClientConnInterface, func() error, er
 // errUsage marks an error that should be followed by the usage text.
 var errUsage = errors.New("usage")
 
-const usage = `ddtectl talks to a DDTE platform and a TE agent (dev mode).
+const usage = `ddtectl talks to the DDTE registry, a TE agent and, for topology and attributes, a platform (dev mode).
 
 Usage:
   ddtectl topology show [nodes|links|prefixes] [--layer LAYER]
@@ -79,16 +81,21 @@ Usage:
   ddtectl intent-template create NAME [--flex-algo N] [--node-filter CEL] [--link-filter CEL] [--cost CEL] [--waypoint KEY]... [--exact]
   ddtectl intent-template create -f FILE
   ddtectl intent-template delete NAME
+  ddtectl color list
+  ddtectl color get COLOR
+  ddtectl color set COLOR --intent-template NAME [--setup-priority N] [--hold-priority N] [--bandwidth BPS] [--association disjoint|co-routed]
+  ddtectl color delete COLOR
   ddtectl path request DESTINATION --intent-template NAME [--source ADDR] [--bandwidth BPS]
 
 Common flags:
-  --platform ADDR        the platform (default 127.0.0.1:8443, or DDTE_CTL_PLATFORM)
+  --registry ADDR        the registry, for intent-template and color (default 127.0.0.1:8445, or DDTE_CTL_REGISTRY)
+  --platform ADDR        the platform, for topology and attribute (default 127.0.0.1:8443, or DDTE_CTL_PLATFORM)
   --agent ADDR           the TE agent, for path request (default 127.0.0.1:8444, or DDTE_CTL_AGENT)
   --allow-non-loopback   talk to a non-loopback address; the token then crosses the network in clear text
   -o table|json          output format (default table)
 
-The token comes from DDTE_CTL_TOKEN: an operator token for topology, attribute
-and intent template; an endpoint's token for path request.
+The token comes from DDTE_CTL_TOKEN: an operator token for topology, attribute,
+intent template and color; an endpoint's token for path request.
 `
 
 // Run executes one ddtectl command. args excludes the program name.
@@ -108,6 +115,8 @@ func Run(ctx context.Context, args []string, o Options) error {
 		err = runAttribute(ctx, args[1:], o)
 	case "intent-template":
 		err = runIntentTemplate(ctx, args[1:], o)
+	case "color":
+		err = runColor(ctx, args[1:], o)
 	case "path":
 		err = runPath(ctx, args[1:], o)
 	default:
@@ -124,15 +133,16 @@ func Run(ctx context.Context, args []string, o Options) error {
 
 // common holds the flags every command takes.
 type common struct {
-	platform, agent string
-	allowRemote     bool
-	output          string
+	platform, registry, agent string
+	allowRemote               bool
+	output                    string
 }
 
 // newFlags returns a flag set with the common flags registered.
 func newFlags(name string, o Options, c *common) *flag.FlagSet {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(o.Err)
+	fs.StringVar(&c.registry, "registry", envOr(o, RegistryEnv, defaultRegistry), "the registry address")
 	fs.StringVar(&c.platform, "platform", envOr(o, PlatformEnv, defaultPlatform), "the platform address")
 	fs.StringVar(&c.agent, "agent", envOr(o, AgentEnv, defaultAgent), "the TE agent address")
 	fs.BoolVar(&c.allowRemote, "allow-non-loopback", o.Getenv(AllowRemoteEnv) == "true", "talk to a non-loopback address (the token travels in clear text)")

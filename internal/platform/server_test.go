@@ -113,9 +113,8 @@ func TestWP5Acceptance(t *testing.T) {
 		}
 	})
 
-	t.Run("operator registers an attribute, sets values and creates an intent template", func(t *testing.T) {
+	t.Run("operator registers an attribute and sets values", func(t *testing.T) {
 		attrs := operatorpb.NewAttributeServiceClient(conn)
-		intentTemplates := registrypb.NewIntentTemplateServiceClient(conn)
 		ctx := as(opsToken)
 		if _, err := attrs.RegisterAttribute(ctx, &operatorpb.RegisterAttributeRequest{Definition: &operatorpb.AttributeDefinition{
 			Name: "country_codes", Type: operatorpb.AttributeType_ATTRIBUTE_TYPE_STRING,
@@ -129,16 +128,6 @@ func TestWP5Acceptance(t *testing.T) {
 		if err != nil || set.Pending != 1 || set.Applied != 0 {
 			t.Fatalf("set = %v, %v", set, err)
 		}
-		if _, err := intentTemplates.CreateIntentTemplate(ctx, &registrypb.CreateIntentTemplateRequest{IntentTemplate: &registrypb.IntentTemplate{
-			Name: "low-latency", LinkFilter: "link.attributes.country_codes == 'BEL'", Cost: "link.delay_us"}}); err != nil {
-			t.Fatal(err)
-		}
-		// An intent template naming an unregistered attribute is refused.
-		_, err = intentTemplates.CreateIntentTemplate(ctx, &registrypb.CreateIntentTemplateRequest{IntentTemplate: &registrypb.IntentTemplate{
-			Name: "bad", LinkFilter: "link.attributes.unregistered == 'x'"}})
-		if status.Code(err) != codes.InvalidArgument {
-			t.Fatalf("code = %v", status.Code(err))
-		}
 	})
 
 	t.Run("operator API refuses a caller without the operator role", func(t *testing.T) {
@@ -146,13 +135,12 @@ func TestWP5Acceptance(t *testing.T) {
 		wantOutOfPolicy(t, err)
 	})
 
-	t.Run("the intent template service refuses a caller without the operator role", func(t *testing.T) {
-		// The service moved to the registry package; it must stay operator-only.
-		tpl := registrypb.NewIntentTemplateServiceClient(conn)
-		_, err := tpl.CreateIntentTemplate(as(hostToken), &registrypb.CreateIntentTemplateRequest{IntentTemplate: &registrypb.IntentTemplate{Name: "x"}})
-		wantOutOfPolicy(t, err)
-		_, err = tpl.ListIntentTemplates(as(hostToken), &registrypb.ListIntentTemplatesRequest{})
-		wantOutOfPolicy(t, err)
+	t.Run("the platform no longer serves the intent template service", func(t *testing.T) {
+		// It moved to ddte-registry (roadmap 20, package 5).
+		_, err := registrypb.NewIntentTemplateServiceClient(conn).ListIntentTemplates(as(opsToken), &registrypb.ListIntentTemplatesRequest{})
+		if status.Code(err) != codes.Unimplemented {
+			t.Fatalf("code = %v (%v), want Unimplemented", status.Code(err), err)
+		}
 	})
 
 	t.Run("operator API refuses a missing or bad token", func(t *testing.T) {

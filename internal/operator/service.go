@@ -19,7 +19,6 @@ import (
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
-	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 )
 
 // Assignment is one attribute value for one topology element.
@@ -37,11 +36,10 @@ type ValueSink interface {
 	SetValues(ctx context.Context, as []Assignment) (applied, pending uint32, err error)
 }
 
-// Service implements AttributeService and IntentTemplateService. Who may
-// call it is decided by the identity interceptor, not here.
+// Service implements AttributeService. Who may call it is decided by the
+// identity interceptor, not here.
 type Service struct {
 	operatorpb.UnimplementedAttributeServiceServer
-	registrypb.UnimplementedIntentTemplateServiceServer
 
 	store *Store
 	sink  ValueSink
@@ -189,62 +187,4 @@ func (s *Service) withProvenance(v *commonpb.AttributeValue, def *operatorpb.Att
 		p.Confidence = 1
 	}
 	return out
-}
-
-// CreateIntentTemplate type-checks the intent template's CEL against the registry
-// and stores it. Warnings are returned in the response and also logged.
-func (s *Service) CreateIntentTemplate(_ context.Context, req *registrypb.CreateIntentTemplateRequest) (*registrypb.CreateIntentTemplateResponse, error) {
-	p := req.GetIntentTemplate()
-	if err := validateIntentTemplateshape(p); err != nil {
-		return nil, err
-	}
-	s.store.mu.Lock()
-	defer s.store.mu.Unlock()
-	if _, ok := s.store.intentTemplates[p.GetName()]; ok {
-		return nil, status.Errorf(codes.AlreadyExists, "intent template %q already exists", p.GetName())
-	}
-	warns, err := s.env.CheckIntentTemplate(p)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid expression: %v", err)
-	}
-	for _, w := range warns {
-		s.log.Warn("intent template warning", "intent_template", p.GetName(), "warning", w)
-	}
-	s.store.intentTemplates[p.GetName()] = proto.Clone(p).(*registrypb.IntentTemplate)
-	s.log.Info("intent template created", "intent_template", p.GetName())
-	return &registrypb.CreateIntentTemplateResponse{IntentTemplate: p, Warnings: warns}, nil
-}
-
-// GetIntentTemplate returns one intent template.
-func (s *Service) GetIntentTemplate(_ context.Context, req *registrypb.GetIntentTemplateRequest) (*registrypb.GetIntentTemplateResponse, error) {
-	s.store.mu.RLock()
-	defer s.store.mu.RUnlock()
-	p, ok := s.store.intentTemplates[req.GetName()]
-	if !ok {
-		return nil, status.Errorf(codes.NotFound, "intent template %q not found", req.GetName())
-	}
-	return &registrypb.GetIntentTemplateResponse{IntentTemplate: p}, nil
-}
-
-// ListIntentTemplates returns all intent templates ordered by name.
-func (s *Service) ListIntentTemplates(context.Context, *registrypb.ListIntentTemplatesRequest) (*registrypb.ListIntentTemplatesResponse, error) {
-	s.store.mu.RLock()
-	defer s.store.mu.RUnlock()
-	out := &registrypb.ListIntentTemplatesResponse{}
-	for _, k := range sortedKeys(s.store.intentTemplates) {
-		out.IntentTemplates = append(out.IntentTemplates, s.store.intentTemplates[k])
-	}
-	return out, nil
-}
-
-// DeleteIntentTemplate removes an intent template.
-func (s *Service) DeleteIntentTemplate(_ context.Context, req *registrypb.DeleteIntentTemplateRequest) (*registrypb.DeleteIntentTemplateResponse, error) {
-	s.store.mu.Lock()
-	defer s.store.mu.Unlock()
-	if _, ok := s.store.intentTemplates[req.GetName()]; !ok {
-		return nil, status.Errorf(codes.NotFound, "intent template %q not found", req.GetName())
-	}
-	delete(s.store.intentTemplates, req.GetName())
-	s.log.Info("intent template deleted", "intent_template", req.GetName())
-	return &registrypb.DeleteIntentTemplateResponse{}, nil
 }
