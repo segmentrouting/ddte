@@ -17,6 +17,7 @@ import (
 
 	"github.com/segmentrouting/ddte/internal/config"
 	"github.com/segmentrouting/ddte/internal/registry/bandwidth"
+	"github.com/segmentrouting/ddte/internal/registry/group"
 )
 
 // bandwidthOptions is the part of the configuration the bandwidth registry
@@ -27,6 +28,11 @@ func (c Config) bandwidthOptions() bandwidth.Options {
 		EventRetention:   c.EventRetention,
 		CapacityHoldDown: c.CapacityHoldDown,
 	}
+}
+
+// groupOptions is the part of the configuration the group registry uses.
+func (c Config) groupOptions() group.Options {
+	return group.Options{Lease: c.DesignationLease, Retention: c.EventRetention}
 }
 
 // Config is ddte-registry's configuration. Each key can come from a flag, an
@@ -57,6 +63,9 @@ type Config struct {
 	// CapacityHoldDown is how long a link's reported capacity must stay below
 	// the bandwidth held on it before reservations are preempted to fit.
 	CapacityHoldDown time.Duration `yaml:"capacity-hold-down"`
+	// DesignationLease is how long an association group's designated agent
+	// keeps its designation without renewing; agents renew at a third of it.
+	DesignationLease time.Duration `yaml:"designation-lease"`
 }
 
 // ParseConfig reads the configuration from the config file named by -config
@@ -68,6 +77,7 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 		SweepInterval:    bandwidth.DefaultSweepInterval,
 		EventRetention:   bandwidth.DefaultEventRetention,
 		CapacityHoldDown: bandwidth.DefaultCapacityHoldDown,
+		DesignationLease: group.DefaultLease,
 	}
 	str := func(p *string) func(string) error { return func(v string) error { *p = v; return nil } }
 	boolean := func(p *bool) func(string) error {
@@ -85,6 +95,7 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 		{Name: "sweep-interval", Usage: "how often expired reservations are released, the capacity hold-down enforced and old events pruned (default 10s)", Set: duration(&cfg.SweepInterval)},
 		{Name: "event-retention", Usage: "how long preemption and expiry events are kept (default 24h)", Set: duration(&cfg.EventRetention)},
 		{Name: "capacity-hold-down", Usage: "how long a link's capacity must stay below what is held before reservations are preempted (default 5m)", Set: duration(&cfg.CapacityHoldDown)},
+		{Name: "designation-lease", Usage: "how long an association group's designated agent keeps its designation without renewing (default 30s)", Set: duration(&cfg.DesignationLease)},
 	}
 	err := config.Load("ddte-registry", "DDTE_REGISTRY_", keys, args, getenv, readFile, func(d *yaml.Decoder) error {
 		d.KnownFields(true)
@@ -103,7 +114,7 @@ func (c Config) Validate() error {
 		return errors.New("only dev mode is implemented so far: pass -dev")
 	}
 	for name, d := range map[string]time.Duration{
-		"sweep-interval": c.SweepInterval, "event-retention": c.EventRetention, "capacity-hold-down": c.CapacityHoldDown,
+		"sweep-interval": c.SweepInterval, "event-retention": c.EventRetention, "capacity-hold-down": c.CapacityHoldDown, "designation-lease": c.DesignationLease,
 	} {
 		if d <= 0 {
 			return fmt.Errorf("%s must be positive, got %s", name, d)

@@ -1148,12 +1148,10 @@ func (*WatchPreemptionsRequest) Descriptor() ([]byte, []int) {
 type WatchPreemptionsResponse struct {
 	state protoimpl.MessageState     `protogen:"open.v1"`
 	Owner *v1alpha1.ReservationOwner `protobuf:"bytes,1,opt,name=owner,proto3" json:"owner,omitempty"`
-	// For REASON_PREEMPTED by another reservation: the setup priority of the
-	// reservation that preempted it. Zero, meaning unset, for
-	// REASON_LEASE_EXPIRED and for a preemption after a capacity cut, which no
-	// reservation caused. Zero is also a valid priority, so only the reason
-	// tells an expiry from a priority-0 preemption.
-	PreemptingPriority uint32   `protobuf:"varint,2,opt,name=preempting_priority,json=preemptingPriority,proto3" json:"preempting_priority,omitempty"`
+	// Set only when another reservation caused the preemption: its setup
+	// priority, where 0 is a real priority. Unset for REASON_LEASE_EXPIRED and
+	// for a preemption after a capacity cut, which no reservation caused.
+	PreemptingPriority *uint32  `protobuf:"varint,2,opt,name=preempting_priority,json=preemptingPriority,proto3,oneof" json:"preempting_priority,omitempty"`
 	LinkKeys           []string `protobuf:"bytes,3,rep,name=link_keys,json=linkKeys,proto3" json:"link_keys,omitempty"`
 	// Why the reservation was released: REASON_PREEMPTED, or
 	// REASON_LEASE_EXPIRED when its end_time passed. The holder's agent sends
@@ -1201,8 +1199,8 @@ func (x *WatchPreemptionsResponse) GetOwner() *v1alpha1.ReservationOwner {
 }
 
 func (x *WatchPreemptionsResponse) GetPreemptingPriority() uint32 {
-	if x != nil {
-		return x.PreemptingPriority
+	if x != nil && x.PreemptingPriority != nil {
+		return *x.PreemptingPriority
 	}
 	return 0
 }
@@ -1297,12 +1295,13 @@ const file_ddte_registry_v1alpha1_bandwidth_proto_rawDesc = "" +
 	"\aversion\x18\x01 \x01(\x04R\aversion\x12\x1a\n" +
 	"\bsnapshot\x18\x02 \x01(\bR\bsnapshot\x12>\n" +
 	"\x05links\x18\x03 \x03(\v2(.ddte.registry.v1alpha1.LinkAvailabilityR\x05links\"\x19\n" +
-	"\x17WatchPreemptionsRequest\"\xdc\x01\n" +
+	"\x17WatchPreemptionsRequest\"\xf9\x01\n" +
 	"\x18WatchPreemptionsResponse\x12<\n" +
-	"\x05owner\x18\x01 \x01(\v2&.ddte.common.v1alpha1.ReservationOwnerR\x05owner\x12/\n" +
-	"\x13preempting_priority\x18\x02 \x01(\rR\x12preemptingPriority\x12\x1b\n" +
+	"\x05owner\x18\x01 \x01(\v2&.ddte.common.v1alpha1.ReservationOwnerR\x05owner\x124\n" +
+	"\x13preempting_priority\x18\x02 \x01(\rH\x00R\x12preemptingPriority\x88\x01\x01\x12\x1b\n" +
 	"\tlink_keys\x18\x03 \x03(\tR\blinkKeys\x124\n" +
-	"\x06reason\x18\x04 \x01(\x0e2\x1c.ddte.common.v1alpha1.ReasonR\x06reason2\xbe\x05\n" +
+	"\x06reason\x18\x04 \x01(\x0e2\x1c.ddte.common.v1alpha1.ReasonR\x06reasonB\x16\n" +
+	"\x14_preempting_priority2\xbe\x05\n" +
 	"\x10BandwidthService\x12Z\n" +
 	"\aReserve\x12&.ddte.registry.v1alpha1.ReserveRequest\x1a'.ddte.registry.v1alpha1.ReserveResponse\x12W\n" +
 	"\x06Resize\x12%.ddte.registry.v1alpha1.ResizeRequest\x1a&.ddte.registry.v1alpha1.ResizeResponse\x12Q\n" +
@@ -1419,6 +1418,7 @@ func file_ddte_registry_v1alpha1_bandwidth_proto_init() {
 		(*MoveResponse_Reservation)(nil),
 		(*MoveResponse_Refusal)(nil),
 	}
+	file_ddte_registry_v1alpha1_bandwidth_proto_msgTypes[18].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

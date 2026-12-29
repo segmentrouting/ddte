@@ -22,7 +22,7 @@
 
 ## Things to know
 
-- **`preempting_priority` is a plain `uint32`**, so an expiry or a hold-down preemption (zero) cannot be told from a preemption by a priority-0 reservation, except by the reason for an expiry. Logged in `docs/open-questions.md`.
+- **`preempting_priority` is `optional`** (package 4): unset for an expiry and for a hold-down preemption, set for a preemption by another reservation. It was a plain `uint32` when this package merged.
 - **Counters** (`Metrics.Snapshot`): watchers (gauge), watchers dropped, messages sent, events streamed, reservations expired, events pruned, and the hold-down's preemptions under the existing preemption counter. Names are provisional until the OpenTelemetry change under roadmap 13 (`docs/decisions.md`).
 - **The sweep's tick is injectable** (`Options.Tick`); tests call `Sweep` directly with the injected clock. Auth is still dev mode until package 6.
 

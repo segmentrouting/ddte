@@ -77,8 +77,8 @@ func TestMigrationsApplyOnceAndRefuseANewerDatabase(t *testing.T) {
 		t.Fatalf("links after reopening = %d, %v; want 1", n, err)
 	}
 	var versions int
-	if err := s.Pool().QueryRow(context.Background(), `SELECT count(*) FROM schema_migrations`).Scan(&versions); err != nil || versions != 3 {
-		t.Fatalf("migration rows = %d, %v; want 3", versions, err)
+	if err := s.Pool().QueryRow(context.Background(), `SELECT count(*) FROM schema_migrations`).Scan(&versions); err != nil || versions != 4 {
+		t.Fatalf("migration rows = %d, %v; want 4", versions, err)
 	}
 
 	if err := exec(t, s, `INSERT INTO schema_migrations (version) VALUES (999)`); err != nil {
@@ -113,8 +113,8 @@ func TestConcurrentOpensMigrateOnce(t *testing.T) {
 		defer stores[i].Close()
 	}
 	var versions int
-	if err := stores[0].Pool().QueryRow(context.Background(), `SELECT count(*) FROM schema_migrations`).Scan(&versions); err != nil || versions != 3 {
-		t.Fatalf("migration rows = %d, %v; want 3", versions, err)
+	if err := stores[0].Pool().QueryRow(context.Background(), `SELECT count(*) FROM schema_migrations`).Scan(&versions); err != nil || versions != 4 {
+		t.Fatalf("migration rows = %d, %v; want 4", versions, err)
 	}
 }
 

@@ -23,6 +23,7 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/status"
 
+	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/registry/store"
 )
@@ -165,5 +166,47 @@ func TestShutdownEndsOpenStreamsCleanly(t *testing.T) {
 		}
 	case <-time.After(30 * time.Second):
 		t.Fatal("Serve did not stop with streams open")
+	}
+}
+
+// The registry serves the group registry and the operator view over gRPC.
+func TestRegistryServesGroups(t *testing.T) {
+	lis, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := Config{Dev: true, PostgresDSN: dsn(t), PostgresSchema: schemaName(t)}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- Serve(ctx, lis, cfg, quiet()) }()
+	defer func() {
+		cancel()
+		if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
+			t.Errorf("Serve = %v", err)
+		}
+	}()
+	conn, err := grpc.NewClient(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }() // nothing to lose on close
+	cctx, ccancel := context.WithTimeout(ctx, 30*time.Second)
+	defer ccancel()
+
+	key := &registrypb.AssociationKey{Tenant: "acme", Type: commonpb.AssociationType_ASSOCIATION_TYPE_DISJOINT, Id: "g1"}
+	gc := registrypb.NewGroupServiceClient(conn)
+	d, err := gc.Designate(cctx, &registrypb.DesignateRequest{Key: key, AgentAddress: "a.example.net:9000"}, grpc.WaitForReady(true))
+	if err != nil || !d.GetDesignatedByCaller() || d.GetRenewInterval().AsDuration() != 10*time.Second {
+		t.Fatalf("Designate = %v, %v; want the caller designated and a 10s renew interval", d, err)
+	}
+	if r, err := gc.Renew(cctx, &registrypb.RenewRequest{Key: key, AgentAddress: "a.example.net:9000"}); err != nil || !r.GetHeld() {
+		t.Fatalf("Renew = %v, %v", r, err)
+	}
+	if g, err := gc.GetDesignation(cctx, &registrypb.GetDesignationRequest{Key: key}); err != nil || g.GetDesignatedAgentAddress() != "a.example.net:9000" {
+		t.Fatalf("GetDesignation = %v, %v", g, err)
+	}
+	l, err := registrypb.NewRegistryViewServiceClient(conn).ListAssociationGroups(cctx, &registrypb.ListAssociationGroupsRequest{})
+	if err != nil || len(l.GetGroups()) != 1 {
+		t.Fatalf("ListAssociationGroups = %v, %v", l, err)
 	}
 }
