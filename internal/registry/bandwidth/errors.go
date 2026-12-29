@@ -8,24 +8,18 @@ import (
 	"google.golang.org/grpc/status"
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/registry/caller"
 )
 
-// failure is a gRPC status with an ErrorDetail, as the API describes: a unary
-// call that fails carries the reason in its status details. A request the
-// registry cannot grant for lack of bandwidth is not a failure; it is a
-// Refusal in the response.
+// failure is a gRPC status with an ErrorDetail, as the API describes. A
+// request the registry cannot grant for lack of bandwidth is not a failure; it
+// is a Refusal in the response.
 func failure(code codes.Code, reason commonpb.Reason, msg string) error {
-	st := status.New(code, msg)
-	if withDetail, err := st.WithDetails(&commonpb.ErrorDetail{Reason: reason, Message: msg}); err == nil {
-		st = withDetail
-	}
-	return st.Err()
+	return caller.Failure(code, reason, msg)
 }
 
 // invalid is a malformed request: INVALID_ARGUMENT, REASON_INVALID_REQUEST.
-func invalid(msg string) error {
-	return failure(codes.InvalidArgument, commonpb.Reason_REASON_INVALID_REQUEST, msg)
-}
+func invalid(msg string) error { return caller.Invalid(msg) }
 
 // notFound is a request that names a reservation the registry does not hold:
 // NOT_FOUND, REASON_INVALID_REQUEST.

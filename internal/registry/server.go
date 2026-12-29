@@ -16,6 +16,7 @@ import (
 
 	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/registry/bandwidth"
+	"github.com/segmentrouting/ddte/internal/registry/group"
 	"github.com/segmentrouting/ddte/internal/registry/store"
 	"github.com/segmentrouting/ddte/internal/runner"
 )
@@ -46,7 +47,14 @@ func Serve(ctx context.Context, lis net.Listener, cfg Config, log *slog.Logger) 
 
 	srv := grpc.NewServer()
 	healthpb.RegisterHealthServer(srv, health{st})
-	bw := bandwidth.NewWith(st, log, cfg.bandwidthOptions())
+	gr := group.NewWith(st, log, cfg.groupOptions())
+	registrypb.RegisterGroupServiceServer(srv, gr)
+	registrypb.RegisterRegistryViewServiceServer(srv, group.NewView(st, cfg.groupOptions()))
+	bwOpts := cfg.bandwidthOptions()
+	// One timer drives the registry's housekeeping: the group designations
+	// that expired long ago are deleted on the bandwidth sweep.
+	bwOpts.AlsoSweep = append(bwOpts.AlsoSweep, gr.Sweep)
+	bw := bandwidth.NewWith(st, log, bwOpts)
 	registrypb.RegisterBandwidthServiceServer(srv, bw)
 	log.Warn("DEV MODE: plaintext gRPC and no caller authentication; never use this outside a lab",
 		"listen", lis.Addr().String())

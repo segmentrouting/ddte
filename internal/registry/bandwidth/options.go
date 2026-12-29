@@ -3,7 +3,10 @@
 
 package bandwidth
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 // Defaults for Options.
 const (
@@ -47,6 +50,11 @@ type Options struct {
 	// EventBuffer is how many events may wait for one WatchPreemptions stream
 	// before it is dropped.
 	EventBuffer int
+	// AlsoSweep lists housekeeping other registry services want done on the
+	// sweep's timer, such as deleting old group designations. Each runs after
+	// the bandwidth steps, with the sweep's time; a failure is reported by
+	// Sweep, and the others still run on the next sweep.
+	AlsoSweep []func(ctx context.Context, now time.Time) error
 	// Tick returns the channel the sweep waits on and a function that stops
 	// it. Nil means a time.Ticker. Tests supply their own, so the sweep runs
 	// without a wall clock.

@@ -9,26 +9,24 @@ import (
 	"log/slog"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/registry/caller"
 	"github.com/segmentrouting/ddte/internal/registry/store"
 )
 
-// AgentMetadata is the gRPC metadata key a caller names itself in. It is the
-// dev-mode identity, trusted as stated: until the registry authenticates
-// callers (roadmap 20, package 6) it takes the name from the call. Each change
-// is logged with it, and it is stored as the reservation's last_changed_by.
-const AgentMetadata = "x-ddte-agent"
+// AgentMetadata is the gRPC metadata key a caller names itself in; see
+// package caller. Each change is logged with the name, and it is stored as the
+// reservation's last_changed_by.
+const AgentMetadata = caller.AgentMetadata
 
 // devAgent is the name recorded when a caller gives none.
-const devAgent = "dev"
+const devAgent = caller.DevAgent
 
 // Service is the bandwidth registry's gRPC service: Reserve, Resize, Move,
 // Release and Confirm. WatchAvailable and WatchPreemptions arrive with the
@@ -78,25 +76,8 @@ func (s *Service) apply(ctx context.Context, oc *outcome, ensure, lock []string,
 // Metrics returns the service's counters.
 func (s *Service) Metrics() *Metrics { return s.metrics }
 
-// agentName is the calling agent's name: the dev-mode metadata value if it is
-// a short printable string, else devAgent.
-func agentName(ctx context.Context) string {
-	md, _ := metadata.FromIncomingContext(ctx)
-	v := md.Get(AgentMetadata)
-	if len(v) == 0 {
-		return devAgent
-	}
-	name := strings.TrimSpace(v[0])
-	if name == "" || len(name) > MaxAgentNameBytes {
-		return devAgent
-	}
-	for _, r := range name {
-		if r > unicode.MaxASCII || !unicode.IsPrint(r) {
-			return devAgent
-		}
-	}
-	return name
-}
+// agentName is the calling agent's name.
+func agentName(ctx context.Context) string { return caller.Identity(ctx) }
 
 // Reserve reserves bandwidth on every link of the request or none. It is
 // refused, with a LinkShortfall for every link that lacks capacity, if any link

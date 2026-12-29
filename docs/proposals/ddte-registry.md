@@ -15,7 +15,7 @@ It runs without the platform.
 
 ## What exists today
 
-- **The API** (`api/`, item 19): `ddte.registry.v1alpha1` (`BandwidthService`, `GroupService`, `RegistryViewService`, `IntentTemplateService` with the color map and `WatchTemplates`) and the internal `ddte.agentinternal.v1alpha1` relay service. `ddte-registry` serves all of `BandwidthService` (packages 2 and 3); nothing else yet.
+- **The API** (`api/`, item 19): `ddte.registry.v1alpha1` (`BandwidthService`, `GroupService`, `RegistryViewService`, `IntentTemplateService` with the color map and `WatchTemplates`) and the internal `ddte.agentinternal.v1alpha1` relay service. `ddte-registry` serves all of `BandwidthService` (packages 2 and 3), `GroupService` and `RegistryViewService.ListAssociationGroups` (package 4); nothing else yet.
 - **Intent templates** are served by the platform, in memory, from `internal/operator` (`Store` and `Service`, with CEL checking against the attribute registry through `pkg/constraints`). The TE agent polls them every 30 seconds (`internal/teagent/registry.go`) from the same endpoint as the attribute registry, and is not ready until it has both.
 - **The basic policy** is `internal/identity`: a policy file of principals (tokens hashed, tenant, tier, allowed intent templates and prefixes), the `IdentityService` that answers `Authenticate` and `Authorize`, and the interceptor. The platform runs it today; the TE agent calls it for every request. In v1.0 the agent holds the policy itself.
 - **Postgres patterns** to follow are in `internal/topology/store`: embedded numbered migrations under an exclusive lock, one schema per test, `DDTE_TEST_POSTGRES_DSN`.

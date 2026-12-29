@@ -445,7 +445,7 @@ func TestPreemptionAndExpiryReachWatchPreemptions(t *testing.T) {
 	e.mustReserve(class("strong"), 2, 2, lb("A", 50))
 	for _, c := range []*eventClient{one, two} {
 		m := c.next(t)
-		if m.GetReason() != commonpb.Reason_REASON_PREEMPTED || m.GetPreemptingPriority() != 2 ||
+		if m.GetReason() != commonpb.Reason_REASON_PREEMPTED || m.PreemptingPriority == nil || m.GetPreemptingPriority() != 2 ||
 			m.GetOwner().GetPathClass().GetClassId() != "old" || len(m.GetLinkKeys()) != 2 {
 			t.Errorf("preemption event = %v", m)
 		}
@@ -462,7 +462,7 @@ func TestPreemptionAndExpiryReachWatchPreemptions(t *testing.T) {
 	}
 	for _, c := range []*eventClient{one, two} {
 		m := c.next(t)
-		if m.GetReason() != commonpb.Reason_REASON_LEASE_EXPIRED || m.GetPreemptingPriority() != 0 ||
+		if m.GetReason() != commonpb.Reason_REASON_LEASE_EXPIRED || m.PreemptingPriority != nil ||
 			m.GetOwner().GetSrPolicy().GetColor() != 1 || len(m.GetLinkKeys()) != 1 || m.GetLinkKeys()[0] != "C" {
 			t.Errorf("expiry event = %v", m)
 		}
@@ -716,7 +716,7 @@ func TestHoldDownPreemptsWeakestUntilItFits(t *testing.T) {
 		t.Errorf("held A=%d B=%d, want 60 and 0 (the victim leaves all its links)", e.held("A"), e.held("B"))
 	}
 	m := ev.next(t)
-	if m.GetReason() != commonpb.Reason_REASON_PREEMPTED || m.GetPreemptingPriority() != 0 ||
+	if m.GetReason() != commonpb.Reason_REASON_PREEMPTED || m.PreemptingPriority != nil ||
 		m.GetOwner().GetPathClass().GetClassId() != "new-weak" || len(m.GetLinkKeys()) != 2 {
 		t.Errorf("event = %v", m)
 	}
@@ -768,5 +768,29 @@ func TestHoldDownSurvivesARestart(t *testing.T) {
 	res, err := e.svc.Sweep(context.Background())
 	if err != nil || res.Preempted != 1 {
 		t.Fatalf("Sweep after the restart, at the hold-down = %+v, %v; the timer was reset", res, err)
+	}
+}
+
+func TestSweepRunsTheOtherServicesHousekeeping(t *testing.T) {
+	var got []time.Time
+	fail := errors.New("housekeeping failed")
+	var failNext bool
+	e := newEnvOpts(t, Options{AlsoSweep: []func(context.Context, time.Time) error{
+		func(_ context.Context, now time.Time) error {
+			got = append(got, now)
+			if failNext {
+				return fail
+			}
+			return nil
+		}}})
+	if _, err := e.svc.Sweep(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || !got[0].Equal(e.clk.now()) {
+		t.Fatalf("housekeeping ran at %v, want once at the sweep's time", got)
+	}
+	failNext = true
+	if _, err := e.svc.Sweep(context.Background()); !errors.Is(err, fail) {
+		t.Errorf("Sweep = %v, want the housekeeping error", err)
 	}
 }

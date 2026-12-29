@@ -16,6 +16,7 @@ All notable changes to the DDTE API are recorded here. `v1alpha1` packages may c
 
 ### Added
 
+- `registry.WatchPreemptionsResponse.preempting_priority` is now `optional`, set only when another reservation caused the preemption, so a priority-0 preemption is told from an expiry or a preemption after a capacity cut. Field number and wire format are unchanged; `buf breaking` reports the change of presence, and the generated Go field is a `*uint32`. Roadmap 20, package 4.
 - `ddte.registry.v1alpha1.PolicyService.WatchPolicy` (`policy.proto`, with `Policy`, `PolicyPrincipal` and `CertificateIdentity`): the registry streams the basic policy to every TE agent, which authenticates and authorizes from its own copy. Agent-only. Roadmap 20, package 0.
 - `registry.WatchPreemptionsResponse.reason` (`REASON_PREEMPTED` or `REASON_LEASE_EXPIRED`): one stream carries both preemptions and expiries after an `end_time`.
 - Roadmap 19, v1.0 endpoint and registry API (`docs/proposals/endpoint-registry-api.md`). All additive except the changes above.
