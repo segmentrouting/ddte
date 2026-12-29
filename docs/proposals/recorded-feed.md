@@ -12,4 +12,4 @@ Sub-project 1a (the feed interface and the Service Layer adapter in the agent); 
 
 ## Acceptance criteria
 
-A TE agent started with only a recorded feed holds the graph of `srv6-labs-22` and answers the scenario requests of `docs/te-scenarios.md` with the committed expectations, with no router, bus, database or platform. A capture with a link withdrawal changes the agent's answers. Feeding the same capture to the agent and to the platform's Service Layer replay gives the same graph apart from fields only one carries, which `docs/notes/slapi-bgpls-mapping.md` lists.
+A TE agent started with only a recorded feed holds the graph of `srv6-labs-22` and answers the scenario requests of `lab/datasets/srv6-labs-22/scenarios/README.md` with the committed expectations, with no router, bus, database or platform. A capture with a link withdrawal changes the agent's answers. Feeding the same capture to the agent and to the platform's Service Layer replay gives the same graph apart from fields only one carries, which `docs/notes/slapi-bgpls-mapping.md` lists.

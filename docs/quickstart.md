@@ -35,7 +35,7 @@ Docker Desktop on macOS runs sections 1 and 2 but not section 3: its Linux kerne
 
 | Dataset | Routers | Use it for |
 | --- | --- | --- |
-| `srv6-labs-22` | 17 IS-IS routers (`xrd01` to `xrd18`, with gaps in the numbering) and 7 external BGP nodes; the lab is named 22-node | The TE scenarios: default IGP, Flex-Algo 128/129/130, lowest latency, include or avoid a router, an operator attribute. `docs/te-scenarios.md` explains each |
+| `srv6-labs-22` | 17 IS-IS routers (`xrd01` to `xrd18`, with gaps in the numbering) and 7 external BGP nodes; the lab is named 22-node | The TE scenarios: default IGP, Flex-Algo 128/129/130, lowest latency, include or avoid a router, an operator attribute. `lab/datasets/srv6-labs-22/scenarios/README.md` explains each |
 | `srv6-labs-7-node` | 7 (`xrd01` to `xrd07`) | The smallest dataset to reason about by hand; Flex-Algo 128 and 129 |
 | `srv6-labs-7-node-parallel` | 7, with a second link between `xrd01` and `xrd05` | Parallel links |
 | `srv6-labs-5-node` | 5 (`r1` to `r5`) plus two host networks | The Linux lab in section 3 |
@@ -183,9 +183,9 @@ bin/ddtectl path request fc00:0:16::1 --intent-template flex-128 --source fc00:0
 #   Outer destination: fc00:1:16::
 ```
 
-Read the carrier like this: `fc00:0:16:18::` is a 32-bit block (`fc00:0`, algorithm 0), then two 16-bit slots: go to router 16 by its shortest path, then to router 18. `fc00:1:16::` is the same idea in algorithm 128's block (`fc00:1`). `docs/te-scenarios.md` walks through the currently supported use cases.
+Read the carrier like this: `fc00:0:16:18::` is a 32-bit block (`fc00:0`, algorithm 0), then two 16-bit slots: go to router 16 by its shortest path, then to router 18. `fc00:1:16::` is the same idea in algorithm 128's block (`fc00:1`). `lab/datasets/srv6-labs-22/scenarios/README.md` walks through the currently supported use cases.
 
-These three are the TE scenarios called default-igp, avoid-node and flex-128 in `docs/te-scenarios.md`. The test suite checks all of them in CI against the same dataset.
+These three are the TE scenarios called default-igp, avoid-node and flex-128 in `lab/datasets/srv6-labs-22/scenarios/README.md`. The test suite checks all of them in CI against the same dataset.
 
 ### The 7-node dataset
 
@@ -325,7 +325,7 @@ The datasets were recorded from, or generated to match, srv6-labs XRd topologies
 
 ## Where next
 
-- `docs/te-scenarios.md`: every TE scenario in plain terms.
+- `lab/datasets/srv6-labs-22/scenarios/README.md`: every TE scenario in plain terms; the DDTE HLD's "How DDTE turns a path into SIDs" gives the rules they test.
 - `docs/hld.md`: the design overview; `docs/ddte-hld.md` and `docs/platform-hld.md` describe DDTE and the platform, with a component design per area in `docs/design/`. `docs/briefs/v0.1.md`: what v0.1 builds.
 - `lab/README.md`: the lab, the dataset generator, running on macOS.
 - `deploy/`: images, compose and Helm in detail.
