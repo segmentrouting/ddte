@@ -79,6 +79,9 @@ func (s *Service) plan(ctx context.Context, sp pathSpec) (*planned, *apiError) {
 	st := s.state.Load()
 	prof, ok := st.intentTemplates[sp.IntentTemplate]
 	if !ok {
+		if why, bad := st.unusable[sp.IntentTemplate]; bad {
+			return nil, invalid(fmt.Sprintf("intent template %q cannot be used: %s", sp.IntentTemplate, why))
+		}
 		return nil, invalid("unknown intent template")
 	}
 	src, err := s.resolver.Source(sp.Source.String())

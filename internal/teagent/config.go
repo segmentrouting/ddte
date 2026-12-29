@@ -37,6 +37,10 @@ type Config struct {
 	MaxReplay int
 	// MaxClasses bounds the class cache; when full it is emptied (default 100000).
 	MaxClasses int
+	// PlatformAttributes says the agent reads the platform's attribute
+	// registry. Without it a template that names an operator attribute cannot
+	// be compiled, and a request for one is refused with that reason.
+	PlatformAttributes bool
 	// DevMode lets a session that declares no source address use its peer
 	// address, as the API allows for dev-mode servers.
 	DevMode bool

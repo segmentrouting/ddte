@@ -53,8 +53,20 @@ type AgentConfig struct {
 	PlatformToken string `yaml:"-"`
 	// ServicesFile maps service names to prefixes (YAML: services: {name: prefix}).
 	ServicesFile string `yaml:"services-file"`
-	// RegistryPoll is how often the registry and intent templates are read (default 30 s).
-	RegistryPoll time.Duration `yaml:"registry-poll"`
+	// Registry is the address of ddte-registry, where the agent watches the
+	// intent templates and the color map.
+	Registry string `yaml:"registry"`
+	// TemplatesFile is where the agent keeps the last template set it received,
+	// so a restart while the registry is down serves from it.
+	TemplatesFile string `yaml:"templates-file"`
+	// PlatformAttributes makes the agent read the platform's operator attribute
+	// registry, so templates that name an attribute compile. Turn it off to run
+	// without the platform's attributes: such templates are then left out and
+	// requests for them are refused.
+	PlatformAttributes bool `yaml:"platform-attributes"`
+	// AttributePoll is how often the platform's attribute registry is read
+	// (default 30 s).
+	AttributePoll time.Duration `yaml:"attribute-poll"`
 	// The rest tune the session layer; see Config.
 	LeaseDuration         time.Duration `yaml:"lease-duration"`
 	RenewInterval         time.Duration `yaml:"renew-interval"`
@@ -68,7 +80,8 @@ type AgentConfig struct {
 // ParseConfig builds an AgentConfig from arguments, environment and an
 // optional file.
 func ParseConfig(args []string, getenv func(string) string, readFile func(string) ([]byte, error), usageOut io.Writer) (AgentConfig, error) {
-	cfg := AgentConfig{Listen: "127.0.0.1:8444", Platform: "127.0.0.1:8443", RegistryPoll: 30 * time.Second}
+	cfg := AgentConfig{Listen: "127.0.0.1:8444", Platform: "127.0.0.1:8443", Registry: "127.0.0.1:8445",
+		TemplatesFile: "ddte-te-agent-templates.pb", PlatformAttributes: true, AttributePoll: 30 * time.Second}
 	str := func(p *string) func(string) error { return func(v string) error { *p = v; return nil } }
 	dur := func(p *time.Duration) func(string) error {
 		return func(v string) (err error) { *p, err = time.ParseDuration(v); return err }
@@ -85,7 +98,10 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 		{Name: "allow-non-loopback", Usage: "let dev mode listen on a non-loopback address", Boolean: true, Set: boolean(&cfg.AllowNonLoopback)},
 		{Name: "platform", Usage: "ddte-platform address", Set: str(&cfg.Platform)},
 		{Name: "services-file", Usage: "service name to prefix map (YAML)", Set: str(&cfg.ServicesFile)},
-		{Name: "registry-poll", Usage: "how often to read the attribute registry and intent templates, for example 30s", Set: dur(&cfg.RegistryPoll)},
+		{Name: "registry", Usage: "ddte-registry address: intent templates and colors come from it", Set: str(&cfg.Registry)},
+		{Name: "templates-file", Usage: "where to keep the last template set received, so a restart with the registry down serves from it", Set: str(&cfg.TemplatesFile)},
+		{Name: "platform-attributes", Usage: "read the platform's operator attributes (default true); false leaves out templates that name one", Boolean: true, Set: boolean(&cfg.PlatformAttributes)},
+		{Name: "attribute-poll", Usage: "how often to read the platform's attribute registry, for example 30s", Set: dur(&cfg.AttributePoll)},
 		{Name: "lease-duration", Usage: "how long a lease lasts without renewal (default 60s)", Set: dur(&cfg.LeaseDuration)},
 		{Name: "renew-interval", Usage: "the renewal interval leases advertise (default 20s)", Set: dur(&cfg.RenewInterval)},
 		{Name: "stale-timeout", Usage: "how long a dropped session's leases are kept (default 120s)", Set: dur(&cfg.StaleTimeout)},
@@ -117,8 +133,11 @@ func (c AgentConfig) Validate() error {
 	if c.Platform == "" {
 		return errors.New("platform is required")
 	}
-	if c.RegistryPoll <= 0 {
-		return errors.New("registry-poll must be positive")
+	if c.Registry == "" {
+		return errors.New("registry is required: templates and colors come from ddte-registry")
+	}
+	if c.AttributePoll <= 0 {
+		return errors.New("attribute-poll must be positive")
 	}
 	host, _, err := net.SplitHostPort(c.Listen)
 	if err != nil {
@@ -179,6 +198,13 @@ func Run(ctx context.Context, lis net.Listener, cfg AgentConfig, readFile func(s
 		return fmt.Errorf("platform: %w", err)
 	}
 	defer func() { _ = conn.Close() }()
+	// The registry in dev mode asks for no credential.
+	rconn, err := grpc.NewClient(cfg.Registry, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		_ = lis.Close()
+		return fmt.Errorf("registry: %w", err)
+	}
+	defer func() { _ = rconn.Close() }()
 
 	idc := identitypb.NewIdentityServiceClient(conn)
 	g := graph.New()
@@ -187,7 +213,7 @@ func Run(ctx context.Context, lis net.Listener, cfg AgentConfig, readFile func(s
 		Config: Config{
 			LeaseDuration: cfg.LeaseDuration, RenewInterval: cfg.RenewInterval, StaleTimeout: cfg.StaleTimeout,
 			QueueSize: cfg.QueueSize, RequestsPerSecond: cfg.RequestsPerSecond, Burst: cfg.Burst,
-			MaxLeasesPerPrincipal: cfg.MaxLeasesPerPrincipal, DevMode: cfg.Dev,
+			MaxLeasesPerPrincipal: cfg.MaxLeasesPerPrincipal, DevMode: cfg.Dev, PlatformAttributes: cfg.PlatformAttributes,
 		},
 	})
 	if err != nil {
@@ -198,30 +224,50 @@ func Run(ctx context.Context, lis net.Listener, cfg AgentConfig, readFile func(s
 		Client: topologypb.NewTopologyServiceClient(conn), Graph: g, Log: log,
 		OnReload: svc.Reloaded, OnChange: svc.Changed,
 	}
-	reg := &RegistrySync{
-		Attributes: operatorpb.NewAttributeServiceClient(conn), IntentTemplates: registrypb.NewIntentTemplateServiceClient(conn),
-		Interval: cfg.RegistryPoll, Apply: svc.SetRegistry, Log: log,
+	tsync := &TemplateSync{
+		Client: registrypb.NewIntentTemplateServiceClient(rconn), Path: cfg.TemplatesFile,
+		Apply: svc.SetTemplates, Log: log,
+	}
+	// The platform's attributes are optional: without them the agent runs, and
+	// is ready, with the templates that name none of them.
+	var attrs *AttributeSync
+	if cfg.PlatformAttributes {
+		attrs = &AttributeSync{
+			Client: operatorpb.NewAttributeServiceClient(conn), Interval: cfg.AttributePoll,
+			Apply: svc.SetAttributes, Log: log,
+		}
 	}
 	auth := NewAuthenticator(idc, log)
 	srv := grpc.NewServer(grpc.ChainUnaryInterceptor(auth.Unary), grpc.ChainStreamInterceptor(auth.Stream))
 	endpointpb.RegisterEndpointServiceServer(srv, svc)
 
 	log.Warn("DEV MODE: plaintext gRPC and static tokens; never use this outside a lab",
-		"listen", lis.Addr().String(), "platform", cfg.Platform, "services", len(services))
-	err = runner.RunAll(ctx, []func(context.Context) error{
-		feed.Run, reg.Run, svc.Run,
+		"listen", lis.Addr().String(), "platform", cfg.Platform, "registry", cfg.Registry,
+		"platform_attributes", cfg.PlatformAttributes, "services", len(services))
+	runners := []func(context.Context) error{
+		feed.Run, tsync.Run, svc.Run,
 		func(ctx context.Context) error { return runner.ServeGRPC(ctx, srv, lis) },
-		func(ctx context.Context) error { return markReady(ctx, svc, feed, reg, log) },
-	})
+		func(ctx context.Context) error { return markReady(ctx, svc, feed, tsync, attrs, log) },
+	}
+	if attrs != nil {
+		runners = append(runners, attrs.Run)
+	}
+	err = runner.RunAll(ctx, runners)
 	if err != nil {
 		return err
 	}
 	return ctx.Err()
 }
 
-// markReady lets the agent serve once it holds a topology and a registry.
-func markReady(ctx context.Context, svc *Service, feed *Feed, reg *RegistrySync, log *slog.Logger) error {
-	for _, c := range []<-chan struct{}{feed.Ready(), reg.Ready()} {
+// markReady lets the agent serve once it holds a topology and a template set,
+// and the platform's attributes if it reads them. It needs no platform
+// attributes otherwise.
+func markReady(ctx context.Context, svc *Service, feed *Feed, tsync *TemplateSync, attrs *AttributeSync, log *slog.Logger) error {
+	waits := []<-chan struct{}{feed.Ready(), tsync.Ready()}
+	if attrs != nil {
+		waits = append(waits, attrs.Ready())
+	}
+	for _, c := range waits {
 		select {
 		case <-c:
 		case <-ctx.Done():
@@ -229,7 +275,7 @@ func markReady(ctx context.Context, svc *Service, feed *Feed, reg *RegistrySync,
 		}
 	}
 	svc.MarkReady()
-	log.Info("ready: topology and registry loaded")
+	log.Info("ready: topology and templates loaded")
 	<-ctx.Done()
 	return nil
 }

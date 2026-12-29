@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/netip"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -52,13 +53,13 @@ func TestParseConfig(t *testing.T) {
 	}{
 		{name: "defaults", args: []string{"-dev"}, env: tok,
 			check: func(c AgentConfig) bool {
-				return c.Listen == "127.0.0.1:8444" && c.Platform == "127.0.0.1:8443" && c.RegistryPoll == 30*time.Second && c.PlatformToken == "dummy-token"
+				return c.Listen == "127.0.0.1:8444" && c.Platform == "127.0.0.1:8443" && c.AttributePoll == 30*time.Second && c.Registry == "127.0.0.1:8445" && c.PlatformAttributes && c.TemplatesFile == "ddte-te-agent-templates.pb" && c.PlatformToken == "dummy-token"
 			}},
 		{name: "flag beats environment beats file", args: []string{"-config", "c.yaml", "-platform", "flag:1"},
-			env:  merge(map[string]string{"DDTE_TE_AGENT_PLATFORM": "env:2", "DDTE_TE_AGENT_REGISTRY_POLL": "5s", "DDTE_TE_AGENT_DEV": "true"}),
-			file: "platform: file:3\nregistry-poll: 1s\nlease-duration: 2m\n",
+			env:  merge(map[string]string{"DDTE_TE_AGENT_PLATFORM": "env:2", "DDTE_TE_AGENT_ATTRIBUTE_POLL": "5s", "DDTE_TE_AGENT_DEV": "true"}),
+			file: "platform: file:3\nattribute-poll: 1s\nlease-duration: 2m\nregistry: reg:9\n",
 			check: func(c AgentConfig) bool {
-				return c.Platform == "flag:1" && c.RegistryPoll == 5*time.Second && c.LeaseDuration == 2*time.Minute
+				return c.Platform == "flag:1" && c.AttributePoll == 5*time.Second && c.LeaseDuration == 2*time.Minute && c.Registry == "reg:9"
 			}},
 		{name: "not dev mode", args: nil, env: tok, wantErr: "only dev mode"},
 		{name: "no token", args: []string{"-dev"}, wantErr: TokenEnv},
@@ -67,8 +68,11 @@ func TestParseConfig(t *testing.T) {
 		{name: "empty host means every interface", args: []string{"-dev", "-listen", ":9"}, env: tok, wantErr: "not loopback"},
 		{name: "non-loopback allowed on request", args: []string{"-dev", "-listen", "0.0.0.0:9", "-allow-non-loopback"}, env: tok,
 			check: func(c AgentConfig) bool { return c.Listen == "0.0.0.0:9" }},
-		{name: "a bad duration", args: []string{"-dev", "-registry-poll", "soon"}, env: tok, wantErr: "soon"},
-		{name: "a non-positive poll", args: []string{"-dev", "-registry-poll", "0s"}, env: tok, wantErr: "registry-poll must be positive"},
+		{name: "a bad duration", args: []string{"-dev", "-attribute-poll", "soon"}, env: tok, wantErr: "soon"},
+		{name: "a non-positive poll", args: []string{"-dev", "-attribute-poll", "0s"}, env: tok, wantErr: "attribute-poll must be positive"},
+		{name: "no registry", args: []string{"-dev", "-registry", ""}, env: tok, wantErr: "registry is required"},
+		{name: "platform attributes can be turned off", args: []string{"-dev", "-platform-attributes=false"}, env: tok,
+			check: func(c AgentConfig) bool { return !c.PlatformAttributes }},
 		{name: "unknown file key", args: []string{"-config", "c.yaml", "-dev"}, env: tok, file: "nope: 1\n", wantErr: "field nope not found"},
 	}
 	for _, tc := range tests {
@@ -128,7 +132,7 @@ const agentToken = "dummy-agent-operator-token"
 // startPlatform runs a stand-in for ddte-platform on a loopback port: the real
 // IdentityService and interceptor (so the agent's operator token is checked,
 // as in dev mode), a scripted topology, and an operator API.
-func startPlatform(t *testing.T, nt *datasettest.Net, names []string) string {
+func startPlatform(t *testing.T, nt *datasettest.Net, names []string, withAttributes bool) string {
 	t.Helper()
 	pf := policyFor(names)
 	pf.Principals = append(pf.Principals, identity.PrincipalSpec{
@@ -140,19 +144,15 @@ func startPlatform(t *testing.T, nt *datasettest.Net, names []string) string {
 	}
 	ic := identity.NewInterceptor(pol, identity.InterceptorOptions{
 		Public:       []string{"/ddte.identity.v1alpha1.IdentityService/"},
-		OperatorOnly: []string{"/ddte.operator.v1alpha1.", "/ddte.registry.v1alpha1.", "/ddte.topology.v1alpha1."},
+		OperatorOnly: []string{"/ddte.operator.v1alpha1.", "/ddte.topology.v1alpha1."},
 	}, quiet)
 	srv := grpc.NewServer(grpc.ChainUnaryInterceptor(ic.Unary), grpc.ChainStreamInterceptor(ic.Stream))
 	identitypb.RegisterIdentityServiceServer(srv, identity.NewService(pol, quiet))
 	topologypb.RegisterTopologyServiceServer(srv, &fakeTopology{snapshots: []fakeSnapshot{{seq: 7, chunks: [][]*topologypb.Element{nt.Elements}}}})
-	var intentTemplates []*registrypb.IntentTemplate
-	for _, n := range names {
-		intentTemplates = append(intentTemplates, &registrypb.IntentTemplate{Name: n})
+	if withAttributes {
+		op := &fakeOperator{}
+		operatorpb.RegisterAttributeServiceServer(srv, op)
 	}
-	op := &fakeOperator{}
-	op.set(nil, intentTemplates, false)
-	operatorpb.RegisterAttributeServiceServer(srv, op)
-	registrypb.RegisterIntentTemplateServiceServer(srv, op)
 
 	lis, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
@@ -164,14 +164,34 @@ func startPlatform(t *testing.T, nt *datasettest.Net, names []string) string {
 	return lis.Addr().String()
 }
 
-func TestRunServesEndpointsFromThePlatform(t *testing.T) {
-	nt := datasettest.Load(t, "srv6-labs-22")
-	platform := startPlatform(t, nt, []string{"plain"})
+// startRegistry runs a stand-in for ddte-registry that serves the given
+// templates to every watcher.
+func startRegistry(t *testing.T, names []string) string {
+	t.Helper()
+	reg := newFakeRegistry()
+	srv := grpc.NewServer()
+	registrypb.RegisterIntentTemplateServiceServer(srv, reg)
 	lis, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := AgentConfig{Dev: true, Platform: platform, PlatformToken: agentToken, RegistryPoll: time.Hour, Listen: lis.Addr().String()}
+	reg.msgs <- set(1, names...)
+	done := make(chan struct{})
+	go func() { defer close(done); _ = srv.Serve(lis) }()
+	t.Cleanup(func() { srv.Stop(); <-done })
+	return lis.Addr().String()
+}
+
+func TestRunServesEndpointsFromThePlatformAndTheRegistry(t *testing.T) {
+	nt := datasettest.Load(t, "srv6-labs-22")
+	platform := startPlatform(t, nt, []string{"plain"}, true)
+	registry := startRegistry(t, []string{"plain"})
+	lis, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := AgentConfig{Dev: true, Platform: platform, PlatformToken: agentToken, Registry: registry, PlatformAttributes: true,
+		AttributePoll: time.Hour, TemplatesFile: filepath.Join(t.TempDir(), "templates.pb"), Listen: lis.Addr().String()}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- Run(ctx, lis, cfg, nil, quiet) }()
@@ -186,7 +206,7 @@ func TestRunServesEndpointsFromThePlatform(t *testing.T) {
 		Capabilities: bothModes, SourceAddresses: []string{loopback(1)},
 		Request: pathReq("r", toAddress(loopback(18)), "plain"),
 	}
-	// The agent answers UNAVAILABLE until it holds a topology and a registry.
+	// The agent answers UNAVAILABLE until it holds a topology and a template set.
 	var resp *endpointpb.RequestPathResponse
 	waitFor(t, func() bool {
 		resp, err = client.RequestPath(withToken(ctx, hostToken), req)
@@ -216,8 +236,48 @@ func TestRunRefusesABadServicesFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := AgentConfig{Dev: true, Platform: "127.0.0.1:1", PlatformToken: "x", ServicesFile: "s.yaml", RegistryPoll: time.Hour}
+	cfg := AgentConfig{Dev: true, Platform: "127.0.0.1:1", PlatformToken: "x", ServicesFile: "s.yaml", AttributePoll: time.Hour}
 	if err := Run(t.Context(), lis, cfg, fileOf("services:\n  x: nope\n"), quiet); err == nil {
 		t.Error("Run accepted a bad services file")
+	}
+}
+
+// An agent with no platform attribute registry is ready as soon as it has a
+// topology and a template set: the platform stand-in serves no operator API,
+// and the agent reads none.
+func TestRunWithoutPlatformAttributesIsReadyWithATemplateSet(t *testing.T) {
+	nt := datasettest.Load(t, "srv6-labs-22")
+	platform := startPlatform(t, nt, []string{"plain"}, false)
+	registry := startRegistry(t, []string{"plain"})
+	lis, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := AgentConfig{Dev: true, Platform: platform, PlatformToken: agentToken, Registry: registry, PlatformAttributes: false,
+		AttributePoll: time.Hour, TemplatesFile: filepath.Join(t.TempDir(), "templates.pb"), Listen: lis.Addr().String()}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- Run(ctx, lis, cfg, nil, quiet) }()
+	conn, err := grpc.NewClient(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	client := endpointpb.NewEndpointServiceClient(conn)
+	req := &endpointpb.RequestPathRequest{
+		Capabilities: bothModes, SourceAddresses: []string{loopback(1)},
+		Request: pathReq("r", toAddress(loopback(18)), "plain"),
+	}
+	var resp *endpointpb.RequestPathResponse
+	waitFor(t, func() bool {
+		resp, err = client.RequestPath(withToken(ctx, hostToken), req)
+		return status.Code(err) != codes.Unavailable
+	})
+	if err != nil || resp.GetResponse().GetResult() == nil {
+		t.Fatalf("response %v, error %v", resp, err)
+	}
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Errorf("Run returned %v", err)
 	}
 }
