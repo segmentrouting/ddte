@@ -68,12 +68,12 @@ The first intent simply shows a path that follows the routing protocol's shortes
 
 The names are just labels. Setting them up takes two steps:
 
-1. **The policy** decides which intent template names the host may use. `gen-dev-config.sh` writes it; its default list is the six above. A request for a name not on the list fails with `OUT_OF_POLICY`.
-2. **The intent template itself** is created with `ddtectl intent-template create`. //Bruce: if we're mentioning this in the quickstart we should include an example. 
+1. **The policy** decides which intent template names the endpoint may use. `gen-dev-config.sh` writes it; its default list is the six above. A request for a name not on the list fails with `OUT_OF_POLICY`.
+2. **The intent template itself** is created by the operator with `ddtectl intent-template create`, for example `ddtectl intent-template create avoid-r05 --node-filter '!(node.name in ["r05"])'`. Option 1 creates all six in [Create the intent templates](#create-the-intent-templates).
 
 ## Option 1: on your laptop
 
-DDTE runs in Docker Compose and replays a generated copy of the network's topology data, `lab/datasets/ddte-7-node`. You make a path request, DDTE runs its shortest path calculation over the topology dataset and returns an SRv6 instruction.
+DDTE runs in Docker Compose and replays a generated copy of the network's topology data, `lab/datasets/ddte-7-node`. You ask for a path, and DDTE computes it over the replayed topology and returns an SRv6 instruction.
 
 **Requires:** Docker with compose, openssl, make, and Go 1.27.5 or newer (check `go version`). 
 
@@ -94,18 +94,18 @@ Optional: to type `ddtectl` instead of `bin/ddtectl`, run `export PATH="$PWD/bin
 
 ### Identities
 
-The `ddtectl` command line tool can operate from the perspective of the network owner or from the perspective of a client or endpoint that is consuming DDTE services. At deployment the `gen-dev-config.sh` created credentials for the two identities:
+The `ddtectl` command line tool can operate from the perspective of the network owner or from the perspective of a client or endpoint that is consuming DDTE services. When you ran `gen-dev-config.sh`, it created credentials for the two identities:
 
 | Identity | What it can do |
 | --- | --- |
 | Operator | Read the topology, and create and list intent templates and colors |
-| Endpoint | Ask a TE agent for paths, using only the intent templates the policy allows|
+| Endpoint | Ask a TE agent for paths, using only the intent templates the policy allows |
 
 The operator manages DDTE; an endpoint consumes it. In this quickstart the requesting endpoint is `h1`.
 
 ### Operator actions
 
-Invoke the operator's credentials/token for `ddtectl`: 
+Set `ddtectl` to use the operator's token (for the platform) and certificate (for the registry):
 
 ```sh
 export DDTE_CTL_TOKEN=$(sed -n 's/^DDTE_OPS_TOKEN=//p' deploy/compose/.env)
@@ -118,9 +118,8 @@ export DDTE_CTL_TLS_CA=deploy/compose/certs/ca.pem DDTE_CTL_TLS_CERT=deploy/comp
 bin/ddtectl topology show
 ```
 
-Expected output:
-```sh
-% ddtectl topology show
+Expected output (your sequence number will differ):
+```
 Topology sequence 181
 
 ELEMENT                 COUNT
@@ -130,11 +129,11 @@ prefix advertisements   77
 prefixes                57
 ```
 
-`topology show` counts 7 nodes and 40 links: ten bi-directional links, in IPv4 and IPv6. 
+`topology show` counts 7 nodes and 40 links: each of the ten links is counted once in each direction, for IPv4 and for IPv6.
 
-`ddtectl topology show nodes`, `links` and `prefixes` list them, and `-o json` gives the full detail for scripts. Example: `ddtectl topology show nodes -o json`
+`ddtectl topology show nodes`, `links` and `prefixes` list them, and `-o json` gives the full detail for scripts, for example `bin/ddtectl topology show nodes -o json`.
 
-`ddtectl topology show links` shows each link's delay; a link with no measured delay would show `-`, never `0us`. //Bruce: let's have this output replace the MT column with AF (address family) and IPv4 instead of MT0 and IPv6 instead of MT2
+`ddtectl topology show links` lists each link once per direction and address family (the `AF` column, IPv4 or IPv6), with its IGP metric and delay; a link with no measured delay would show `-`, never `0us`.
 
 To review the full list of `ddtectl` options use:
 ```sh

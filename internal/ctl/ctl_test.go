@@ -500,7 +500,7 @@ func TestTopologyShow(t *testing.T) {
 	}
 
 	out, _, _ = r.run("topology", "show", "links")
-	mustContain(t, "links", out, "FROM", "r1", "r2", "MT2", "5000us", "l1")
+	mustContain(t, "links", out, "FROM", "AF", "r1", "r2", "IPv6", "5000us", "l1")
 	// A link with no measured delay shows a dash, never 0us.
 	for _, line := range strings.Split(out, "\n") {
 		if strings.Contains(line, "l2") && (strings.Contains(line, "0us") || !strings.Contains(line, " -  ")) {
