@@ -276,7 +276,7 @@ bin/ddtectl topology show
 
 If the topology is empty, read GoBMP's log (`$COMPOSE logs gobmp`) and check the BMP sessions on `r05` and `r06`.
 
-3. reate the intent templates:
+3. Create the intent templates, as the operator:
 ```sh
 bin/ddtectl intent-template create plain
 bin/ddtectl intent-template create low-delay --cost 'link.delay_us'
@@ -291,58 +291,83 @@ The live routers give the same counts and the same answers as the replayed copy.
 
 ### Run the Linux agent on h1
 
-The agent reads the routes it should keep installed from a file, asks the TE agent for each over mTLS, and programs the response/instruction as a seg6 route. 
+The Linux agent (`ddte-agent-linux`) is the endpoint on `h1`. It reads the routes it should keep installed from a file, opens an mTLS session to the TE agent, asks for a path for each route, and programs each answer as a seg6 route in `h1`'s kernel. It keeps the session open: it renews the lease, and when the TE agent pushes a replacement path, it swaps the route.
 
-Build the linux agent and copy it to `h1` along with the endpoint's certificate:
+1. **Check that the TE agent answers the endpoint.** Before involving `h1`, ask as the endpoint with `ddtectl`, as in option 1. This catches a missing intent template or a policy problem before the Linux agent runs:
 
-```sh
-CGO_ENABLED=0 go build -o bin/ddte-agent-linux ./cmd/ddte-agent-linux
-docker cp bin/ddte-agent-linux h1:/usr/local/bin/
-docker exec h1 mkdir -p /certs
-for f in ca.pem host-client.pem host-client.key; do docker cp deploy/compose/certs/$f h1:/certs/; done
-```
+   ```sh
+   export DDTE_CTL_TLS_CERT=deploy/compose/certs/host-client.pem DDTE_CTL_TLS_KEY=deploy/compose/certs/host-client.key
+   bin/ddtectl path request fc00:0:107:1::2 --intent-template plain --source fc00:0:101:1::2
+   ```
 
-The TE agent's certificate is issued for the name `te-agent`, so `h1` must reach it by that name. Point the name at the TE agent's address on `mgmt7`:
+   The outer destination must be `fc00:0:7::`. `unknown intent template` means the intent templates are not in the registry: switch back to the operator certificate and run step 3, `intent creation` of the previous section again (a `down -v` deletes them).
 
-```sh
-AGENT_IP=$(docker inspect -f '{{(index .NetworkSettings.Networks "mgmt7").IPAddress}}' ddte-te-agent-1)
-docker exec h1 sh -c "echo '$AGENT_IP te-agent' >> /etc/hosts"
-```
-```sh
-cat > /tmp/routes.yaml <<'YAML'
-routes:
-  - name: to-h2
-    address: fc00:0:107:1::2
-    intent_template: plain
-    interface: eth1
-    source: fc00:0:101:1::2
-YAML
-```
-```sh
-start_agent() {
-  docker exec -d h1 sh -c \
-    "exec ddte-agent-linux -agents te-agent:8444 -tls-ca /certs/ca.pem -tls-cert /certs/host-client.pem -tls-key /certs/host-client.key -routes-file /routes.yaml -source-addresses fc00:0:101:1::2 -endpoint-name h1 >/agent.log 2>&1"
-}
-use_template() {     # use_template <intent template>: restart the agent with another intent template
-  sed -i "s/intent_template: .*/intent_template: $1/" /tmp/routes.yaml
-  docker cp /tmp/routes.yaml h1:/routes.yaml
-  docker exec h1 pkill -TERM -f ddte-agent-linux     # the agent removes its routes as it stops
-  sleep 1; start_agent; sleep 3
-  docker exec h1 ip -6 route show proto 201
-}
-```
-```sh
-docker cp /tmp/routes.yaml h1:/routes.yaml
-start_agent; sleep 3
-```
-```sh
-docker exec h1 ip -6 route show proto 201
-```
-```
-fc00:0:107:1::2  encap seg6 mode encap.red segs 1 [ fc00:0:7:: ] dev eth1 ...
-```
+2. **Build** the Linux agent for the Alpine `h1` container:
 
-If no route appears, read the agent's log: `docker exec h1 cat /agent.log`.
+   ```sh
+   CGO_ENABLED=0 go build -o bin/ddte-agent-linux ./cmd/ddte-agent-linux
+   ```
+
+3. **Copy the agent and the endpoint's credentials into h1.** `ca.pem` lets the agent verify the TE agent's certificate; `host-client.pem` and `host-client.key` are `h1`'s own certificate and key, which the TE agent maps to the endpoint identity in the policy:
+
+   ```sh
+   docker cp bin/ddte-agent-linux h1:/usr/local/bin/
+   docker exec h1 mkdir -p /certs
+   for f in ca.pem host-client.pem host-client.key; do docker cp deploy/compose/certs/$f h1:/certs/; done
+   ```
+
+4. **Let h1 reach the TE agent by name.** The TE agent's certificate is issued for the name `te-agent`, and the agent checks the name it dials against the certificate, so `h1` must dial `te-agent`, not an address. Point the name at the TE agent's address on `mgmt7`:
+
+   ```sh
+   AGENT_IP=$(docker inspect -f '{{(index .NetworkSettings.Networks "mgmt7").IPAddress}}' ddte-te-agent-1)
+   docker exec h1 sh -c "sed -i '/ te-agent$/d' /etc/hosts; echo '$AGENT_IP te-agent' >> /etc/hosts"
+   ```
+
+5. **Write the routes file.** One route: a path to `h2`'s address with the `plain` intent template, programmed on `h1`'s lab interface `eth1`, from `h1`'s own address. Write it on this machine and copy it into `h1`:
+
+   ```sh
+   cat > /tmp/routes.yaml <<'YAML'
+   routes:
+     - name: to-h2                  # a label, used in the agent's log
+       address: fc00:0:107:1::2     # the destination: h2
+       intent_template: plain       # which intent template to ask for
+       interface: eth1              # where to program the route
+       source: fc00:0:101:1::2      # h1's address, which DDTE uses to find h1's router
+   YAML
+   docker cp /tmp/routes.yaml h1:/routes.yaml
+   ```
+
+6. **Define two helper functions.** `start_agent` starts the Linux agent in the background inside `h1`, with the TE agent's name, the credentials from step 3, the routes file and `h1`'s address, and writes its log to `/agent.log`. `use_template` switches the route to another intent template: it edits the routes file, copies it in, stops the agent (which removes its routes as it stops), starts it again and shows the new route.
+
+   ```sh
+   start_agent() {
+     docker exec -d h1 sh -c \
+       "exec ddte-agent-linux -agents te-agent:8444 -tls-ca /certs/ca.pem -tls-cert /certs/host-client.pem -tls-key /certs/host-client.key -routes-file /routes.yaml -source-addresses fc00:0:101:1::2 -endpoint-name h1 >/agent.log 2>&1"
+   }
+   use_template() {
+     sed -i "s/intent_template: .*/intent_template: $1/" /tmp/routes.yaml
+     docker cp /tmp/routes.yaml h1:/routes.yaml
+     docker exec h1 pkill -TERM -f ddte-agent-linux
+     sleep 1; start_agent; sleep 3
+     docker exec h1 ip -6 route show proto 201
+   }
+   ```
+
+7. **Start the agent and check what it did.**
+
+   ```sh
+   start_agent; sleep 3
+   docker exec h1 cat /agent.log
+   docker exec h1 ip -6 route show proto 201
+   ```
+
+   The log shows `session open` and then `path installed` for `to-h2`. The route is for the destination prefix the TE agent answered with, `h2`'s network, and `proto 201` marks it as the agent's:
+
+   ```
+   fc00:0:107:1::/64  encap seg6 mode encap.red segs 1 [ fc00:0:7:: ] dev eth1 ...
+   ```
+
+   A `path refused` line in the log gives the reason; the troubleshooting table below lists the common ones.
 
 ### Watch the packets in transit
 
@@ -403,6 +428,7 @@ The topology change reaches the platform through BMP, the TE agent finds that `h
 | Option 1: the platform keeps restarting, or `topology show` shows nothing | The replay has not created the bus stream or has failed: `docker compose -f deploy/compose/compose.yaml logs replay`, and run it again with `docker compose -f deploy/compose/compose.yaml run --rm replay` |
 | Option 2: the topology stays empty | GoBMP has no BMP sessions: `$COMPOSE logs gobmp`, and check BMP on `r05` and `r06` |
 | Option 2: the Linux agent's log shows that the source has no router, or `NO_PATH` | A host network is not in the topology: check `topology show prefixes` |
+| `unknown intent template` from `path request`, or `path refused ... unknown intent template` in the Linux agent's log | The intent template was never created in this registry, or a `down -v` deleted it. Create the intent templates again with the operator certificate (`intent-template list` shows what exists) |
 | Option 2: the Linux agent cannot connect | The TE agent must be on `mgmt7` (the override file), and `te-agent` in `h1`'s `/etc/hosts` must be its address there. A certificate error naming another address means the agent was given an IP instead of `te-agent` |
 | Option 2: `ping` fails once the route is installed | Check `h2`'s IPv6 default route through `r07`, and that `show segment-routing srv6 sid` on `r07` lists its uN with the USD flavor, so it decapsulates |
 | Option 2: `cap` prints nothing anywhere | Check that the ping is still running (`docker exec h1 pgrep ping`) and that `ip netns list` shows the containers |

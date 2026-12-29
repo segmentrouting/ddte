@@ -49,7 +49,11 @@ func run(ctx context.Context, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	log.Warn("DEV MODE: plaintext gRPC and a static token; never use this outside a lab",
-		"agents", cfg.Agents, "routes", len(routes))
+	if cfg.TLSCA == "" && cfg.TLSCert == "" && cfg.TLSKey == "" {
+		log.Warn("DEV MODE: plaintext gRPC and a static token; never use this outside a lab",
+			"agents", cfg.Agents, "routes", len(routes))
+	} else {
+		log.Info("mTLS to the TE agent", "agents", cfg.Agents, "routes", len(routes))
+	}
 	return a.Run(ctx)
 }
