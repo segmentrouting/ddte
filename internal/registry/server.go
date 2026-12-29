@@ -11,13 +11,17 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/status"
 
+	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
 	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/devauth"
 	"github.com/segmentrouting/ddte/internal/registry/bandwidth"
 	"github.com/segmentrouting/ddte/internal/registry/group"
 	"github.com/segmentrouting/ddte/internal/registry/store"
+	"github.com/segmentrouting/ddte/internal/registry/templates"
 	"github.com/segmentrouting/ddte/internal/runner"
 )
 
@@ -47,6 +51,22 @@ func Serve(ctx context.Context, lis net.Listener, cfg Config, log *slog.Logger) 
 
 	srv := grpc.NewServer()
 	healthpb.RegisterHealthServer(srv, health{st})
+	tplOpts := templates.Options{}
+	if cfg.Platform != "" {
+		// Optional: the connection is lazy, so a platform that is down never
+		// stops the registry from starting or serving.
+		conn, err := grpc.NewClient(cfg.Platform,
+			grpc.WithTransportCredentials(insecure.NewCredentials()),
+			grpc.WithPerRPCCredentials(devauth.Token(cfg.PlatformToken)))
+		if err != nil {
+			_ = lis.Close()
+			return fmt.Errorf("platform: %w", err)
+		}
+		defer func() { _ = conn.Close() }()
+		tplOpts.Attributes = templates.PlatformAttributes{Client: operatorpb.NewAttributeServiceClient(conn)}
+	}
+	tpl := templates.New(st, log, tplOpts)
+	registrypb.RegisterIntentTemplateServiceServer(srv, tpl)
 	gr := group.NewWith(st, log, cfg.groupOptions())
 	registrypb.RegisterGroupServiceServer(srv, gr)
 	registrypb.RegisterRegistryViewServiceServer(srv, group.NewView(st, cfg.groupOptions()))
@@ -63,6 +83,7 @@ func Serve(ctx context.Context, lis net.Listener, cfg Config, log *slog.Logger) 
 		// The streams and the sweep. When ctx ends, Run ends every stream, so
 		// the graceful stop above does not wait on them.
 		bw.Run,
+		tpl.Run,
 	}); err != nil {
 		return err
 	}

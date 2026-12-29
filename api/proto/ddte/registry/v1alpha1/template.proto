@@ -27,8 +27,10 @@ service IntentTemplateService {
   rpc GetColor(GetColorRequest) returns (GetColorResponse);
   rpc ListColors(ListColorsRequest) returns (ListColorsResponse);
   rpc DeleteColor(DeleteColorRequest) returns (DeleteColorResponse);
-  // WatchTemplates streams every template and color entry with a version, a
-  // full snapshot on each change. TE agents call it and cache the result.
+  // WatchTemplates streams every template and color entry with a version: the
+  // full set first, and the full set again after each change. TE agents call
+  // it, keep the last set they received, and replace it with the first message
+  // of every stream.
   rpc WatchTemplates(WatchTemplatesRequest) returns (stream WatchTemplatesResponse);
 }
 
@@ -139,7 +141,12 @@ message DeleteColorResponse {}
 message WatchTemplatesRequest {}
 
 message WatchTemplatesResponse {
-  // Increases with every change to a template or a color entry.
+  // Increases with every message the registry process sends on a stream, in
+  // order, and is only an ordering within one registry process: a watcher
+  // ignores a message older than the last it received on the same stream, and
+  // never compares versions across a reconnect or a restart. Every message is
+  // the whole set and replaces what the watcher holds; a registry tells its
+  // watchers only after a change has committed.
   uint64 version = 1;
   repeated IntentTemplate intent_templates = 2;
   repeated ColorEntry colors = 3;

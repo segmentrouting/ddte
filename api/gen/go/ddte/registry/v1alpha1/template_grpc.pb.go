@@ -57,8 +57,10 @@ type IntentTemplateServiceClient interface {
 	GetColor(ctx context.Context, in *GetColorRequest, opts ...grpc.CallOption) (*GetColorResponse, error)
 	ListColors(ctx context.Context, in *ListColorsRequest, opts ...grpc.CallOption) (*ListColorsResponse, error)
 	DeleteColor(ctx context.Context, in *DeleteColorRequest, opts ...grpc.CallOption) (*DeleteColorResponse, error)
-	// WatchTemplates streams every template and color entry with a version, a
-	// full snapshot on each change. TE agents call it and cache the result.
+	// WatchTemplates streams every template and color entry with a version: the
+	// full set first, and the full set again after each change. TE agents call
+	// it, keep the last set they received, and replace it with the first message
+	// of every stream.
 	WatchTemplates(ctx context.Context, in *WatchTemplatesRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[WatchTemplatesResponse], error)
 }
 
@@ -185,8 +187,10 @@ type IntentTemplateServiceServer interface {
 	GetColor(context.Context, *GetColorRequest) (*GetColorResponse, error)
 	ListColors(context.Context, *ListColorsRequest) (*ListColorsResponse, error)
 	DeleteColor(context.Context, *DeleteColorRequest) (*DeleteColorResponse, error)
-	// WatchTemplates streams every template and color entry with a version, a
-	// full snapshot on each change. TE agents call it and cache the result.
+	// WatchTemplates streams every template and color entry with a version: the
+	// full set first, and the full set again after each change. TE agents call
+	// it, keep the last set they received, and replace it with the first message
+	// of every stream.
 	WatchTemplates(*WatchTemplatesRequest, grpc.ServerStreamingServer[WatchTemplatesResponse]) error
 	mustEmbedUnimplementedIntentTemplateServiceServer()
 }

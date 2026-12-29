@@ -210,3 +210,59 @@ func TestRegistryServesGroups(t *testing.T) {
 		t.Fatalf("ListAssociationGroups = %v, %v", l, err)
 	}
 }
+
+// The registry serves templates and colors over gRPC, with no platform.
+func TestRegistryServesTemplatesAndColors(t *testing.T) {
+	lis, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := Config{Dev: true, PostgresDSN: dsn(t), PostgresSchema: schemaName(t)}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- Serve(ctx, lis, cfg, quiet()) }()
+	defer func() {
+		cancel()
+		if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
+			t.Errorf("Serve = %v", err)
+		}
+	}()
+	conn, err := grpc.NewClient(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }() // nothing to lose on close
+	// Not derived from the server's context, so the client sees the server end the stream.
+	cctx, ccancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer ccancel()
+
+	c := registrypb.NewIntentTemplateServiceClient(conn)
+	w, err := c.WatchTemplates(cctx, &registrypb.WatchTemplatesRequest{}, grpc.WaitForReady(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m, err := w.Recv(); err != nil || len(m.GetIntentTemplates()) != 0 {
+		t.Fatalf("first message = %v, %v; want the empty set", m, err)
+	}
+	if _, err := c.CreateIntentTemplate(cctx, &registrypb.CreateIntentTemplateRequest{
+		IntentTemplate: &registrypb.IntentTemplate{Name: "low-delay", Cost: "link.delay_us"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.SetColor(cctx, &registrypb.SetColorRequest{Entry: &registrypb.ColorEntry{Color: 100, TemplateName: "low-delay"}}); err != nil {
+		t.Fatal(err)
+	}
+	for {
+		m, err := w.Recv()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(m.GetColors()) == 1 && len(m.GetIntentTemplates()) == 1 {
+			break
+		}
+	}
+	// Shutdown ends the stream with a clean end of stream.
+	cancel()
+	if _, err := w.Recv(); !errors.Is(err, io.EOF) {
+		t.Errorf("the stream ended with %v, want io.EOF", err)
+	}
+}
