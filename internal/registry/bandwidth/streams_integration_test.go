@@ -770,3 +770,27 @@ func TestHoldDownSurvivesARestart(t *testing.T) {
 		t.Fatalf("Sweep after the restart, at the hold-down = %+v, %v; the timer was reset", res, err)
 	}
 }
+
+func TestSweepRunsTheOtherServicesHousekeeping(t *testing.T) {
+	var got []time.Time
+	fail := errors.New("housekeeping failed")
+	var failNext bool
+	e := newEnvOpts(t, Options{AlsoSweep: []func(context.Context, time.Time) error{
+		func(_ context.Context, now time.Time) error {
+			got = append(got, now)
+			if failNext {
+				return fail
+			}
+			return nil
+		}}})
+	if _, err := e.svc.Sweep(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || !got[0].Equal(e.clk.now()) {
+		t.Fatalf("housekeeping ran at %v, want once at the sweep's time", got)
+	}
+	failNext = true
+	if _, err := e.svc.Sweep(context.Background()); !errors.Is(err, fail) {
+		t.Errorf("Sweep = %v, want the housekeeping error", err)
+	}
+}

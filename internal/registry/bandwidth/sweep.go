@@ -76,6 +76,11 @@ func (s *Service) Sweep(ctx context.Context) (SweepResult, error) {
 	if res.Pruned, err = s.pruneEvents(ctx, now); err != nil {
 		return res, fmt.Errorf("prune events: %w", err)
 	}
+	for _, f := range s.opts.AlsoSweep {
+		if err := f(ctx, now); err != nil {
+			return res, fmt.Errorf("housekeeping: %w", err)
+		}
+	}
 	return res, nil
 }
 

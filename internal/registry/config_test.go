@@ -27,6 +27,9 @@ func withDefaults(c Config) Config {
 	if c.CapacityHoldDown == 0 {
 		c.CapacityHoldDown = 5 * time.Minute
 	}
+	if c.DesignationLease == 0 {
+		c.DesignationLease = 30 * time.Second
+	}
 	return c
 }
 
@@ -64,9 +67,11 @@ func TestParseConfig(t *testing.T) {
 		{name: "durations from a file, the environment and a flag",
 			args: []string{"-config", "c.yaml", "-capacity-hold-down", "90s"},
 			env:  map[string]string{"DDTE_REGISTRY_EVENT_RETENTION": "48h"},
-			file: "dev: true\npostgres-dsn: " + dsn + "\nsweep-interval: 2s\ncapacity-hold-down: 1m\n",
+			file: "dev: true\npostgres-dsn: " + dsn + "\nsweep-interval: 2s\ncapacity-hold-down: 1m\ndesignation-lease: 45s\n",
 			want: Config{Listen: "127.0.0.1:8444", Dev: true, PostgresDSN: dsn,
-				SweepInterval: 2 * time.Second, EventRetention: 48 * time.Hour, CapacityHoldDown: 90 * time.Second}},
+				SweepInterval: 2 * time.Second, EventRetention: 48 * time.Hour, CapacityHoldDown: 90 * time.Second,
+				DesignationLease: 45 * time.Second}},
+		{name: "a zero designation lease is refused", args: []string{"-dev", "-postgres-dsn", dsn, "-designation-lease", "0s"}, wantErr: "designation-lease must be positive"},
 		{name: "a zero hold-down is refused", args: []string{"-dev", "-postgres-dsn", dsn, "-capacity-hold-down", "0s"}, wantErr: "capacity-hold-down must be positive"},
 		{name: "a negative sweep interval is refused", args: []string{"-dev", "-postgres-dsn", dsn, "-sweep-interval", "-1s"}, wantErr: "sweep-interval must be positive"},
 		{name: "a duration that does not parse", args: []string{"-dev", "-postgres-dsn", dsn, "-event-retention", "soon"}, wantErr: "event-retention"},
