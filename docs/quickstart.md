@@ -1,10 +1,10 @@
 # Quickstart
 
-This page gets DDTE running on your machine, asks it for paths, and then sends real traffic over a path it computed. It uses the replay collector, so no routers and no XRd images are needed until section 4.
+This page walks thru a pair of scenarios to quickly get DDTE running on either your machine or an Ubuntu host or VM. The quickstart topologies run DDTE in dev mode with static tokens and plaintext gRPC between components. It should only be used in a lab or development laptop.
 
-DDTE v0.1 is dev mode only: static tokens and plaintext gRPC between components. Use it in a lab.
+## Linux topology for laptop
 
-## How the pieces fit
+The DDTE v1.0 release supports TE-Agent topology feed via either IOS-XR SL-API or BMP to a central platform instance. The laptop topology runs linux containers with SRv6 'seg6' enabled and uses a replay collector to push test topology data into the platform Postgres database. With that setup the user can use the `ddtectl` command line tool to make path requests from a laptop or from inside one of the linux containers:
 
 ```
  dataset ──replay──▶ NATS ──▶ platform ◀──── ddtectl (operator: topology)
@@ -26,7 +26,6 @@ DDTE v0.1 is dev mode only: static tokens and plaintext gRPC between components.
 | You want | Go to | Needs |
 | --- | --- | --- |
 | The platform and TE agent on one machine, with a synthetic 7 or 22 node dataset | [Docker Compose](#1-docker-compose) | Docker with compose, openssl, Go |
-| The same on Kubernetes | [Helm](#2-kubernetes-with-helm) | Docker, kind, kubectl, helm |
 | Linux containers with seg6 routes and packets on the wire | [The 5-node lab](#3-real-traffic-the-5-node-lab) | A Linux machine, kernel 6.6 or later, containerlab |
 | A Linux host sending traffic over live XRd routers on paths DDTE computed | [Live routers](#4-live-routers-a-linux-headend-over-an-xrd-lab) | Section 3's needs, plus the srv6-labs DDTE 7-node XRd lab |
 
@@ -71,9 +70,9 @@ docker compose -f deploy/compose/compose.yaml up --build -d
 
 The first build takes a few minutes. When it is up, `docker compose -f deploy/compose/compose.yaml ps -a` shows nats, postgres, platform and te-agent running and the replay container exited with status 0. The platform restarts a few times at first, until the replay has created the bus stream; that is normal.
 
-**Replay** is a one-shot container that publishes the recorded BGP-LS dataset onto the NATS bus, standing in for a live collector such as GoBMP, and then exits. The platform builds its topology from what it publishes.
+**Replay** is a one-shot container that publishes the recorded BGP-LS dataset onto the NATS bus, standing in for a live collector such as GoBMP, and then exits. The platform builds its topology from what it publishes. //Bruce: this is redundant with the earlier explanation. we should delete it here or the previous instance
 
-### What the three intent templates mean
+### TE intent templates
 
 A **intent template** is a named intent: the conditions a path must meet. A host or PE asks for a path by intent template name, and DDTE computes the answer against the topology. This short exercise uses three:
 
@@ -319,11 +318,11 @@ This is the pre-MVP test. DDTE takes its topology from live XRd routers through 
 ### The lab
 
 ```
-                 xrd02 --- xrd03 --- xrd04
-                /     \\            /     \
- h1 --- xrd01          X                xrd07 --- h2
-                \     /  \\        /       /
-                 xrd05 ---------- xrd06 --+
+                 r2--r3--r4
+                /  \\  /   \
+        h1 -- r1     X     r7 -- h2
+                \   / \\    /
+                 \_r5__r6_/
 ```
 
 Seven IS-IS routers with SRv6 uSID, every IGP metric 1. X is two crossing links: xrd02 to xrd06 (two parallel links) and xrd05 to xrd04. The links `xrd02`-`xrd06` (both), `xrd05`-`xrd04` and `xrd05`-`xrd06` have a delay of 50 us; the others, 10 us. Flex-Algo 128 minimizes delay over every link; Flex-Algo 129 uses the IGP metric and avoids xrd05. The lab's README has the details.
