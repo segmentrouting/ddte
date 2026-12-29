@@ -25,7 +25,6 @@ The [high-level design overview](docs/hld.md) explains how OPEN, DDTE and the pl
 | **Quickstart**: run DDTE on one machine and send traffic over a path it computed | [docs/quickstart.md](docs/quickstart.md) |
 | **High-level design**: the overview, then DDTE and the platform | [docs/hld.md](docs/hld.md), [docs/ddte-hld.md](docs/ddte-hld.md), [docs/platform-hld.md](docs/platform-hld.md) |
 | **Component designs**: topology, platform services, apps, endpoint API, security, southbound, Observe and Plan, deployment | [docs/design/](docs/design/) |
-| **TE scenarios**: the test cases that define DDTE's path computation, for developers and reviewers | [lab/datasets/srv6-labs-22/scenarios/](lab/datasets/srv6-labs-22/scenarios/README.md) |
 | **API** (`v1alpha1` draft) and its changelog | [api/](api/), [api/CHANGELOG.md](api/CHANGELOG.md) |
 | **Roadmap**: all planned work, each item linked to its proposal in `docs/proposals/` | [docs/roadmap.md](docs/roadmap.md) |
 | **Decisions and open questions** | [docs/decisions.md](docs/decisions.md), [docs/open-questions.md](docs/open-questions.md) |
