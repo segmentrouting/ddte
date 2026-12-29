@@ -1,12 +1,12 @@
 # Quickstart
 
-This page walks through two ways to get DDTE running on the same 7-router network: on your laptop, and on an Ubuntu host or VM with live XRd routers. Both use throwaway dev credentials: the registry and the TE agent serve mTLS with certificates from a local dev CA, and the platform still takes static tokens over plaintext gRPC. Use them only in a lab or on a development machine.
+This page walks through two ways to get DDTE running on the same 7-router network: as a simulation on your laptop, and on an Ubuntu host or VM with live XRd routers. Both use throwaway dev credentials: the registry and the TE agent serve mTLS with certificates from a local dev CA, and the platform still takes static tokens over plaintext gRPC. Use them only in a lab or on a development machine.
 
 | | Option 1: your laptop | Option 2: an XRd lab |
 | --- | --- | --- |
-| What runs | DDTE over a replayed copy of the network's topology; no routers | DDTE over seven live XRd routers and two Linux hosts |
+| What runs | DDTE over a replayed copy of the network's topology data; no routers | DDTE over seven live XRd routers and two Linux hosts |
 | What you see | The paths DDTE computes for each intent | The same paths carrying real traffic, and DDTE reacting to a link failure |
-| What you need | Docker with compose, openssl and Go, on macOS or Linux | A Linux host or VM that runs containerlab and XRd, with a seg6 kernel, plus option 1's needs |
+| Requirements | Docker with compose, openssl and Go, on macOS or Linux | A Linux host or VM that runs containerlab and XRd, with a seg6 kernel, plus option 1's needs |
 
 ## How DDTE fits together
 
@@ -27,18 +27,21 @@ DDTE's TE agents compute paths against a topology. In this quickstart they take 
 - **Registry** (`ddte-registry`) holds the intent templates, the color map and the policy, and the TE agent watches it.
 - **TE agent** (`ddte-te-agent`) answers path requests from endpoints with an SRv6 instruction, and pushes a replacement when the topology changes.
 - **Endpoints** ask a TE agent for paths and program the answers: a host, a router headend or a gateway. The Linux agent (`ddte-agent-linux`) is the endpoint for a Linux host: it asks for paths and programs each answer as a route on the host.
-- **`ddtectl`** is DDTE's command-line client. An operator uses it to look at the topology and to manage intent templates and colors. It can also stand in for an endpoint: `ddtectl path request` asks a TE agent for one path and prints the answer, which is how you test DDTE without a host.
+- **`ddtectl`** is DDTE's command-line client, modeled after Kubernetes' kubectl. An operator uses it to display topology information and to manage intent templates and colors. It can also stand in for an endpoint: `ddtectl path request` asks a TE agent for one path and prints the answer, which is how you test DDTE without a host.
 
 ## The network
 
 Both options use the same network: seven IS-IS routers with SRv6 uSID, `r01` to `r07`, and two hosts. Option 1 replays a generated copy of its topology; option 2 runs it as the srv6-labs [DDTE 7-node XRd lab](https://github.com/segmentrouting/srv6-labs/tree/main/2-use-case-topologies/ddte).
 
 ```
-                 r02 ---- r03 ---- r04
-                /    \\           /    \
- h1 ---- r01          X               r07 ---- h2
-                \    /  \\       /       /
-                 r05 ----------- r06 ---+
+  Topology
+
+                 r02--r03--r04
+                /   \\  /    \
+      h1 -- r01       X      r07 -- h2
+                \    / \\    /
+                 \_r05__r06_/
+
 ```
 
 | | |
@@ -54,25 +57,27 @@ An **intent template** is a named intent: the conditions a path must meet. A hos
 
 | Intent template | What it asks for | How it is defined | Path | Carrier |
 | --- | --- | --- | --- | --- |
-| `plain` | Natural routing: the routers' own shortest path | no options | One of three 3-hop routes (ECMP) | `fc00:0:7::` |
+| `plain` | Follow the routing protocol's shortest path | no options | One of three 3-hop routes (ECMP) | `fc00:0:7::` |
 | `low-delay` | The lowest delay, computed by DDTE | `--cost 'link.delay_us'` | `r01 > r02 > r03 > r04 > r07` (40 us; the 3-hop routes are 70 us) | `fc00:0:3:7::` |
 | `flex-128` | Flex-Algo 128, the routers' own lowest-delay plane | `--flex-algo 128` | The same route | `fc00:1:7::` |
 | `avoid-r05` | Any path except through `r05` | `--node-filter '!(node.name in ["r05"])'` | `r01 > r02 > r06 > r07` | `fc00:0:2:7::` |
 | `flex-129` | Flex-Algo 129, the routers' own plane without `r05` | `--flex-algo 129` | The same route | `fc00:2:7::` |
 | `avoid-r06` | Any path except through `r06` | `--node-filter '!(node.name in ["r06"])'` | `r01 > r05 > r04 > r07` | `fc00:0:4:7::` |
 
-The pairs show natural routing first. When the routers already compute the plane an intent asks for, DDTE names it with one uSID (`fc00:1:7::`). When they do not, DDTE computes the path and adds the fewest waypoints that make the routers' shortest paths follow it. Read `fc00:0:3:7::` as a 32-bit block (`fc00:0`, algorithm 0) and then two 16-bit uSIDs: go to `r03` by its shortest path, then to `r07`. `fc00:1:7::` is the same idea in Flex-Algo 128's block (`fc00:1`).
+The first intent simply shows a path that follows the routing protocol's shortest path. When the routers have an existing flex-algo plane an intent asks for, DDTE names it with one uSID (`fc00:1:7::`). When they do not, DDTE computes the shortest path to execute the intent. Read `fc00:0:3:7::` as a 32-bit block (`fc00:0`, algorithm 0) and then two 16-bit uSIDs: go to `r03` by its shortest path, then to `r07`. `fc00:1:7::` is the same idea in Flex-Algo 128's block (`fc00:1`).
 
 The names are just labels. Setting them up takes two steps:
 
 1. **The policy** decides which intent template names the host may use. `gen-dev-config.sh` writes it; its default list is the six above. A request for a name not on the list fails with `OUT_OF_POLICY`.
-2. **The intent template itself** is created with `ddtectl intent-template create`. A name that is in the policy but was never created has nothing to apply.
+2. **The intent template itself** is created with `ddtectl intent-template create`. //Bruce: if we're mentioning this in the quickstart we should include an example. 
 
 ## Option 1: on your laptop
 
-DDTE runs in Docker Compose and replays a generated copy of the network's topology, `lab/datasets/ddte-7-node`. There are no routers, so nothing forwards packets: you ask DDTE for paths and read its answers.
+DDTE runs in Docker Compose and replays a generated copy of the network's topology data, `lab/datasets/ddte-7-node`. You make a path request, DDTE runs its shortest path calculation over the topology dataset and returns an SRv6 instruction.
 
-**You need:** Docker with compose, openssl, make, and Go 1.27.5 or newer (check `go version`). Install Go [from here](https://go.dev/doc/install) and put `/usr/local/go/bin` on your `PATH`. The first `make build` downloads Go modules from `proxy.golang.org`, so the machine needs internet access (or a `GOPROXY` that works for you).
+**Requires:** Docker with compose, openssl, make, and Go 1.27.5 or newer (check `go version`). 
+
+Install Go [from here](https://go.dev/doc/install) and put `/usr/local/go/bin` on your `PATH`. The first `make build` downloads Go modules from `proxy.golang.org`, so the machine needs internet access (or a `GOPROXY` that works for you).
 
 ### Build and deploy
 
@@ -83,37 +88,58 @@ deploy/dev/gen-dev-config.sh          # dev secrets, certificates and the policy
 docker compose -f deploy/compose/compose.yaml up --build -d
 ```
 
-The first build takes a few minutes. When it is up, `docker compose -f deploy/compose/compose.yaml ps -a` shows nats, postgres, platform, registry and te-agent running, and the replay container exited with status 0. The platform restarts a few times at first, until the replay has created the bus stream; that is normal.
+The first build takes a few minutes. When it is up, `docker compose -f deploy/compose/compose.yaml ps -a` shows nats, postgres, platform, registry and te-agent running. It will also show the topology replay container exited with status 0. The platform restarts a few times at first, until the replay has created the bus stream; that is normal.
 
 Optional: to type `ddtectl` instead of `bin/ddtectl`, run `export PATH="$PWD/bin:$PATH"` (this shell only). The examples keep the `bin/` prefix.
 
 ### Identities
 
-`gen-dev-config.sh` made credentials for two identities, and `ddtectl` acts as whichever one its environment names:
+The `ddtectl` command line tool can operate from the perspective of the network owner or from the perspective of a client or endpoint that is consuming DDTE services. At deployment the `gen-dev-config.sh` created credentials for the two identities:
 
 | Identity | What it can do |
 | --- | --- |
 | Operator | Read the topology, and create and list intent templates and colors |
-| Endpoint | Ask a TE agent for paths, using only the intent templates the policy allows. The operator's commands refuse it |
+| Endpoint | Ask a TE agent for paths, using only the intent templates the policy allows|
 
-The operator manages DDTE; an endpoint consumes it. In this quickstart the endpoint is `h1`, the host in front of `r01`, whose identity the generated files call `host`. The operator holds a token for the platform and a certificate for the registry; the endpoint holds a certificate for the TE agent. The policy maps each certificate to its identity and keeps only the tokens' hashes, so a leaked policy file is not a leaked credential.
+The operator manages DDTE; an endpoint consumes it. In this quickstart the requesting endpoint is `h1`.
 
-### Act as the operator
+### Operator actions
 
-Point `ddtectl` at the operator's credentials: the token for the platform, and the certificate for the registry.
+Invoke the operator's credentials/token for `ddtectl`: 
 
 ```sh
 export DDTE_CTL_TOKEN=$(sed -n 's/^DDTE_OPS_TOKEN=//p' deploy/compose/.env)
 export DDTE_CTL_TLS_CA=deploy/compose/certs/ca.pem DDTE_CTL_TLS_CERT=deploy/compose/certs/operator-client.pem DDTE_CTL_TLS_KEY=deploy/compose/certs/operator-client.key
 ```
 
-### Look at the topology
+### Review DDTE's topology data
 
 ```sh
 bin/ddtectl topology show
 ```
 
-`topology show` counts 7 nodes and 40 links: each of the ten links, in each direction, in IPv4 and IPv6. `topology show nodes`, `links` and `prefixes` list them, and `-o json` gives the full detail for scripts. `topology show links` shows each link's delay; a link with no measured delay would show `-`, never `0us`.
+Expected output:
+```sh
+% ddtectl topology show
+Topology sequence 181
+
+ELEMENT                 COUNT
+links                   40
+nodes                   7
+prefix advertisements   77
+prefixes                57
+```
+
+`topology show` counts 7 nodes and 40 links: ten bi-directional links, in IPv4 and IPv6. 
+
+`ddtectl topology show nodes`, `links` and `prefixes` list them, and `-o json` gives the full detail for scripts. Example: `ddtectl topology show nodes -o json`
+
+`ddtectl topology show links` shows each link's delay; a link with no measured delay would show `-`, never `0us`. //Bruce: let's have this output replace the MT column with AF (address family) and IPv4 instead of MT0 and IPv6 instead of MT2
+
+To review the full list of `ddtectl` options use:
+```sh
+bin/ddtectl -h  
+```
 
 ### Create the intent templates
 
@@ -127,12 +153,22 @@ bin/ddtectl intent-template create avoid-r06 --node-filter '!(node.name in ["r06
 bin/ddtectl intent-template list
 ```
 
+**Note:** to delete an intent template or to see other ddtectl options:
+```sh
+bin/ddtectl intent-template delete <intent template name>
+bin/ddtectl intent-template -h
+```
+
 ### Ask for paths
 
 Switch to the endpoint's certificate: you are now acting as `h1`. The TE agent maps the certificate to the endpoint in the policy, decides the request from its own copy of the policy, and computes the path.
 
 ```sh
 export DDTE_CTL_TLS_CERT=deploy/compose/certs/host-client.pem DDTE_CTL_TLS_KEY=deploy/compose/certs/host-client.key
+```
+
+Request a path (from `h1` to `h2`)
+```sh
 bin/ddtectl path request fc00:0:107:1::2 --intent-template low-delay --source fc00:0:101:1::2
 ```
 ```
@@ -147,7 +183,7 @@ Metrics:             igp 4, hops 4, delay 40us
 Lease:               <lease ID>, expires <time>
 ```
 
-The destination prefix is the advertised prefix that covers `h2`, which is what a host installs its route for. The lease is how long the answer holds; an endpoint agent renews it.
+The lease is how long the answer holds; an endpoint agent renews it.
 
 To compare the six intent templates, ask with each in turn and keep only the carrier:
 
