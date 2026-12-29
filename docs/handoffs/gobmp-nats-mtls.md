@@ -1,6 +1,6 @@
 # Roadmap 23 handoff: GoBMP over mutual TLS
 
-GoBMP now connects to NATS over mutual TLS with its own certificate, and the plain-client path is gone. The decision is in `docs/decisions.md` (2026-12-28); the writeup is `docs/proposals/gobmp-nats-security.md`. The live lab re-run is the maintainer's; its checklist is at the end.
+GoBMP now connects to NATS over mutual TLS with its own certificate, and the plain-client path is gone. The decision is in `docs/decisions.md` (2026-12-28); the writeup is `docs/archive/proposals/gobmp-nats-security.md`. The live lab re-run is the maintainer's; its checklist is at the end.
 
 ## What changed
 

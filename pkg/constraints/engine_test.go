@@ -184,7 +184,7 @@ func TestIntentTemplateWithoutExpressionsConstrainsNothing(t *testing.T) {
 	}
 }
 
-// TestDocumentedExamplesCompile keeps docs/cel-environment.md honest: every
+// TestDocumentedExamplesCompile keeps docs/design/intent-templates.md honest: every
 // example in its table must compile against a registry that has the attributes
 // it names.
 func TestDocumentedExamplesCompile(t *testing.T) {

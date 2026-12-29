@@ -4,7 +4,7 @@ Status: scope only. Roadmap sub-project 11; target release: v1.0 or v1.1. `docs/
 
 ## Scope
 
-Includes the TE agent feed scale test of `topology-feeds.md` (128, 256 and 512 agents streaming from XRd route reflectors). Synthetic topologies of 1,000 to 10,000 nodes from the WP2 generator, and benchmarks for SPF and constrained SPF, CEL evaluation, snapshot load, change-stream throughput and agent fan-out of path updates. Also a direct-mode scale test (v1.0 or v1.1): 128, then 256, then 512 TE agents, each streaming topology from XRd route reflectors over the Service Layer API.
+Includes the TE agent feed scale test of `docs/archive/proposals/topology-feeds.md` (128, 256 and 512 agents streaming from XRd route reflectors). Synthetic topologies of 1,000 to 10,000 nodes from the WP2 generator, and benchmarks for SPF and constrained SPF, CEL evaluation, snapshot load, change-stream throughput and agent fan-out of path updates. Also a direct-mode scale test (v1.0 or v1.1): 128, then 256, then 512 TE agents, each streaming topology from XRd route reflectors over the Service Layer API.
 
 ## Depends on
 

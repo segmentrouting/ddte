@@ -105,7 +105,7 @@ type builtinField struct {
 }
 
 // The built-in fields mirror ddte.topology.v1alpha1 Node and Link. WP4
-// completes this list and documents it in docs/cel-environment.md.
+// completes this list and documents it in docs/design/intent-templates.md.
 var (
 	linkBuiltins = []builtinField{
 		{name: "key", typ: descriptorpb.FieldDescriptorProto_TYPE_STRING},

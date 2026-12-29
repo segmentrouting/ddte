@@ -1,12 +1,12 @@
 # Proposal: TE agent topology feeds
 
-Status: accepted; its design is in the HLD and `docs/design/topology.md`, and implementation has not started. Scope: how topology reaches DDTE's TE agents. It is the writeup of the feed interface in roadmap sub-project 1a and of the topology epoch API change; the feeds themselves are sub-projects 1a (Service Layer), 1b (IS-IS over gNMI) and 24 (recorded). It replaces the earlier proposal of central collection plus an optional direct mode ("1c"): TE agent feeds are the only mode, and the platform's central collection is a separate path that serves the platform. It builds on the Service Layer capture tool (`docs/proposals/wp3b-slapi-collector.md`).
+Status: accepted; its design is in the HLD and `docs/design/topology.md`, and implementation has not started. Scope: how topology reaches DDTE's TE agents. It is the writeup of the feed interface in roadmap sub-project 1a and of the topology epoch API change; the feeds themselves are sub-projects 1a (Service Layer), 1b (IS-IS over gNMI) and 24 (recorded). It replaces the earlier proposal of central collection plus an optional direct mode ("1c"): TE agent feeds are the only mode, and the platform's central collection is a separate path that serves the platform. It builds on the Service Layer capture tool (`docs/archive/proposals/wp3b-slapi-collector.md`).
 
 ## Summary
 
 Each TE agent takes topology straight from the network, normalizes it in process with an adapter, and builds its in-memory graph from it. Nothing central stands between the network and a TE agent, and DDTE needs no platform service to start, compute, reserve or program. In v1.0 the feed is the Service Layer subscription (`SLBgplsTopo.SLBgplsTopoNotifStream`) to two or more IOS XR route reflectors or SR-PCEs. For other vendors the agent subscribes to the IS-IS link-state database over gNMI with gnmic beside it (v1.1). For labs, CI and research it reads a recorded feed from a file. When DDTE runs with the platform, the platform's topology feed is one more source for the agent. DDTE does not build its own BGP-LS speaker.
 
-The platform collects topology separately, with BMP through GoBMP into its own record (`docs/proposals/topology-recovery.md`). The two paths produce the same model with the same keys.
+The platform collects topology separately, with BMP through GoBMP into its own record (`docs/archive/proposals/topology-recovery.md`). The two paths produce the same model with the same keys.
 
 ## Why agent feeds
 
