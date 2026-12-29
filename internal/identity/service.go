@@ -13,30 +13,33 @@ import (
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 	identitypb "github.com/segmentrouting/ddte/api/gen/go/ddte/identity/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/policy"
 )
 
-// Caller is an authenticated caller: the principal plus whether it may use the
-// operator API.
-type Caller struct {
-	Principal *commonpb.Principal
-	Operator  bool
-}
+// The policy file, its decisions and its types are in internal/policy, which
+// the TE agent and the registry use as well. The aliases keep this package's
+// names for the platform's callers.
+type (
+	// Caller is an authenticated caller: the principal plus its roles.
+	Caller = policy.Caller
+	// Policy is a validated policy.
+	Policy = policy.Policy
+	// PolicyFile is the policy file.
+	PolicyFile = policy.File
+	// PrincipalSpec is one principal in the policy file.
+	PrincipalSpec = policy.PrincipalSpec
+)
 
-// Authenticate resolves a static token. Tokens are compared by hash, so no
-// credential is held in memory or in the policy file.
-func (p *Policy) Authenticate(token string) (Caller, bool) {
-	if token == "" {
-		return Caller{}, false
-	}
-	e, ok := p.byHash[HashToken(token)]
-	if !ok {
-		return Caller{}, false
-	}
-	return Caller{Principal: e.principal, Operator: e.operator}, true
-}
-
-// Version is the policy version carried in every decision.
-func (p *Policy) Version() uint64 { return p.version }
+var (
+	// HashToken returns the hex SHA-256 of a token.
+	HashToken = policy.HashToken
+	// LoadPolicyFile reads and validates a policy file.
+	LoadPolicyFile = policy.LoadPolicyFile
+	// ParsePolicy parses and validates policy file contents.
+	ParsePolicy = policy.ParsePolicy
+	// NewPolicy validates a policy file's contents.
+	NewPolicy = policy.NewPolicy
+)
 
 // Service implements identitypb.IdentityServiceServer over a static policy.
 // It is the dev-mode implementation: v1 swaps in identity-provider plugins.
@@ -70,16 +73,15 @@ func (s *Service) Authorize(_ context.Context, req *identitypb.AuthorizeRequest)
 	if req.GetAction() == nil {
 		return nil, status.Error(codes.InvalidArgument, "action is required")
 	}
-	e, known := s.policy.byID[req.GetPrincipalId()]
 	allowed := false
-	if known {
+	if _, known := s.policy.Lookup(req.GetPrincipalId()); known {
 		var err error
-		if allowed, err = e.authorize(req); err != nil {
+		if allowed, err = s.decide(req); err != nil {
 			return nil, err
 		}
 	}
 	s.log.Info("authorize", "principal_id", req.GetPrincipalId(), "action", actionName(req), "allowed", allowed)
-	resp := &identitypb.AuthorizeResponse{Allowed: allowed, PolicyVersion: s.policy.version}
+	resp := &identitypb.AuthorizeResponse{Allowed: allowed, PolicyVersion: s.policy.Version()}
 	if !allowed {
 		resp.Reason = commonpb.Reason_REASON_OUT_OF_POLICY
 	}
@@ -98,89 +100,50 @@ func actionName(r *identitypb.AuthorizeRequest) string {
 	return "unknown"
 }
 
-// authorize returns an INVALID_ARGUMENT error for malformed input, and
-// otherwise whether the request is inside policy.
-func (e *entry) authorize(req *identitypb.AuthorizeRequest) (bool, error) {
+// decide returns an INVALID_ARGUMENT error for malformed input, and otherwise
+// whether the request is inside policy.
+func (s *Service) decide(req *identitypb.AuthorizeRequest) (bool, error) {
+	id := req.GetPrincipalId()
 	switch a := req.GetAction().(type) {
 	case *identitypb.AuthorizeRequest_Session:
-		return e.authorizeSession(a.Session)
+		var addrs []netip.Addr
+		for _, x := range a.Session.GetSourceAddresses() {
+			addr, err := netip.ParseAddr(x)
+			if err != nil {
+				return false, status.Errorf(codes.InvalidArgument, "source address %q: %v", x, err)
+			}
+			addrs = append(addrs, addr)
+		}
+		return s.policy.AuthorizeSession(id, addrs), nil
 	case *identitypb.AuthorizeRequest_Path:
-		return e.authorizePath(a.Path)
+		p := a.Path
+		if p.GetIntentTemplate().GetName() == "" {
+			return false, status.Error(codes.InvalidArgument, "intent template name is required")
+		}
+		dest, err := netip.ParsePrefix(p.GetResolvedDestinationPrefix())
+		if err != nil {
+			return false, status.Errorf(codes.InvalidArgument, "resolved destination prefix: %v", err)
+		}
+		src, err := netip.ParseAddr(p.GetSourceAddress())
+		if err != nil {
+			return false, status.Errorf(codes.InvalidArgument, "source address: %v", err)
+		}
+		return s.policy.AuthorizePath(id, policy.PathRequest{
+			IntentTemplate: p.GetIntentTemplate().GetName(), Destination: dest, Source: src, SecurityGroup: p.GetSecurityGroup(),
+		}), nil
 	case *identitypb.AuthorizeRequest_AssociationGroup:
-		return e.authorizeAssociationGroup(a.AssociationGroup)
+		g := a.AssociationGroup
+		if g.GetIntentTemplate().GetName() == "" {
+			return false, status.Error(codes.InvalidArgument, "intent template name is required")
+		}
+		for _, m := range g.GetMemberAddresses() {
+			if _, err := netip.ParseAddr(m); err != nil {
+				return false, status.Errorf(codes.InvalidArgument, "member address %q: %v", m, err)
+			}
+		}
+		return s.policy.AuthorizeAssociationGroup(id, g.GetIntentTemplate().GetName()), nil
 	}
 	return false, status.Error(codes.InvalidArgument, "unknown action")
-}
-
-// authorizeSession checks declared data-plane source addresses. A principal
-// with no allowed source prefixes would be validated against its attachment
-// node, which needs the topology service (WP3); until then it is denied.
-func (e *entry) authorizeSession(s *identitypb.SessionAuthorization) (bool, error) {
-	ok := true
-	for _, a := range s.GetSourceAddresses() {
-		addr, err := netip.ParseAddr(a)
-		if err != nil {
-			return false, status.Errorf(codes.InvalidArgument, "source address %q: %v", a, err)
-		}
-		if !covers(e.src, addr) {
-			ok = false
-		}
-	}
-	return ok, nil
-}
-
-func (e *entry) authorizePath(p *identitypb.PathAuthorization) (bool, error) {
-	if p.GetIntentTemplate().GetName() == "" {
-		return false, status.Error(codes.InvalidArgument, "intent template name is required")
-	}
-	dest, err := netip.ParsePrefix(p.GetResolvedDestinationPrefix())
-	if err != nil {
-		return false, status.Errorf(codes.InvalidArgument, "resolved destination prefix: %v", err)
-	}
-	src, err := netip.ParseAddr(p.GetSourceAddress())
-	if err != nil {
-		return false, status.Errorf(codes.InvalidArgument, "source address: %v", err)
-	}
-	// Every check runs, so the time taken does not reveal which one failed.
-	ok := e.intentTemplates[p.GetIntentTemplate().GetName()]
-	ok = coversPrefix(e.dest, dest.Masked()) && ok
-	ok = covers(e.src, src) && ok
-	if g := p.GetSecurityGroup(); g != "" {
-		ok = e.securityGroups[g] && ok
-	}
-	return ok, nil
-}
-
-func (e *entry) authorizeAssociationGroup(g *identitypb.AssociationGroupAuthorization) (bool, error) {
-	if g.GetIntentTemplate().GetName() == "" {
-		return false, status.Error(codes.InvalidArgument, "intent template name is required")
-	}
-	for _, a := range g.GetMemberAddresses() {
-		if _, err := netip.ParseAddr(a); err != nil {
-			return false, status.Errorf(codes.InvalidArgument, "member address %q: %v", a, err)
-		}
-	}
-	return e.intentTemplates[g.GetIntentTemplate().GetName()], nil
-}
-
-func covers(allowed []netip.Prefix, a netip.Addr) bool {
-	for _, p := range allowed {
-		if p.Contains(a.Unmap()) || p.Contains(a) {
-			return true
-		}
-	}
-	return false
-}
-
-// coversPrefix reports whether q lies inside one of the allowed prefixes, so
-// an allowed 2001:db8::/32 permits 2001:db8:1::/48 but not the reverse.
-func coversPrefix(allowed []netip.Prefix, q netip.Prefix) bool {
-	for _, p := range allowed {
-		if p.Addr().Is4() == q.Addr().Is4() && p.Bits() <= q.Bits() && p.Contains(q.Addr()) {
-			return true
-		}
-	}
-	return false
 }
 
 // OutOfPolicy is the error for a denied request: PERMISSION_DENIED with an

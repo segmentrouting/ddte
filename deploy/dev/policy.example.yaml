@@ -1,26 +1,55 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The DDTE Authors
 
-# Example dev-mode policy for ddte-platform. Dev mode is for the lab only.
+# Example basic policy, read by ddte-registry (--policy-file) and, in the lab,
+# by ddte-platform. The registry streams it to every TE agent, which
+# authenticates and authorizes endpoints from its own copy.
 #
-# Tokens are never stored here, only their SHA-256. To make a token and its hash:
+# version is authoritative and must increase with every change. The registry
+# polls the file (--policy-poll, default 10s) and reloads on SIGHUP; a changed
+# file that does not parse, or whose version is not higher than the one being
+# served, is rejected and the last good policy keeps being served.
+#
+# A principal proves who it is with a certificate (mTLS, the default) or, in dev
+# mode only, a static token. Certificate identities are matched exactly; one
+# entry sets exactly one of san_uri, san_dns and subject_dn (RFC 2253, most
+# specific name first, as Go prints it). An identity may belong to one principal.
+# The dev certificates carry SPIFFE-form URI names:
+#   spiffe://ddte.dev/te-agent/<name>, .../operator/<name>, .../host/<name>
+#
+# Roles: operator: true may use the operator methods (templates, colors, views);
+# agent: true may use the agent methods (reservations, groups, the policy and
+# template streams), and is refused on the Endpoint API. A principal with
+# neither is an endpoint.
+#
+# Tokens are never stored here, only their SHA-256, and only dev mode uses them.
+# To make a token and its hash:
 #   token=$(openssl rand -hex 24); printf '%s' "$token" | shasum -a 256
-# Give the agent the token and put the hash below. Run with:
-#   ddte-platform -dev -policy-file policy.yaml
 version: 1
 principals:
   # An operator-managed Linux host.
   - id: lab-host-1
-    token_sha256: "0000000000000000000000000000000000000000000000000000000000000001" # replace
     tenant: lab
     tier: operator_managed
     security_groups: []
     allowed_intent_templates: [low-latency]
     allowed_destination_prefixes: ["fc00:0:16::/48"]
     allowed_source_prefixes: ["fc00:0:1::/48"]
-  # The operator, for ddtectl and the operator API.
+    certificates:
+      - san_uri: spiffe://ddte.dev/host/lab-host-1
+    token_sha256: "0000000000000000000000000000000000000000000000000000000000000001" # dev mode only; replace
+  # The operator, for ddtectl.
   - id: lab-operator
-    token_sha256: "0000000000000000000000000000000000000000000000000000000000000002" # replace
     tenant: platform
     tier: operator_managed
     operator: true
+    certificates:
+      - san_uri: spiffe://ddte.dev/operator/lab-operator
+    token_sha256: "0000000000000000000000000000000000000000000000000000000000000002" # dev mode only; replace
+  # A TE agent.
+  - id: te-agent-1
+    tenant: platform
+    tier: operator_managed
+    agent: true
+    certificates:
+      - san_uri: spiffe://ddte.dev/te-agent/1

@@ -1,6 +1,6 @@
 # Proposal: ddte-registry
 
-Status: in progress. Packages 0 (API additions), 1 (skeleton and store), 2 (bandwidth core), 3 (streams and expiry), 4 (group registry) and 5 (intent templates and the color map) are built; packages 6 and 7 are not. The API it serves is merged (item 19). Roadmap item 20; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: in progress. Packages 0 (API additions), 1 (skeleton and store), 2 (bandwidth core), 3 (streams and expiry), 4 (group registry) and 5 (intent templates and the color map) are built; package 6 (basic policy and authentication) is in progress, its registry side in review; package 7 is not. The API it serves is merged (item 19). Roadmap item 20; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 

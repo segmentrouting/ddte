@@ -2,51 +2,48 @@
 // Copyright 2026 The DDTE Authors
 
 // Package caller is what the registry's services share about who is calling
-// and how a failed call is reported. Until the registry authenticates callers
-// (roadmap 20, package 6) the identity is the dev-mode name the caller gives;
-// after that it comes from the certificate, and only this package changes.
+// and how a failed call is reported. The registry's interceptor authenticates
+// every call (from the verified client certificate, or in dev mode a static
+// token), checks the method's role, and puts the Caller in the context; the
+// services read it here and never see a credential.
 package caller
 
 import (
 	"context"
-	"strings"
-	"unicode"
 
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 )
 
-// AgentMetadata is the gRPC metadata key a caller names itself in. It is the
-// dev-mode identity, trusted as stated.
-const AgentMetadata = "x-ddte-agent"
+// Caller is an authenticated caller.
+type Caller struct {
+	// ID is the principal's ID from the policy file.
+	ID string
+	// Operator and Agent are the principal's roles.
+	Operator, Agent bool
+}
 
-// DevAgent is the identity recorded when a caller gives none.
-const DevAgent = "dev"
+type key struct{}
 
-// MaxAgentNameBytes is the longest caller name recorded.
-const MaxAgentNameBytes = 128
+// NewContext returns ctx carrying c. The interceptor does this once the
+// caller is authenticated; tests use it to call a service directly.
+func NewContext(ctx context.Context, c Caller) context.Context {
+	return context.WithValue(ctx, key{}, c)
+}
 
-// Identity is the calling agent's identity: the dev-mode metadata value if it
-// is a short printable string, else DevAgent.
+// FromContext returns the authenticated caller.
+func FromContext(ctx context.Context) (Caller, bool) {
+	c, ok := ctx.Value(key{}).(Caller)
+	return c, ok
+}
+
+// Identity is the calling principal's ID, or "" for a call that was not
+// authenticated, which the interceptor never lets reach a service.
 func Identity(ctx context.Context) string {
-	md, _ := metadata.FromIncomingContext(ctx)
-	v := md.Get(AgentMetadata)
-	if len(v) == 0 {
-		return DevAgent
-	}
-	name := strings.TrimSpace(v[0])
-	if name == "" || len(name) > MaxAgentNameBytes {
-		return DevAgent
-	}
-	for _, r := range name {
-		if r > unicode.MaxASCII || !unicode.IsPrint(r) {
-			return DevAgent
-		}
-	}
-	return name
+	c, _ := FromContext(ctx)
+	return c.ID
 }
 
 // Failure is a gRPC status with an ErrorDetail, as the API describes: a unary

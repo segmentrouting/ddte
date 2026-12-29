@@ -52,7 +52,7 @@ func runTopology(ctx context.Context, args []string, o Options) error {
 		}
 		req.Layers = []topologypb.Layer{l}
 	}
-	conn, closeConn, err := connect(o, c, c.platform)
+	conn, closeConn, err := connect(o, c, c.platform, false)
 	if err != nil {
 		return err
 	}

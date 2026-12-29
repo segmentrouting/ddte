@@ -32,6 +32,30 @@ policy:
     sourcePrefixes: ["fc00::/16"]
     destinationPrefixes: ["fc00::/16"]
     intentTemplates: [plain, low-delay, avoid-r2]
+  # The TE agent and the operator, who reach the registry with a client
+  # certificate. Each certificate entry is one of san_uri, san_dns or
+  # subject_dn (RFC 2253), matched exactly. The defaults are the chart's own dev
+  # certificates.
+  agent:
+    certificates:
+      - subject_dn: "CN=ddte-te-agent"
+  operator:
+    certificates:
+      - subject_dn: "CN=ddte-operator"
+
+# The certificates of the registry's mTLS listener. By default the chart makes a
+# throwaway dev CA and a server certificate for the registry, a client
+# certificate for the TE agent and one for an operator, keeps them across
+# upgrades, and puts them in the secrets <release>-registry-tls, -agent-tls and
+# -operator-tls. To use your own PKI or cert-manager, name all three secrets
+# here (each with tls.crt, tls.key and ca.crt, as cert-manager writes them); the
+# chart then makes none, and policy.agent.certificates and
+# policy.operator.certificates must name your certificates' identities.
+tls:
+  existingSecrets:
+    registry: ""
+    agent: ""
+    operator: ""
 
 platform:
   # One replica. The platform is a single process in v0.1; running two against

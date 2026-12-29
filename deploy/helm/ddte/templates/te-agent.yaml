@@ -40,6 +40,12 @@ spec:
             - {{ $n }}-platform:8443
             - -registry
             - {{ $n }}-registry:8445
+            - -registry-tls-ca
+            - /registry-tls/ca.crt
+            - -registry-tls-cert
+            - /registry-tls/tls.crt
+            - -registry-tls-key
+            - /registry-tls/tls.key
             - -templates-file
             - /var/lib/ddte/templates.pb
             - -attribute-poll
@@ -60,7 +66,10 @@ spec:
             # The template set the agent last received, kept so a restart while
             # the registry is down still serves. Lost with the pod.
             - {name: state, mountPath: /var/lib/ddte}
+            - {name: registry-tls, mountPath: /registry-tls, readOnly: true}
           resources: {{- toYaml .Values.resources | nindent 12 }}
       volumes:
         - name: state
           emptyDir: {}
+        - name: registry-tls
+          secret: {secretName: {{ default (printf "%s-agent-tls" $n) .Values.tls.existingSecrets.agent }}}

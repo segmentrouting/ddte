@@ -8,9 +8,13 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"os"
+	"os/signal"
+	"syscall"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/status"
@@ -18,8 +22,10 @@ import (
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
 	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/devauth"
+	"github.com/segmentrouting/ddte/internal/mtls"
 	"github.com/segmentrouting/ddte/internal/registry/bandwidth"
 	"github.com/segmentrouting/ddte/internal/registry/group"
+	"github.com/segmentrouting/ddte/internal/registry/policy"
 	"github.com/segmentrouting/ddte/internal/registry/store"
 	"github.com/segmentrouting/ddte/internal/registry/templates"
 	"github.com/segmentrouting/ddte/internal/runner"
@@ -49,7 +55,24 @@ func Serve(ctx context.Context, lis net.Listener, cfg Config, log *slog.Logger) 
 	}
 	defer st.Close()
 
-	srv := grpc.NewServer()
+	pol, err := policy.Load(cfg.PolicyFile, policy.Options{Dev: cfg.Dev, Poll: cfg.PolicyPoll}, log)
+	if err != nil {
+		_ = lis.Close()
+		return err
+	}
+	auth := &authenticator{policy: pol, dev: cfg.Dev, log: log}
+	serverOpts := []grpc.ServerOption{grpc.ChainUnaryInterceptor(auth.unary), grpc.ChainStreamInterceptor(auth.stream)}
+	tlsFiles := mtls.Files{Cert: cfg.TLSCert, Key: cfg.TLSKey, CA: cfg.TLSClientCA}
+	if tlsFiles.Complete() {
+		tc, err := mtls.Server(tlsFiles)
+		if err != nil {
+			_ = lis.Close()
+			return fmt.Errorf("tls: %w", err)
+		}
+		serverOpts = append(serverOpts, grpc.Creds(credentials.NewTLS(tc)))
+	}
+	srv := grpc.NewServer(serverOpts...)
+	registrypb.RegisterPolicyServiceServer(srv, pol)
 	healthpb.RegisterHealthServer(srv, health{st})
 	tplOpts := templates.Options{}
 	if cfg.Platform != "" {
@@ -76,14 +99,26 @@ func Serve(ctx context.Context, lis net.Listener, cfg Config, log *slog.Logger) 
 	bwOpts.AlsoSweep = append(bwOpts.AlsoSweep, gr.Sweep)
 	bw := bandwidth.NewWith(st, log, bwOpts)
 	registrypb.RegisterBandwidthServiceServer(srv, bw)
-	log.Warn("DEV MODE: plaintext gRPC and no caller authentication; never use this outside a lab",
-		"listen", lis.Addr().String())
+	if err := checkRoles(srv); err != nil {
+		_ = lis.Close()
+		return err
+	}
+	switch {
+	case cfg.Dev && !tlsFiles.Complete():
+		log.Warn("DEV MODE: plaintext gRPC and static-token identities; never use this outside a lab", "listen", lis.Addr().String())
+	case cfg.Dev:
+		log.Warn("DEV MODE with TLS: client certificates are required, so static tokens are not used", "listen", lis.Addr().String())
+	default:
+		log.Info("serving mTLS", "listen", lis.Addr().String())
+	}
 	if err := runner.RunAll(ctx, []func(context.Context) error{
 		func(ctx context.Context) error { return runner.ServeGRPC(ctx, srv, lis) },
 		// The streams and the sweep. When ctx ends, Run ends every stream, so
 		// the graceful stop above does not wait on them.
 		bw.Run,
 		tpl.Run,
+		pol.Run,
+		func(ctx context.Context) error { return reloadOnSIGHUP(ctx, pol) },
 	}); err != nil {
 		return err
 	}
@@ -111,4 +146,20 @@ func (health) List(context.Context, *healthpb.HealthListRequest) (*healthpb.Heal
 // Watch implements grpc.health.v1.Health; callers poll Check instead.
 func (health) Watch(*healthpb.HealthCheckRequest, healthpb.Health_WatchServer) error {
 	return status.Error(codes.Unimplemented, "watch is not implemented")
+}
+
+// reloadOnSIGHUP reloads the policy file when the process gets SIGHUP, so an
+// operator need not wait for the next poll.
+func reloadOnSIGHUP(ctx context.Context, pol *policy.Service) error {
+	ch := make(chan os.Signal, 1)
+	signal.Notify(ch, syscall.SIGHUP)
+	defer signal.Stop(ch)
+	for {
+		select {
+		case <-ch:
+			pol.Trigger()
+		case <-ctx.Done():
+			return nil
+		}
+	}
 }

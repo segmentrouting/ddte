@@ -10,7 +10,18 @@ import (
 	"time"
 )
 
-func env(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+// env answers from m, with a policy file unless m sets the key itself.
+func env(m map[string]string) func(string) string {
+	return func(k string) string {
+		if v, ok := m[k]; ok {
+			return v
+		}
+		if k == "DDTE_REGISTRY_POLICY_FILE" {
+			return "policy.yaml"
+		}
+		return ""
+	}
+}
 
 func file(content string) func(string) ([]byte, error) {
 	return func(string) ([]byte, error) { return []byte(content), nil }
@@ -26,6 +37,12 @@ func withDefaults(c Config) Config {
 	}
 	if c.CapacityHoldDown == 0 {
 		c.CapacityHoldDown = 5 * time.Minute
+	}
+	if c.PolicyPoll == 0 {
+		c.PolicyPoll = 10 * time.Second
+	}
+	if c.PolicyFile == "" {
+		c.PolicyFile = "policy.yaml"
 	}
 	if c.DesignationLease == 0 {
 		c.DesignationLease = 30 * time.Second
@@ -55,7 +72,14 @@ func TestParseConfig(t *testing.T) {
 		{name: "bare -dev does not swallow the next flag", args: []string{"-dev", "-listen", "[::1]:9"},
 			file: "postgres-dsn: " + dsn + "\n", env: map[string]string{"DDTE_REGISTRY_CONFIG": "c.yaml"},
 			want: withDefaults(Config{Listen: "[::1]:9", Dev: true, PostgresDSN: dsn})},
-		{name: "not dev mode", args: []string{"-postgres-dsn", dsn}, wantErr: "only dev mode"},
+		{name: "not dev mode and no TLS", args: []string{"-postgres-dsn", dsn}, wantErr: "mTLS only"},
+		{name: "not dev mode with TLS", args: []string{"-postgres-dsn", dsn, "-tls-cert", "c", "-tls-key", "k", "-tls-client-ca", "ca", "-listen", "0.0.0.0:8445"},
+			want: withDefaults(Config{Listen: "0.0.0.0:8445", PostgresDSN: dsn, TLSCert: "c", TLSKey: "k", TLSClientCA: "ca"})},
+		{name: "partial TLS files", args: []string{"-dev", "-postgres-dsn", dsn, "-tls-cert", "c"}, wantErr: "go together"},
+		{name: "dev with TLS may listen beyond loopback", args: []string{"-dev", "-postgres-dsn", dsn, "-tls-cert", "c", "-tls-key", "k", "-tls-client-ca", "ca", "-listen", "10.0.0.1:8445"},
+			want: withDefaults(Config{Listen: "10.0.0.1:8445", Dev: true, PostgresDSN: dsn, TLSCert: "c", TLSKey: "k", TLSClientCA: "ca"})},
+		{name: "no policy file", args: []string{"-dev", "-postgres-dsn", dsn}, env: map[string]string{"DDTE_REGISTRY_POLICY_FILE": ""}, wantErr: "policy-file"},
+		{name: "a zero policy poll is refused", args: []string{"-dev", "-postgres-dsn", dsn, "-policy-poll", "0s"}, wantErr: "policy-poll must be positive"},
 		{name: "no database", args: []string{"-dev"}, wantErr: "postgres-dsn"},
 		{name: "non-loopback refused", args: []string{"-dev", "-postgres-dsn", dsn, "-listen", "0.0.0.0:8444"}, wantErr: "not loopback"},
 		{name: "empty host means all interfaces and is refused", args: []string{"-dev", "-postgres-dsn", dsn, "-listen", ":8444"}, wantErr: "not loopback"},
@@ -68,7 +92,7 @@ func TestParseConfig(t *testing.T) {
 			args: []string{"-config", "c.yaml", "-capacity-hold-down", "90s"},
 			env:  map[string]string{"DDTE_REGISTRY_EVENT_RETENTION": "48h"},
 			file: "dev: true\npostgres-dsn: " + dsn + "\nsweep-interval: 2s\ncapacity-hold-down: 1m\ndesignation-lease: 45s\n",
-			want: Config{Listen: "127.0.0.1:8445", Dev: true, PostgresDSN: dsn,
+			want: Config{Listen: "127.0.0.1:8445", Dev: true, PostgresDSN: dsn, PolicyFile: "policy.yaml", PolicyPoll: 10 * time.Second,
 				SweepInterval: 2 * time.Second, EventRetention: 48 * time.Hour, CapacityHoldDown: 90 * time.Second,
 				DesignationLease: 45 * time.Second}},
 		{name: "a zero designation lease is refused", args: []string{"-dev", "-postgres-dsn", dsn, "-designation-lease", "0s"}, wantErr: "designation-lease must be positive"},

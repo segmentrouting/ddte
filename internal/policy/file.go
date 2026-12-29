@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The DDTE Authors
 
-package identity
+// Package policy is the basic policy: the operator's file of principals, what
+// each may do, and how each proves who it is, with the decisions made from it.
+// DDTE's TE agent and the registry use it, and the platform's identity service
+// wraps it, so there is one implementation of who a caller is and what a
+// request may do. It imports no platform package.
+package policy
 
 import (
 	"bytes"
@@ -18,17 +23,34 @@ import (
 	commonpb "github.com/segmentrouting/ddte/api/gen/go/ddte/common/v1alpha1"
 )
 
-// PolicyFile is the dev-mode static policy. Tokens are stored as SHA-256
-// hashes so the file never holds a credential.
-type PolicyFile struct {
-	// Version is reported in every decision; bump it when the file changes.
+// MaxIDBytes is the longest principal ID. The registry records it as the
+// owner of what a caller changes.
+const MaxIDBytes = 128
+
+// File is the policy file. Tokens are stored as SHA-256 hashes so the file
+// never holds a credential.
+type File struct {
+	// Version is reported in every decision. It is authoritative: it must
+	// increase with every change to the file, and a registry serving a file
+	// whose version did not increase keeps the last good one.
 	Version    uint64          `yaml:"version"`
 	Principals []PrincipalSpec `yaml:"principals"`
 }
 
+// CertificateSpec is one certificate identity of a principal: exactly one of
+// the three fields. Matching is exact. A SubjectDN is in RFC 2253 form, the
+// way Go's pkix.RDNSequence prints it (most specific name first).
+type CertificateSpec struct {
+	SANURI    string `yaml:"san_uri"`
+	SANDNS    string `yaml:"san_dns"`
+	SubjectDN string `yaml:"subject_dn"`
+}
+
 // PrincipalSpec is one principal in the policy file.
 type PrincipalSpec struct {
-	ID              string   `yaml:"id"`
+	ID string `yaml:"id"`
+	// TokenSHA256 is the hash of the principal's dev-mode static token. It is
+	// optional, and ignored outside dev mode.
 	TokenSHA256     string   `yaml:"token_sha256"`
 	Tenant          string   `yaml:"tenant"`
 	Tier            string   `yaml:"tier"` // operator_managed, tenant_managed or untrusted
@@ -40,6 +62,12 @@ type PrincipalSpec struct {
 	// Operator lets the caller use the operator API. It is not part of the
 	// Principal message, which is what endpoint agents see.
 	Operator bool `yaml:"operator"`
+	// Agent lets the caller use the registry's agent methods, and refuses it
+	// on the Endpoint API.
+	Agent bool `yaml:"agent"`
+	// Certificates are the mTLS client certificate identities that resolve to
+	// this principal.
+	Certificates []CertificateSpec `yaml:"certificates"`
 }
 
 // HashToken returns the hex SHA-256 of a token, the form the policy file holds.
@@ -60,7 +88,7 @@ func LoadPolicyFile(path string) (*Policy, error) {
 // ParsePolicy parses and validates policy file contents. Unknown fields are
 // errors, so a misspelled rule cannot silently allow or deny the wrong thing.
 func ParsePolicy(b []byte) (*Policy, error) {
-	var f PolicyFile
+	var f File
 	dec := yaml.NewDecoder(bytes.NewReader(b))
 	dec.KnownFields(true)
 	if err := dec.Decode(&f); err != nil {
@@ -75,32 +103,52 @@ type Policy struct {
 	version uint64
 	byHash  map[string]*entry
 	byID    map[string]*entry
+	byCert  map[certKey]*entry
+	order   []*entry
 }
 
+type certKey struct{ kind, value string }
+
 type entry struct {
+	spec            PrincipalSpec
 	principal       *commonpb.Principal
-	operator        bool
+	operator, agent bool
 	dest, src       []netip.Prefix
 	intentTemplates map[string]bool
 	securityGroups  map[string]bool
 }
 
 // NewPolicy validates f and indexes it.
-func NewPolicy(f PolicyFile) (*Policy, error) {
-	p := &Policy{version: f.Version, byHash: map[string]*entry{}, byID: map[string]*entry{}}
+func NewPolicy(f File) (*Policy, error) {
+	p := &Policy{version: f.Version, byHash: map[string]*entry{}, byID: map[string]*entry{}, byCert: map[certKey]*entry{}}
 	for i, s := range f.Principals {
 		e, err := newEntry(s, f.Version)
 		if err != nil {
 			return nil, fmt.Errorf("principal %d (%q): %w", i, s.ID, err)
 		}
-		h := strings.ToLower(s.TokenSHA256)
-		if _, dup := p.byHash[h]; dup {
-			return nil, fmt.Errorf("principal %d (%q): token shared with another principal", i, s.ID)
-		}
 		if _, dup := p.byID[s.ID]; dup {
 			return nil, fmt.Errorf("principal %d: duplicate id %q", i, s.ID)
 		}
-		p.byHash[h], p.byID[s.ID] = e, e
+		if s.TokenSHA256 != "" {
+			h := strings.ToLower(s.TokenSHA256)
+			if _, dup := p.byHash[h]; dup {
+				return nil, fmt.Errorf("principal %d (%q): token shared with another principal", i, s.ID)
+			}
+			p.byHash[h] = e
+		}
+		for _, c := range s.Certificates {
+			k, err := c.key()
+			if err != nil {
+				return nil, fmt.Errorf("principal %d (%q): %w", i, s.ID, err)
+			}
+			if other, dup := p.byCert[k]; dup {
+				return nil, fmt.Errorf("principal %d (%q): certificate identity %s %q already belongs to principal %q",
+					i, s.ID, k.kind, k.value, other.principal.GetPrincipalId())
+			}
+			p.byCert[k] = e
+		}
+		p.byID[s.ID] = e
+		p.order = append(p.order, e)
 	}
 	return p, nil
 }
@@ -109,15 +157,20 @@ func newEntry(s PrincipalSpec, version uint64) (*entry, error) {
 	if s.ID == "" || s.Tenant == "" {
 		return nil, errors.New("id and tenant are required")
 	}
-	if raw, err := hex.DecodeString(s.TokenSHA256); err != nil || len(raw) != sha256.Size {
-		return nil, errors.New("token_sha256 must be 64 hex characters")
+	if len(s.ID) > MaxIDBytes {
+		return nil, fmt.Errorf("id is longer than %d bytes", MaxIDBytes)
+	}
+	if s.TokenSHA256 != "" {
+		if raw, err := hex.DecodeString(s.TokenSHA256); err != nil || len(raw) != sha256.Size {
+			return nil, errors.New("token_sha256 must be 64 hex characters")
+		}
 	}
 	tier, err := parseTier(s.Tier)
 	if err != nil {
 		return nil, err
 	}
 	e := &entry{
-		operator:        s.Operator,
+		spec: s, operator: s.Operator, agent: s.Agent,
 		intentTemplates: set(s.IntentTemplates),
 		securityGroups:  set(s.SecurityGroups),
 		principal: &commonpb.Principal{
@@ -166,4 +219,22 @@ func set(l []string) map[string]bool {
 		m[s] = true
 	}
 	return m
+}
+
+// key is the lookup key of a certificate identity; exactly one field is set.
+func (c CertificateSpec) key() (certKey, error) {
+	var ks []certKey
+	if c.SANURI != "" {
+		ks = append(ks, certKey{"san_uri", c.SANURI})
+	}
+	if c.SANDNS != "" {
+		ks = append(ks, certKey{"san_dns", c.SANDNS})
+	}
+	if c.SubjectDN != "" {
+		ks = append(ks, certKey{"subject_dn", c.SubjectDN})
+	}
+	if len(ks) != 1 {
+		return certKey{}, errors.New("a certificate entry sets exactly one of san_uri, san_dns and subject_dn")
+	}
+	return ks[0], nil
 }

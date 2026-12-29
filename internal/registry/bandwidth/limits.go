@@ -7,8 +7,6 @@
 // it reads no topology and never sees a segment list.
 package bandwidth
 
-import "github.com/segmentrouting/ddte/internal/registry/caller"
-
 // Bounds on what a request may carry. They keep one request from locking or
 // storing an unreasonable amount, and are checked at the API boundary.
 const (
@@ -23,8 +21,6 @@ const (
 	MaxBandwidthBps = uint64(1) << 50
 	// MaxConfirmOwners is the most owners one Confirm may list.
 	MaxConfirmOwners = 10000
-	// MaxAgentNameBytes is the longest caller name recorded.
-	MaxAgentNameBytes = caller.MaxAgentNameBytes
 	// Priorities run from 0 (strongest) to MaxPriority (weakest).
 	MaxPriority = 7
 	// maxAttempts is how many times a request widens its set of locked links

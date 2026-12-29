@@ -7,7 +7,7 @@ The v0.1 stack on one machine with Docker Compose. Dev mode only: static tokens 
 | `nats` | NATS with JetStream (the bus) | 4222 (mutual TLS) |
 | `postgres` | Postgres on the Apache AGE image (v0.1 writes plain tables; the graph is v1.0) | none |
 | `platform` | `ddte-platform`: topology service, identity and policy, operator API | 8443 |
-| `registry` | `ddte-registry`: intent templates and the color map, bandwidth and group registries (own schema in the same Postgres) | 8445 |
+| `registry` | `ddte-registry`: intent templates and the color map, bandwidth and group registries (own schema in the same Postgres); mTLS, identities from the policy | 8445 |
 | `te-agent` | `ddte-te-agent`: the TE agent (the Endpoint API) | 8444 |
 | `replay` | `ddte-replay`: publishes a dataset to NATS once and exits | none |
 | `ctl` (profile `tools`) | `ddtectl` inside the network | none |
@@ -20,7 +20,7 @@ Each DDTE service is its own container; none is replicated. The platform is one 
 You need Docker with compose, and openssl.
 
 ```sh
-deploy/dev/gen-dev-config.sh --dataset srv6-labs-7-node     # tokens, policy, NATS certificates
+deploy/dev/gen-dev-config.sh --dataset srv6-labs-7-node     # tokens, policy, certificates
 docker compose -f deploy/compose/compose.yaml up --build -d
 ```
 
@@ -36,10 +36,11 @@ For the 5-node lab use `--src 2001:db8:aa::/64 --dest 2001:db8:bb::/64`. The 7 a
 
 ## Use it
 
-The platform reads the dataset from NATS as soon as it is up; give it a few seconds. Then, with `ddtectl` built (`make build`) and the operator token from `.env` (templates and colors live in the registry, port 8445, which `ddtectl` reaches by default):
+The platform reads the dataset from NATS as soon as it is up; give it a few seconds. Then, with `ddtectl` built (`make build`), the operator token from `.env` (for the platform) and the operator certificate (for the registry, which serves mTLS only: templates and colors live there, port 8445, which `ddtectl` reaches by default):
 
 ```sh
 export DDTE_CTL_TOKEN=$(sed -n 's/^DDTE_OPS_TOKEN=//p' deploy/compose/.env)
+export DDTE_CTL_TLS_CA=deploy/compose/certs/ca.pem DDTE_CTL_TLS_CERT=deploy/compose/certs/operator-client.pem DDTE_CTL_TLS_KEY=deploy/compose/certs/operator-client.key
 bin/ddtectl topology show
 bin/ddtectl intent-template create low-delay --flex-algo 128
 ```

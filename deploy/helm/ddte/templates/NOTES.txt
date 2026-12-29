@@ -14,7 +14,15 @@ Reach the platform, the registry (intent templates, colors) and the TE agent fro
   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ .Release.Name }}-te-agent 8444:8444 &
   ddtectl topology show
 
-Or run ddtectl inside the cluster:
+The registry serves mTLS only. ddtectl reaches it with the operator certificate (the platform still takes the token):
+
+  kubectl -n {{ .Release.Namespace }} get secret {{ default (printf "%s-operator-tls" .Release.Name) .Values.tls.existingSecrets.operator }} -o jsonpath='{.data.tls\.crt}' | base64 -d > operator.crt
+  kubectl -n {{ .Release.Namespace }} get secret {{ default (printf "%s-operator-tls" .Release.Name) .Values.tls.existingSecrets.operator }} -o jsonpath='{.data.tls\.key}' | base64 -d > operator.key
+  kubectl -n {{ .Release.Namespace }} get secret {{ default (printf "%s-operator-tls" .Release.Name) .Values.tls.existingSecrets.operator }} -o jsonpath='{.data.ca\.crt}' | base64 -d > ca.crt
+  export DDTE_CTL_TLS_CA=ca.crt DDTE_CTL_TLS_CERT=operator.crt DDTE_CTL_TLS_KEY=operator.key
+
+Or run ddtectl inside the cluster (the smoke test does, with the operator
+certificate mounted from that secret):
 
   kubectl -n {{ .Release.Namespace }} run ctl --rm -it --restart=Never --image=ddte/ctl:dev --image-pull-policy=Never \
     --env=DDTE_CTL_PLATFORM={{ .Release.Name }}-platform:8443 --env=DDTE_CTL_REGISTRY={{ .Release.Name }}-registry:8445 --env=DDTE_CTL_AGENT={{ .Release.Name }}-te-agent:8444 \

@@ -31,13 +31,21 @@ spec:
         - name: registry
           image: {{ .Values.images.registry }}
           imagePullPolicy: {{ .Values.images.pullPolicy }}
-          # Its tables are in the registry schema of the platform's database.
-          # -platform lets it check operator attribute names in templates.
+          # mTLS, not dev mode: a caller is the client certificate it presents,
+          # which the policy maps to a principal and its roles. Its tables are in
+          # the registry schema of the platform's database. -platform lets it
+          # check operator attribute names in templates.
           args:
-            - -dev
-            - -allow-non-loopback
             - -listen
             - 0.0.0.0:8445
+            - -policy-file
+            - /etc/ddte/policy.yaml
+            - -tls-cert
+            - /certs/tls.crt
+            - -tls-key
+            - /certs/tls.key
+            - -tls-client-ca
+            - /certs/ca.crt
             - -postgres-schema
             - registry
             - -platform
@@ -58,4 +66,12 @@ spec:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: policy, mountPath: /etc/ddte, readOnly: true}
+            - {name: certs, mountPath: /certs, readOnly: true}
           resources: {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        - name: policy
+          configMap: {name: {{ $n }}-policy}
+        - name: certs
+          secret: {secretName: {{ default (printf "%s-registry-tls" $n) .Values.tls.existingSecrets.registry }}}

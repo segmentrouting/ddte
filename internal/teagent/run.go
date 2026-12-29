@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"gopkg.in/yaml.v3"
 
@@ -26,6 +27,7 @@ import (
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/config"
 	"github.com/segmentrouting/ddte/internal/devauth"
+	"github.com/segmentrouting/ddte/internal/mtls"
 	"github.com/segmentrouting/ddte/internal/runner"
 	"github.com/segmentrouting/ddte/pkg/graph"
 )
@@ -34,6 +36,11 @@ import (
 // the platform. It is read from the environment only: a flag shows in process
 // lists and a file is easy to commit.
 const TokenEnv = "DDTE_TE_AGENT_PLATFORM_TOKEN"
+
+// RegistryTokenEnv is the environment variable that holds the agent's dev-mode
+// credential for the registry, used only when no client certificate is
+// configured. Environment only, like TokenEnv.
+const RegistryTokenEnv = "DDTE_TE_AGENT_REGISTRY_TOKEN"
 
 // AgentConfig is ddte-te-agent's configuration. Each key can come from a flag, an
 // environment variable (DDTE_TE_AGENT_<KEY>) or the config file, in that order of
@@ -56,6 +63,17 @@ type AgentConfig struct {
 	// Registry is the address of ddte-registry, where the agent watches the
 	// intent templates and the color map.
 	Registry string `yaml:"registry"`
+	// RegistryTLS is the agent's client certificate for the registry and the CA
+	// bundle that verifies the registry. All three, or none in dev mode, which
+	// then uses RegistryToken.
+	RegistryTLS mtls.Files `yaml:"-"`
+	// RegistryTLSCA, RegistryTLSCert and RegistryTLSKey are RegistryTLS's files.
+	RegistryTLSCA   string `yaml:"registry-tls-ca"`
+	RegistryTLSCert string `yaml:"registry-tls-cert"`
+	RegistryTLSKey  string `yaml:"registry-tls-key"`
+	// RegistryToken is the dev-mode token for the registry, from
+	// RegistryTokenEnv, never a flag or a file.
+	RegistryToken string `yaml:"-"`
 	// TemplatesFile is where the agent keeps the last template set it received,
 	// so a restart while the registry is down serves from it.
 	TemplatesFile string `yaml:"templates-file"`
@@ -99,6 +117,9 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 		{Name: "platform", Usage: "ddte-platform address", Set: str(&cfg.Platform)},
 		{Name: "services-file", Usage: "service name to prefix map (YAML)", Set: str(&cfg.ServicesFile)},
 		{Name: "registry", Usage: "ddte-registry address: intent templates and colors come from it", Set: str(&cfg.Registry)},
+		{Name: "registry-tls-ca", Usage: "CA bundle that verifies the registry's certificate", Set: str(&cfg.RegistryTLSCA)},
+		{Name: "registry-tls-cert", Usage: "the agent's client certificate for the registry", Set: str(&cfg.RegistryTLSCert)},
+		{Name: "registry-tls-key", Usage: "private key of the agent's client certificate", Set: str(&cfg.RegistryTLSKey)},
 		{Name: "templates-file", Usage: "where to keep the last template set received, so a restart with the registry down serves from it", Set: str(&cfg.TemplatesFile)},
 		{Name: "platform-attributes", Usage: "read the platform's operator attributes (default true); false leaves out templates that name one", Boolean: true, Set: boolean(&cfg.PlatformAttributes)},
 		{Name: "attribute-poll", Usage: "how often to read the platform's attribute registry, for example 30s", Set: dur(&cfg.AttributePoll)},
@@ -118,6 +139,7 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 		return cfg, err
 	}
 	cfg.PlatformToken = getenv(TokenEnv)
+	cfg.RegistryToken = getenv(RegistryTokenEnv)
 	return cfg, cfg.Validate()
 }
 
@@ -136,6 +158,11 @@ func (c AgentConfig) Validate() error {
 	if c.Registry == "" {
 		return errors.New("registry is required: templates and colors come from ddte-registry")
 	}
+	if tls := c.registryFiles(); tls.Set() && !tls.Complete() {
+		return errors.New("registry-tls-ca, registry-tls-cert and registry-tls-key go together")
+	} else if !tls.Set() && c.RegistryToken == "" {
+		return fmt.Errorf("with no registry client certificate (registry-tls-*) the agent needs the dev-mode registry token in %s", RegistryTokenEnv)
+	}
 	if c.AttributePoll <= 0 {
 		return errors.New("attribute-poll must be positive")
 	}
@@ -147,6 +174,15 @@ func (c AgentConfig) Validate() error {
 		return fmt.Errorf("listen %q is not loopback; dev mode binds to loopback unless -allow-non-loopback is set", c.Listen)
 	}
 	return nil
+}
+
+// registryFiles is the registry client certificate settings, from either the
+// struct field or the file keys.
+func (c AgentConfig) registryFiles() mtls.Files {
+	if c.RegistryTLS.Set() {
+		return c.RegistryTLS
+	}
+	return mtls.Files{CA: c.RegistryTLSCA, Cert: c.RegistryTLSCert, Key: c.RegistryTLSKey}
 }
 
 // LoadServices reads the service map. A file that holds anything but valid
@@ -181,6 +217,21 @@ func LoadServices(path string, readFile func(string) ([]byte, error)) (map[strin
 	return out, nil
 }
 
+// dialRegistry connects to the registry: mTLS with the agent's client
+// certificate, whose identity the registry maps to a principal with the agent
+// role, or in dev mode the static token.
+func dialRegistry(cfg AgentConfig) (*grpc.ClientConn, error) {
+	if f := cfg.registryFiles(); f.Set() {
+		tc, err := mtls.Client(f)
+		if err != nil {
+			return nil, err
+		}
+		return grpc.NewClient(cfg.Registry, grpc.WithTransportCredentials(credentials.NewTLS(tc)))
+	}
+	return grpc.NewClient(cfg.Registry, grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithPerRPCCredentials(devauth.Token(cfg.RegistryToken)))
+}
+
 // Run serves the agent on listen until ctx ends. It takes a listener so tests
 // can use an ephemeral port, and the platform address and file reader so they
 // can point it at a test platform.
@@ -198,8 +249,7 @@ func Run(ctx context.Context, lis net.Listener, cfg AgentConfig, readFile func(s
 		return fmt.Errorf("platform: %w", err)
 	}
 	defer func() { _ = conn.Close() }()
-	// The registry in dev mode asks for no credential.
-	rconn, err := grpc.NewClient(cfg.Registry, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	rconn, err := dialRegistry(cfg)
 	if err != nil {
 		_ = lis.Close()
 		return fmt.Errorf("registry: %w", err)

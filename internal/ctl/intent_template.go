@@ -157,7 +157,7 @@ func runIntentTemplate(ctx context.Context, args []string, o Options) error {
 }
 
 func intentTemplateCall(_ context.Context, o Options, c common, f func(registrypb.IntentTemplateServiceClient) error) error {
-	conn, closeConn, err := connect(o, c, c.registry)
+	conn, closeConn, err := connect(o, c, c.registry, true)
 	if err != nil {
 		return err
 	}

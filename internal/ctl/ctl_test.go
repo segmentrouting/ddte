@@ -27,6 +27,7 @@ import (
 	operatorpb "github.com/segmentrouting/ddte/api/gen/go/ddte/operator/v1alpha1"
 	registrypb "github.com/segmentrouting/ddte/api/gen/go/ddte/registry/v1alpha1"
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/mtls"
 	"github.com/segmentrouting/ddte/internal/operator"
 	"github.com/segmentrouting/ddte/pkg/constraints"
 )
@@ -669,5 +670,47 @@ func TestColors(t *testing.T) {
 	}
 	if last := r.dialed[len(r.dialed)-1]; !strings.HasPrefix(last, defaultRegistry+" ") {
 		t.Errorf("color list dialed %q, want the registry at %s", last, defaultRegistry)
+	}
+}
+
+// With the three TLS flags the registry is reached over mTLS, the certificate
+// is the identity, and no token is needed or sent; the platform still wants one.
+func TestRegistryOverMutualTLS(t *testing.T) {
+	r := newRig(t)
+	var dialedTLS []string
+	opts := func(env map[string]string, out *bytes.Buffer) Options {
+		return Options{
+			Getenv: func(k string) string { return env[k] }, Out: out, Err: io.Discard,
+			Dial: r.dial,
+			DialTLS: func(addr string, f mtls.Files) (grpc.ClientConnInterface, func() error, error) {
+				dialedTLS = append(dialedTLS, addr+" "+f.Cert+" "+f.Key+" "+f.CA)
+				return r.dial(addr, "")
+			},
+		}
+	}
+	var out bytes.Buffer
+	env := map[string]string{TLSCAEnv: "ca.pem", TLSCertEnv: "op.pem", TLSKeyEnv: "op.key"}
+	if err := Run(t.Context(), []string{"color", "list"}, opts(env, &out)); err != nil {
+		t.Fatal(err)
+	}
+	if len(dialedTLS) != 1 || dialedTLS[0] != "127.0.0.1:8445 op.pem op.key ca.pem" {
+		t.Fatalf("dialed over TLS: %q", dialedTLS)
+	}
+	// A flag beats the environment.
+	if err := Run(t.Context(), []string{"color", "list", "--tls-cert", "other.pem"}, opts(env, &out)); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(dialedTLS[1], "other.pem") {
+		t.Fatalf("the flag did not win: %q", dialedTLS[1])
+	}
+	// All three or none.
+	err := Run(t.Context(), []string{"color", "list"}, opts(map[string]string{TLSCertEnv: "op.pem"}, &out))
+	if err == nil || !strings.Contains(err.Error(), "go together") {
+		t.Fatalf("a partial set = %v", err)
+	}
+	// The platform is not reached with a certificate.
+	err = Run(t.Context(), []string{"topology", "show"}, opts(env, &out))
+	if err == nil || !strings.Contains(err.Error(), TokenEnv) {
+		t.Fatalf("topology with only a certificate = %v, want a request for the token", err)
 	}
 }

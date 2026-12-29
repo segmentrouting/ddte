@@ -35,9 +35,9 @@ func fileOf(content string) func(string) ([]byte, error) {
 }
 
 func TestParseConfig(t *testing.T) {
-	tok := map[string]string{TokenEnv: "dummy-token"}
+	tok := map[string]string{TokenEnv: "dummy-token", RegistryTokenEnv: "dummy-registry-token"}
 	merge := func(m map[string]string) map[string]string {
-		out := map[string]string{TokenEnv: "dummy-token"}
+		out := map[string]string{TokenEnv: "dummy-token", RegistryTokenEnv: "dummy-registry-token"}
 		for k, v := range m {
 			out[k] = v
 		}
@@ -62,7 +62,11 @@ func TestParseConfig(t *testing.T) {
 				return c.Platform == "flag:1" && c.AttributePoll == 5*time.Second && c.LeaseDuration == 2*time.Minute && c.Registry == "reg:9"
 			}},
 		{name: "not dev mode", args: nil, env: tok, wantErr: "only dev mode"},
-		{name: "no token", args: []string{"-dev"}, wantErr: TokenEnv},
+		{name: "no token", args: []string{"-dev"}, env: map[string]string{RegistryTokenEnv: "x"}, wantErr: TokenEnv},
+		{name: "no registry credential", args: []string{"-dev"}, env: map[string]string{TokenEnv: "x"}, wantErr: RegistryTokenEnv},
+		{name: "a registry certificate needs no registry token", args: []string{"-dev", "-registry-tls-ca", "ca", "-registry-tls-cert", "c", "-registry-tls-key", "k"},
+			env: map[string]string{TokenEnv: "x"}, check: func(c AgentConfig) bool { return c.registryFiles().Complete() }},
+		{name: "part of a registry certificate", args: []string{"-dev", "-registry-tls-cert", "c"}, env: tok, wantErr: "go together"},
 		{name: "the token cannot come from a flag or file", args: []string{"-dev", "-config", "c.yaml"}, env: nil, file: "dev: true\nplatformtoken: x\n", wantErr: "field platformtoken not found"},
 		{name: "not loopback", args: []string{"-dev", "-listen", "0.0.0.0:9"}, env: tok, wantErr: "not loopback"},
 		{name: "empty host means every interface", args: []string{"-dev", "-listen", ":9"}, env: tok, wantErr: "not loopback"},
