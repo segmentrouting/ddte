@@ -18,7 +18,7 @@ import (
 	"github.com/segmentrouting/ddte/internal/topology"
 )
 
-var datasets = []string{"srv6-labs-22", "srv6-labs-7-node", "srv6-labs-7-node-parallel"}
+var datasets = []string{"srv6-labs-22", "srv6-labs-7-node", "srv6-labs-7-node-parallel", "ddte-7-node"}
 
 func datasetDir(name string) string {
 	return filepath.Join("..", "..", "..", "lab", "datasets", name)

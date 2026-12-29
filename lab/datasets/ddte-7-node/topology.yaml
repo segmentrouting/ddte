@@ -1,0 +1,107 @@
+# The topology of the DDTE 7-node lab, from
+# github.com/segmentrouting/srv6-labs, 2-use-case-topologies/ddte/topology.yaml.
+# The routers are r01 to r07 (router N is rN, as xrdN is in the XRd lab), so the
+# dataset names no vendor. The generator reads only node names, the host label
+# and link endpoints; the images, addresses and startup-config files named below
+# belong to that lab and are not in this repository.
+#
+#      Topology
+#
+#                   r02--r03--r04
+#                  /   \\  /    \
+#        h1 -- r01       X      r07 -- h2
+#                  \   / \\     /
+#                   \_r05__r06_/
+#
+#      Flex-Algo 128 (delay, include-any red): all links
+#      Flex-Algo 129 (IGP, include-any green): the rg links
+#      Delays: 10us on the north ring and r01-r05 / r06-r07;
+#              50us on r02-r06 (both), r05-r04, r05-r06
+#
+
+name: ddte-7-node
+prefix: ""
+
+mgmt:
+  network: mgmt7
+  ipv4-subnet: 172.20.7.0/24
+
+topology:
+  nodes:
+    r01:
+      kind: cisco_xrd
+      image: ios-xr/xrd-control-plane:25.4.2
+      mgmt-ipv4: 172.20.7.201
+      startup-config: config/r01.cfg
+
+    r02:
+      kind: cisco_xrd
+      image: ios-xr/xrd-control-plane:25.4.2
+      mgmt-ipv4: 172.20.7.202
+      startup-config: config/r02.cfg
+
+    r03:
+      kind: cisco_xrd
+      image: ios-xr/xrd-control-plane:25.4.2
+      mgmt-ipv4: 172.20.7.203
+      startup-config: config/r03.cfg
+
+    r04:
+      kind: cisco_xrd
+      image: ios-xr/xrd-control-plane:25.4.2
+      mgmt-ipv4: 172.20.7.204
+      startup-config: config/r04.cfg
+
+    r05:
+      kind: cisco_xrd
+      image: ios-xr/xrd-control-plane:25.4.2
+      mgmt-ipv4: 172.20.7.205
+      startup-config: config/r05.cfg
+
+    r06:
+      kind: cisco_xrd
+      image: ios-xr/xrd-control-plane:25.4.2
+      mgmt-ipv4: 172.20.7.206
+      startup-config: config/r06.cfg
+
+    r07:
+      kind: cisco_xrd
+      image: ios-xr/xrd-control-plane:25.4.2
+      mgmt-ipv4: 172.20.7.207
+      startup-config: config/r07.cfg
+
+    h1:
+      kind: linux
+      labels: {ddte.role: host}
+      image: iejalapeno/alpine-srv6:1.0
+      mgmt-ipv4: 172.20.7.101
+      exec:
+        - ip addr add 10.101.1.2/24 dev eth1
+        - ip addr add fc00:0:101:1::2/64 dev eth1
+        - ip route add 10.107.1.0/24 via 10.101.1.1
+        - ip -6 route add default via fc00:0:101:1::1 dev eth1
+
+    h2:
+      kind: linux
+      labels: {ddte.role: host}
+      image: iejalapeno/alpine-srv6:1.0
+      mgmt-ipv4: 172.20.7.102
+      exec:
+        - ip addr add 10.107.1.2/24 dev eth1
+        - ip addr add fc00:0:107:1::2/64 dev eth1
+        - ip route add 10.101.1.0/24 via 10.107.1.1
+        - ip -6 route add default via fc00:0:107:1::1 dev eth1
+
+  links:
+    - endpoints: ["r01:Gi0-0-0-0", "h1:eth1"]
+    - endpoints: ["r01:Gi0-0-0-1", "r02:Gi0-0-0-0"]
+    - endpoints: ["r01:Gi0-0-0-2", "r05:Gi0-0-0-0"]
+    - endpoints: ["r02:Gi0-0-0-1", "r03:Gi0-0-0-0"]
+    - endpoints: ["r02:Gi0-0-0-2", "r06:Gi0-0-0-1"]
+    - endpoints: ["r02:Gi0-0-0-3", "r06:Gi0-0-0-3"]
+    - endpoints: ["r03:Gi0-0-0-1", "r04:Gi0-0-0-0"]
+    - endpoints: ["r04:Gi0-0-0-1", "r07:Gi0-0-0-1"]
+    - endpoints: ["r05:Gi0-0-0-1", "r04:Gi0-0-0-2"]
+    - endpoints: ["r05:Gi0-0-0-2", "r06:Gi0-0-0-2"]
+    - endpoints: ["r06:Gi0-0-0-0", "r07:Gi0-0-0-2"]
+    - endpoints: ["r07:Gi0-0-0-0", "h2:eth1"]

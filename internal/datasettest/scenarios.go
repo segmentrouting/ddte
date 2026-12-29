@@ -19,10 +19,15 @@ import (
 
 // Scenario is one TE scenario request from a dataset's scenarios/requests.json.
 type Scenario struct {
-	ID       string `json:"id"`
-	Source   string `json:"source"`
-	Dest     string `json:"destination"`
-	Template struct {
+	ID     string `json:"id"`
+	Source string `json:"source"`
+	Dest   string `json:"destination"`
+	// SourceAddress and DestAddress are the host addresses the request is for,
+	// when it is for hosts behind the routers and not for the routers' loopbacks.
+	// The oracle and the library tests compute router to router and ignore them.
+	SourceAddress string `json:"source_address"`
+	DestAddress   string `json:"destination_address"`
+	Template      struct {
 		Algorithm uint32   `json:"algorithm"`
 		Metric    string   `json:"metric"`
 		Include   []string `json:"include"`

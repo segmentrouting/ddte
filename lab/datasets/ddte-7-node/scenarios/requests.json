@@ -1,0 +1,138 @@
+{
+  "requests": [
+    {
+      "id": "d01-plain",
+      "description": "h1 to h2, algorithm 0: three routes tie at three hops (r01 r02 r06 r07 over either r02-r06 link, r01 r05 r04 r07, r01 r05 r06 r07). The routers share load across them, so one uN to r07 is right.",
+      "source": "r01",
+      "destination": "r07",
+      "source_address": "fc00:0:101:1::2",
+      "destination_address": "fc00:0:107:1::2",
+      "intent_template": {
+        "algorithm": 0
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 1",
+        "rule 10"
+      ]
+    },
+    {
+      "id": "d02-low-delay",
+      "description": "h1 to h2, algorithm 0 optimised for delay: r01 r02 r03 r04 r07 (40 us) beats the three-hop routes (70 us), which use a 50 us link. It is not the IGP-cheapest route (4 hops against 3), so it is compressed to waypoints: r03, then r07.",
+      "source": "r01",
+      "destination": "r07",
+      "source_address": "fc00:0:101:1::2",
+      "destination_address": "fc00:0:107:1::2",
+      "intent_template": {
+        "algorithm": 0,
+        "metric": "delay"
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 2"
+      ]
+    },
+    {
+      "id": "d03-flex-128",
+      "description": "h1 to h2 in Flex-Algo 128 (delay, include-any red, every link). The routers already compute the 40 us route, so one uN in the 128 block does it.",
+      "source": "r01",
+      "destination": "r07",
+      "source_address": "fc00:0:101:1::2",
+      "destination_address": "fc00:0:107:1::2",
+      "intent_template": {
+        "algorithm": 128
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 1"
+      ]
+    },
+    {
+      "id": "d04-avoid-r05",
+      "description": "h1 to h2, algorithm 0, avoiding r05: r01 r02 r06 r07, over either r02-r06 link. A uN to r07 would let the routers also use r05, so a waypoint at r02 is added.",
+      "source": "r01",
+      "destination": "r07",
+      "source_address": "fc00:0:101:1::2",
+      "destination_address": "fc00:0:107:1::2",
+      "intent_template": {
+        "algorithm": 0,
+        "avoid": [
+          "r05"
+        ]
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 2"
+      ]
+    },
+    {
+      "id": "d05-flex-129",
+      "description": "h1 to h2 in Flex-Algo 129 (IGP metric, include-any green, the links with affinity 6): r01 r02 r06 r07, one uN in the 129 block.",
+      "source": "r01",
+      "destination": "r07",
+      "source_address": "fc00:0:101:1::2",
+      "destination_address": "fc00:0:107:1::2",
+      "intent_template": {
+        "algorithm": 129
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 1"
+      ]
+    },
+    {
+      "id": "d06-avoid-r06",
+      "description": "h1 to h2, algorithm 0, avoiding r06: r01 r05 r04 r07. A uN to r07 would let the routers also use r06, so a waypoint at r04 is added.",
+      "source": "r01",
+      "destination": "r07",
+      "source_address": "fc00:0:101:1::2",
+      "destination_address": "fc00:0:107:1::2",
+      "intent_template": {
+        "algorithm": 0,
+        "avoid": [
+          "r06"
+        ]
+      },
+      "headend": {
+        "usid_modes": [
+          "UN",
+          "UA"
+        ],
+        "max_sid_depth": 0
+      },
+      "covers": [
+        "rule 2"
+      ]
+    }
+  ]
+}

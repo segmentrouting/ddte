@@ -20,7 +20,7 @@ Each DDTE service is its own container; none is replicated. The platform is one 
 You need Docker with compose, and openssl.
 
 ```sh
-deploy/dev/gen-dev-config.sh --dataset srv6-labs-7-node     # tokens, policy, certificates
+deploy/dev/gen-dev-config.sh                                  # tokens, policy, certificates
 docker compose -f deploy/compose/compose.yaml up --build -d
 ```
 
@@ -28,11 +28,11 @@ docker compose -f deploy/compose/compose.yaml up --build -d
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--dataset` | `srv6-labs-7-node` | `srv6-labs-5-node`, `srv6-labs-7-node`, `srv6-labs-7-node-parallel` or `srv6-labs-22` |
+| `--dataset` | `ddte-7-node` | `ddte-7-node`, `srv6-labs-5-node`, `srv6-labs-7-node`, `srv6-labs-7-node-parallel` or `srv6-labs-22` |
 | `--src`, `--dest` | `fc00::/16` | the prefixes the host principal may request from and to |
-| `--intent-templates` | `plain,low-delay,avoid-r2` | the intent templates it may use |
+| `--intent-templates` | `plain,low-delay,flex-128,avoid-r05,flex-129,avoid-r06` | the intent templates it may use (the names `ddte-7-node`'s scenarios use; the 5-node lab uses `plain,low-delay,avoid-r2`) |
 
-For the 5-node lab use `--src 2001:db8:aa::/64 --dest 2001:db8:bb::/64`. The 7 and 22 node datasets advertise loopbacks in `fc00::/16`, so the defaults fit.
+For the 5-node lab use `--src 2001:db8:aa::/64 --dest 2001:db8:bb::/64`. The `ddte-7-node`, 7 and 22 node datasets advertise loopbacks in `fc00::/16`, so the defaults fit.
 
 ## Use it
 

@@ -50,7 +50,7 @@ type scenarioPaths struct {
 // constraint engine, solver, encoder) and compares the result with the
 // independent oracle's path and the hand-derived carrier or error.
 func TestScenarios(t *testing.T) {
-	for _, set := range []string{"srv6-labs-22", "srv6-labs-7-node-parallel"} {
+	for _, set := range []string{"srv6-labs-22", "srv6-labs-7-node-parallel", "ddte-7-node"} {
 		t.Run(set, func(t *testing.T) {
 			net := datasettest.Load(t, set)
 			dir := filepath.Join(net.Dir, "scenarios")

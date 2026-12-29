@@ -13,6 +13,8 @@ The scenarios run on two lab networks, held as recorded or generated topology da
 - **The 22-node lab** (`lab/datasets/srv6-labs-22/`, this dataset): the 22-node srv6-labs topology, 17 IS-IS routers plus external BGP speakers, recorded from a running lab as BGP-LS data. 15 scenarios, g01 to g15.
 - **The 7-node parallel-link lab** (`lab/datasets/srv6-labs-7-node-parallel/`): a generated network based on srv6-labs' 7-node topology, in which two pairs of routers are joined by two links each. The 22-node lab has no parallel links. 7 scenarios, p01 to p07.
 
+- **The DDTE 7-node lab** (`lab/datasets/ddte-7-node/`): a generated network that mirrors the srv6-labs DDTE 7-node lab, with generic router names `r01` to `r07` and two hosts. 6 scenarios, d01 to d06, in `../../ddte-7-node/scenarios/`. They run from h1 to h2 (`fc00:0:101:1::2` to `fc00:0:107:1::2`); the oracle and the library tests compute from r01 to r07, the routers the hosts hang off.
+
 The labs number their addresses after their routers: router `xrdN` has the loopback `fc00:0:N::1` and the uSID `N`. The SID lists below are easy to read for that reason, but the numbering is the labs' choice, not something DDTE requires.
 
 ## Terms used below
@@ -66,6 +68,19 @@ Two pairs of routers here are joined by two links each: xrd01 and xrd05 by two l
 | **p05** costlier-link-forced | xrd03 to xrd04, no link may cross UKR | one uA (`fc00:0:e004::`) | The cheaper link crosses UKR, so the costlier one (15) must be used, and no uN would ever choose it. |
 | **p06** reservation-cheaper-link | xrd03 to xrd04 with a reservation | one protected uA (`fc00:0:e002::`) | The cheaper link is the unique shortest path, but a reservation sits on one link and a uN does not choose among parallel links. |
 | **p07** uN-then-uA | xrd02 to xrd04, no link may cross UKR | uN of xrd03, then a uA (`fc00:0:3:e004::`) | The route first follows the routers' shortest path (a uN to xrd03), then must cross the costlier parallel link to xrd04 (a uA). This is the only case that mixes both SID types. |
+
+## The DDTE 7-node lab (ddte-7-node)
+
+Delays are 10 us except 50 us on both r02-r06 links, r05-r04 and r05-r06; every IGP metric is 1. Flex-Algo 128 is the delay plane over every link; 129 is the IGP-metric plane over the six links with affinity 6.
+
+| Case | Scenario | Answer | Why |
+| --- | --- | --- | --- |
+| **d01** plain | r01 to r07, no special requirements | one uN: r07 (`fc00:0:7::`) | Three routes tie at three hops; the routers share load. |
+| **d02** low-delay | r01 to r07, minimise delay | uN r03, then r07 (`fc00:0:3:7::`) | r01 r02 r03 r04 r07 is 40 us, against 70 us for the three-hop routes, but it is four IGP hops, so it needs a waypoint. |
+| **d03** flex-128 | r01 to r07 in Flex-Algo 128 | one uN (`fc00:1:7::`) | The routers already compute the same 40 us route. |
+| **d04** avoid-r05 | r01 to r07, avoiding r05 | uN r02, then r07 (`fc00:0:2:7::`) | A uN to r07 would let the routers also use r05. |
+| **d05** flex-129 | r01 to r07 in Flex-Algo 129 | one uN (`fc00:2:7::`) | The green plane's shortest path is r01 r02 r06 r07. |
+| **d06** avoid-r06 | r01 to r07, avoiding r06 | uN r04, then r07 (`fc00:0:4:7::`) | A uN to r07 would let the routers also use r06. |
 
 ## What the scenarios cover, by traffic-engineering service
 

@@ -37,7 +37,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-../dev/gen-dev-config.sh --dataset srv6-labs-5-node --src 2001:db8:aa::/64 --dest 2001:db8:bb::/64
+../dev/gen-dev-config.sh --dataset srv6-labs-5-node --src 2001:db8:aa::/64 --dest 2001:db8:bb::/64 \
+	--intent-templates plain,low-delay,avoid-r2
 $compose up --build -d
 # ddtectl is in the tools profile, which up does not build; a stale image from an
 # earlier run would talk to the wrong service.

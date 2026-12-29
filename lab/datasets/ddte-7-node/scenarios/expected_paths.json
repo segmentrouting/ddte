@@ -1,0 +1,1030 @@
+{
+  "requests": [
+    {
+      "algorithm": 0,
+      "chosen": {
+        "cost": 3,
+        "hops": [
+          {
+            "cost": 1,
+            "from": "r01",
+            "local_link_id": 1,
+            "remote_link_id": 1,
+            "to": "r02"
+          },
+          {
+            "cost": 1,
+            "from": "r02",
+            "local_link_id": 3,
+            "remote_link_id": 1,
+            "to": "r06"
+          },
+          {
+            "cost": 1,
+            "from": "r06",
+            "local_link_id": 4,
+            "remote_link_id": 2,
+            "to": "r07"
+          }
+        ],
+        "nodes": [
+          "r01",
+          "r02",
+          "r06",
+          "r07"
+        ]
+      },
+      "id": "d01-plain",
+      "metric": "igp",
+      "paths": [
+        {
+          "cost": 3,
+          "hops": [
+            {
+              "cost": 1,
+              "from": "r01",
+              "local_link_id": 1,
+              "remote_link_id": 1,
+              "to": "r02"
+            },
+            {
+              "cost": 1,
+              "from": "r02",
+              "local_link_id": 3,
+              "remote_link_id": 1,
+              "to": "r06"
+            },
+            {
+              "cost": 1,
+              "from": "r06",
+              "local_link_id": 4,
+              "remote_link_id": 2,
+              "to": "r07"
+            }
+          ],
+          "nodes": [
+            "r01",
+            "r02",
+            "r06",
+            "r07"
+          ]
+        },
+        {
+          "cost": 3,
+          "hops": [
+            {
+              "cost": 1,
+              "from": "r01",
+              "local_link_id": 1,
+              "remote_link_id": 1,
+              "to": "r02"
+            },
+            {
+              "cost": 1,
+              "from": "r02",
+              "local_link_id": 4,
+              "remote_link_id": 2,
+              "to": "r06"
+            },
+            {
+              "cost": 1,
+              "from": "r06",
+              "local_link_id": 4,
+              "remote_link_id": 2,
+              "to": "r07"
+            }
+          ],
+          "nodes": [
+            "r01",
+            "r02",
+            "r06",
+            "r07"
+          ]
+        },
+        {
+          "cost": 3,
+          "hops": [
+            {
+              "cost": 1,
+              "from": "r01",
+              "local_link_id": 2,
+              "remote_link_id": 1,
+              "to": "r05"
+            },
+            {
+              "cost": 1,
+              "from": "r05",
+              "local_link_id": 2,
+              "remote_link_id": 3,
+              "to": "r04"
+            },
+            {
+              "cost": 1,
+              "from": "r04",
+              "local_link_id": 2,
+              "remote_link_id": 1,
+              "to": "r07"
+            }
+          ],
+          "nodes": [
+            "r01",
+            "r05",
+            "r04",
+            "r07"
+          ]
+        },
+        {
+          "cost": 3,
+          "hops": [
+            {
+              "cost": 1,
+              "from": "r01",
+              "local_link_id": 2,
+              "remote_link_id": 1,
+              "to": "r05"
+            },
+            {
+              "cost": 1,
+              "from": "r05",
+              "local_link_id": 3,
+              "remote_link_id": 3,
+              "to": "r06"
+            },
+            {
+              "cost": 1,
+              "from": "r06",
+              "local_link_id": 4,
+              "remote_link_id": 2,
+              "to": "r07"
+            }
+          ],
+          "nodes": [
+            "r01",
+            "r05",
+            "r06",
+            "r07"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 1
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": true,
+          "from_index": 0,
+          "path_cost": 2,
+          "shortest_cost": 2,
+          "shortest_path_count": 3,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": true,
+          "from_index": 0,
+          "path_cost": 3,
+          "shortest_cost": 3,
+          "shortest_path_count": 4,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": true,
+          "from_index": 1,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 2,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": true,
+          "from_index": 1,
+          "path_cost": 2,
+          "shortest_cost": 2,
+          "shortest_path_count": 2,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 2,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 3
+        }
+      ]
+    },
+    {
+      "algorithm": 0,
+      "chosen": {
+        "cost": 40,
+        "hops": [
+          {
+            "cost": 10,
+            "from": "r01",
+            "local_link_id": 1,
+            "remote_link_id": 1,
+            "to": "r02"
+          },
+          {
+            "cost": 10,
+            "from": "r02",
+            "local_link_id": 2,
+            "remote_link_id": 1,
+            "to": "r03"
+          },
+          {
+            "cost": 10,
+            "from": "r03",
+            "local_link_id": 2,
+            "remote_link_id": 1,
+            "to": "r04"
+          },
+          {
+            "cost": 10,
+            "from": "r04",
+            "local_link_id": 2,
+            "remote_link_id": 1,
+            "to": "r07"
+          }
+        ],
+        "nodes": [
+          "r01",
+          "r02",
+          "r03",
+          "r04",
+          "r07"
+        ]
+      },
+      "id": "d02-low-delay",
+      "metric": "delay",
+      "paths": [
+        {
+          "cost": 40,
+          "hops": [
+            {
+              "cost": 10,
+              "from": "r01",
+              "local_link_id": 1,
+              "remote_link_id": 1,
+              "to": "r02"
+            },
+            {
+              "cost": 10,
+              "from": "r02",
+              "local_link_id": 2,
+              "remote_link_id": 1,
+              "to": "r03"
+            },
+            {
+              "cost": 10,
+              "from": "r03",
+              "local_link_id": 2,
+              "remote_link_id": 1,
+              "to": "r04"
+            },
+            {
+              "cost": 10,
+              "from": "r04",
+              "local_link_id": 2,
+              "remote_link_id": 1,
+              "to": "r07"
+            }
+          ],
+          "nodes": [
+            "r01",
+            "r02",
+            "r03",
+            "r04",
+            "r07"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 1
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 2,
+          "shortest_cost": 2,
+          "shortest_path_count": 1,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 3,
+          "shortest_cost": 2,
+          "shortest_path_count": 1,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 4,
+          "shortest_cost": 3,
+          "shortest_path_count": 4,
+          "to_index": 4
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 2,
+          "shortest_cost": 2,
+          "shortest_path_count": 1,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 3,
+          "shortest_cost": 2,
+          "shortest_path_count": 2,
+          "to_index": 4
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 2,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 2,
+          "path_cost": 2,
+          "shortest_cost": 2,
+          "shortest_path_count": 1,
+          "to_index": 4
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 3,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 4
+        }
+      ]
+    },
+    {
+      "algorithm": 128,
+      "chosen": {
+        "cost": 40,
+        "hops": [
+          {
+            "cost": 10,
+            "from": "r01",
+            "local_link_id": 1,
+            "remote_link_id": 1,
+            "to": "r02"
+          },
+          {
+            "cost": 10,
+            "from": "r02",
+            "local_link_id": 2,
+            "remote_link_id": 1,
+            "to": "r03"
+          },
+          {
+            "cost": 10,
+            "from": "r03",
+            "local_link_id": 2,
+            "remote_link_id": 1,
+            "to": "r04"
+          },
+          {
+            "cost": 10,
+            "from": "r04",
+            "local_link_id": 2,
+            "remote_link_id": 1,
+            "to": "r07"
+          }
+        ],
+        "nodes": [
+          "r01",
+          "r02",
+          "r03",
+          "r04",
+          "r07"
+        ]
+      },
+      "id": "d03-flex-128",
+      "metric": "delay",
+      "paths": [
+        {
+          "cost": 40,
+          "hops": [
+            {
+              "cost": 10,
+              "from": "r01",
+              "local_link_id": 1,
+              "remote_link_id": 1,
+              "to": "r02"
+            },
+            {
+              "cost": 10,
+              "from": "r02",
+              "local_link_id": 2,
+              "remote_link_id": 1,
+              "to": "r03"
+            },
+            {
+              "cost": 10,
+              "from": "r03",
+              "local_link_id": 2,
+              "remote_link_id": 1,
+              "to": "r04"
+            },
+            {
+              "cost": 10,
+              "from": "r04",
+              "local_link_id": 2,
+              "remote_link_id": 1,
+              "to": "r07"
+            }
+          ],
+          "nodes": [
+            "r01",
+            "r02",
+            "r03",
+            "r04",
+            "r07"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 10,
+          "shortest_cost": 10,
+          "shortest_path_count": 1,
+          "to_index": 1
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 20,
+          "shortest_cost": 20,
+          "shortest_path_count": 1,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 30,
+          "shortest_cost": 30,
+          "shortest_path_count": 1,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 40,
+          "shortest_cost": 40,
+          "shortest_path_count": 1,
+          "to_index": 4
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 10,
+          "shortest_cost": 10,
+          "shortest_path_count": 1,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 20,
+          "shortest_cost": 20,
+          "shortest_path_count": 1,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 30,
+          "shortest_cost": 30,
+          "shortest_path_count": 1,
+          "to_index": 4
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 2,
+          "path_cost": 10,
+          "shortest_cost": 10,
+          "shortest_path_count": 1,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 2,
+          "path_cost": 20,
+          "shortest_cost": 20,
+          "shortest_path_count": 1,
+          "to_index": 4
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 3,
+          "path_cost": 10,
+          "shortest_cost": 10,
+          "shortest_path_count": 1,
+          "to_index": 4
+        }
+      ]
+    },
+    {
+      "algorithm": 0,
+      "chosen": {
+        "cost": 3,
+        "hops": [
+          {
+            "cost": 1,
+            "from": "r01",
+            "local_link_id": 1,
+            "remote_link_id": 1,
+            "to": "r02"
+          },
+          {
+            "cost": 1,
+            "from": "r02",
+            "local_link_id": 3,
+            "remote_link_id": 1,
+            "to": "r06"
+          },
+          {
+            "cost": 1,
+            "from": "r06",
+            "local_link_id": 4,
+            "remote_link_id": 2,
+            "to": "r07"
+          }
+        ],
+        "nodes": [
+          "r01",
+          "r02",
+          "r06",
+          "r07"
+        ]
+      },
+      "id": "d04-avoid-r05",
+      "metric": "igp",
+      "paths": [
+        {
+          "cost": 3,
+          "hops": [
+            {
+              "cost": 1,
+              "from": "r01",
+              "local_link_id": 1,
+              "remote_link_id": 1,
+              "to": "r02"
+            },
+            {
+              "cost": 1,
+              "from": "r02",
+              "local_link_id": 3,
+              "remote_link_id": 1,
+              "to": "r06"
+            },
+            {
+              "cost": 1,
+              "from": "r06",
+              "local_link_id": 4,
+              "remote_link_id": 2,
+              "to": "r07"
+            }
+          ],
+          "nodes": [
+            "r01",
+            "r02",
+            "r06",
+            "r07"
+          ]
+        },
+        {
+          "cost": 3,
+          "hops": [
+            {
+              "cost": 1,
+              "from": "r01",
+              "local_link_id": 1,
+              "remote_link_id": 1,
+              "to": "r02"
+            },
+            {
+              "cost": 1,
+              "from": "r02",
+              "local_link_id": 4,
+              "remote_link_id": 2,
+              "to": "r06"
+            },
+            {
+              "cost": 1,
+              "from": "r06",
+              "local_link_id": 4,
+              "remote_link_id": 2,
+              "to": "r07"
+            }
+          ],
+          "nodes": [
+            "r01",
+            "r02",
+            "r06",
+            "r07"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 1
+        },
+        {
+          "all_shortest_valid": false,
+          "crosses_parallel_links": true,
+          "from_index": 0,
+          "path_cost": 2,
+          "shortest_cost": 2,
+          "shortest_path_count": 3,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": false,
+          "crosses_parallel_links": true,
+          "from_index": 0,
+          "path_cost": 3,
+          "shortest_cost": 3,
+          "shortest_path_count": 4,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": true,
+          "from_index": 1,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 2,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": true,
+          "from_index": 1,
+          "path_cost": 2,
+          "shortest_cost": 2,
+          "shortest_path_count": 2,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 2,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 3
+        }
+      ]
+    },
+    {
+      "algorithm": 129,
+      "chosen": {
+        "cost": 3,
+        "hops": [
+          {
+            "cost": 1,
+            "from": "r01",
+            "local_link_id": 1,
+            "remote_link_id": 1,
+            "to": "r02"
+          },
+          {
+            "cost": 1,
+            "from": "r02",
+            "local_link_id": 3,
+            "remote_link_id": 1,
+            "to": "r06"
+          },
+          {
+            "cost": 1,
+            "from": "r06",
+            "local_link_id": 4,
+            "remote_link_id": 2,
+            "to": "r07"
+          }
+        ],
+        "nodes": [
+          "r01",
+          "r02",
+          "r06",
+          "r07"
+        ]
+      },
+      "id": "d05-flex-129",
+      "metric": "igp",
+      "paths": [
+        {
+          "cost": 3,
+          "hops": [
+            {
+              "cost": 1,
+              "from": "r01",
+              "local_link_id": 1,
+              "remote_link_id": 1,
+              "to": "r02"
+            },
+            {
+              "cost": 1,
+              "from": "r02",
+              "local_link_id": 3,
+              "remote_link_id": 1,
+              "to": "r06"
+            },
+            {
+              "cost": 1,
+              "from": "r06",
+              "local_link_id": 4,
+              "remote_link_id": 2,
+              "to": "r07"
+            }
+          ],
+          "nodes": [
+            "r01",
+            "r02",
+            "r06",
+            "r07"
+          ]
+        },
+        {
+          "cost": 3,
+          "hops": [
+            {
+              "cost": 1,
+              "from": "r01",
+              "local_link_id": 1,
+              "remote_link_id": 1,
+              "to": "r02"
+            },
+            {
+              "cost": 1,
+              "from": "r02",
+              "local_link_id": 4,
+              "remote_link_id": 2,
+              "to": "r06"
+            },
+            {
+              "cost": 1,
+              "from": "r06",
+              "local_link_id": 4,
+              "remote_link_id": 2,
+              "to": "r07"
+            }
+          ],
+          "nodes": [
+            "r01",
+            "r02",
+            "r06",
+            "r07"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 1
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": true,
+          "from_index": 0,
+          "path_cost": 2,
+          "shortest_cost": 2,
+          "shortest_path_count": 2,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": true,
+          "from_index": 0,
+          "path_cost": 3,
+          "shortest_cost": 3,
+          "shortest_path_count": 2,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": true,
+          "from_index": 1,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 2,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": true,
+          "from_index": 1,
+          "path_cost": 2,
+          "shortest_cost": 2,
+          "shortest_path_count": 2,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 2,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 3
+        }
+      ]
+    },
+    {
+      "algorithm": 0,
+      "chosen": {
+        "cost": 3,
+        "hops": [
+          {
+            "cost": 1,
+            "from": "r01",
+            "local_link_id": 2,
+            "remote_link_id": 1,
+            "to": "r05"
+          },
+          {
+            "cost": 1,
+            "from": "r05",
+            "local_link_id": 2,
+            "remote_link_id": 3,
+            "to": "r04"
+          },
+          {
+            "cost": 1,
+            "from": "r04",
+            "local_link_id": 2,
+            "remote_link_id": 1,
+            "to": "r07"
+          }
+        ],
+        "nodes": [
+          "r01",
+          "r05",
+          "r04",
+          "r07"
+        ]
+      },
+      "id": "d06-avoid-r06",
+      "metric": "igp",
+      "paths": [
+        {
+          "cost": 3,
+          "hops": [
+            {
+              "cost": 1,
+              "from": "r01",
+              "local_link_id": 2,
+              "remote_link_id": 1,
+              "to": "r05"
+            },
+            {
+              "cost": 1,
+              "from": "r05",
+              "local_link_id": 2,
+              "remote_link_id": 3,
+              "to": "r04"
+            },
+            {
+              "cost": 1,
+              "from": "r04",
+              "local_link_id": 2,
+              "remote_link_id": 1,
+              "to": "r07"
+            }
+          ],
+          "nodes": [
+            "r01",
+            "r05",
+            "r04",
+            "r07"
+          ]
+        }
+      ],
+      "segment_costs": [
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 1
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 2,
+          "shortest_cost": 2,
+          "shortest_path_count": 1,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": false,
+          "crosses_parallel_links": false,
+          "from_index": 0,
+          "path_cost": 3,
+          "shortest_cost": 3,
+          "shortest_path_count": 4,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 2
+        },
+        {
+          "all_shortest_valid": false,
+          "crosses_parallel_links": false,
+          "from_index": 1,
+          "path_cost": 2,
+          "shortest_cost": 2,
+          "shortest_path_count": 2,
+          "to_index": 3
+        },
+        {
+          "all_shortest_valid": true,
+          "crosses_parallel_links": false,
+          "from_index": 2,
+          "path_cost": 1,
+          "shortest_cost": 1,
+          "shortest_path_count": 1,
+          "to_index": 3
+        }
+      ]
+    }
+  ]
+}

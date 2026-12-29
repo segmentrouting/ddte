@@ -134,7 +134,7 @@ services:
     image: ddte/replay:dev
     depends_on:
       nats: {condition: service_healthy}
-    command: ["-dataset", "/datasets/${DDTE_DATASET:-srv6-labs-7-node}/gobmp", "-nats-url", "tls://nats:4222",
+    command: ["-dataset", "/datasets/${DDTE_DATASET:-ddte-7-node}/gobmp", "-nats-url", "tls://nats:4222",
               "-tls-ca", "/certs/ca.pem", "-tls-cert", "/certs/client.pem", "-tls-key", "/certs/client.key", "-loops", "1"]
     volumes:
       - ./certs:/certs:ro
