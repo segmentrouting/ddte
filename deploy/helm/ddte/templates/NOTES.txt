@@ -7,16 +7,17 @@ Get the tokens:
   export DDTE_CTL_TOKEN=$(kubectl -n {{ .Release.Namespace }} get secret {{ .Release.Name }}-tokens -o jsonpath='{.data.operator-token}' | base64 -d)
   export DDTE_HOST_TOKEN=$(kubectl -n {{ .Release.Namespace }} get secret {{ .Release.Name }}-tokens -o jsonpath='{.data.host-token}' | base64 -d)
 
-Reach the platform and the TE agent from your machine:
+Reach the platform, the registry (intent templates, colors) and the TE agent from your machine:
 
   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ .Release.Name }}-platform 8443:8443 &
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ .Release.Name }}-registry 8445:8445 &
   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ .Release.Name }}-te-agent 8444:8444 &
   ddtectl topology show
 
 Or run ddtectl inside the cluster:
 
   kubectl -n {{ .Release.Namespace }} run ctl --rm -it --restart=Never --image=ddte/ctl:dev --image-pull-policy=Never \
-    --env=DDTE_CTL_PLATFORM={{ .Release.Name }}-platform:8443 --env=DDTE_CTL_AGENT={{ .Release.Name }}-te-agent:8444 \
+    --env=DDTE_CTL_PLATFORM={{ .Release.Name }}-platform:8443 --env=DDTE_CTL_REGISTRY={{ .Release.Name }}-registry:8445 --env=DDTE_CTL_AGENT={{ .Release.Name }}-te-agent:8444 \
     --env=DDTE_CTL_ALLOW_NON_LOOPBACK=true --env=DDTE_CTL_TOKEN="$DDTE_CTL_TOKEN" -- topology show
 {{ if .Values.gobmp.enabled }}
 goBMP is enabled and UNTESTED with DDTE: point your routers' BMP sessions at port {{ .Values.gobmp.nodePort }} of a node.

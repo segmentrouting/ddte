@@ -11,6 +11,7 @@
 # load them into a local cluster (kind load docker-image).
 images:
   platform: ddte/platform:dev
+  registry: ddte/registry:dev
   teAgent: ddte/te-agent:dev
   replay: ddte/replay:dev
   pullPolicy: IfNotPresent
@@ -37,11 +38,16 @@ platform:
   # one database and one bus stream has not been tested.
   replicas: 1
 
+registry:
+  # One replica: the registry's expiry sweep and WatchTemplates hub are per
+  # process, and more than one has not been tested.
+  replicas: 1
+
 teAgent:
   # TE agents are stateless and rebuild from the topology feed, so they can
   # run more than one.
   replicas: 1
-  registryPoll: 2s
+  attributePoll: 2s
 
 # goBMP, the live BGP-LS collector. It connects to NATS over mutual TLS with its
 # own certificate, which NATS limits to publishing under gobmp.>. Use it instead

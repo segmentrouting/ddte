@@ -116,7 +116,12 @@ func start(t *testing.T, ts *TemplateSync) *run {
 	ctx, cancel := context.WithCancel(t.Context())
 	r := &run{cancel: cancel, done: make(chan error, 1)}
 	go func() { r.done <- ts.Run(ctx) }()
-	t.Cleanup(func() { cancel(); <-r.done })
+	t.Cleanup(func() {
+		cancel()
+		if err := <-r.done; err != nil {
+			t.Log(err)
+		}
+	})
 	return r
 }
 
