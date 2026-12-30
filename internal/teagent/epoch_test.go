@@ -62,45 +62,42 @@ func TestEveryResultAndPollAnswerCarriesTheAgentsEpoch(t *testing.T) {
 	}
 }
 
-// A poll with the agent's own epoch is answered from what the agent has
-// computed; any other, or none with a sequence, recomputes every listed path.
-func TestAPollFromAnotherEpochRecomputesEveryListedPath(t *testing.T) {
+// The epoch decides how far the agent believes the client's state, never what
+// the agent computes: a poll is rechecked against the agent's current answer
+// whatever epoch it names, and a path that is no longer right is replaced.
+func TestAPollIsRecheckedAgainstTheCurrentAnswerWhateverItsEpoch(t *testing.T) {
 	e := epochEnv(t)
-	epoch := e.svc.epoch.String()
-	res := installedFor(t, e, "plain", loopback(18))
-	res2 := installedFor(t, e, "plain", loopback(18))
-	seq := res.GetTopologyVersion().GetSequence()
-	ids := []string{res.GetPathId(), res2.GetPathId()}
-
-	computed := func(sinceSeq uint64, sinceEpoch string) uint64 {
-		t.Helper()
-		before := e.svc.computations.Load()
-		r := e.poll(t, sinceSeq, sinceEpoch, ids...)
-		if len(r.GetUpdates()) != 0 {
-			t.Fatalf("the topology did not change, yet the poll returned %v", r.GetUpdates())
-		}
-		return e.svc.computations.Load() - before
-	}
-	cases := []struct {
-		name  string
-		seq   uint64
-		epoch string
-		want  string // "none" or "all"
-	}{
-		{"the agent's epoch and sequence", seq, epoch, "none"},
-		{"no claim at all", 0, "", "none"},
-		{"another agent's epoch", seq, "another-agents-epoch", "all"},
-		{"another epoch with no sequence", 0, "another-agents-epoch", "all"},
-		{"no epoch with a sequence", seq, "", "all"},
-		{"the agent's epoch and a sequence from the future", seq + 100, epoch, "all"},
-	}
-	for _, c := range cases {
+	for _, c := range []struct{ name, epoch string }{
+		{"the agent's epoch", e.svc.epoch.String()},
+		{"another agent's epoch", "another-agents-epoch"},
+		{"no epoch", ""},
+	} {
 		t.Run(c.name, func(t *testing.T) {
-			n := computed(c.seq, c.epoch)
-			// Two listed paths of one class: a recomputation computes the class
-			// once and serves the second path from it.
-			if c.want == "none" && n != 0 || c.want == "all" && n != 1 {
-				t.Errorf("%d computations, want %s recomputed", n, c.want)
+			res := installedFor(t, e, "plain", loopback(18))
+			if r := e.poll(t, res.GetTopologyVersion().GetSequence(), c.epoch, res.GetPathId()); len(r.GetUpdates()) != 0 {
+				t.Fatalf("nothing changed, yet the poll returned %v", r.GetUpdates())
+			}
+			// Cut xrd18 off without telling the agent's push machinery, so only
+			// the poll can find out.
+			key := e.net.NodeKey["xrd18"]
+			var kept = e.net.Elements[:0:0]
+			for _, el := range e.net.Elements {
+				if l := el.GetLink(); l != nil && (l.LocalNodeKey == key || l.RemoteNodeKey == key) {
+					continue
+				}
+				kept = append(kept, el)
+			}
+			if err := e.net.Graph.Load(e.net.Graph.Sequence()+1, kept); err != nil {
+				t.Fatal(err)
+			}
+			defer func() {
+				if err := e.net.Graph.Load(e.net.Graph.Sequence()+1, e.net.Elements); err != nil {
+					t.Fatal(err)
+				}
+			}()
+			r := e.poll(t, res.GetTopologyVersion().GetSequence(), c.epoch, res.GetPathId())
+			if len(r.GetUpdates()) != 1 || r.GetUpdates()[0].GetKind() != endpointpb.UpdateKind_UPDATE_KIND_WITHDRAW {
+				t.Errorf("a path with no route left: %v", r.GetUpdates())
 			}
 		})
 	}
@@ -116,47 +113,62 @@ func TestAPollWithATooLongEpochIsRefused(t *testing.T) {
 	}
 }
 
-// A replayed path is kept without being recomputed only when it comes from
-// this agent's epoch.
-func TestAReplayedPathFromAnotherEpochIsRecomputed(t *testing.T) {
+// A replayed path from another epoch is rechecked against the agent's current
+// answer, as any other: kept if it is still right, replaced if it is not.
+func TestAReplayFromAnotherEpochIsCheckedAgainstTheCurrentAnswer(t *testing.T) {
 	e := epochEnv(t)
-	first := installedFor(t, e, "plain", loopback(18))
-	second := installedFor(t, e, "plain", loopback(18))
-	third := installedFor(t, e, "plain", loopback(18))
+	right := installedFor(t, e, "plain", loopback(18))
+	wrong := installedFor(t, e, "plain", loopback(18))
+	other := installedFor(t, e, "plain", loopback(17))
 	e.boot() // a new agent, a new epoch, the same graph and no leases
-	epoch := e.svc.epoch.String()
-	if epoch == first.GetTopologyVersion().GetEpoch() {
+	if e.svc.epoch.String() == right.GetTopologyVersion().GetEpoch() {
 		t.Fatal("a restarted agent has the old epoch")
 	}
-	installedAt := func(r *commonpb.PathResult, epoch string) *endpointpb.InstalledPath {
-		ip := installed(r)
-		ip.TopologyEpoch = epoch
-		return ip
-	}
-	// Warm the class, so what the replays cost is only what they recompute.
-	installedFor(t, e, "plain", loopback(18))
+	ipRight, ipWrong := installed(right), installed(wrong)
+	ipRight.TopologyEpoch, ipWrong.TopologyEpoch = "the-epoch-of-a-dead-agent", "the-epoch-of-a-dead-agent"
+	// The endpoint's instructions for this one are those of another destination.
+	ipWrong.Instructions = other.GetPrimary()
 
-	replay := func(ip *endpointpb.InstalledPath) uint64 {
-		t.Helper()
+	cl := e.dial(t, hostToken)
+	cl.send(&endpointpb.SessionRequest{Payload: &endpointpb.SessionRequest_Hello{Hello: hello(1)}})
+	cl.recv(t)
+	rr := cl.replay(t, ipRight, ipWrong)
+	if len(rr.GetKeptPathIds()) != 1 || rr.GetKeptPathIds()[0] != right.GetPathId() {
+		t.Errorf("kept %v, want only the path that is still right", rr.GetKeptPathIds())
+	}
+	if len(rr.GetUpdates()) != 1 || rr.GetUpdates()[0].GetPathId() != wrong.GetPathId() ||
+		rr.GetUpdates()[0].GetKind() != endpointpb.UpdateKind_UPDATE_KIND_REPLACE {
+		t.Errorf("updates %v, want a replacement for the path whose instructions differ", rr.GetUpdates())
+	}
+	if rep := rr.GetUpdates()[0].GetReplacement(); rep.GetTopologyVersion().GetEpoch() != e.svc.epoch.String() {
+		t.Errorf("the replacement carries epoch %q", rep.GetTopologyVersion().GetEpoch())
+	}
+}
+
+// Many endpoints failing over at once, all with a dead agent's epoch, make the
+// agent compute each class once in total: the cache is the agent's own state
+// and serves whatever the clients claim.
+func TestFailoverWithAForeignEpochComputesEachClassOnce(t *testing.T) {
+	e := epochEnv(t)
+	const sessions = 20
+	var held []*commonpb.PathResult
+	for range sessions {
+		held = append(held, installedFor(t, e, "plain", loopback(18)))
+	}
+	e.boot() // the dead agent is replaced by a new one with a cold cache
+	before := e.svc.computations.Load()
+	for _, r := range held {
+		ip := installed(r)
+		ip.TopologyEpoch = "the-epoch-of-a-dead-agent"
 		cl := e.dial(t, hostToken)
 		cl.send(&endpointpb.SessionRequest{Payload: &endpointpb.SessionRequest_Hello{Hello: hello(1)}})
 		cl.recv(t)
-		before := e.svc.computations.Load()
-		rr := cl.replay(t, ip)
-		if len(rr.GetKeptPathIds()) != 1 {
-			t.Fatalf("replay %v: the path should be kept, it is still right", rr)
+		if rr := cl.replay(t, ip); len(rr.GetKeptPathIds()) != 1 {
+			t.Fatalf("replay %v", rr)
 		}
-		return e.svc.computations.Load() - before
 	}
-	if n := replay(installedAt(first, epoch)); n != 0 {
-		t.Errorf("a path from the agent's own epoch was recomputed (%d computations)", n)
-	}
-	if n := replay(installedAt(second, "the-epoch-of-a-dead-agent")); n != 1 {
-		t.Errorf("a path from another epoch: %d computations, want it recomputed", n)
-	}
-	// An older endpoint echoes no epoch: the sequence is not trusted.
-	if n := replay(installedAt(third, "")); n != 1 {
-		t.Errorf("a path with a sequence and no epoch: %d computations, want it recomputed", n)
+	if n := e.svc.computations.Load() - before; n != 1 {
+		t.Errorf("%d computations for %d replays of one class, want 1", n, sessions)
 	}
 }
 

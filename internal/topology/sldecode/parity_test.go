@@ -10,14 +10,12 @@ import (
 	"strings"
 	"testing"
 
-	"google.golang.org/protobuf/encoding/protojson"
-	"google.golang.org/protobuf/proto"
-
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/dataset"
 	"github.com/segmentrouting/ddte/internal/slapi"
 	"github.com/segmentrouting/ddte/internal/topology"
 	"github.com/segmentrouting/ddte/internal/topology/gobmp"
+	"github.com/segmentrouting/ddte/internal/topology/parity"
 )
 
 // gobmpElements normalizes a GoBMP dataset with the platform's decoder.
@@ -53,87 +51,27 @@ func slElements(t *testing.T, path, router string) []*topologypb.Element {
 	return p.d.Elements()
 }
 
-func keyOf(e *topologypb.Element) string {
-	switch k := e.GetKind().(type) {
-	case *topologypb.Element_Node:
-		return "node " + k.Node.Key
-	case *topologypb.Element_Link:
-		return "link " + k.Link.Key
-	case *topologypb.Element_Prefix:
-		return "prefix " + k.Prefix.Key
-	case *topologypb.Element_PrefixAdvertisement:
-		return "advert " + k.PrefixAdvertisement.Key
-	case *topologypb.Element_BgpNode:
-		return "bgpnode " + k.BgpNode.Key
-	case *topologypb.Element_BgpPeeringLink:
-		return "peering " + k.BgpPeeringLink.Key
-	}
-	return "?"
-}
-
 func index(els []*topologypb.Element) map[string]*topologypb.Element {
 	m := map[string]*topologypb.Element{}
 	for _, e := range els {
-		m[keyOf(e)] = e
+		m[parity.Key(e)] = e
 	}
 	return m
 }
 
-// view keeps the fields path computation reads, per the item 1a parity
-// decision, and drops the rest. It returns a canonical JSON string.
-func view(t *testing.T, e *topologypb.Element) string {
+// view is parity.View for a test.
+func view(t testing.TB, e *topologypb.Element) string {
 	t.Helper()
-	var m proto.Message
-	switch k := e.GetKind().(type) {
-	case *topologypb.Element_Node:
-		n := proto.Clone(k.Node).(*topologypb.Node)
-		m = n
-	case *topologypb.Element_Link:
-		l := proto.Clone(k.Link).(*topologypb.Link)
-		// Not compared: the addresses, which only the platform's decoder reads
-		// per family, and the legacy admin group (the Service Layer has only
-		// the extended one). The effective affinity is compared instead.
-		l.LocalIp, l.RemoteIp = "", ""
-		for _, a := range l.ApplicationAttributes {
-			a.AdminGroup = nil
-		}
-		// GoBMP leaves out a zero delay variation and the Service Layer sends
-		// the zero; as nothing reads the variation, absent and zero compare
-		// equal.
-		if l.DelayVariationUs == nil {
-			zero := uint32(0)
-			l.DelayVariationUs = &zero
-		}
-		m = l
-	case *topologypb.Element_Prefix:
-		m = k.Prefix
-	case *topologypb.Element_PrefixAdvertisement:
-		a := proto.Clone(k.PrefixAdvertisement).(*topologypb.PrefixAdvertisement)
-		// The same for a zero prefix metric (a loopback's, for one).
-		if a.Metric == nil {
-			zero := uint32(0)
-			a.Metric = &zero
-		}
-		m = a
-	case *topologypb.Element_BgpNode:
-		m = k.BgpNode
-	case *topologypb.Element_BgpPeeringLink:
-		// The peering link of a session that BMP reports has the session as a
-		// source, and the Service Layer has no sessions.
-		p := proto.Clone(k.BgpPeeringLink).(*topologypb.BgpPeeringLink)
-		p.Sources = nil
-		m = p
-	}
-	raw, err := protojson.Marshal(m)
+	v, err := parity.View(e)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return normalizeJSON(t, raw)
+	return v
 }
 
-// TestParityWithGoBMP compares what the two decoders give for the same lab at
-// the same hour: srv6-labs-22's GoBMP recording and the Service Layer capture
-// taken within two hours of it.
+// keyOf is parity.Key.
+func keyOf(e *topologypb.Element) string { return parity.Key(e) }
+
 func TestParityWithGoBMP(t *testing.T) {
 	gb := index(gobmpElements(t, "srv6-labs-22"))
 	sle := index(slElements(t, "srv6-labs-22/slapi/capture-2026-12-22.jsonl", "xrd25"))

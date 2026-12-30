@@ -30,6 +30,7 @@ import (
 	"github.com/segmentrouting/ddte/internal/mtls"
 	"github.com/segmentrouting/ddte/internal/runner"
 	"github.com/segmentrouting/ddte/internal/teagent/feed"
+	"github.com/segmentrouting/ddte/internal/teagent/slfeed"
 	"github.com/segmentrouting/ddte/pkg/graph"
 )
 
@@ -68,9 +69,10 @@ type AgentConfig struct {
 	// AllowNonLoopback lets dev mode listen beyond loopback. Static tokens
 	// cross the network in clear text, so this is for lab use only.
 	AllowNonLoopback bool `yaml:"allow-non-loopback"`
-	// Platform is the address of ddte-platform. Empty, with PlatformAttributes
-	// off, starts the agent with no platform: it has no topology feed of its
-	// own then, and stays not ready until another feed supplies one.
+	// Platform is the address of ddte-platform. It is empty by default: with no
+	// platform the agent has no platform connection, takes no platform token, and
+	// its topology comes from another feed (the Service Layer), staying not ready
+	// until one delivers.
 	Platform string `yaml:"platform"`
 	// PlatformToken is read from TokenEnv, never from a flag or a file.
 	PlatformToken string `yaml:"-"`
@@ -101,6 +103,32 @@ type AgentConfig struct {
 	// AttributePoll is how often the platform's attribute registry is read
 	// (default 30 s).
 	AttributePoll time.Duration `yaml:"attribute-poll"`
+	// SLRouters (NAME=ADDR, repeatable) turn on the Service Layer topology
+	// feed: one subscription per router, each its own source, and the agent
+	// needs no platform for its topology. SLDomains (NAME=ID) override a
+	// router's domain ID. SLTLSCA, SLTLSCert and SLTLSKey secure the connection
+	// to the routers, SLSkipVerify accepts any router certificate and
+	// SLInsecure is plaintext; the last two are for labs. SLResubscribe (default
+	// 15 minutes), SLHoldDown (30 seconds) and SLKeepalive (5 minutes) tune the
+	// feed. The router login is in the environment (slfeed.UsernameEnv and
+	// PasswordEnv, and a per-router override), never here.
+	SLRouters     []string      `yaml:"sl-router"`
+	SLDomains     []string      `yaml:"sl-domain"`
+	SLTLSCA       string        `yaml:"sl-tls-ca"`
+	SLTLSCert     string        `yaml:"sl-tls-cert"`
+	SLTLSKey      string        `yaml:"sl-tls-key"`
+	SLSkipVerify  bool          `yaml:"sl-tls-skip-verify"`
+	SLInsecure    bool          `yaml:"sl-insecure"`
+	SLResubscribe time.Duration `yaml:"sl-resubscribe"`
+	SLHoldDown    time.Duration `yaml:"sl-hold-down"`
+	SLKeepalive   time.Duration `yaml:"sl-keepalive"`
+	// SLFeed is the feed's configuration, built from the settings above and the
+	// environment by ParseConfig; a test may set it directly.
+	SLFeed *slfeed.Config `yaml:"-"`
+	// TopologyDump is where the agent writes its topology on SIGUSR1, for the
+	// live check that compares it with the platform's. Dev mode only; the file
+	// is readable by its owner alone.
+	TopologyDump string `yaml:"topology-dump"`
 	// The rest tune the session layer; see Config.
 	LeaseDuration         time.Duration `yaml:"lease-duration"`
 	RenewInterval         time.Duration `yaml:"renew-interval"`
@@ -114,8 +142,13 @@ type AgentConfig struct {
 // ParseConfig builds an AgentConfig from arguments, environment and an
 // optional file.
 func ParseConfig(args []string, getenv func(string) string, readFile func(string) ([]byte, error), usageOut io.Writer) (AgentConfig, error) {
-	cfg := AgentConfig{Listen: "127.0.0.1:8444", Platform: "127.0.0.1:8443", Registry: "127.0.0.1:8445",
+	// There is no platform unless one is named: an agent started with no flags
+	// has no platform connection.
+	cfg := AgentConfig{Listen: "127.0.0.1:8444", Registry: "127.0.0.1:8445",
 		TemplatesFile: "ddte-te-agent-templates.pb", PolicyFile: "ddte-te-agent-policy.pb", PlatformAttributes: true, AttributePoll: 30 * time.Second}
+	// Attributes are the platform's, so unless a flag or the environment says
+	// otherwise they are on exactly when a platform is named.
+	attributesSet := false
 	str := func(p *string) func(string) error { return func(v string) error { *p = v; return nil } }
 	dur := func(p *time.Duration) func(string) error {
 		return func(v string) (err error) { *p, err = time.ParseDuration(v); return err }
@@ -141,7 +174,21 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 		{Name: "tls-client-ca", Usage: "CA bundle that verifies endpoints' client certificates", Set: str(&cfg.TLSClientCA)},
 		{Name: "policy-file", Usage: "where to keep the last policy received, so a restart with the registry down decides from it", Set: str(&cfg.PolicyFile)},
 		{Name: "templates-file", Usage: "where to keep the last template set received, so a restart with the registry down serves from it", Set: str(&cfg.TemplatesFile)},
-		{Name: "platform-attributes", Usage: "read the platform's operator attributes (default true); false leaves out templates that name one", Boolean: true, Set: boolean(&cfg.PlatformAttributes)},
+		{Name: "sl-router", Usage: "a router's Service Layer address as NAME=HOST:PORT; repeat for each router (the topology comes from the routers, with no platform)",
+			SetList: func(vs []string) error { cfg.SLRouters = vs; return nil }},
+		{Name: "sl-domain", Usage: "NAME=ID: the domain ID for a router's entries, in place of its instance ID; repeatable",
+			SetList: func(vs []string) error { cfg.SLDomains = vs; return nil }},
+		{Name: "sl-tls-ca", Usage: "CA bundle that verifies the routers' certificates (default: the system roots)", Set: str(&cfg.SLTLSCA)},
+		{Name: "sl-tls-cert", Usage: "the agent's client certificate for the routers", Set: str(&cfg.SLTLSCert)},
+		{Name: "sl-tls-key", Usage: "private key of the agent's client certificate for the routers", Set: str(&cfg.SLTLSKey)},
+		{Name: "sl-tls-skip-verify", Usage: "accept any router certificate (labs only; warned about at startup)", Boolean: true, Set: boolean(&cfg.SLSkipVerify)},
+		{Name: "sl-insecure", Usage: "plaintext to the routers (labs only; off loopback it also needs -allow-non-loopback)", Boolean: true, Set: boolean(&cfg.SLInsecure)},
+		{Name: "sl-resubscribe", Usage: "how often each router's subscription is reopened to sweep what it no longer holds (default 15m)", Set: dur(&cfg.SLResubscribe)},
+		{Name: "sl-hold-down", Usage: "how long a lost router's elements stay (default 30s)", Set: dur(&cfg.SLHoldDown)},
+		{Name: "sl-keepalive", Usage: "gRPC keepalive time toward the routers (default 5m; a router may refuse pings sooner than its policy allows)", Set: dur(&cfg.SLKeepalive)},
+		{Name: "topology-dump", Usage: "dev mode: write the agent's topology to this file on SIGUSR1, for the live check", Set: str(&cfg.TopologyDump)},
+		{Name: "platform-attributes", Usage: "read the platform's operator attributes (default: on when a platform is set); off leaves out templates that name one", Boolean: true,
+			Set: func(v string) error { attributesSet = true; return boolean(&cfg.PlatformAttributes)(v) }},
 		{Name: "attribute-poll", Usage: "how often to read the platform's attribute registry, for example 30s", Set: dur(&cfg.AttributePoll)},
 		{Name: "lease-duration", Usage: "how long a lease lasts without renewal (default 60s)", Set: dur(&cfg.LeaseDuration)},
 		{Name: "renew-interval", Usage: "the renewal interval leases advertise (default 20s)", Set: dur(&cfg.RenewInterval)},
@@ -158,14 +205,36 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 	if err != nil {
 		return cfg, err
 	}
+	if !attributesSet && cfg.Platform == "" {
+		cfg.PlatformAttributes = false
+	}
+	if len(cfg.SLRouters) > 0 {
+		sc, err := cfg.slSettings().Config(getenv, nil)
+		if err != nil {
+			return cfg, err
+		}
+		cfg.SLFeed = &sc
+	}
 	cfg.PlatformToken = getenv(TokenEnv)
 	cfg.RegistryToken = getenv(RegistryTokenEnv)
 	return cfg, cfg.Validate()
 }
 
+// slSettings is the Service Layer feed's part of the configuration.
+func (c AgentConfig) slSettings() slfeed.Settings {
+	return slfeed.Settings{
+		Routers: c.SLRouters, Domains: c.SLDomains, TLSCA: c.SLTLSCA, TLSCert: c.SLTLSCert, TLSKey: c.SLTLSKey,
+		SkipVerify: c.SLSkipVerify, Insecure: c.SLInsecure, AllowNonLoopback: c.AllowNonLoopback,
+		Resubscribe: c.SLResubscribe, HoldDown: c.SLHoldDown, Keepalive: c.SLKeepalive,
+	}
+}
+
 // Validate rejects settings that cannot work or that would expose static
 // tokens by accident.
 func (c AgentConfig) Validate() error {
+	if c.TopologyDump != "" && !c.Dev {
+		return errors.New("topology-dump is for dev mode only: it writes the whole topology to a file")
+	}
 	if c.Platform == "" {
 		if c.PlatformAttributes {
 			return errors.New("platform-attributes needs a platform: set platform, or turn platform-attributes off to run without the platform")
@@ -328,6 +397,16 @@ func RunFeeds(ctx context.Context, lis net.Listener, cfg AgentConfig, readFile f
 		return err
 	}
 	builder := &TopologyBuilder{Graph: g, Epoch: epoch, OnReload: svc.Reloaded, OnChange: svc.Changed, Log: log}
+	if cfg.SLFeed != nil {
+		sc := *cfg.SLFeed
+		sc.Log = log
+		sf, err := slfeed.New(sc)
+		if err != nil {
+			_ = lis.Close()
+			return fmt.Errorf("service layer feed: %w", err)
+		}
+		builder.Feeds = append(builder.Feeds, sf)
+	}
 	builder.Feeds = append(builder.Feeds, feeds...)
 	if conn != nil {
 		builder.Feeds = append(builder.Feeds, &Feed{Client: topologypb.NewTopologyServiceClient(conn), Log: log})
@@ -359,6 +438,12 @@ func RunFeeds(ctx context.Context, lis net.Listener, cfg AgentConfig, readFile f
 	endpointpb.RegisterEndpointServiceServer(srv, svc)
 
 	warnDevConnections(log, cfg, lis.Addr().String())
+	if cfg.SLSkipVerify {
+		log.Warn("the Service Layer connections do not verify the routers' certificates (sl-tls-skip-verify); never use this outside a lab")
+	}
+	if cfg.SLInsecure {
+		log.Warn("the Service Layer connections are plaintext (sl-insecure); never use this outside a lab")
+	}
 	svc.SetWaiting(func() string { return waitingFor(builder, tsync, psync, attrs) })
 	runners := []func(context.Context) error{
 		builder.Run, tsync.Run, psync.Run, svc.Run,
@@ -367,6 +452,9 @@ func RunFeeds(ctx context.Context, lis net.Listener, cfg AgentConfig, readFile f
 	}
 	if attrs != nil {
 		runners = append(runners, attrs.Run)
+	}
+	if cfg.Dev && cfg.TopologyDump != "" {
+		runners = append(runners, func(ctx context.Context) error { return dumpOnSignal(ctx, builder, cfg.TopologyDump, log) })
 	}
 	err = runner.RunAll(ctx, runners)
 	if err != nil {

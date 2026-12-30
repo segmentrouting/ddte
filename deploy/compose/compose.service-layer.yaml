@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DDTE Authors
+#
+# DDTE on its own, with no platform: the registry with its database, and a TE
+# agent whose topology comes straight from the routers' Service Layer. No NATS,
+# no goBMP, no platform and no platform database. The file is separate from
+# compose.yaml so that `docker compose up` there still starts the platform's
+# stack, and it has its own project name, so the two never share volumes.
+#
+#   deploy/dev/gen-dev-config.sh            # once: policy and certificates
+#   export DDTE_SL_ROUTERS=r05=192.0.2.5:57777,r06=192.0.2.6:57777
+#   export DDTE_TE_AGENT_SL_USERNAME=... DDTE_TE_AGENT_SL_PASSWORD=...
+#   docker compose -f deploy/compose/compose.service-layer.yaml up --build -d
+#
+# The routers' login is read from the environment of whoever runs compose, and
+# goes nowhere else: it is in no file here and none that gen-dev-config.sh
+# writes. Without a stand-in (profile fake-routers), name the routers with
+# DDTE_SL_ROUTERS. With it, they are the capture's r05 and r06:
+#
+#   DDTE_SL_ROUTERS=r05=fake-routers:57777,r06=fake-routers:57778 DDTE_SL_INSECURE=true \
+#     docker compose -f deploy/compose/compose.service-layer.yaml --profile fake-routers up --build -d
+#
+# See deploy/compose/README.md.
+
+name: ddte-sl
+
+x-build: &build
+  context: ../..
+  dockerfile: deploy/docker/Dockerfile
+
+services:
+  registry-postgres:
+    image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+    environment:
+      POSTGRES_USER: ddte
+      POSTGRES_DB: ddte
+      POSTGRES_PASSWORD: ${DDTE_REGISTRY_PG_PASSWORD:?run deploy/dev/gen-dev-config.sh first}
+    volumes:
+      - registry-pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ddte -d ddte"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  # With no -platform, the registry checks template attributes against its
+  # built-in fields only.
+  registry:
+    build:
+      <<: *build
+      args: {CMD: ddte-registry}
+    image: ddte/registry:dev
+    depends_on:
+      registry-postgres: {condition: service_healthy}
+    command: ["-listen", "0.0.0.0:8445", "-policy-file", "/etc/ddte/policy.yaml",
+              "-tls-cert", "/certs/registry.pem", "-tls-key", "/certs/registry.key", "-tls-client-ca", "/certs/ca.pem"]
+    environment:
+      DDTE_REGISTRY_POSTGRES_DSN: postgres://ddte:${DDTE_REGISTRY_PG_PASSWORD:?}@registry-postgres:5432/ddte?sslmode=disable
+    volumes:
+      - ./policy.yaml:/etc/ddte/policy.yaml:ro
+      - ./certs:/certs:ro
+    ports:
+      - "127.0.0.1:8445:8445"
+    restart: on-failure
+
+  # No -platform: the agent holds the topology the routers give it, and takes
+  # its intent templates and policy from the registry. It answers UNAVAILABLE
+  # until the first router has sent its whole topology.
+  te-agent:
+    build:
+      <<: *build
+      args: {CMD: ddte-te-agent}
+    image: ddte/te-agent:dev
+    depends_on:
+      - registry
+    command: ["-listen", "0.0.0.0:8444",
+              "-registry", "registry:8445", "-templates-file", "/tmp/ddte-te-agent-templates.pb",
+              "-policy-file", "/tmp/ddte-te-agent-policy.pb",
+              "-registry-tls-ca", "/certs/ca.pem", "-registry-tls-cert", "/certs/agent-client.pem",
+              "-registry-tls-key", "/certs/agent-client.key",
+              "-tls-cert", "/certs/agent-server.pem", "-tls-key", "/certs/agent-server.key",
+              "-tls-client-ca", "/certs/ca.pem"]
+    environment:
+      # The routers, comma-separated NAME=HOST:PORT.
+      DDTE_TE_AGENT_SL_ROUTER: ${DDTE_SL_ROUTERS:?name the routers, as NAME=HOST:PORT,NAME=HOST:PORT}
+      # Verification of the routers' certificates: DDTE_SL_CA_FILE is a CA
+      # file on this host (unset means the system roots). Skipping verification
+      # is for labs, and the agent warns about it at startup. Plaintext is for a
+      # stand-in on this network, and only without a login.
+      DDTE_TE_AGENT_SL_TLS_CA: ${DDTE_SL_CA_FILE:+/sl-ca.pem}
+      DDTE_TE_AGENT_SL_TLS_SKIP_VERIFY: ${DDTE_SL_SKIP_VERIFY:-false}
+      DDTE_TE_AGENT_SL_INSECURE: ${DDTE_SL_INSECURE:-false}
+      DDTE_TE_AGENT_ALLOW_NON_LOOPBACK: ${DDTE_SL_INSECURE:-false}
+      DDTE_TE_AGENT_SL_HOLD_DOWN: ${DDTE_SL_HOLD_DOWN:-30s}
+      # The login, from the environment of whoever runs compose. Unset means
+      # none. A router of its own login sets DDTE_TE_AGENT_SL_<NAME>_USERNAME
+      # and _PASSWORD in the same way.
+      DDTE_TE_AGENT_SL_USERNAME: ${DDTE_TE_AGENT_SL_USERNAME:-}
+      DDTE_TE_AGENT_SL_PASSWORD: ${DDTE_TE_AGENT_SL_PASSWORD:-}
+    volumes:
+      - ./certs:/certs:ro
+      - ${DDTE_SL_CA_FILE:-/dev/null}:/sl-ca.pem:ro
+    ports:
+      - "127.0.0.1:8444:8444"
+    restart: on-failure
+
+  # Stands in for two routers of the 7-node capture, for a test without a
+  # network: each answers a subscription with its first dump.
+  fake-routers:
+    profiles: [fake-routers]
+    build:
+      <<: *build
+      target: replay
+      args: {DIR: lab/tools, CMD: slfake}
+    image: ddte/slfake:dev
+    command: ["-capture", "/datasets/ddte-7-node-xrd/slapi/capture.jsonl", "-allow-non-loopback",
+              "-router", "r05=0.0.0.0:57777", "-router", "r06=0.0.0.0:57778"]
+    restart: on-failure
+
+  ctl:
+    profiles: [tools]
+    build:
+      <<: *build
+      args: {CMD: ddtectl}
+    image: ddte/ctl:dev
+    environment:
+      DDTE_CTL_REGISTRY: registry:8445
+      DDTE_CTL_TLS_CA: /certs/ca.pem
+      DDTE_CTL_TLS_CERT: /certs/operator-client.pem
+      DDTE_CTL_TLS_KEY: /certs/operator-client.key
+      DDTE_CTL_AGENT: te-agent:8444
+      DDTE_CTL_ALLOW_NON_LOOPBACK: "true"
+    volumes:
+      - ./certs:/certs:ro
+
+volumes:
+  registry-pg-data:

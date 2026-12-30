@@ -19,6 +19,7 @@ on:
       - 'lab/datasets/**'
       - 'lab/tools/natscheck/**'
       - 'lab/tools/registrysmoke/**'
+      - 'lab/tools/slfake/**'
       - 'go.mod'
       - '.github/workflows/compose.yml'
   push:
@@ -42,3 +43,5 @@ jobs:
         with:
           go-version-file: go.mod
       - run: deploy/compose/smoke.sh
+      - name: DDTE without the platform, on the Service Layer feed
+        run: deploy/compose/smoke-service-layer.sh

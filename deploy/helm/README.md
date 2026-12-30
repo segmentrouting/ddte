@@ -47,7 +47,27 @@ The notes the install prints say how to read the tokens and reach the platform. 
 
 ## Values
 
-See `ddte/values.yaml`; every value is commented. The ones you will use: `dataset`, `images.*`, `policy.endpoint.*`, `teAgent.replicas`, `persistence.enabled`, `replay.enabled`, `gobmp.enabled`.
+See `ddte/values.yaml`; every value is commented. The ones you will use: `dataset`, `images.*`, `policy.endpoint.*`, `platform.enabled`, `serviceLayer.*`, `teAgent.replicas`, `persistence.enabled`, `replay.enabled`, `gobmp.enabled`.
+
+## Without the platform
+
+`--set platform.enabled=false` leaves out the platform, NATS, the platform's database, goBMP and the replay job. What is left is the registry with its database and the TE agent, whose topology comes from the routers' Service Layer, so `serviceLayer.routers` is required (the chart refuses to render without it). The agent and the registry are started with no `-platform`.
+
+```yaml
+# values-service-layer.yaml
+platform:
+  enabled: false
+serviceLayer:
+  routers:
+    - {name: r05, address: "192.0.2.5:57777"}
+    - {name: r06, address: "192.0.2.6:57777", loginSecret: r06-login}   # its own login
+  login:
+    existingSecret: routers-login      # keys username and password, for the routers without their own
+  tls:
+    caSecret: routers-ca               # ca.crt, to verify the routers
+```
+
+The routers' login is never in the chart's values: make the Secrets yourself (`kubectl create secret generic routers-login --from-literal=username=... --from-literal=password=...`), and the chart passes them to the agent as environment variables from `secretKeyRef`. `serviceLayer.tls.insecure` (plaintext, for a stand-in) is refused together with a login. Also set: `serviceLayer.holdDown` (30s), `serviceLayer.resubscribe` (15m), `serviceLayer.keepalive`, `serviceLayer.tls.clientCert`, `serviceLayer.tls.skipVerify` (labs only), and a router's `domain` to override its domain ID. `deploy/helm/check-service-layer.sh` renders the chart this way and checks it (CI runs it).
 
 ## goBMP (live collection)
 

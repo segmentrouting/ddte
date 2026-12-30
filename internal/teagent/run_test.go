@@ -54,8 +54,31 @@ func TestParseConfig(t *testing.T) {
 	}{
 		{name: "defaults", args: []string{"-dev"}, env: tok,
 			check: func(c AgentConfig) bool {
-				return c.Listen == "127.0.0.1:8444" && c.Platform == "127.0.0.1:8443" && c.AttributePoll == 30*time.Second && c.Registry == "127.0.0.1:8445" && c.PlatformAttributes && c.TemplatesFile == "ddte-te-agent-templates.pb" && c.PolicyFile == "ddte-te-agent-policy.pb" && c.PlatformToken == "dummy-token"
+				return c.Listen == "127.0.0.1:8444" && c.Platform == "" && c.AttributePoll == 30*time.Second && c.Registry == "127.0.0.1:8445" && !c.PlatformAttributes && c.TemplatesFile == "ddte-te-agent-templates.pb" && c.PolicyFile == "ddte-te-agent-policy.pb" && c.PlatformToken == "dummy-token"
 			}},
+		{name: "naming a platform turns its attributes on", args: []string{"-dev", "-platform", "p:1"}, env: tok,
+			check: func(c AgentConfig) bool {
+				return c.Platform == "p:1" && c.PlatformAttributes && c.PlatformToken == "dummy-token"
+			}},
+		{name: "a platform with attributes off", args: []string{"-dev", "-platform", "p:1", "-platform-attributes=false"}, env: tok,
+			check: func(c AgentConfig) bool { return c.Platform == "p:1" && !c.PlatformAttributes }},
+		{name: "attributes without a platform", args: []string{"-dev", "-platform-attributes"}, env: tok, wantErr: "platform-attributes needs a platform"},
+		{name: "no platform needs no platform token", args: []string{"-dev"}, env: map[string]string{RegistryTokenEnv: "x"},
+			check: func(c AgentConfig) bool { return c.Platform == "" && c.PlatformToken == "" }},
+		{name: "service layer routers from flags", args: []string{"-dev", "-sl-router", "r05=127.0.0.1:57777", "-sl-router", "r06=127.0.0.1:57778", "-sl-tls-skip-verify", "-sl-hold-down", "45s", "-sl-domain", "r05=7"},
+			env: map[string]string{RegistryTokenEnv: "x", "DDTE_TE_AGENT_SL_USERNAME": "lab", "DDTE_TE_AGENT_SL_PASSWORD": "pw"},
+			check: func(c AgentConfig) bool {
+				f := c.SLFeed
+				return f != nil && len(f.Routers) == 2 && f.HoldDown == 45*time.Second && f.Routers[0].Username == "lab" && f.Routers[0].Domain != nil && *f.Routers[0].Domain == 7 && f.Routers[1].Domain == nil
+			}},
+		{name: "service layer routers from the environment", args: []string{"-dev"},
+			env:   map[string]string{RegistryTokenEnv: "x", "DDTE_TE_AGENT_SL_ROUTER": "r05=127.0.0.1:1,r06=127.0.0.1:2", "DDTE_TE_AGENT_SL_INSECURE": "true"},
+			check: func(c AgentConfig) bool { return c.SLFeed != nil && len(c.SLFeed.Routers) == 2 }},
+		{name: "no service layer routers, no feed", args: []string{"-dev"}, env: tok, check: func(c AgentConfig) bool { return c.SLFeed == nil }},
+		{name: "a bad service layer router", args: []string{"-dev", "-sl-router", "r05"}, env: tok, wantErr: "NAME=HOST:PORT"},
+		{name: "plaintext off loopback needs allow-non-loopback", args: []string{"-dev", "-sl-router", "r05=192.0.2.5:57777", "-sl-insecure"}, env: tok, wantErr: "allow-non-loopback"},
+		{name: "the dump is for dev mode only", args: []string{"-topology-dump", "/tmp/x.json"}, env: tok, wantErr: "dev"},
+		{name: "the dump in dev mode", args: []string{"-dev", "-topology-dump", "/tmp/x.json"}, env: tok, check: func(c AgentConfig) bool { return c.TopologyDump == "/tmp/x.json" }},
 		{name: "flag beats environment beats file", args: []string{"-config", "c.yaml", "-platform", "flag:1"},
 			env:  merge(map[string]string{"DDTE_TE_AGENT_PLATFORM": "env:2", "DDTE_TE_AGENT_ATTRIBUTE_POLL": "5s", "DDTE_TE_AGENT_DEV": "true"}),
 			file: "platform: file:3\nattribute-poll: 1s\nlease-duration: 2m\nregistry: reg:9\n",
@@ -70,7 +93,7 @@ func TestParseConfig(t *testing.T) {
 		{name: "mTLS outside dev mode, non-loopback", args: []string{"-listen", "0.0.0.0:9", "-registry-tls-ca", "ca", "-registry-tls-cert", "c", "-registry-tls-key", "k", "-tls-client-ca", "ca", "-tls-cert", "c", "-tls-key", "k"},
 			env: map[string]string{TokenEnv: "x"}, check: func(c AgentConfig) bool { return !c.Dev && c.listenFiles().Complete() && c.Listen == "0.0.0.0:9" }},
 		{name: "no policy file", args: []string{"-dev", "-policy-file", ""}, env: tok, wantErr: "policy-file is required"},
-		{name: "no token", args: []string{"-dev"}, env: map[string]string{RegistryTokenEnv: "x"}, wantErr: TokenEnv},
+		{name: "no token", args: []string{"-dev", "-platform", "p:1"}, env: map[string]string{RegistryTokenEnv: "x"}, wantErr: TokenEnv},
 		{name: "no registry credential", args: []string{"-dev"}, env: map[string]string{TokenEnv: "x"}, wantErr: RegistryTokenEnv},
 		{name: "a registry certificate needs no registry token", args: []string{"-dev", "-registry-tls-ca", "ca", "-registry-tls-cert", "c", "-registry-tls-key", "k"},
 			env: map[string]string{TokenEnv: "x"}, check: func(c AgentConfig) bool { return c.registryFiles().Complete() }},
@@ -180,6 +203,20 @@ func startPlatform(t *testing.T, nt *datasettest.Net, names []string, withAttrib
 // templates to every watcher.
 func startRegistry(t *testing.T, names []string) string {
 	t.Helper()
+	var ts []*registrypb.IntentTemplate
+	for _, n := range names {
+		ts = append(ts, &registrypb.IntentTemplate{Name: n})
+	}
+	return startRegistryWith(t, ts)
+}
+
+// startRegistryWith is startRegistry for templates that carry more than a name.
+func startRegistryWith(t *testing.T, templates []*registrypb.IntentTemplate) string {
+	t.Helper()
+	var names []string
+	for _, tpl := range templates {
+		names = append(names, tpl.GetName())
+	}
 	reg := newFakeRegistry()
 	srv := grpc.NewServer()
 	registrypb.RegisterIntentTemplateServiceServer(srv, reg)
@@ -194,7 +231,7 @@ func startRegistry(t *testing.T, names []string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reg.msgs <- set(1, names...)
+	reg.msgs <- &registrypb.WatchTemplatesResponse{Version: 1, IntentTemplates: templates}
 	done := make(chan struct{})
 	go func() { defer close(done); _ = srv.Serve(lis) }()
 	t.Cleanup(func() { srv.Stop(); <-done })

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The DDTE Authors
+{{- if .Values.platform.enabled }}
 {{- $n := include "ddte.name" . }}
 apiVersion: v1
 kind: Service
@@ -60,3 +61,4 @@ spec:
         {{- end }}
         resources: {requests: {storage: {{ .Values.persistence.natsSize }}}}
   {{- end }}
+{{- end }}
