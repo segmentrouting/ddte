@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"google.golang.org/protobuf/proto"
@@ -35,6 +36,8 @@ type Normalizer struct {
 	// Raw state.
 	nodes         map[string]*nodeState
 	links         map[string]map[int]*lsLink // link key -> protocol ID -> record
+	linkAddrs     map[string]map[string]bool // link key -> address keys it is indexed under
+	addrLinks     map[string]map[string]bool // address key -> link keys, for deletes without link IDs
 	adverts       map[string]*advertState
 	prefixAdverts map[string]map[string]bool // prefix key -> advert IDs
 	sessions      map[string]*peeringState   // "localIP|remoteIP"
@@ -55,6 +58,11 @@ type Normalizer struct {
 	lastTS  time.Time // timestamp of the last message applied
 
 	batchBase map[string]*built // state at Begin, nil outside a batch
+
+	topic string // topic of the message being applied, for logs and counts
+
+	mu     sync.Mutex
+	counts map[string]uint64 // "topic/reason" -> messages left out
 }
 
 type built struct {
@@ -94,6 +102,9 @@ func New(log *slog.Logger) *Normalizer {
 		log:           log,
 		nodes:         map[string]*nodeState{},
 		links:         map[string]map[int]*lsLink{},
+		linkAddrs:     map[string]map[string]bool{},
+		addrLinks:     map[string]map[string]bool{},
+		counts:        map[string]uint64{},
 		adverts:       map[string]*advertState{},
 		prefixAdverts: map[string]map[string]bool{},
 		sessions:      map[string]*peeringState{},
@@ -112,13 +123,47 @@ func New(log *slog.Logger) *Normalizer {
 
 var _ topology.Adapter = (*Normalizer)(nil)
 
+// Reasons a message is left out, as they appear in logs and in Counts.
+const (
+	reasonUnhandledTopic = "unhandled_topic"
+	reasonNotIGP         = "not_igp"
+	reasonBGPNode        = "bgp_node"
+	reasonRejected       = "rejected"
+	reasonNoMatch        = "delete_matches_nothing"
+	reasonAmbiguous      = "delete_matches_several"
+)
+
+// Counts returns how many messages were left out, keyed "topic/reason": ones
+// the adapter ignores by design, ones it rejects as malformed, and deletes it
+// could not match to exactly one stored record. The Normalizer is otherwise
+// used from one goroutine; this is safe to call from another.
+func (n *Normalizer) Counts() map[string]uint64 {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	out := make(map[string]uint64, len(n.counts))
+	for k, v := range n.counts {
+		out[k] = v
+	}
+	return out
+}
+
+// skip counts a message left out and logs why at debug. Payloads are not
+// logged: a topic and a reason are enough to see what was dropped.
+func (n *Normalizer) skip(reason string, args ...any) {
+	n.mu.Lock()
+	n.counts[n.topic+"/"+reason]++
+	n.mu.Unlock()
+	n.log.Debug("topology message left out", append([]any{"topic", n.topic, "reason", reason}, args...)...)
+}
+
 // Apply processes one GoBMP message. Topics the adapter does not handle yet
-// (unicast and VPN prefixes) are ignored without error.
+// (unicast and VPN prefixes) are ignored without error, and counted.
 func (n *Normalizer) Apply(m topology.Message) ([]topology.Change, error) {
 	var (
 		h   header
 		err error
 	)
+	n.topic = m.Topic
 	switch m.Topic {
 	case "ls_node":
 		h, err = apply(m.Payload, n.applyNode)
@@ -131,9 +176,11 @@ func (n *Normalizer) Apply(m topology.Message) ([]topology.Change, error) {
 	case "peer":
 		h, err = apply(m.Payload, n.applyPeer)
 	default:
+		n.skip(reasonUnhandledTopic)
 		return nil, nil
 	}
 	if err != nil {
+		n.skip(reasonRejected, "error", err)
 		return nil, fmt.Errorf("%s: %w", m.Topic, err)
 	}
 	var ts time.Time
@@ -268,7 +315,8 @@ func (n *Normalizer) applyNode(r *lsNode) error {
 		return errors.New("igp_router_id is required")
 	}
 	if r.ProtocolID == protoBGP {
-		return nil // BGP-LS records of protocol BGP are not IGP routers
+		n.skip(reasonBGPNode) // BGP-LS records of protocol BGP are not IGP routers
+		return nil
 	}
 	key := topology.NodeKey(r.DomainID, r.IGPRouterID)
 	ns := n.nodeState(key)
@@ -292,13 +340,39 @@ func (n *Normalizer) applySID(r *lsSID) error {
 	// level withdraws its own, so the protocol is part of the identity.
 	id := fmt.Sprintf("%d|%s|%v", r.ProtocolID, r.SID, []uint32(r.MTID))
 	if r.deleted() {
-		delete(ns.sids, id)
+		if _, ok := ns.sids[id]; ok {
+			delete(ns.sids, id)
+		} else if len(r.MTID) == 0 {
+			n.deleteSIDAnyMT(ns, r)
+		} else {
+			n.skip(reasonNoMatch, "sid", r.SID)
+		}
 	} else {
 		ns.sids[id] = r
 	}
 	n.dropIfEmpty(key)
 	n.markDirty("node/" + key)
 	return nil
+}
+
+// deleteSIDAnyMT handles a SID del that names no MT: it removes the one stored
+// SID with the same protocol and address, whatever its MT. Two of them, or
+// none, is counted and left alone.
+func (n *Normalizer) deleteSIDAnyMT(ns *nodeState, r *lsSID) {
+	var found []string
+	for id, s := range ns.sids {
+		if s.ProtocolID == r.ProtocolID && s.SID == r.SID {
+			found = append(found, id)
+		}
+	}
+	switch len(found) {
+	case 1:
+		delete(ns.sids, found[0])
+	case 0:
+		n.skip(reasonNoMatch, "sid", r.SID)
+	default:
+		n.skip(reasonAmbiguous, "sid", r.SID, "candidates", len(found))
+	}
 }
 
 func (n *Normalizer) nodeState(key string) *nodeState {
@@ -321,7 +395,8 @@ func (n *Normalizer) applyLink(r *lsLink) error {
 		return n.applyEPE(r)
 	}
 	if protocolOf(r.ProtocolID) == topologypb.Protocol_PROTOCOL_UNSPECIFIED {
-		return nil // direct and static links are not IGP adjacencies
+		n.skip(reasonNotIGP) // direct and static links are not IGP adjacencies
+		return nil
 	}
 	if r.IGPRouterID == "" || r.RemoteIGPRouterID == "" {
 		return errors.New("igp_router_id and remote_igp_router_id are required")
@@ -333,21 +408,92 @@ func (n *Normalizer) applyLink(r *lsLink) error {
 		return errors.New("a link needs a remote link ID or remote IP")
 	}
 	key := linkKey(r)
-	recs := n.links[key]
-	if recs == nil {
-		recs = map[int]*lsLink{}
-		n.links[key] = recs
-	}
 	if r.deleted() {
-		delete(recs, r.ProtocolID)
-		if len(recs) == 0 {
-			delete(n.links, key)
+		if _, ok := n.links[key][r.ProtocolID]; !ok && (r.LocalLinkID == nil || r.RemoteLinkID == nil) {
+			// GoBMP's del carries the interface addresses but not the link IDs
+			// its add had, so the key above names no stored link. Find the one
+			// link with the same nodes and addresses instead.
+			k, ok := n.linkByAddresses(r)
+			if !ok {
+				return nil
+			}
+			key = k
 		}
+		n.removeLink(key, r.ProtocolID)
 	} else {
+		recs := n.links[key]
+		if recs == nil {
+			recs = map[int]*lsLink{}
+			n.links[key] = recs
+		}
 		recs[r.ProtocolID] = r
+		n.indexLink(key)
 	}
 	n.markDirty("link/" + key)
 	return nil
+}
+
+func (n *Normalizer) removeLink(key string, protocolID int) {
+	recs := n.links[key]
+	delete(recs, protocolID)
+	if len(recs) == 0 {
+		delete(n.links, key)
+	}
+	n.indexLink(key)
+}
+
+// addrKey names a link by its nodes and interface addresses, which an add and
+// its del both carry.
+func addrKey(r *lsLink) string {
+	return fmt.Sprintf("%d|%d|%s|%s|%s|%s", r.DomainID, mtOf(r.MTID), r.IGPRouterID, r.RemoteIGPRouterID, r.LocalIP, r.RemoteIP)
+}
+
+// indexLink brings the address index in step with the records stored under a
+// link key. Level 1 and Level 2 records of one link may differ in addresses
+// only if the router changed them, so the index is rebuilt from what is held.
+func (n *Normalizer) indexLink(key string) {
+	for a := range n.linkAddrs[key] {
+		delete(n.addrLinks[a], key)
+		if len(n.addrLinks[a]) == 0 {
+			delete(n.addrLinks, a)
+		}
+	}
+	delete(n.linkAddrs, key)
+	for _, r := range n.links[key] {
+		if r.LocalIP == "" || r.RemoteIP == "" {
+			continue
+		}
+		a := addrKey(r)
+		if n.linkAddrs[key] == nil {
+			n.linkAddrs[key] = map[string]bool{}
+		}
+		n.linkAddrs[key][a] = true
+		if n.addrLinks[a] == nil {
+			n.addrLinks[a] = map[string]bool{}
+		}
+		n.addrLinks[a][key] = true
+	}
+}
+
+// linkByAddresses finds the one stored link a delete without link IDs names.
+// No match, or more than one, is counted and left alone: removing a guessed
+// link would take a live adjacency out of the topology.
+func (n *Normalizer) linkByAddresses(r *lsLink) (string, bool) {
+	var found []string
+	for k := range n.addrLinks[addrKey(r)] {
+		if _, ok := n.links[k][r.ProtocolID]; ok {
+			found = append(found, k)
+		}
+	}
+	switch len(found) {
+	case 1:
+		return found[0], true
+	case 0:
+		n.skip(reasonNoMatch, "local_ip", r.LocalIP, "remote_ip", r.RemoteIP)
+	default:
+		n.skip(reasonAmbiguous, "local_ip", r.LocalIP, "remote_ip", r.RemoteIP, "candidates", len(found))
+	}
+	return "", false
 }
 
 func linkKey(r *lsLink) string {
@@ -459,6 +605,7 @@ func (ps *peeringState) bgpKeys(n *Normalizer) []string {
 
 func (n *Normalizer) applyPrefix(r *lsPrefix) error {
 	if protocolOf(r.ProtocolID) == topologypb.Protocol_PROTOCOL_UNSPECIFIED {
+		n.skip(reasonNotIGP)
 		return nil
 	}
 	if r.IGPRouterID == "" || r.Prefix == "" {
