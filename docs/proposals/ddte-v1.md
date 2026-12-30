@@ -8,7 +8,7 @@ The DDTE features the HLD assigns to v1.0, on top of the v0.1 single-destination
 
 ## Depends on
 
-Items 19 and 20 (API and `ddte-registry`); 8 (solvers); 7 (southbound push, for binding SIDs on IOS XR headends); 1a and 24 (the agent's topology feed); the encoder (WP4).
+Items 19 and 20 (the API and `ddte-registry`, both built); 8 (solvers); 7 (southbound push, for binding SIDs on IOS XR headends); 1a and 24 (the agent's topology feed); the encoder (WP4).
 
 ## Acceptance criteria
 

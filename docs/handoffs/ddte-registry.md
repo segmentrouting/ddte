@@ -15,7 +15,7 @@
 | 6 | The basic policy: `internal/policy` (the decision code, DDTE's), the registry's `WatchPolicy` and role table, mTLS on the registry and on the agent's Endpoint API, and the agent deciding from its own copy (`internal/teagent/policy.go`) |
 | 7 | `internal/registry/client` and its fake; the registry on its own plain Postgres in Compose and Helm; `lab/tools/registrysmoke`; the CI job "registry (postgres)"; the last template comments removed from the platform |
 
-Per-package notes are in `registry-bandwidth.md`, `registry-streams.md`, `registry-groups.md` and `registry-templates.md` in this directory. Package 6 has no handoff of its own: its decisions are rows in `docs/decisions.md`, and `CHANGELOG.md` describes both its parts.
+Per-package notes are in `registry-bandwidth.md`, `registry-streams.md`, `registry-groups.md` and `registry-templates.md` in `docs/archive/handoffs/`. Package 6 has no handoff of its own: its decisions are rows in `docs/decisions.md`, and `CHANGELOG.md` describes both its parts.
 
 ## The client (package 7)
 

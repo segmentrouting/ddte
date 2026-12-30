@@ -1,6 +1,6 @@
 # Proposal: Deployment and observability
 
-Status: scope only; compose stack and Helm chart exist (v0.1); the rest not started. Roadmap item 13; target release: v1.0 for the `ddte-registry`, `agent-site` and `platform` charts, and high availability packaging, with VictoriaMetrics joining the `platform` chart with telemetry in v1.1; the rest later. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: in progress; the Compose stack and Helm chart exist, with `ddte-registry` on its own Postgres (item 20) and mTLS for the registry and the TE agent; the three charts, high availability packaging and the rest are not started. Roadmap item 13; target release: v1.0 for the `ddte-registry`, `agent-site` and `platform` charts, and high availability packaging, with VictoriaMetrics joining the `platform` chart with telemetry in v1.1; the rest later. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 

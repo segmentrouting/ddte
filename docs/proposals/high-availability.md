@@ -8,7 +8,7 @@ DDTE's failure behavior in `docs/design/deployment.md`, built and tested: TE age
 
 ## Depends on
 
-Items 13, 20 and 24 (a TE agent fed by the recorded feed makes the failure tests independent of routers).
+Items 13 and 24, and `ddte-registry` (item 20, built) (a TE agent fed by the recorded feed makes the failure tests independent of routers).
 
 ## Acceptance criteria
 
