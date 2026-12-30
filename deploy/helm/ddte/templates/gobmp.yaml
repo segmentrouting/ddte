@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The DDTE Authors
-{{- if .Values.gobmp.enabled }}
+{{- if and .Values.platform.enabled .Values.gobmp.enabled }}
 {{- $n := include "ddte.name" . }}
 # goBMP connects to NATS over mutual TLS with its own certificate, from the
 # <release>-gobmp-tls secret (secrets.yaml). NATS limits that certificate to

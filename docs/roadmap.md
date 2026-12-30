@@ -23,7 +23,7 @@ Production DDTE for IOS XR headends, with no platform deployed.
 
 | # | Item (proposal) | For | Status | Depends on |
 | --- | --- | --- | --- | --- |
-| 1a | [Service Layer feed for TE agents](proposals/service-layer-feed.md) | DDTE | In progress: packages 0 to 3 are built (the topology epoch, shared source tracking, the normalizer moved DDTE-side, the Service Layer decoder, the agent's feed interface); package 4, the Service Layer feed in the agent, is in progress; package 5 is not started |  |
+| 1a | [Service Layer feed for TE agents](proposals/service-layer-feed.md) | DDTE | In progress: packages 0 to 3 are built (the topology epoch, shared source tracking, the normalizer moved DDTE-side, the Service Layer decoder, the agent's feed interface); package 4, the Service Layer feed in the agent, is built; the live check on the 7-node XRd lab is pending; package 5 is not started |  |
 | 6 | [XRd lab and nightly conformance](proposals/xrd-lab-nightly.md) | Both | In progress: the 7-node XRd lab is in srv6-labs (`2-use-case-topologies/ddte`); the nightly job is not started |  |
 | 7 | [Southbound push](proposals/southbound-push.md) (IOS XR; SONiC in v1.2) | DDTE | Not started: who asks for a headend's paths (operator intent, or the headend over PCEP) is to be decided first |  |
 | 8 | [Solvers](proposals/solvers.md) | DDTE | Not started |  |

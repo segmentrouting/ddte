@@ -1,6 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The DDTE Authors
 {{- $n := include "ddte.name" . }}
+{{- $sl := .Values.serviceLayer }}
+{{- if and (not .Values.platform.enabled) (not $sl.routers) }}
+{{- fail "platform.enabled=false needs serviceLayer.routers: with no platform the TE agent's topology comes from the routers" }}
+{{- end }}
+{{- $login := $sl.login.existingSecret }}
+{{- range $sl.routers }}{{- if .loginSecret }}{{- $login = .loginSecret }}{{- end }}{{- end }}
+{{- if and $sl.tls.insecure $login }}
+{{- fail "serviceLayer.tls.insecure sends plaintext, and a router login is never sent that way: use TLS, or no login" }}
+{{- end }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -34,8 +43,10 @@ spec:
           args:
             - -listen
             - 0.0.0.0:8444
+            {{- if .Values.platform.enabled }}
             - -platform
             - {{ $n }}-platform:8443
+            {{- end }}
             - -registry
             - {{ $n }}-registry:8445
             - -registry-tls-ca
@@ -54,11 +65,64 @@ spec:
             - /var/lib/ddte/templates.pb
             - -policy-file
             - /var/lib/ddte/policy.pb
+            {{- if .Values.platform.enabled }}
             - -attribute-poll
             - {{ .Values.teAgent.attributePoll }}
+            {{- end }}
+            {{- range $sl.routers }}
+            - -sl-router
+            - {{ printf "%s=%s" .name .address | quote }}
+            {{- if .domain }}
+            - -sl-domain
+            - {{ printf "%s=%v" .name .domain | quote }}
+            {{- end }}
+            {{- end }}
+            {{- if $sl.routers }}
+            - -sl-hold-down
+            - {{ $sl.holdDown | quote }}
+            - -sl-resubscribe
+            - {{ $sl.resubscribe | quote }}
+            {{- if $sl.keepalive }}
+            - -sl-keepalive
+            - {{ $sl.keepalive | quote }}
+            {{- end }}
+            {{- if $sl.tls.insecure }}
+            - -sl-insecure
+            - -allow-non-loopback
+            {{- else if $sl.tls.skipVerify }}
+            - -sl-tls-skip-verify
+            {{- else if $sl.tls.caSecret }}
+            - -sl-tls-ca
+            - /sl-tls/ca.crt
+            {{- end }}
+            {{- if and $sl.tls.caSecret (not $sl.tls.insecure) $sl.tls.clientCert }}
+            - -sl-tls-cert
+            - /sl-tls/tls.crt
+            - -sl-tls-key
+            - /sl-tls/tls.key
+            {{- end }}
+            {{- end }}
           env:
+            {{- if .Values.platform.enabled }}
             - name: DDTE_TE_AGENT_PLATFORM_TOKEN
               valueFrom: {secretKeyRef: {name: {{ $n }}-tokens, key: operator-token}}
+            {{- end }}
+            {{- /* The routers' login comes from a Secret the operator makes; the chart never holds it. */}}
+            {{- with $sl.login.existingSecret }}
+            - name: DDTE_TE_AGENT_SL_USERNAME
+              valueFrom: {secretKeyRef: {name: {{ . | quote }}, key: {{ $sl.login.usernameKey | quote }}}}
+            - name: DDTE_TE_AGENT_SL_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ . | quote }}, key: {{ $sl.login.passwordKey | quote }}}}
+            {{- end }}
+            {{- range $sl.routers }}
+            {{- if .loginSecret }}
+            {{- $up := upper (replace "-" "_" .name) }}
+            - name: DDTE_TE_AGENT_SL_{{ $up }}_USERNAME
+              valueFrom: {secretKeyRef: {name: {{ .loginSecret | quote }}, key: {{ default "username" .usernameKey | quote }}}}
+            - name: DDTE_TE_AGENT_SL_{{ $up }}_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ .loginSecret | quote }}, key: {{ default "password" .passwordKey | quote }}}}
+            {{- end }}
+            {{- end }}
           ports:
             - {name: grpc, containerPort: 8444}
           readinessProbe:
@@ -74,6 +138,9 @@ spec:
             - {name: state, mountPath: /var/lib/ddte}
             - {name: registry-tls, mountPath: /registry-tls, readOnly: true}
             - {name: agent-server-tls, mountPath: /agent-server-tls, readOnly: true}
+            {{- if $sl.tls.caSecret }}
+            - {name: sl-tls, mountPath: /sl-tls, readOnly: true}
+            {{- end }}
           resources: {{- toYaml .Values.resources | nindent 12 }}
       volumes:
         - name: state
@@ -82,3 +149,7 @@ spec:
           secret: {secretName: {{ default (printf "%s-agent-tls" $n) .Values.tls.existingSecrets.agent }}}
         - name: agent-server-tls
           secret: {secretName: {{ default (printf "%s-agent-server-tls" $n) .Values.tls.existingSecrets.agentServer }}}
+        {{- if $sl.tls.caSecret }}
+        - name: sl-tls
+          secret: {secretName: {{ $sl.tls.caSecret | quote }}}
+        {{- end }}

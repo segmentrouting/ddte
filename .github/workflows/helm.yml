@@ -48,4 +48,6 @@ jobs:
       - run: helm lint deploy/helm/ddte
       - name: Lint with the optional parts on
         run: helm lint deploy/helm/ddte --set persistence.enabled=true --set gobmp.enabled=true --set replay.enabled=false
+      - name: The chart without the platform
+        run: deploy/helm/check-service-layer.sh
       - run: deploy/helm/smoke.sh

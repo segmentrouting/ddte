@@ -557,3 +557,28 @@ func TestWithdrawingBothDirectionsNamesEachOnce(t *testing.T) {
 		t.Fatalf("removed = %v", d.Removed)
 	}
 }
+
+func TestElementsAreWhatASnapshotWouldCarry(t *testing.T) {
+	g := graph.New()
+	in := []*topologypb.Element{
+		{Kind: &topologypb.Element_Node{Node: &topologypb.Node{Key: "n2", Name: "b"}}},
+		{Kind: &topologypb.Element_Node{Node: &topologypb.Node{Key: "n1", Name: "a"}}},
+		{Kind: &topologypb.Element_Link{Link: &topologypb.Link{Key: "l1", LocalNodeKey: "n1", RemoteNodeKey: "n2"}}},
+		{Kind: &topologypb.Element_Prefix{Prefix: &topologypb.Prefix{Key: "p1", Prefix: "10.0.0.0", Length: 24}}},
+	}
+	if err := g.Load(5, in); err != nil {
+		t.Fatal(err)
+	}
+	out := g.Elements()
+	if len(out) != 4 || out[0].GetNode().GetKey() != "n1" || out[1].GetNode().GetKey() != "n2" || out[2].GetLink() == nil || out[3].GetPrefix() == nil {
+		t.Fatalf("elements %v", out)
+	}
+	out[0].GetNode().Name = "changed"
+	if g.Elements()[0].GetNode().GetName() != "a" {
+		t.Error("an element handed out aliases the graph's own")
+	}
+	g2 := graph.New()
+	if err := g2.Load(5, out); err != nil || len(g2.Elements()) != 4 {
+		t.Errorf("elements do not load back: %v", err)
+	}
+}

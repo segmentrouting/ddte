@@ -5,6 +5,7 @@
 #
 #   docker build -f deploy/docker/Dockerfile --build-arg CMD=ddte-platform -t ddte-platform .
 #   docker build -f deploy/docker/Dockerfile --build-arg CMD=ddte-replay --target replay -t ddte-replay .
+#   docker build -f deploy/docker/Dockerfile --build-arg DIR=lab/tools --build-arg CMD=slfake --target replay -t slfake .
 #
 # The image holds one static binary on a distroless base and runs as a
 # non-root user. The replay target also carries the datasets under /datasets.
@@ -14,6 +15,8 @@
 
 FROM golang:1.27 AS build
 ARG CMD
+# DIR is where CMD is: cmd for the binaries, lab/tools for the lab's fake routers.
+ARG DIR=cmd
 WORKDIR /src
 # The main module replaces github.com/segmentrouting/ddte/api with ./api, so
 # both go.mod files are needed before the dependencies can be fetched.
@@ -21,7 +24,7 @@ COPY go.mod go.sum ./
 COPY api/go.mod api/go.sum ./api/
 RUN go mod download
 COPY . .
-RUN test -n "$CMD" && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/app ./cmd/${CMD}
+RUN test -n "$CMD" && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/app ./${DIR}/${CMD}
 
 FROM gcr.io/distroless/static-debian12:nonroot AS runtime
 COPY --from=build /out/app /app

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The DDTE Authors
+{{- if .Values.platform.enabled }}
 {{- $n := include "ddte.name" . }}
 apiVersion: v1
 kind: Service
@@ -69,3 +70,4 @@ spec:
           configMap: {name: {{ $n }}-policy}
         - name: certs
           secret: {secretName: {{ $n }}-nats-tls}
+{{- end }}

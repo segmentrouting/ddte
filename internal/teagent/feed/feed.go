@@ -50,3 +50,10 @@ type Sink interface {
 	// down and up inside it is not reported.
 	Changes(changes []*topologypb.TopologyChange) error
 }
+
+// Detailer is what a feed implements to say what it is doing, which the
+// agent shows in its readiness message while it waits for a topology: for
+// example which router has refused its login.
+type Detailer interface {
+	Detail() string
+}

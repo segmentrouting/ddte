@@ -4,7 +4,6 @@
 package sldecode
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -99,19 +98,6 @@ func count(els []*topologypb.Element) tally {
 		}
 	}
 	return t
-}
-
-func normalizeJSON(t testing.TB, raw []byte) string {
-	t.Helper()
-	var v any
-	if err := json.Unmarshal(raw, &v); err != nil {
-		t.Fatal(err)
-	}
-	out, err := json.Marshal(v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(out)
 }
 
 // slapiMsg is a Service Layer message, for the tests that build their own.
