@@ -96,7 +96,7 @@ func TestMTLSRolesFollowTheCertificate(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = ops.Close() }()
-	host, err := dialTLS(lis, pki.Client("host", hostURI), nil)
+	host, err := dialTLS(lis, pki.Client("host", endpointURI), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

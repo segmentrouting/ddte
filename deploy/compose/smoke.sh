@@ -45,9 +45,9 @@ $compose up --build -d
 $compose --profile tools build ctl
 
 ctl() { $compose run --rm -T ctl "$@"; }
-# A host asks the TE agent with its own certificate, whose identity the policy
-# maps to the lab-host principal.
-hostctl() { $compose run --rm -T ctl "$@" --tls-cert /certs/host-client.pem --tls-key /certs/host-client.key; }
+# An endpoint asks the TE agent with its own certificate, whose identity the policy
+# maps to the lab-endpoint principal.
+endpointctl() { $compose run --rm -T ctl "$@" --tls-cert /certs/endpoint-client.pem --tls-key /certs/endpoint-client.key; }
 
 echo "== waiting for the platform to hold the dataset"
 i=0
@@ -66,7 +66,7 @@ ask() {
 	intent_template=$1 want=$2
 	i=0
 	while :; do
-		out=$(hostctl path request 2001:db8:bb::2 --intent-template "$intent_template" --source 2001:db8:aa::2 2>/dev/null || true)
+		out=$(endpointctl path request 2001:db8:bb::2 --intent-template "$intent_template" --source 2001:db8:aa::2 2>/dev/null || true)
 		if echo "$out" | grep -q "Outer destination: $want\$"; then
 			echo "$intent_template -> $want"
 			return 0

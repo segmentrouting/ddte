@@ -20,7 +20,7 @@ The registry serves mTLS only. ddtectl reaches it with the operator certificate 
   kubectl -n {{ .Release.Namespace }} get secret {{ default (printf "%s-operator-tls" .Release.Name) .Values.tls.existingSecrets.operator }} -o jsonpath='{.data.ca\.crt}' | base64 -d > ca.crt
   export DDTE_CTL_TLS_CA=ca.crt DDTE_CTL_TLS_CERT=operator.crt DDTE_CTL_TLS_KEY=operator.key
 
-The TE agent's Endpoint API serves mTLS too. A path request presents the host certificate, which the policy maps to the lab-host principal; take it from the secret {{ default (printf "%s-host-tls" .Release.Name) .Values.tls.existingSecrets.host }} the same way, and pass --tls-ca, --tls-cert and --tls-key to ddtectl path request. The host token (host-token in the tokens secret) works only against an agent run in dev mode without a listener certificate.
+The TE agent's Endpoint API serves mTLS too. A path request presents the endpoint certificate, which the policy maps to the lab-endpoint principal; take it from the secret {{ default (printf "%s-endpoint-tls" .Release.Name) .Values.tls.existingSecrets.endpoint }} the same way, and pass --tls-ca, --tls-cert and --tls-key to ddtectl path request. The endpoint token (endpoint-token in the tokens secret) works only against an agent run in dev mode without a listener certificate.
 
 Or run ddtectl inside the cluster (the smoke test does, with the operator
 certificate mounted from that secret):

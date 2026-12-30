@@ -162,7 +162,7 @@ bin/ddtectl intent-template -h
 Switch to the endpoint's certificate: you are now acting as `h1`. The TE agent maps the certificate to the endpoint in the policy, decides the request from its own copy of the policy, and computes the path.
 
 ```sh
-export DDTE_CTL_TLS_CERT=deploy/compose/certs/host-client.pem DDTE_CTL_TLS_KEY=deploy/compose/certs/host-client.key
+export DDTE_CTL_TLS_CERT=deploy/compose/certs/endpoint-client.pem DDTE_CTL_TLS_KEY=deploy/compose/certs/endpoint-client.key
 ```
 
 Request a path (from `h1` to `h2`)
@@ -296,7 +296,7 @@ The Linux agent (`ddte-agent-linux`) is the endpoint on `h1`. It reads the route
 1. **Check that the TE agent answers the endpoint.** Before involving `h1`, ask as the endpoint with `ddtectl`, as in option 1. This catches a missing intent template or a policy problem before the Linux agent runs:
 
    ```sh
-   export DDTE_CTL_TLS_CERT=deploy/compose/certs/host-client.pem DDTE_CTL_TLS_KEY=deploy/compose/certs/host-client.key
+   export DDTE_CTL_TLS_CERT=deploy/compose/certs/endpoint-client.pem DDTE_CTL_TLS_KEY=deploy/compose/certs/endpoint-client.key
    bin/ddtectl path request fc00:0:107:1::2 --intent-template plain --source fc00:0:101:1::2
    ```
 
@@ -308,12 +308,12 @@ The Linux agent (`ddte-agent-linux`) is the endpoint on `h1`. It reads the route
    CGO_ENABLED=0 go build -o bin/ddte-agent-linux ./cmd/ddte-agent-linux
    ```
 
-3. **Copy the agent and the endpoint's credentials into h1.** `ca.pem` lets the agent verify the TE agent's certificate; `host-client.pem` and `host-client.key` are `h1`'s own certificate and key, which the TE agent maps to the endpoint identity in the policy:
+3. **Copy the agent and the endpoint's credentials into h1.** `ca.pem` lets the agent verify the TE agent's certificate; `endpoint-client.pem` and `endpoint-client.key` are `h1`'s own certificate and key, which the TE agent maps to the endpoint identity in the policy:
 
    ```sh
    docker cp bin/ddte-agent-linux h1:/usr/local/bin/
    docker exec h1 mkdir -p /certs
-   for f in ca.pem host-client.pem host-client.key; do docker cp deploy/compose/certs/$f h1:/certs/; done
+   for f in ca.pem endpoint-client.pem endpoint-client.key; do docker cp deploy/compose/certs/$f h1:/certs/; done
    ```
 
 4. **Let h1 reach the TE agent by name.** The TE agent's certificate is issued for the name `te-agent`, and the agent checks the name it dials against the certificate, so `h1` must dial `te-agent`, not an address. Point the name at the TE agent's address on `mgmt7`:
@@ -342,7 +342,7 @@ The Linux agent (`ddte-agent-linux`) is the endpoint on `h1`. It reads the route
    ```sh
    start_agent() {
      docker exec -d h1 sh -c \
-       "exec ddte-agent-linux -agents te-agent:8444 -tls-ca /certs/ca.pem -tls-cert /certs/host-client.pem -tls-key /certs/host-client.key -routes-file /routes.yaml -source-addresses fc00:0:101:1::2 -endpoint-name h1 >/agent.log 2>&1"
+       "exec ddte-agent-linux -agents te-agent:8444 -tls-ca /certs/ca.pem -tls-cert /certs/endpoint-client.pem -tls-key /certs/endpoint-client.key -routes-file /routes.yaml -source-addresses fc00:0:101:1::2 -endpoint-name h1 >/agent.log 2>&1"
    }
    start_agent; sleep 3
    docker exec h1 cat /agent.log

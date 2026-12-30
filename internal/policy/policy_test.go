@@ -25,7 +25,7 @@ func testPolicy(t *testing.T) *Policy {
 			ID: "host-a", TokenSHA256: HashToken("dummy-host"), Tenant: "acme", Tier: "operator_managed",
 			SecurityGroups: []string{"web"}, IntentTemplates: []string{"low-latency"},
 			DestPrefix: []string{"2001:db8:1::/48", "10.0.0.0/8"}, SrcPrefix: []string{"2001:db8:a::/64"},
-			Certificates: []CertificateSpec{{SANURI: "spiffe://ddte.dev/host/a"}},
+			Certificates: []CertificateSpec{{SANURI: "spiffe://ddte.dev/endpoint/a"}},
 		},
 		{ID: "agent-1", Tenant: "platform", Tier: "operator_managed", Agent: true,
 			Certificates: []CertificateSpec{{SANURI: "spiffe://ddte.dev/te-agent/1"}, {SANDNS: "agent-1.example"}}},
@@ -139,14 +139,14 @@ func TestAuthenticateCertificate(t *testing.T) {
 		want    string
 		wantErr error
 	}{
-		{"a URI SAN", certWith(t, pkix.Name{CommonName: "x"}, []string{"spiffe://ddte.dev/host/a"}), "host-a", nil},
+		{"a URI SAN", certWith(t, pkix.Name{CommonName: "x"}, []string{"spiffe://ddte.dev/endpoint/a"}), "host-a", nil},
 		{"a DNS SAN", certWith(t, pkix.Name{}, nil, "agent-1.example"), "agent-1", nil},
 		{"the subject DN", certWith(t, pkix.Name{CommonName: "ops", Organization: []string{"ddte"}}, nil), "ops", nil},
 		{"two names for the same principal", certWith(t, pkix.Name{}, []string{"spiffe://ddte.dev/te-agent/1"}, "agent-1.example"), "agent-1", nil},
-		{"a name that matches nothing is ignored when another matches", certWith(t, pkix.Name{}, []string{"spiffe://other/x", "spiffe://ddte.dev/host/a"}), "host-a", nil},
-		{"no name matches", certWith(t, pkix.Name{CommonName: "ops"}, []string{"spiffe://ddte.dev/host/other"}), "", ErrCertificateUnknown},
-		{"matching is exact", certWith(t, pkix.Name{}, []string{"spiffe://ddte.dev/host/a/"}), "", ErrCertificateUnknown},
-		{"names of two principals", certWith(t, pkix.Name{}, []string{"spiffe://ddte.dev/host/a", "spiffe://ddte.dev/te-agent/1"}), "", ErrCertificateAmbiguous},
+		{"a name that matches nothing is ignored when another matches", certWith(t, pkix.Name{}, []string{"spiffe://other/x", "spiffe://ddte.dev/endpoint/a"}), "host-a", nil},
+		{"no name matches", certWith(t, pkix.Name{CommonName: "ops"}, []string{"spiffe://ddte.dev/endpoint/other"}), "", ErrCertificateUnknown},
+		{"matching is exact", certWith(t, pkix.Name{}, []string{"spiffe://ddte.dev/endpoint/a/"}), "", ErrCertificateUnknown},
+		{"names of two principals", certWith(t, pkix.Name{}, []string{"spiffe://ddte.dev/endpoint/a", "spiffe://ddte.dev/te-agent/1"}), "", ErrCertificateAmbiguous},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

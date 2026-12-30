@@ -334,7 +334,7 @@ func TestAuthenticatorCredentials(t *testing.T) {
 	holder.set(policyOf(t, 1,
 		policy.PrincipalSpec{ID: "cert-host", Tenant: "acme", Tier: "operator_managed", IntentTemplates: []string{"plain"},
 			DestPrefix: []string{"fc00::/16"}, SrcPrefix: []string{"fc00::/16"},
-			Certificates: []policy.CertificateSpec{{SANURI: "spiffe://ddte.dev/host/cert-host"}}},
+			Certificates: []policy.CertificateSpec{{SANURI: "spiffe://ddte.dev/endpoint/cert-host"}}},
 		policy.PrincipalSpec{ID: "an-agent", Tenant: "ops", Tier: "operator_managed", Agent: true,
 			Certificates: []policy.CertificateSpec{{SANURI: "spiffe://ddte.dev/te-agent/an-agent"}}},
 	))
@@ -397,11 +397,11 @@ func TestAuthenticatorCredentials(t *testing.T) {
 		if got := call(addr, mtls.Files{}, hostToken); got == codes.OK {
 			t.Errorf("dev=%v: a client with no certificate was served", dev)
 		}
-		good := pki.Client("cert-host", "spiffe://ddte.dev/host/cert-host")
+		good := pki.Client("cert-host", "spiffe://ddte.dev/endpoint/cert-host")
 		if got := call(addr, good, ""); got != codes.OK {
 			t.Errorf("dev=%v: a certificate that maps to a principal: %v", dev, got)
 		}
-		stranger := pki.Client("stranger", "spiffe://ddte.dev/host/stranger")
+		stranger := pki.Client("stranger", "spiffe://ddte.dev/endpoint/stranger")
 		if got := call(addr, stranger, ""); got != codes.Unauthenticated {
 			t.Errorf("dev=%v: a certificate that maps to no principal: %v", dev, got)
 		}

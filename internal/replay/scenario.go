@@ -20,7 +20,8 @@ import (
 
 // Scenario is a timed list of events played after the dataset is loaded. The
 // export holds only "add" messages, so a link going down has to be made: the
-// event republishes the recorded message with its action changed to "del".
+// event republishes the recorded message with its action changed to "del",
+// and for a link without its link IDs, as GoBMP's withdrawal has none.
 //
 // File format (YAML):
 //
@@ -129,7 +130,12 @@ func (r *Replayer) playEvent(ctx context.Context, e Event) (int, error) {
 		if err != nil || !ok {
 			return err
 		}
-		msg, err := dataset.SetStringField(line, "action", e.Action)
+		var msg []byte
+		if e.Action == "del" {
+			msg, err = dataset.Withdrawal(e.Topic, line)
+		} else {
+			msg, err = dataset.SetStringField(line, "action", e.Action)
+		}
 		if err != nil {
 			return err
 		}

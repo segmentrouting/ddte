@@ -99,3 +99,23 @@ func TestSetStringField(t *testing.T) {
 		})
 	}
 }
+
+func TestWithdrawal(t *testing.T) {
+	const link = `{"action":"add","local_link_id":3,"igp_router_id":"a","remote_link_id":5,"local_link_ip":"x"}`
+	tests := []struct{ name, topic, in, want string }{
+		{"link loses its IDs", "ls_link", link, `{"action":"del","igp_router_id":"a","local_link_ip":"x"}`},
+		{"first field dropped", "ls_link", `{"local_link_id":3,"action":"add","b":1}`, `{"action":"del","b":1}`},
+		{"other topics keep every field", "ls_node", `{"action":"add","local_link_id":3}`, `{"action":"del","local_link_id":3}`},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := Withdrawal(tc.topic, []byte(tc.in))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != tc.want {
+				t.Errorf("got %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
