@@ -77,15 +77,6 @@ func (u *builderUnderTest) counts() (reloads int, deltas []graph.Delta) {
 	return len(u.reloads), append([]graph.Delta(nil), u.deltas...)
 }
 
-func isClosed(c <-chan struct{}) bool {
-	select {
-	case <-c:
-		return true
-	default:
-		return false
-	}
-}
-
 func TestBuilderWaitsForTheFirstSnapshotAndSaysWhich(t *testing.T) {
 	f := newScriptedFeed("fake", false)
 	u := runBuilder(t, f)

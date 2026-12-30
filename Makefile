@@ -70,10 +70,12 @@ e2e-lab:
 # needs Docker with compose and openssl.
 compose-smoke:
 	deploy/compose/smoke.sh
+	deploy/compose/smoke-service-layer.sh
 
 # helm-smoke installs the Helm chart in a throwaway kind cluster and asks it for
 # two paths. It needs Docker, kind, kubectl and helm.
 helm-smoke:
+	deploy/helm/check-service-layer.sh
 	deploy/helm/smoke.sh
 
 # lint runs golangci-lint on both Go modules, then buf lint. The license header

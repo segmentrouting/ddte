@@ -69,6 +69,11 @@ tls:
     endpoint: ""
 
 platform:
+  # false runs DDTE on its own: no platform, NATS, platform database, goBMP or
+  # replay job. The registry and the TE agent are all there is, and the TE
+  # agent's topology comes from the routers (serviceLayer, below), so
+  # serviceLayer.routers is required.
+  enabled: true
   # One replica. The platform is a single process in v0.1; running two against
   # one database and one bus stream has not been tested.
   replicas: 1
@@ -83,6 +88,37 @@ teAgent:
   # run more than one.
   replicas: 1
   attributePoll: 2s
+
+# The TE agent's own topology feed: each router's Service Layer, with no
+# platform. It is on whenever routers are listed. Two or more tolerate the loss
+# of one. The routers' login is never in this chart: name a Secret that holds it.
+serviceLayer:
+  # - {name: r05, address: "192.0.2.5:57777"}
+  # - {name: r06, address: "192.0.2.6:57777", domain: 0,
+  #    loginSecret: r06-login}   # this router's own login (keys username and password)
+  routers: []
+  login:
+    # A Secret in this namespace with the login every router shares, unless it
+    # names its own. Empty: no login.
+    existingSecret: ""
+    usernameKey: username
+    passwordKey: password
+  tls:
+    # A Secret with ca.crt (and tls.crt and tls.key, if clientCert is true) to
+    # verify the routers and present the agent's certificate. Empty: the
+    # system roots.
+    caSecret: ""
+    clientCert: false
+    # Lab only; the agent warns at startup.
+    skipVerify: false
+    # Plaintext, for a stand-in or a lab; never with a login.
+    insecure: false
+  # How long a router's elements stay after the router is lost.
+  holdDown: 30s
+  # How often each router's whole topology is requested again.
+  resubscribe: 15m
+  # The gRPC keepalive time toward a router; empty for the agent's default (5m).
+  keepalive: ""
 
 # goBMP, the live BGP-LS collector. It connects to NATS over mutual TLS with its
 # own certificate, which NATS limits to publishing under gobmp.>. Use it instead

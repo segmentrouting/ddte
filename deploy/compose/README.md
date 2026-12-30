@@ -64,6 +64,43 @@ bin/ddtectl path request 2001:db8:bb::2 --intent-template low-delay --source 200
 
 To publish the dataset again: `docker compose -f deploy/compose/compose.yaml run --rm replay`. To stop and delete everything, including the stored topology: `docker compose -f deploy/compose/compose.yaml down -v`.
 
+## Without the platform
+
+`compose.service-layer.yaml` runs DDTE on its own: the registry with its database, and a TE agent whose topology comes straight from the routers' Service Layer. There is no platform, NATS, goBMP or platform database. It is a separate file with its own project name (`ddte-sl`), so `docker compose up` on `compose.yaml` still starts the platform's stack, and the two share no volumes. Both publish the registry on 8445 and the TE agent on 8444, so run one at a time.
+
+| Service | What it is |
+| --- | --- |
+| `registry-postgres`, `registry` | as above; the registry has no `-platform`, so templates may use built-in fields only |
+| `te-agent` | the TE agent with no `-platform`; it answers `UNAVAILABLE` until the first router has sent its whole topology |
+| `fake-routers` (profile `fake-routers`) | `lab/tools/slfake`: two stand-in routers, `r05` and `r06`, that serve the 7-node capture's first dump |
+| `ctl` (profile `tools`) | `ddtectl`, with no platform address |
+
+```sh
+deploy/dev/gen-dev-config.sh
+export DDTE_SL_ROUTERS=r05=192.0.2.5:57777,r06=192.0.2.6:57777
+export DDTE_TE_AGENT_SL_USERNAME=... DDTE_TE_AGENT_SL_PASSWORD=...     # the routers' login, if they need one
+docker compose -f deploy/compose/compose.service-layer.yaml up --build -d
+```
+
+The routers' login is read from the environment of whoever runs Compose and goes nowhere else: it is in no file here, and `gen-dev-config.sh` never writes it. To give one router its own, set `DDTE_TE_AGENT_SL_<NAME>_USERNAME` and `_PASSWORD` (the name in upper case, dashes as underscores) in the same way.
+
+| Variable | Meaning |
+| --- | --- |
+| `DDTE_SL_ROUTERS` | required: `NAME=HOST:PORT`, comma-separated, two or more to tolerate the loss of one |
+| `DDTE_SL_CA_FILE` | a CA file on this host that verifies the routers; unset means the system roots |
+| `DDTE_SL_SKIP_VERIFY` | `true` accepts any router certificate (labs only; the agent warns at startup) |
+| `DDTE_SL_INSECURE` | `true` is plaintext, for the stand-ins on this network; never with a login |
+| `DDTE_SL_HOLD_DOWN` | how long a lost router's elements stay (default `30s`) |
+
+Try it without routers, with the stand-ins:
+
+```sh
+DDTE_SL_ROUTERS=r05=fake-routers:57777,r06=fake-routers:57778 DDTE_SL_INSECURE=true \
+  docker compose -f deploy/compose/compose.service-layer.yaml --profile fake-routers up --build -d
+```
+
+`deploy/compose/smoke-service-layer.sh` does that, creates the six intent templates of `docs/quickstart.md`, asks for the six paths and checks their carriers.
+
 ## The smoke test
 
 `deploy/compose/smoke.sh` runs the whole thing with the 5-node dataset, checks that low-delay gives `fc00:1:5::` and avoid-r2 gives `fc00:0:3:5::`, and tears the stack down. CI runs it (`compose.yml`).

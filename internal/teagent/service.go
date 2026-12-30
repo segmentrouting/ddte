@@ -223,22 +223,20 @@ func (s *Service) whyUnusable(p *registrypb.IntentTemplate) string {
 	return "this agent could not compile it"
 }
 
-// trusts reports whether a sequence an endpoint holds can be compared with this
-// agent's. It can if it comes with this agent's epoch. A sequence with another
-// epoch, or with none, comes from another agent, another run or another feed;
-// no sequence and no epoch claim nothing, and there is nothing to distrust.
+// trusts reports whether a topology sequence an endpoint holds can be compared
+// with this agent's. It can if it comes with this agent's epoch. A sequence
+// with another epoch, or with none, comes from another agent, another run or
+// another feed and means nothing here, so the agent ignores it; no sequence and
+// no epoch claim nothing, and there is nothing to distrust. The epoch decides
+// only how far the agent believes the client's state: what the agent computes
+// is the same either way, and its class cache, which is its own state built
+// from its current graph, always serves, so many endpoints failing over at once
+// with a dead agent's epoch compute each class once in total.
 func (s *Service) trusts(epoch string, seq uint64) bool {
 	if epoch == "" {
 		return seq == 0
 	}
 	return epoch == s.epoch.String()
-}
-
-// trustsPoll is trusts for a poll, which also refuses a sequence from the
-// future: inside one epoch sequences only grow, so a larger one is not this
-// agent's.
-func (s *Service) trustsPoll(epoch string, seq uint64) bool {
-	return s.trusts(epoch, seq) && seq <= s.g.Sequence()
 }
 
 // MarkReady lets the agent serve. It starts not ready: until the topology and
@@ -593,13 +591,14 @@ func (s *Service) replay(ctx context.Context, caller *commonpb.Principal, caps *
 			Spec: sp, Instr: ip.GetInstructions(), Sequence: ip.GetTopologySequence(),
 		}
 		// An installed path from another epoch, or from one with no epoch,
-		// carries a sequence that says nothing about this agent's topology: it
-		// is recomputed, not trusted.
-		pctx := ctx
+		// carries a sequence that says nothing about this agent's topology: the
+		// sequence is dropped, and the replayed instructions are rechecked
+		// against the agent's current answer like any other, a replacement
+		// being pushed if they differ.
 		if !s.trusts(ip.GetTopologyEpoch(), ip.GetTopologySequence()) {
-			pctx = fresh(ctx)
+			l.Sequence = 0
 		}
-		upd, p, err := s.recheck(pctx, l, sessionID)
+		upd, p, err := s.recheck(ctx, l, sessionID)
 		if err != nil {
 			return nil, unavailable("installed paths could not be checked; retry the replay")
 		}
@@ -655,15 +654,14 @@ func replaySpec(caller *commonpb.Principal, caps *commonpb.Capabilities, sources
 
 // pollUpdatesSince rechecks the listed paths of principal.
 //
-// A poll that names an epoch other than the agent's, or names none while it
-// names a sequence, holds a sequence that means nothing here, and every listed
-// path is recomputed from the graph rather than answered from the class cache,
-// as after a policy change.
+// Every listed path is rechecked against the agent's current answer whatever
+// the poll claims: the sequence and epoch only say how much of the client's
+// state the agent could believe (see trusts), and the agent believes none of it.
 func (s *Service) pollUpdates(ctx context.Context, principal string, ids []string) (*endpointpb.PollUpdatesResponse, *apiError) {
 	return s.pollUpdatesSince(ctx, principal, ids, 0, "")
 }
 
-func (s *Service) pollUpdatesSince(ctx context.Context, principal string, ids []string, sinceSeq uint64, sinceEpoch string) (*endpointpb.PollUpdatesResponse, *apiError) {
+func (s *Service) pollUpdatesSince(ctx context.Context, principal string, ids []string, _ uint64, sinceEpoch string) (*endpointpb.PollUpdatesResponse, *apiError) {
 	if len(ids) > maxListLen {
 		return nil, invalid("too many paths in one poll")
 	}
@@ -672,9 +670,6 @@ func (s *Service) pollUpdatesSince(ctx context.Context, principal string, ids []
 	}
 	seq := s.g.Sequence()
 	out := &endpointpb.PollUpdatesResponse{TopologySequence: seq, TopologyEpoch: s.epoch.String()}
-	if !s.trustsPoll(sinceEpoch, sinceSeq) {
-		ctx = fresh(ctx)
-	}
 	now := s.cfg.Now()
 	for _, id := range ids {
 		if !validName(id, maxIDLen) {

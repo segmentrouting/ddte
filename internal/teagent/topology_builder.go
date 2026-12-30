@@ -98,6 +98,14 @@ func (b *TopologyBuilder) Waiting() string {
 	default:
 	}
 	if name := b.Active(); name != "" {
+		b.mu.Lock()
+		f := b.Feeds[b.active]
+		b.mu.Unlock()
+		if d, ok := f.(feed.Detailer); ok {
+			if detail := d.Detail(); detail != "" {
+				return "topology (feed: " + name + ": " + detail + ")"
+			}
+		}
 		return "topology (feed: " + name + ")"
 	}
 	return "topology (no topology feed is configured)"

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The DDTE Authors
-{{- if .Values.replay.enabled }}
+{{- if and .Values.platform.enabled .Values.replay.enabled }}
 {{- $n := include "ddte.name" . }}
 # Publishes the dataset to NATS at install and at each upgrade. Replaying twice
 # changes nothing, so a repeat is harmless. It is an ordinary Job, not a hook:

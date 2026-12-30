@@ -6,6 +6,7 @@ package graph
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"sync"
 
 	"google.golang.org/protobuf/proto"
@@ -178,4 +179,36 @@ func (g *Graph) reverseOf(l *topologypb.Link) *topologypb.Link {
 		}
 	}
 	return nil
+}
+
+// Elements returns what the graph holds as elements: the IGP nodes, links,
+// prefixes and prefix advertisements, sorted by kind and key, each a copy. It is
+// what a snapshot would carry, which is how a dump of the agent's graph can be
+// compared with the platform's.
+func (g *Graph) Elements() []*topologypb.Element {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	var out []*topologypb.Element
+	for _, k := range sortedKeys(g.nodes) {
+		out = append(out, &topologypb.Element{Kind: &topologypb.Element_Node{Node: proto.Clone(g.nodes[k]).(*topologypb.Node)}})
+	}
+	for _, k := range sortedKeys(g.links) {
+		out = append(out, &topologypb.Element{Kind: &topologypb.Element_Link{Link: proto.Clone(g.links[k]).(*topologypb.Link)}})
+	}
+	for _, k := range sortedKeys(g.pfx.byKey) {
+		out = append(out, &topologypb.Element{Kind: &topologypb.Element_Prefix{Prefix: proto.Clone(g.pfx.byKey[k]).(*topologypb.Prefix)}})
+	}
+	for _, k := range sortedKeys(g.pfx.ads) {
+		out = append(out, &topologypb.Element{Kind: &topologypb.Element_PrefixAdvertisement{PrefixAdvertisement: proto.Clone(g.pfx.ads[k]).(*topologypb.PrefixAdvertisement)}})
+	}
+	return out
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }

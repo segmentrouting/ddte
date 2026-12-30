@@ -1,6 +1,6 @@
 # Proposal: Service Layer feed for TE agents (WP3b, v1.0)
 
-Status: planned; the capture tool and the vendored protos are built, the work packages below are agreed in outline, and none is started. Roadmap item 1a; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: in progress; packages 0 to 3 are merged and package 4 is in review. Roadmap item 1a; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
 
 ## Scope
 
