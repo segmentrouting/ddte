@@ -28,13 +28,12 @@ Production DDTE for IOS XR headends, with no platform deployed.
 | 7 | [Southbound push](proposals/southbound-push.md) (IOS XR; SONiC in v1.2) | DDTE | Not started |  |
 | 8 | [Solvers](proposals/solvers.md) | DDTE | Not started |  |
 | 11 | [Scale and performance](proposals/scale-performance.md) | Both | Not started |  |
-| 13 | [Deployment and observability](proposals/deployment-observability.md) (charts and HA packaging; the rest later) | Both | In progress: the Compose stack and Helm chart exist | 20 |
+| 13 | [Deployment and observability](proposals/deployment-observability.md) (charts and HA packaging; the rest later) | Both | In progress: the Compose stack and Helm chart exist |  |
 | 18 | [Carriers that end on a uA](proposals/carriers-ending-on-ua.md) | DDTE | Not started |  |
-| 20 | [ddte-registry](proposals/ddte-registry.md) | DDTE | In progress: packages 0 to 5 built; basic policy and auth (6) in progress; deployment (7) remains |  |
-| 21 | [DDTE v1.0 features](proposals/ddte-v1.md) | DDTE | Not started | 1a, 8, 20, 24; 7 for binding SIDs |
-| 22 | [High availability](proposals/high-availability.md) | DDTE | Not started | 13, 20, 24 |
+| 21 | [DDTE v1.0 features](proposals/ddte-v1.md) | DDTE | Not started | 1a, 8, 24; 7 for binding SIDs |
+| 22 | [High availability](proposals/high-availability.md) | DDTE | Not started | 13, 24 |
 | 24 | [The recorded feed for TE agents](proposals/recorded-feed.md) | DDTE | Not started | 1a |
-| 25 | [End-to-end test of DDTE with no platform](proposals/ddte-e2e-no-platform.md) | DDTE | Not started | 20, 24 |
+| 25 | [End-to-end test of DDTE with no platform](proposals/ddte-e2e-no-platform.md) | DDTE | Not started | 24 |
 
 ### v1.1
 
@@ -72,7 +71,7 @@ The platform moves to its own repository.
 
 | # | Item (proposal) | For | Status | Depends on |
 | --- | --- | --- | --- | --- |
-| 27 | [Move the platform to its own repository](proposals/platform-repository.md) | Platform | Not started | 20, 24, 25 |
+| 27 | [Move the platform to its own repository](proposals/platform-repository.md) | Platform | Not started | 24, 25 |
 
 ### Not scheduled
 

@@ -33,8 +33,9 @@ spec:
           imagePullPolicy: {{ .Values.images.pullPolicy }}
           # mTLS, not dev mode: a caller is the client certificate it presents,
           # which the policy maps to a principal and its roles. Its tables are in
-          # the registry schema of the platform's database. -platform lets it
-          # check operator attribute names in templates.
+          # its own database (<release>-registry-postgres), which is all it needs
+          # to start. -platform is optional: it lets the registry check operator
+          # attribute names in templates.
           args:
             - -listen
             - 0.0.0.0:8445
@@ -46,15 +47,13 @@ spec:
             - /certs/tls.key
             - -tls-client-ca
             - /certs/ca.crt
-            - -postgres-schema
-            - registry
             - -platform
             - {{ $n }}-platform:8443
           env:
             - name: PG_PASSWORD
-              valueFrom: {secretKeyRef: {name: {{ $n }}-tokens, key: postgres-password}}
+              valueFrom: {secretKeyRef: {name: {{ $n }}-tokens, key: registry-postgres-password}}
             - name: DDTE_REGISTRY_POSTGRES_DSN
-              value: postgres://ddte:$(PG_PASSWORD)@{{ $n }}-postgres:5432/ddte?sslmode=disable
+              value: postgres://ddte:$(PG_PASSWORD)@{{ $n }}-registry-postgres:5432/ddte?sslmode=disable
             - name: DDTE_REGISTRY_PLATFORM_TOKEN
               valueFrom: {secretKeyRef: {name: {{ $n }}-tokens, key: operator-token}}
           ports:

@@ -424,6 +424,9 @@ func (s *Service) WatchAvailable(_ *registrypb.WatchAvailableRequest, stream reg
 		s.hub.leave(w)
 		s.metrics.watcherLeft()
 	}()
+	if err := stream.SendHeader(nil); err != nil { // the subscription is live; see WatchPreemptions
+		return err
+	}
 	for {
 		msg, dropped := w.take()
 		if dropped {

@@ -3,9 +3,9 @@
 
 // Command ddte-registry is DDTE's one central service: the bandwidth registry,
 // the group registry, intent templates and the color map, and the basic
-// policy. It runs with no platform. It is built in packages
-// (docs/proposals/ddte-registry.md); this one starts, migrates its database
-// and answers the health check.
+// policy. It runs with no platform and no NATS, on its own Postgres database.
+// The design is docs/design/registry.md; docs/handoffs/ddte-registry.md says
+// what was built.
 package main
 
 import (

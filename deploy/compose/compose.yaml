@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The DDTE Authors
 #
-# The v0.1 stack on one machine: NATS, Postgres, the platform, the registry,
-# a TE agent, and a one-shot replay of a dataset. Dev mode: static tokens, plaintext gRPC.
+# The stack on one machine: NATS, the platform's Postgres, the platform, the
+# registry with its own plain Postgres, a TE agent, and a one-shot replay of a
+# dataset. Dev mode: static tokens, plaintext gRPC.
 # Ports are published on loopback only.
 #
 #   deploy/dev/gen-dev-config.sh            # once: tokens and policy
@@ -48,6 +49,23 @@ services:
       timeout: 3s
       retries: 30
 
+  # The registry's own database: plain Postgres, not the AGE image (the registry
+  # needs no graph), with its own volume and password. The registry depends on
+  # this and on nothing else.
+  registry-postgres:
+    image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+    environment:
+      POSTGRES_USER: ddte
+      POSTGRES_DB: ddte
+      POSTGRES_PASSWORD: ${DDTE_REGISTRY_PG_PASSWORD:?run deploy/dev/gen-dev-config.sh first}
+    volumes:
+      - registry-pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ddte -d ddte"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
   platform:
     build:
       <<: *build
@@ -69,24 +87,25 @@ services:
       - "127.0.0.1:8443:8443"
     restart: on-failure
 
-  # ddte-registry: intent templates and the color map (and the bandwidth and
-  # group registries). It keeps its tables in the registry schema of the same
-  # Postgres database. -platform lets it check operator attribute names in
-  # templates; leave it out and templates may use built-in fields only.
+  # ddte-registry: intent templates and the color map, the bandwidth and group
+  # registries, and the basic policy. It keeps its tables in its own database
+  # (registry-postgres) and needs no other service. -platform is optional: it
+  # lets the registry check operator attribute names in templates; leave it out
+  # and templates may use built-in fields only. The registry starts either way.
   registry:
     build:
       <<: *build
       args: {CMD: ddte-registry}
     image: ddte/registry:dev
     depends_on:
-      postgres: {condition: service_healthy}
+      registry-postgres: {condition: service_healthy}
     # mTLS, not dev mode: a caller is the client certificate it presents, which
     # the policy maps to a principal and its roles (agent, operator).
-    command: ["-listen", "0.0.0.0:8445", "-postgres-schema", "registry", "-platform", "platform:8443",
+    command: ["-listen", "0.0.0.0:8445", "-platform", "platform:8443",
               "-policy-file", "/etc/ddte/policy.yaml",
               "-tls-cert", "/certs/registry.pem", "-tls-key", "/certs/registry.key", "-tls-client-ca", "/certs/ca.pem"]
     environment:
-      DDTE_REGISTRY_POSTGRES_DSN: postgres://ddte:${DDTE_PG_PASSWORD:?}@postgres:5432/ddte?sslmode=disable
+      DDTE_REGISTRY_POSTGRES_DSN: postgres://ddte:${DDTE_REGISTRY_PG_PASSWORD:?}@registry-postgres:5432/ddte?sslmode=disable
       DDTE_REGISTRY_PLATFORM_TOKEN: ${DDTE_OPS_TOKEN:?}
     volumes:
       - ./policy.yaml:/etc/ddte/policy.yaml:ro
@@ -195,3 +214,4 @@ services:
 volumes:
   nats-data:
   pg-data:
+  registry-pg-data:

@@ -87,7 +87,7 @@ deploy/dev/gen-dev-config.sh          # dev secrets, certificates and the policy
 docker compose -f deploy/compose/compose.yaml up --build -d
 ```
 
-The first build takes a few minutes. When it is up, `docker compose -f deploy/compose/compose.yaml ps -a` shows nats, postgres, platform, registry and te-agent running. It will also show the topology replay container exited with status 0. The platform restarts a few times at first, until the replay has created the bus stream; that is normal.
+The first build takes a few minutes. When it is up, `docker compose -f deploy/compose/compose.yaml ps -a` shows nats, postgres, registry-postgres, platform, registry and te-agent running. It will also show the topology replay container exited with status 0. The platform restarts a few times at first, until the replay has created the bus stream; that is normal.
 
 Optional: to type `ddtectl` instead of `bin/ddtectl`, run `export PATH="$PWD/bin:$PATH"` (this shell only). The examples keep the `bin/` prefix.
 
@@ -251,7 +251,7 @@ Start the stack. `down -v` first clears anything an earlier run stored:
 ```sh
 COMPOSE="docker compose -f deploy/compose/compose.yaml -f $HOME/ddte-live-lab.yaml --profile live"
 $COMPOSE down -v
-$COMPOSE up --build -d nats postgres platform registry te-agent gobmp
+$COMPOSE up --build -d nats postgres registry-postgres platform registry te-agent gobmp
 ```
 
 The routers' BMP sessions come up within a minute of GoBMP starting. 

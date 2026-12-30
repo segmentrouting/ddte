@@ -15,5 +15,6 @@ The live lab result of v0.1 is not archived: it is `docs/handoffs/v0.1.md`. When
 | 1c | Direct mode for app agents | Retired | Agent feeds became the only mode; the feed interface is part of item 1a. Proposal: [topology feeds](proposals/topology-feeds.md) |
 | 17 | [Topology recovery for the platform's BMP feed](proposals/topology-recovery.md) | v1.0 | The platform creates the `goBMP` stream with limits retention, and the adapter handles a BMP peer-down. One question, restarting after a quiet period, is open in `docs/open-questions.md` |
 | 19 | [v1.0 endpoint and registry API](proposals/endpoint-registry-api.md) | v1.0 | The `api/` change is merged (`docs/handoffs/api-v1.md`) |
+| 20 | [ddte-registry](proposals/ddte-registry.md) | v1.0 | `ddte-registry` serves the bandwidth and group registries, intent templates and the color map, and the basic policy from its own Postgres database, with a client and a fake for the TE agent. Handoff: `docs/handoffs/ddte-registry.md` |
 | 23 | [GoBMP connection to NATS over mutual TLS](proposals/gobmp-nats-security.md) | v1.0 | GoBMP uses mutual TLS with its own certificate, limited to `gobmp.>`; the live lab re-run passed (`docs/handoffs/gobmp-nats-mtls.md`) |
 | 26 | [DDTE and platform boundary lint rule](proposals/boundary-lint.md) | Now | The depguard rule in `.golangci.yml`, and the check on proto imports |

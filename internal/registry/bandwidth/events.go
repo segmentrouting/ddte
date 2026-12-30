@@ -215,6 +215,13 @@ func (s *Service) WatchPreemptions(_ *registrypb.WatchPreemptionsRequest, stream
 		s.metrics.watcherLeft()
 	}()
 	ctx := stream.Context()
+	// Headers tell the client the subscription is live. Nothing else says so
+	// when there is nothing to send, and a client that confirms its
+	// reservations after reconnecting must do it after this point, or a
+	// preemption in between is lost.
+	if err := stream.SendHeader(nil); err != nil {
+		return err
+	}
 	for {
 		msgs, dropped := sub.take()
 		if dropped {

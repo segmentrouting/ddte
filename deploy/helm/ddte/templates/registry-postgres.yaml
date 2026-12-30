@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The DDTE Authors
+{{- $n := include "ddte.name" . }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $n }}-registry-postgres
+  labels: {{- include "ddte.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "ddte.selector" (dict "root" . "name" "registry-postgres") | nindent 4 }}
+  ports:
+    - {name: postgres, port: 5432}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $n }}-registry-postgres
+  labels: {{- include "ddte.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ $n }}-registry-postgres
+  replicas: 1
+  selector:
+    matchLabels: {{- include "ddte.selector" (dict "root" . "name" "registry-postgres") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "ddte.selector" (dict "root" . "name" "registry-postgres") | nindent 8 }}
+    spec:
+      containers:
+        - name: registry-postgres
+          image: {{ .Values.images.registryPostgres }}
+          env:
+            - {name: POSTGRES_USER, value: ddte}
+            - {name: POSTGRES_DB, value: ddte}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ $n }}-tokens, key: registry-postgres-password}}
+            # A subdirectory, because a volume's root holds lost+found.
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          ports:
+            - {name: postgres, containerPort: 5432}
+          readinessProbe:
+            exec: {command: [pg_isready, -U, ddte, -d, ddte]}
+            periodSeconds: 3
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+      {{- if not .Values.persistence.enabled }}
+      volumes:
+        - name: data
+          emptyDir: {}
+      {{- end }}
+  {{- if .Values.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.persistence.storageClass }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources: {requests: {storage: {{ .Values.persistence.registryPostgresSize }}}}
+  {{- end }}

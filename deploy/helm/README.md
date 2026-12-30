@@ -5,7 +5,8 @@ One Helm chart for the stack, `ddte/`. The registry and the TE agent's Endpoint 
 | Workload | Kind | Replicas | Notes |
 | --- | --- | --- | --- |
 | `<release>-nats` | StatefulSet | 1 | JetStream; mutual TLS |
-| `<release>-postgres` | StatefulSet | 1 | Postgres on the Apache AGE image (v0.1 writes plain tables; the graph is v1.0) |
+| `<release>-postgres` | StatefulSet | 1 | The platform's Postgres, on the Apache AGE image (v0.1 writes plain tables; the graph is v1.0) |
+| `<release>-registry-postgres` | StatefulSet | 1 | The registry's own plain Postgres (not the AGE image), pinned by digest; the registry depends on it and on nothing else (`-platform` is optional) |
 | `<release>-platform` | Deployment | 1 | Topology service, identity and policy, operator API. One replica: two against one database and one stream have not been tested |
 | `<release>-te-agent` | Deployment | `teAgent.replicas` | Stateless; can run more than one |
 | `<release>-replay-<revision>` | Job | | Publishes the dataset at install and at each upgrade; a repeat changes nothing. The platform exits until the replay has created the bus stream, so it is a plain Job, not a hook |
@@ -15,9 +16,9 @@ One Helm chart for the stack, `ddte/`. The registry and the TE agent's Endpoint 
 
 No secret is in this repository or in `values.yaml`. At install the chart makes, and keeps across upgrades:
 
-- the operator and endpoint tokens and the database password, in the secret `<release>-tokens`;
+- the operator and endpoint tokens and the two database passwords (the platform's and the registry's), in the secret `<release>-tokens`;
 - a policy file holding only the tokens' hashes and the certificate identities of the TE agent, the operator and the endpoint, in the config map `<release>-policy`;
-- the mTLS certificates: a server certificate for the registry, client certificates for the TE agent (toward the registry), an operator and an endpoint, and a server certificate for the TE agent's Endpoint API, from a throwaway dev CA, in the secrets `<release>-registry-tls`, `-agent-tls`, `-operator-tls`, `-endpoint-tls` and `-endpoint-tls` (laid out as cert-manager lays out a Certificate). The registry and the TE agent take each caller's identity from its certificate and the policy, and the TE agent decides from the policy it gets from the registry, keeping a copy on its `emptyDir`. To use your own PKI or cert-manager, name the five secrets in `tls.existingSecrets` (all five or none); the chart then makes no certificates, and `policy.agent.certificates`, `policy.operator.certificates` and `policy.endpoint.certificates` must name your certificates' identities. The chart's dev client certificates are identified by subject (`CN=ddte-te-agent`, `CN=ddte-operator`, `CN=ddte-endpoint`), because Helm's certificate functions cannot add a URI name; the Compose stack's use SPIFFE-form URI names;
+- the mTLS certificates: a server certificate for the registry, client certificates for the TE agent (toward the registry), an operator and an endpoint, and a server certificate for the TE agent's Endpoint API, from a throwaway dev CA, in the secrets `<release>-registry-tls`, `-agent-tls`, `-operator-tls`, `-agent-server-tls` and `-endpoint-tls` (laid out as cert-manager lays out a Certificate). The registry and the TE agent take each caller's identity from its certificate and the policy, and the TE agent decides from the policy it gets from the registry, keeping a copy on its `emptyDir`. To use your own PKI or cert-manager, name the five secrets in `tls.existingSecrets` (all five or none); the chart then makes no certificates, and `policy.agent.certificates`, `policy.operator.certificates` and `policy.endpoint.certificates` must name your certificates' identities. The chart's dev client certificates are identified by subject (`CN=ddte-te-agent`, `CN=ddte-operator`, `CN=ddte-endpoint`), because Helm's certificate functions cannot add a URI name; the Compose stack's use SPIFFE-form URI names;
 - a throwaway CA, a NATS server certificate and a client certificate, in `<release>-nats-tls`.
 
 Because the chart reads the existing secrets to keep them, `helm template` shows new random values every time and `helm install --dry-run` cannot show what an upgrade keeps.

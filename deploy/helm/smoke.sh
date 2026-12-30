@@ -175,6 +175,29 @@ ask() {
 ask low-delay fc00:1:5::
 ask avoid-r2 fc00:0:3:5::
 
+# The registry keeps its state in its own plain Postgres, and a TE agent's
+# client reserves, refuses, preempts and releases against it.
+echo "== registry on its own database"
+tables() { kubectl -n "$ns" exec "statefulset/$rel-$1" -- psql -U ddte -d ddte -tAc "select count(*) from information_schema.tables where table_name = 'reservations'"; }
+[ "$(tables registry-postgres)" = 1 ] || { echo "the registry's tables are not in its own database" >&2; exit 1; }
+[ "$(tables postgres)" = 0 ] || { echo "the platform's database holds registry tables" >&2; exit 1; }
+cert "$rel-agent-tls" 'ca\.crt' agent-ca.pem
+cert "$rel-agent-tls" 'tls\.crt' agent.pem
+cert "$rel-agent-tls" 'tls\.key' agent.key
+: >"$work/pf.log"
+kubectl -n "$ns" port-forward "svc/$rel-registry" 28445:8445 >"$work/pf.log" 2>&1 &
+pf=$!
+i=0
+until grep -q 'Forwarding from 127.0.0.1:28445' "$work/pf.log"; do
+	i=$((i + 1))
+	[ "$i" -lt 30 ] || { echo "the port forward to the registry never opened" >&2; exit 1; }
+	sleep 1
+done
+go run ./lab/tools/registrysmoke -addr 127.0.0.1:28445 -ca "$work/agent-ca.pem" -cert "$work/agent.pem" -key "$work/agent.key"
+kill "$pf" 2>/dev/null || true
+wait "$pf" 2>/dev/null || true
+pf=""
+
 # Another upgrade of the same release keeps its secrets: the tokens still work.
 helm upgrade "$rel" deploy/helm/ddte --namespace "$ns" --wait --timeout 5m --reuse-values
 [ "$(secret operator-token)" = "$ops" ] || { echo "an upgrade changed the operator token" >&2; exit 1; }
