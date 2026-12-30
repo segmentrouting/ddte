@@ -40,6 +40,7 @@ linters:
             - "**/internal/agentlinux/**"
             - "**/internal/ctl/**"
             - "**/internal/slapi/**"
+            - "**/internal/topology/sources/**"
             - "**/internal/registry/**"
             - "**/internal/policy/**"
             - "**/internal/mtls/**"
