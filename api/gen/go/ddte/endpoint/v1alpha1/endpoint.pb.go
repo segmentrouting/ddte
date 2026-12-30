@@ -2380,8 +2380,15 @@ type PollUpdatesRequest struct {
 	// topology-based recomputation for paths no change after it touched; all
 	// other checks still run.
 	SinceTopologySequence uint64 `protobuf:"varint,3,opt,name=since_topology_sequence,json=sinceTopologySequence,proto3" json:"since_topology_sequence,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// The epoch of the topology version that sequence came from (the epoch of
+	// a PathResult's topology_version or of a previous PollUpdatesResponse).
+	// Opaque. The sequence is comparable only within one epoch, so when this
+	// differs from the agent's epoch, or is empty while since_topology_sequence
+	// is set, the agent ignores the sequence and recomputes every listed path,
+	// as it does after a policy change.
+	SinceTopologyEpoch string `protobuf:"bytes,4,opt,name=since_topology_epoch,json=sinceTopologyEpoch,proto3" json:"since_topology_epoch,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *PollUpdatesRequest) Reset() {
@@ -2428,14 +2435,25 @@ func (x *PollUpdatesRequest) GetSinceTopologySequence() uint64 {
 	return 0
 }
 
+func (x *PollUpdatesRequest) GetSinceTopologyEpoch() string {
+	if x != nil {
+		return x.SinceTopologyEpoch
+	}
+	return ""
+}
+
 type PollUpdatesResponse struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Updates []*PathUpdate          `protobuf:"bytes,1,rep,name=updates,proto3" json:"updates,omitempty"`
 	// The topology sequence this answer was computed against. The endpoint
 	// sends it as since_topology_sequence in its next poll.
 	TopologySequence uint64 `protobuf:"varint,3,opt,name=topology_sequence,json=topologySequence,proto3" json:"topology_sequence,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// The epoch that topology_sequence belongs to; the endpoint sends it as
+	// since_topology_epoch in its next poll. Opaque, and it changes when the
+	// agent restarts or changes topology feed.
+	TopologyEpoch string `protobuf:"bytes,4,opt,name=topology_epoch,json=topologyEpoch,proto3" json:"topology_epoch,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PollUpdatesResponse) Reset() {
@@ -2480,6 +2498,13 @@ func (x *PollUpdatesResponse) GetTopologySequence() uint64 {
 		return x.TopologySequence
 	}
 	return 0
+}
+
+func (x *PollUpdatesResponse) GetTopologyEpoch() string {
+	if x != nil {
+		return x.TopologyEpoch
+	}
+	return ""
 }
 
 var File_ddte_endpoint_v1alpha1_endpoint_proto protoreflect.FileDescriptor
@@ -2678,13 +2703,15 @@ const file_ddte_endpoint_v1alpha1_endpoint_proto_rawDesc = "" +
 	"\x14ReleaseLeasesRequest\x12\x1b\n" +
 	"\tlease_ids\x18\x01 \x03(\tR\bleaseIds\x12\x14\n" +
 	"\x05drain\x18\x02 \x01(\bR\x05drain\"\x17\n" +
-	"\x15ReleaseLeasesResponse\"}\n" +
+	"\x15ReleaseLeasesResponse\"\xaf\x01\n" +
 	"\x12PollUpdatesRequest\x12\x19\n" +
 	"\bpath_ids\x18\x01 \x03(\tR\apathIds\x126\n" +
-	"\x17since_topology_sequence\x18\x03 \x01(\x04R\x15sinceTopologySequenceJ\x04\b\x02\x10\x03R\x0esince_sequence\"\x90\x01\n" +
+	"\x17since_topology_sequence\x18\x03 \x01(\x04R\x15sinceTopologySequence\x120\n" +
+	"\x14since_topology_epoch\x18\x04 \x01(\tR\x12sinceTopologyEpochJ\x04\b\x02\x10\x03R\x0esince_sequence\"\xb7\x01\n" +
 	"\x13PollUpdatesResponse\x12<\n" +
 	"\aupdates\x18\x01 \x03(\v2\".ddte.endpoint.v1alpha1.PathUpdateR\aupdates\x12+\n" +
-	"\x11topology_sequence\x18\x03 \x01(\x04R\x10topologySequenceJ\x04\b\x02\x10\x03R\bsequence*M\n" +
+	"\x11topology_sequence\x18\x03 \x01(\x04R\x10topologySequence\x12%\n" +
+	"\x0etopology_epoch\x18\x04 \x01(\tR\rtopologyEpochJ\x04\b\x02\x10\x03R\bsequence*M\n" +
 	"\aSharing\x12\x17\n" +
 	"\x13SHARING_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11SHARING_EXCLUSIVE\x10\x01\x12\x12\n" +

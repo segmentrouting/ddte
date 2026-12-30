@@ -1918,8 +1918,16 @@ func (x *FactoredInstructions) GetDestinationHalves() map[string]*UsidSequence {
 
 // TopologyVersion identifies the topology state a result was computed against.
 type TopologyVersion struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Sequence      uint64                 `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Orders topology states within one epoch. Sequence numbers are comparable
+	// only between versions with the same epoch; across epochs the number says
+	// nothing.
+	Sequence uint64 `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
+	// The epoch the sequence belongs to. It is opaque: a client compares it for
+	// equality and never parses or orders it. It changes when the agent
+	// restarts or changes topology feed, since the new feed's sequence numbers
+	// mean something else. An older agent leaves it empty.
+	Epoch         string `protobuf:"bytes,2,opt,name=epoch,proto3" json:"epoch,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1959,6 +1967,13 @@ func (x *TopologyVersion) GetSequence() uint64 {
 		return x.Sequence
 	}
 	return 0
+}
+
+func (x *TopologyVersion) GetEpoch() string {
+	if x != nil {
+		return x.Epoch
+	}
+	return ""
 }
 
 // Lease bounds how long an instruction stays valid without renewal.
@@ -2918,9 +2933,10 @@ const file_ddte_common_v1alpha1_common_proto_rawDesc = "" +
 	"\x12destination_halves\x18\x04 \x03(\v2A.ddte.common.v1alpha1.FactoredInstructions.DestinationHalvesEntryR\x11destinationHalves\x1ah\n" +
 	"\x16DestinationHalvesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x128\n" +
-	"\x05value\x18\x02 \x01(\v2\".ddte.common.v1alpha1.UsidSequenceR\x05value:\x028\x01\"-\n" +
+	"\x05value\x18\x02 \x01(\v2\".ddte.common.v1alpha1.UsidSequenceR\x05value:\x028\x01\"C\n" +
 	"\x0fTopologyVersion\x12\x1a\n" +
-	"\bsequence\x18\x01 \x01(\x04R\bsequence\"\x9f\x01\n" +
+	"\bsequence\x18\x01 \x01(\x04R\bsequence\x12\x14\n" +
+	"\x05epoch\x18\x02 \x01(\tR\x05epoch\"\x9f\x01\n" +
 	"\x05Lease\x12\x19\n" +
 	"\blease_id\x18\x01 \x01(\tR\aleaseId\x129\n" +
 	"\n" +
