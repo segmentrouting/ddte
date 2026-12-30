@@ -41,6 +41,7 @@ linters:
             - "**/internal/ctl/**"
             - "**/internal/slapi/**"
             - "**/internal/topology/sources/**"
+            - "**/internal/topology/normalize/**"
             - "**/internal/registry/**"
             - "**/internal/policy/**"
             - "**/internal/mtls/**"

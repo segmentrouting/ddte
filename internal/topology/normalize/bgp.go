@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The DDTE Authors
 
-package gobmp
+package normalize
 
 import (
 	"strings"
@@ -45,7 +45,7 @@ func (n *Normalizer) buildPeering(id string) (string, *topologypb.Element, []str
 	)
 	switch {
 	case ps.epe != nil:
-		rid, localASN, remASN, remoteID = ps.epe.BGPRouterID, ps.epe.LocalNodeASN, ps.epe.RemoteNodeASN, ps.epe.BGPRemoteRouterID
+		rid, localASN, remASN, remoteID = ps.epe.BGPRouterID, ps.epe.LocalASN, ps.epe.RemoteASN, ps.epe.BGPRemoteRouterID
 	case ps.session != nil:
 		rid, localASN, remASN, remoteID = ps.session.LocalBGPID, ps.session.LocalASN, ps.session.RemoteASN, ps.session.RemoteBGPID
 	}
@@ -65,7 +65,7 @@ func (n *Normalizer) buildPeering(id string) (string, *topologypb.Element, []str
 	if ps.epe != nil {
 		sources = append(sources, topologypb.PeeringSource_PEERING_SOURCE_BGP_LS_EPE)
 		if s := ps.epe.PeerNodeSID; s != nil {
-			l.PeerSid = &topologypb.BgpPeeringLink_PeerNodeMplsLabel{PeerNodeMplsLabel: s.SID}
+			l.PeerSid = &topologypb.BgpPeeringLink_PeerNodeMplsLabel{PeerNodeMplsLabel: *s}
 		}
 	}
 	if ps.session != nil {

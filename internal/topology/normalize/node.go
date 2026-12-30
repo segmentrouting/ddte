@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The DDTE Authors
 
-package gobmp
+package normalize
 
 import (
 	"fmt"
@@ -11,27 +11,18 @@ import (
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
 )
 
-// BGP-LS protocol IDs (RFC 9552) the adapter distinguishes.
-const (
-	protoISISL1 = 1
-	protoISISL2 = 2
-	protoOSPFv2 = 3
-	protoOSPFv3 = 6
-	protoBGP    = 7
-)
-
 // behaviorUN is the SRv6 endpoint behavior of a (micro) node SID.
 const behaviorUN = 48
 
 func protocolOf(id int) topologypb.Protocol {
 	switch id {
-	case protoISISL1:
+	case ProtoISISL1:
 		return topologypb.Protocol_PROTOCOL_ISIS_L1
-	case protoISISL2:
+	case ProtoISISL2:
 		return topologypb.Protocol_PROTOCOL_ISIS_L2
-	case protoOSPFv2:
+	case ProtoOSPFv2:
 		return topologypb.Protocol_PROTOCOL_OSPFV2
-	case protoOSPFv3:
+	case ProtoOSPFv3:
 		return topologypb.Protocol_PROTOCOL_OSPFV3
 	}
 	return topologypb.Protocol_PROTOCOL_UNSPECIFIED
@@ -39,13 +30,13 @@ func protocolOf(id int) topologypb.Protocol {
 
 func protocolLabel(id int) string {
 	switch id {
-	case protoISISL1:
+	case ProtoISISL1:
 		return "isis-l1"
-	case protoISISL2:
+	case ProtoISISL2:
 		return "isis-l2"
-	case protoOSPFv2:
+	case ProtoOSPFv2:
 		return "ospfv2"
-	case protoOSPFv3:
+	case ProtoOSPFv3:
 		return "ospfv3"
 	}
 	return fmt.Sprintf("proto%d", id)
@@ -113,25 +104,23 @@ func (n *Normalizer) buildNode(key string) (string, *topologypb.Element, []strin
 		if r.AreaID != "" {
 			areas[r.AreaID] = true
 		}
-		for _, m := range r.MTID {
+		for _, m := range r.MTIDs {
 			mts[m] = true
 		}
-		for _, a := range r.SRAlgorithm {
+		for _, a := range r.SRAlgorithms {
 			algs[a] = true
 		}
-		for _, m := range r.NodeMSD {
-			if m.Type == 1 { // base MPLS imposition / SRH maximum SID depth
-				v := m.Value
-				node.MaxSidDepth = &v
-			}
+		if r.MaxSIDDepth != nil {
+			v := *r.MaxSIDDepth
+			node.MaxSidDepth = &v
 		}
-		if r.SRv6Capabilities != nil {
+		if r.SRv6Capable {
 			node.Srv6Capable = true
 		}
-		for _, f := range r.FlexAlgo {
+		for _, f := range r.FlexAlgos {
 			flex[f.Algorithm] = &topologypb.FlexAlgoDefinition{
 				Algorithm: f.Algorithm, MetricType: f.MetricType, CalculationType: f.CalculationType, Priority: f.Priority,
-				IncludeAny: f.SubTLV.IncludeAny, IncludeAll: f.SubTLV.IncludeAll, ExcludeAny: f.SubTLV.ExcludeAny,
+				IncludeAny: f.IncludeAny, IncludeAll: f.IncludeAll, ExcludeAny: f.ExcludeAny,
 			}
 		}
 	}
@@ -186,32 +175,32 @@ func nodeSIDs(ns *nodeState) []*topologypb.Srv6Sid {
 	// The same SID may be advertised at both levels. Go through the records
 	// Level 2 first, so that when the levels disagree the Level 2 values win,
 	// as they do for the node, and map order cannot decide.
-	recs := make([]*lsSID, 0, len(ns.sids))
+	recs := make([]*SID, 0, len(ns.sids))
 	for _, s := range ns.sids {
 		recs = append(recs, s)
 	}
 	sort.Slice(recs, func(i, j int) bool {
-		if recs[i].ProtocolID != recs[j].ProtocolID {
-			return recs[i].ProtocolID > recs[j].ProtocolID
+		if recs[i].Protocol != recs[j].Protocol {
+			return recs[i].Protocol > recs[j].Protocol
 		}
 		if recs[i].SID != recs[j].SID {
 			return recs[i].SID < recs[j].SID
 		}
-		return fmt.Sprint([]uint32(recs[i].MTID)) < fmt.Sprint([]uint32(recs[j].MTID))
+		return fmt.Sprint(recs[i].MTIDs) < fmt.Sprint(recs[j].MTIDs)
 	})
 	seen := map[string]bool{}
 	var out []*topologypb.Srv6Sid
 	for _, s := range recs {
-		if s.Behavior.Behavior != behaviorUN {
+		if s.Behavior != behaviorUN {
 			continue
 		}
-		id := fmt.Sprintf("%d|%s", s.Behavior.Algo, s.SID)
+		id := fmt.Sprintf("%d|%s", s.Algorithm, s.SID)
 		if seen[id] {
 			continue
 		}
 		seen[id] = true
 		out = append(out, &topologypb.Srv6Sid{
-			Sid: s.SID, EndpointBehavior: s.Behavior.Behavior, Algorithm: s.Behavior.Algo,
+			Sid: s.SID, EndpointBehavior: s.Behavior, Algorithm: s.Algorithm,
 			Structure: structure(s.Structure),
 		})
 	}
@@ -224,7 +213,7 @@ func nodeSIDs(ns *nodeState) []*topologypb.Srv6Sid {
 	return out
 }
 
-func structure(s *sidStructure) *commonpb.SidStructure {
+func structure(s *SIDStructure) *commonpb.SidStructure {
 	if s == nil {
 		return nil
 	}

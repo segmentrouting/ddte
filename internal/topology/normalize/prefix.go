@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The DDTE Authors
 
-package gobmp
+package normalize
 
 import (
 	"sort"
@@ -53,13 +53,13 @@ func (n *Normalizer) buildPrefix(key string) (string, *topologypb.Element, []str
 	first := n.adverts[sorted[0]].rec
 	locator := false
 	for _, id := range sorted {
-		if n.adverts[id].rec.SRv6Locator != nil {
+		if n.adverts[id].rec.Locator != nil {
 			locator = true
 		}
 	}
 	p := &topologypb.Prefix{
-		Key: key, Prefix: first.Prefix, Length: first.PrefixLen,
-		PrefixClass: classify(first.Prefix, first.PrefixLen, locator),
+		Key: key, Prefix: first.Prefix, Length: first.Length,
+		PrefixClass: classify(first.Prefix, first.Length, locator),
 	}
 	return key, &topologypb.Element{Layers: compositeLayer(first.Prefix), Kind: &topologypb.Element_Prefix{Prefix: p}}, nil
 }
@@ -79,23 +79,23 @@ func (n *Normalizer) buildAdvert(id string) (string, *topologypb.Element, []stri
 	r := st.rec
 	a := &topologypb.PrefixAdvertisement{
 		Key: id, AdvertiserKey: st.nodeKey, PrefixKey: st.prefixKey,
-		SourceRouterId: r.Attrs.SourceRouterID,
+		SourceRouterId: r.SourceRouterID,
 		Source: &topologypb.PrefixAdvertisement_Igp{Igp: &topologypb.IgpPrefixAttributes{
-			ReAdvertised: r.Attrs.Flags.R, Protocol: protocolOf(r.ProtocolID),
+			ReAdvertised: r.ReAdvertised, Protocol: protocolOf(r.Protocol),
 		}},
 	}
 	// An advertisement with no reported metric has none, never zero. An SRv6
 	// locator carries its metric in the locator TLV.
 	switch {
-	case r.PrefixMetric != nil:
-		m := *r.PrefixMetric
+	case r.Metric != nil:
+		m := *r.Metric
 		a.Metric = &m
-	case r.SRv6Locator != nil:
-		m := r.SRv6Locator.Metric
+	case r.Locator != nil:
+		m := r.Locator.Metric
 		a.Metric = &m
 	}
-	for _, s := range r.Attrs.SIDs {
-		a.PrefixSids = append(a.PrefixSids, &topologypb.PrefixSid{Algorithm: s.Algo, SidIndex: s.SID})
+	for _, s := range r.SIDs {
+		a.PrefixSids = append(a.PrefixSids, &topologypb.PrefixSid{Algorithm: s.Algorithm, SidIndex: s.Index})
 	}
 	sort.Slice(a.PrefixSids, func(i, j int) bool { return a.PrefixSids[i].Algorithm < a.PrefixSids[j].Algorithm })
 	return id, &topologypb.Element{Layers: compositeLayer(r.Prefix), Kind: &topologypb.Element_PrefixAdvertisement{PrefixAdvertisement: a}}, deps

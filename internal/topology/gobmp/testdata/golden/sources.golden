@@ -1,0 +1,76 @@
+## node a level 1
+CHANGE_OP_UPSERT gobmp 2026-12-30T10:00:00.500000000Z {"layers":["LAYER_IGP_V4","LAYER_COMPOSITE_V4","LAYER_IGP_V6","LAYER_COMPOSITE_V6"],"node":{"areaIds":["49.0001"],"asn":65000,"flexAlgos":[{"algorithm":128,"excludeAny":[4],"includeAny":[1,2],"metricType":1,"priority":100}],"igpRouterId":"0000.0000.0001","key":"0_0000.0000.0001","maxSidDepth":6,"mtIds":[0,2],"name":"alpha","protocols":["PROTOCOL_ISIS_L1"],"routerIds":["10.0.0.1"],"srAlgorithms":[0,128],"srv6Capable":true}}
+## node a level 2
+CHANGE_OP_UPSERT gobmp 2026-12-30T10:00:00.500000000Z {"layers":["LAYER_IGP_V4","LAYER_COMPOSITE_V4","LAYER_IGP_V6","LAYER_COMPOSITE_V6"],"node":{"areaIds":["49.0001"],"asn":65000,"flexAlgos":[{"algorithm":128,"excludeAny":[4],"includeAny":[1,2],"metricType":1,"priority":100}],"igpRouterId":"0000.0000.0001","key":"0_0000.0000.0001","maxSidDepth":6,"mtIds":[0,2],"name":"alpha2","protocols":["PROTOCOL_ISIS_L1","PROTOCOL_ISIS_L2"],"routerIds":["10.0.0.1"],"srAlgorithms":[0,128],"srv6Capable":true}}
+## node b level 2
+CHANGE_OP_UPSERT gobmp 2026-12-30T10:00:00.500000000Z {"layers":["LAYER_IGP_V4","LAYER_COMPOSITE_V4","LAYER_IGP_V6","LAYER_COMPOSITE_V6"],"node":{"areaIds":["49.0001"],"asn":65000,"flexAlgos":[{"algorithm":128,"excludeAny":[4],"includeAny":[1,2],"metricType":1,"priority":100}],"igpRouterId":"0000.0000.0002","key":"0_0000.0000.0002","maxSidDepth":6,"mtIds":[0,2],"name":"beta","protocols":["PROTOCOL_ISIS_L2"],"routerIds":["10.0.0.2"],"srAlgorithms":[0,128],"srv6Capable":true}}
+## node a level 1 again
+## sid level 1
+CHANGE_OP_UPSERT gobmp 0001-01-01T00:00:00.000000000Z {"layers":["LAYER_IGP_V4","LAYER_COMPOSITE_V4","LAYER_IGP_V6","LAYER_COMPOSITE_V6"],"node":{"areaIds":["49.0001"],"asn":65000,"flexAlgos":[{"algorithm":128,"excludeAny":[4],"includeAny":[1,2],"metricType":1,"priority":100}],"igpRouterId":"0000.0000.0001","key":"0_0000.0000.0001","maxSidDepth":6,"mtIds":[0,2],"name":"alpha2","nodeSids":[{"endpointBehavior":48,"sid":"fc00:0:1::","structure":{"locatorBlockLength":32,"locatorNodeLength":16}}],"protocols":["PROTOCOL_ISIS_L1","PROTOCOL_ISIS_L2"],"routerIds":["10.0.0.1"],"srAlgorithms":[0,128],"srv6Capable":true}}
+## sid level 2
+## sid level 2 withdrawn
+## link a to b
+CHANGE_OP_UPSERT gobmp 2026-12-30T10:00:01.000000000Z {"layers":["LAYER_IGP_V6","LAYER_COMPOSITE_V6"],"link":{"adjacencySids":[24001],"applicationAttributes":[{"adminGroup":1,"applications":["LINK_APPLICATION_FLEX_ALGO"],"delayMaxUs":200,"delayMinUs":103,"extendedAdminGroup":[2,4],"srlgs":[101],"teMetric":20}],"delayMaxUs":200,"delayMinUs":100,"delayUs":150,"delayVariationUs":7,"endxSids":[{"endpointBehavior":57,"sid":"fc00:0:1:e001::","structure":{"functionLength":16,"locatorBlockLength":32,"locatorNodeLength":16},"weight":1},{"algorithm":128,"backup":true,"endpointBehavior":57,"sid":"fc00:0:1:e002::","weight":1}],"igpMetric":10,"key":"0_mt2_0_0000.0000.0001_id9_0_0000.0000.0002_id8","localIp":"2001:db8::1","localLinkId":9,"localNodeKey":"0_0000.0000.0001","maxBandwidthBps":"10000000000","mtId":2,"protocol":"PROTOCOL_ISIS_L2","remoteIp":"2001:db8::2","remoteLinkId":8,"remoteNodeKey":"0_0000.0000.0002"}}
+## link a to b, level 1 too
+## link without ids, unmatched del
+## locator prefix level 2
+CHANGE_OP_UPSERT gobmp 2026-12-30T10:00:02.000000000Z {"layers":["LAYER_COMPOSITE_V6"],"prefix":{"key":"fc00:0:1::/48","length":48,"prefix":"fc00:0:1::","prefixClass":"PREFIX_CLASS_SRV6_LOCATOR"}}
+CHANGE_OP_UPSERT gobmp 2026-12-30T10:00:02.000000000Z {"layers":["LAYER_COMPOSITE_V6"],"prefixAdvertisement":{"advertiserKey":"0_0000.0000.0001","igp":{"protocol":"PROTOCOL_ISIS_L2"},"key":"fc00:0:1::/48_0_0000.0000.0001_isis-l2","metric":20,"prefixKey":"fc00:0:1::/48","prefixSids":[{"sidIndex":16001}],"sourceRouterId":"10.0.0.1"}}
+## same prefix level 1
+CHANGE_OP_UPSERT gobmp 2026-12-30T10:00:02.000000000Z {"layers":["LAYER_COMPOSITE_V6"],"prefixAdvertisement":{"advertiserKey":"0_0000.0000.0001","igp":{"protocol":"PROTOCOL_ISIS_L1"},"key":"fc00:0:1::/48_0_0000.0000.0001_isis-l1","metric":30,"prefixKey":"fc00:0:1::/48","prefixSids":[{"sidIndex":16001}],"sourceRouterId":"10.0.0.1"}}
+## loopback prefix
+CHANGE_OP_UPSERT gobmp 0001-01-01T00:00:00.000000000Z {"layers":["LAYER_COMPOSITE_V4"],"prefix":{"key":"10.0.0.1/32","length":32,"prefix":"10.0.0.1","prefixClass":"PREFIX_CLASS_LOOPBACK"}}
+CHANGE_OP_UPSERT gobmp 0001-01-01T00:00:00.000000000Z {"layers":["LAYER_COMPOSITE_V4"],"prefixAdvertisement":{"advertiserKey":"0_0000.0000.0001","igp":{"protocol":"PROTOCOL_ISIS_L2"},"key":"10.0.0.1/32_0_0000.0000.0001_isis-l2","prefixKey":"10.0.0.1/32"}}
+## prefix withdrawn
+CHANGE_OP_DELETE gobmp 2026-12-30T10:00:02.000000000Z {"layers":["LAYER_COMPOSITE_V6"],"prefixAdvertisement":{"advertiserKey":"0_0000.0000.0001","igp":{"protocol":"PROTOCOL_ISIS_L1"},"key":"fc00:0:1::/48_0_0000.0000.0001_isis-l1","metric":30,"prefixKey":"fc00:0:1::/48","prefixSids":[{"sidIndex":16001}],"sourceRouterId":"10.0.0.1"}}
+## peer session
+CHANGE_OP_UPSERT gobmp 0001-01-01T00:00:00.000000000Z {"bgpNode":{"asn":65100,"key":"65100_192.0.2.9","routerId":"192.0.2.9"},"layers":["LAYER_COMPOSITE_V4","LAYER_COMPOSITE_V6"]}
+CHANGE_OP_UPSERT gobmp 0001-01-01T00:00:00.000000000Z {"bgpPeeringLink":{"key":"0_0000.0000.0001_192.0.2.1_192.0.2.9","localAsn":65000,"localIp":"192.0.2.1","localNodeKey":"0_0000.0000.0001","remoteAsn":65100,"remoteBgpNodeKey":"65100_192.0.2.9","remoteIp":"192.0.2.9","sources":["PEERING_SOURCE_PEER_SESSION"]},"layers":["LAYER_COMPOSITE_V4","LAYER_COMPOSITE_V6"]}
+## epe link
+CHANGE_OP_UPSERT gobmp 0001-01-01T00:00:00.000000000Z {"bgpPeeringLink":{"key":"0_0000.0000.0001_192.0.2.1_192.0.2.9","localAsn":65000,"localIp":"192.0.2.1","localNodeKey":"0_0000.0000.0001","peerNodeMplsLabel":28000,"remoteAsn":65100,"remoteBgpNodeKey":"65100_192.0.2.9","remoteIp":"192.0.2.9","sources":["PEERING_SOURCE_BGP_LS_EPE","PEERING_SOURCE_PEER_SESSION"]},"layers":["LAYER_COMPOSITE_V4","LAYER_COMPOSITE_V6"]}
+## peer down, other router
+## peer down
+CHANGE_OP_UPSERT gobmp 0001-01-01T00:00:00.000000000Z {"bgpPeeringLink":{"key":"0_0000.0000.0001_192.0.2.1_192.0.2.9","localAsn":65000,"localIp":"192.0.2.1","localNodeKey":"0_0000.0000.0001","peerNodeMplsLabel":28000,"remoteAsn":65100,"remoteBgpNodeKey":"65100_192.0.2.9","remoteIp":"192.0.2.9","sources":["PEERING_SOURCE_BGP_LS_EPE"]},"layers":["LAYER_COMPOSITE_V4","LAYER_COMPOSITE_V6"]}
+## epe link withdrawn
+CHANGE_OP_DELETE gobmp 0001-01-01T00:00:00.000000000Z {"bgpNode":{"asn":65100,"key":"65100_192.0.2.9","routerId":"192.0.2.9"},"layers":["LAYER_COMPOSITE_V4","LAYER_COMPOSITE_V6"]}
+CHANGE_OP_DELETE gobmp 0001-01-01T00:00:00.000000000Z {"bgpPeeringLink":{"key":"0_0000.0000.0001_192.0.2.1_192.0.2.9","localAsn":65000,"localIp":"192.0.2.1","localNodeKey":"0_0000.0000.0001","peerNodeMplsLabel":28000,"remoteAsn":65100,"remoteBgpNodeKey":"65100_192.0.2.9","remoteIp":"192.0.2.9","sources":["PEERING_SOURCE_BGP_LS_EPE"]},"layers":["LAYER_COMPOSITE_V4","LAYER_COMPOSITE_V6"]}
+## peer session again
+CHANGE_OP_UPSERT gobmp 0001-01-01T00:00:00.000000000Z {"bgpNode":{"asn":65100,"key":"65100_192.0.2.9","routerId":"192.0.2.9"},"layers":["LAYER_COMPOSITE_V4","LAYER_COMPOSITE_V6"]}
+CHANGE_OP_UPSERT gobmp 0001-01-01T00:00:00.000000000Z {"bgpPeeringLink":{"key":"0_0000.0000.0001_192.0.2.1_192.0.2.9","localAsn":65000,"localIp":"192.0.2.1","localNodeKey":"0_0000.0000.0001","remoteAsn":65100,"remoteBgpNodeKey":"65100_192.0.2.9","remoteIp":"192.0.2.9","sources":["PEERING_SOURCE_PEER_SESSION"]},"layers":["LAYER_COMPOSITE_V4","LAYER_COMPOSITE_V6"]}
+## peer session withdrawn
+CHANGE_OP_DELETE gobmp 0001-01-01T00:00:00.000000000Z {"bgpNode":{"asn":65100,"key":"65100_192.0.2.9","routerId":"192.0.2.9"},"layers":["LAYER_COMPOSITE_V4","LAYER_COMPOSITE_V6"]}
+CHANGE_OP_DELETE gobmp 0001-01-01T00:00:00.000000000Z {"bgpPeeringLink":{"key":"0_0000.0000.0001_192.0.2.1_192.0.2.9","localAsn":65000,"localIp":"192.0.2.1","localNodeKey":"0_0000.0000.0001","remoteAsn":65100,"remoteBgpNodeKey":"65100_192.0.2.9","remoteIp":"192.0.2.9","sources":["PEERING_SOURCE_PEER_SESSION"]},"layers":["LAYER_COMPOSITE_V4","LAYER_COMPOSITE_V6"]}
+## ibgp session
+## incomplete peer
+error: peer: a peer message needs local and remote IPs and BGP IDs
+## not igp link
+## bgp node
+## unhandled topic
+## not json
+error: ls_node: decode: unexpected end of JSON input
+## state before the nodes are withdrawn
+{"layers":["LAYER_IGP_V4","LAYER_COMPOSITE_V4","LAYER_IGP_V6","LAYER_COMPOSITE_V6"],"node":{"areaIds":["49.0001"],"asn":65000,"flexAlgos":[{"algorithm":128,"excludeAny":[4],"includeAny":[1,2],"metricType":1,"priority":100}],"igpRouterId":"0000.0000.0001","key":"0_0000.0000.0001","maxSidDepth":6,"mtIds":[0,2],"name":"alpha2","nodeSids":[{"endpointBehavior":48,"sid":"fc00:0:1::","structure":{"locatorBlockLength":32,"locatorNodeLength":16}}],"protocols":["PROTOCOL_ISIS_L1","PROTOCOL_ISIS_L2"],"routerIds":["10.0.0.1"],"srAlgorithms":[0,128],"srv6Capable":true}}
+{"layers":["LAYER_IGP_V4","LAYER_COMPOSITE_V4","LAYER_IGP_V6","LAYER_COMPOSITE_V6"],"node":{"areaIds":["49.0001"],"asn":65000,"flexAlgos":[{"algorithm":128,"excludeAny":[4],"includeAny":[1,2],"metricType":1,"priority":100}],"igpRouterId":"0000.0000.0002","key":"0_0000.0000.0002","maxSidDepth":6,"mtIds":[0,2],"name":"beta","protocols":["PROTOCOL_ISIS_L2"],"routerIds":["10.0.0.2"],"srAlgorithms":[0,128],"srv6Capable":true}}
+{"layers":["LAYER_COMPOSITE_V4"],"prefix":{"key":"10.0.0.1/32","length":32,"prefix":"10.0.0.1","prefixClass":"PREFIX_CLASS_LOOPBACK"}}
+{"layers":["LAYER_COMPOSITE_V6"],"prefix":{"key":"fc00:0:1::/48","length":48,"prefix":"fc00:0:1::","prefixClass":"PREFIX_CLASS_SRV6_LOCATOR"}}
+{"layers":["LAYER_IGP_V6","LAYER_COMPOSITE_V6"],"link":{"adjacencySids":[24001],"applicationAttributes":[{"adminGroup":1,"applications":["LINK_APPLICATION_FLEX_ALGO"],"delayMaxUs":200,"delayMinUs":103,"extendedAdminGroup":[2,4],"srlgs":[101],"teMetric":20}],"delayMaxUs":200,"delayMinUs":100,"delayUs":150,"delayVariationUs":7,"endxSids":[{"endpointBehavior":57,"sid":"fc00:0:1:e001::","structure":{"functionLength":16,"locatorBlockLength":32,"locatorNodeLength":16},"weight":1},{"algorithm":128,"backup":true,"endpointBehavior":57,"sid":"fc00:0:1:e002::","weight":1}],"igpMetric":10,"key":"0_mt2_0_0000.0000.0001_id9_0_0000.0000.0002_id8","localIp":"2001:db8::1","localLinkId":9,"localNodeKey":"0_0000.0000.0001","maxBandwidthBps":"10000000000","mtId":2,"protocol":"PROTOCOL_ISIS_L2","remoteIp":"2001:db8::2","remoteLinkId":8,"remoteNodeKey":"0_0000.0000.0002"}}
+{"layers":["LAYER_COMPOSITE_V4"],"prefixAdvertisement":{"advertiserKey":"0_0000.0000.0001","igp":{"protocol":"PROTOCOL_ISIS_L2"},"key":"10.0.0.1/32_0_0000.0000.0001_isis-l2","prefixKey":"10.0.0.1/32"}}
+{"layers":["LAYER_COMPOSITE_V6"],"prefixAdvertisement":{"advertiserKey":"0_0000.0000.0001","igp":{"protocol":"PROTOCOL_ISIS_L2"},"key":"fc00:0:1::/48_0_0000.0000.0001_isis-l2","metric":20,"prefixKey":"fc00:0:1::/48","prefixSids":[{"sidIndex":16001}],"sourceRouterId":"10.0.0.1"}}
+## node a withdrawn at level 1
+CHANGE_OP_UPSERT gobmp 2026-12-30T10:00:00.500000000Z {"layers":["LAYER_IGP_V4","LAYER_COMPOSITE_V4","LAYER_IGP_V6","LAYER_COMPOSITE_V6"],"node":{"areaIds":["49.0001"],"asn":65000,"flexAlgos":[{"algorithm":128,"excludeAny":[4],"includeAny":[1,2],"metricType":1,"priority":100}],"igpRouterId":"0000.0000.0001","key":"0_0000.0000.0001","maxSidDepth":6,"mtIds":[0,2],"name":"alpha2","nodeSids":[{"endpointBehavior":48,"sid":"fc00:0:1::","structure":{"locatorBlockLength":32,"locatorNodeLength":16}}],"protocols":["PROTOCOL_ISIS_L2"],"routerIds":["10.0.0.1"],"srAlgorithms":[0,128],"srv6Capable":true}}
+## node a withdrawn at level 2
+CHANGE_OP_DELETE gobmp 2026-12-30T10:00:00.500000000Z {"layers":["LAYER_IGP_V4","LAYER_COMPOSITE_V4","LAYER_IGP_V6","LAYER_COMPOSITE_V6"],"node":{"areaIds":["49.0001"],"asn":65000,"flexAlgos":[{"algorithm":128,"excludeAny":[4],"includeAny":[1,2],"metricType":1,"priority":100}],"igpRouterId":"0000.0000.0001","key":"0_0000.0000.0001","maxSidDepth":6,"mtIds":[0,2],"name":"alpha2","nodeSids":[{"endpointBehavior":48,"sid":"fc00:0:1::","structure":{"locatorBlockLength":32,"locatorNodeLength":16}}],"protocols":["PROTOCOL_ISIS_L2"],"routerIds":["10.0.0.1"],"srAlgorithms":[0,128],"srv6Capable":true}}
+CHANGE_OP_DELETE gobmp 2026-12-30T10:00:00.500000000Z {"layers":["LAYER_IGP_V6","LAYER_COMPOSITE_V6"],"link":{"adjacencySids":[24001],"applicationAttributes":[{"adminGroup":1,"applications":["LINK_APPLICATION_FLEX_ALGO"],"delayMaxUs":200,"delayMinUs":103,"extendedAdminGroup":[2,4],"srlgs":[101],"teMetric":20}],"delayMaxUs":200,"delayMinUs":100,"delayUs":150,"delayVariationUs":7,"endxSids":[{"endpointBehavior":57,"sid":"fc00:0:1:e001::","structure":{"functionLength":16,"locatorBlockLength":32,"locatorNodeLength":16},"weight":1},{"algorithm":128,"backup":true,"endpointBehavior":57,"sid":"fc00:0:1:e002::","weight":1}],"igpMetric":10,"key":"0_mt2_0_0000.0000.0001_id9_0_0000.0000.0002_id8","localIp":"2001:db8::1","localLinkId":9,"localNodeKey":"0_0000.0000.0001","maxBandwidthBps":"10000000000","mtId":2,"protocol":"PROTOCOL_ISIS_L2","remoteIp":"2001:db8::2","remoteLinkId":8,"remoteNodeKey":"0_0000.0000.0002"}}
+CHANGE_OP_DELETE gobmp 2026-12-30T10:00:00.500000000Z {"layers":["LAYER_COMPOSITE_V4"],"prefixAdvertisement":{"advertiserKey":"0_0000.0000.0001","igp":{"protocol":"PROTOCOL_ISIS_L2"},"key":"10.0.0.1/32_0_0000.0000.0001_isis-l2","prefixKey":"10.0.0.1/32"}}
+CHANGE_OP_DELETE gobmp 2026-12-30T10:00:00.500000000Z {"layers":["LAYER_COMPOSITE_V6"],"prefixAdvertisement":{"advertiserKey":"0_0000.0000.0001","igp":{"protocol":"PROTOCOL_ISIS_L2"},"key":"fc00:0:1::/48_0_0000.0000.0001_isis-l2","metric":20,"prefixKey":"fc00:0:1::/48","prefixSids":[{"sidIndex":16001}],"sourceRouterId":"10.0.0.1"}}
+## state
+{"layers":["LAYER_IGP_V4","LAYER_COMPOSITE_V4","LAYER_IGP_V6","LAYER_COMPOSITE_V6"],"node":{"areaIds":["49.0001"],"asn":65000,"flexAlgos":[{"algorithm":128,"excludeAny":[4],"includeAny":[1,2],"metricType":1,"priority":100}],"igpRouterId":"0000.0000.0002","key":"0_0000.0000.0002","maxSidDepth":6,"mtIds":[0,2],"name":"beta","protocols":["PROTOCOL_ISIS_L2"],"routerIds":["10.0.0.2"],"srAlgorithms":[0,128],"srv6Capable":true}}
+{"layers":["LAYER_COMPOSITE_V4"],"prefix":{"key":"10.0.0.1/32","length":32,"prefix":"10.0.0.1","prefixClass":"PREFIX_CLASS_LOOPBACK"}}
+{"layers":["LAYER_COMPOSITE_V6"],"prefix":{"key":"fc00:0:1::/48","length":48,"prefix":"fc00:0:1::","prefixClass":"PREFIX_CLASS_SRV6_LOCATOR"}}
+## counts
+ls_link/delete_matches_nothing 1
+ls_link/not_igp 1
+ls_node/bgp_node 1
+ls_node/rejected 1
+peer/rejected 1
+unicast_prefix_v6/unhandled_topic 1
