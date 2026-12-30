@@ -287,7 +287,7 @@ bin/ddtectl intent-template create avoid-r06 --node-filter '!(node.name in ["r06
 bin/ddtectl intent-template list
 ```
   
-The live routers give the same counts and the same answers as the replayed copy. Both host networks must be in `ddtectl topology show prefixes`.
+With every link up, `ddtectl topology show` counts 7 nodes, 40 links, 79 prefix advertisements and 59 prefixes. The live lab also advertises the hosts' IPv4 networks (`10.101.1.0/24`, `10.107.1.0/24`), which the replayed copy leaves out, so it has two more of each than option 1; the paths and carriers are the same. Both host networks must be in `ddtectl topology show prefixes`. Fewer than 40 links means a link is down: `ddtectl topology show links` shows which router pair is short (`r02` to `r06` appears four times, once per parallel link and address family).
 
 ### Run the Linux agent on h1
 
@@ -415,21 +415,26 @@ Where a carrier changes inside a router, that router's uN was the active uSID: i
 
 ### Watch DDTE react
 
-With `avoid-r06` in place, shut the link the path uses between `r05` and `r04`:
+DDTE keeps a path's intent as the network changes. With `low-delay` in place, `h1`'s route uses `fc00:0:3:7::`: the 40 us route through `r03` and `r04`. Shut the `r03` to `r04` link and watch the route change, with the topology count running in a second terminal:
 
 ```sh
-use_template avoid-r06                        # segs 1 [ fc00:0:4:7:: ]
-docker exec -it r05 /pkg/bin/xr_cli.sh        # then: configure / interface GigabitEthernet0/0/0/1 / shutdown / commit / end
-docker exec h1 ip -6 route show proto 201     # within seconds: segs 1 [ fc00:0:3:7:: ]
+watch -n 5 'bin/ddtectl topology show | grep -E "sequence|links"'     # second terminal, as the operator
+```
+```sh
+use_template low-delay                        # segs 1 [ fc00:0:3:7:: ]
+docker exec -it r03 /pkg/bin/xr_cli.sh        # then: configure / interface GigabitEthernet0/0/0/1 / shutdown / commit / end
+docker exec h1 ip -6 route show proto 201     # within seconds: segs 1 [ fc00:0:7:: ]
 ```
 
-The topology change reaches the platform through BMP, the TE agent finds that `h1`'s path is no longer valid, computes the best path left without `r06` (`r01 > r02 > r03 > r04 > r07`), and pushes it to the Linux agent, which replaces the route. Nothing on `h1` asked again. Bring the link back with `no shutdown` and `commit`.
+The link's withdrawal reaches the platform through BMP (links drop from 40 to 36), and the TE agent recomputes every path that used the link. The old carrier would still deliver, but by going to `r03` and back through `r02`, about 90 us. The best paths left are the three 3-hop routes at 70 us, which are exactly the routers' own shortest paths, so the lowest-delay answer is now natural routing, one uSID: `fc00:0:7::`. The TE agent pushes it to the Linux agent, which replaces the route; nothing on `h1` asked again. `docker exec h1 cat /agent.log` shows the replacement.
+
+Bring the link back with `no shutdown` and `commit`. Links return to 40, the 40 us route is available again, and the TE agent moves `h1` back to `fc00:0:3:7::`.
 
 ### Clean up
 
 `docker exec h1 pkill ping`, `docker exec h1 pkill -TERM -f ddte-agent-linux` (the agent removes its routes), `$COMPOSE down -v`, and `sudo containerlab destroy -t topology.yaml --cleanup` in the lab's folder.
 
-**What changes next.** Here the TE agent still takes its topology from the platform, as in v0.1. With the Service Layer feed (roadmap item 1a), the TE agent reads the topology straight from `r05` and `r06`, and option 2 runs with no platform and no GoBMP. Roadmap item 7 then installs SR policies on `r01` and `r07` themselves.
+**What changes next.** Here the TE agent still takes its topology from GoBMP via the platform. With the Service Layer feed (roadmap item 1a), the TE agent reads the topology straight from `r05` and `r06`, and the XRd topology option 2 runs with just the TE agent. Roadmap item 7 then installs SR policies on `r01` and `r07` themselves.
 
 ## Troubleshooting
 
