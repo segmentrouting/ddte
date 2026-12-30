@@ -58,7 +58,13 @@ func TestScenarioLinkDownThenUp(t *testing.T) {
 		if i >= len(orig) {
 			action = "add"
 		}
-		edited, err := dataset.SetStringField(want, "action", action)
+		var edited []byte
+		var err error
+		if action == "del" {
+			edited, err = dataset.Withdrawal("ls_link", want) // no link IDs, as GoBMP sends it
+		} else {
+			edited, err = dataset.SetStringField(want, "action", action)
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
