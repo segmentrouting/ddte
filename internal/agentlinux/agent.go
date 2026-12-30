@@ -220,7 +220,8 @@ func (a *Agent) session(ctx context.Context, addr string, ticks <-chan time.Time
 		}
 		return errors.New("the first response is not a Welcome")
 	}
-	a.log.Info("session open", "agent", addr, "topology-sequence", first.GetWelcome().GetTopologySequence())
+	a.log.Info("session open", "agent", addr, "topology-sequence", first.GetWelcome().GetTopologySequence(),
+		"topology-epoch", first.GetWelcome().GetTopologyEpoch())
 
 	msgs := make(chan *endpointpb.SessionResponse)
 	failed := make(chan error, 1)
@@ -280,8 +281,9 @@ func (a *Agent) replay(stream endpointpb.EndpointService_SessionClient) error {
 		r := s.held.result
 		installed = append(installed, &endpointpb.InstalledPath{
 			PathId: r.GetPathId(), LeaseId: r.GetLease().GetLeaseId(), Instructions: r.GetPrimary(),
-			TopologySequence: r.GetTopologyVersion().GetSequence(), DestinationPrefix: r.GetDestinationPrefix(),
-			IntentTemplate: r.GetIntentTemplate(), SourceAddress: r.GetSourceAddress(), BandwidthBps: s.spec.BandwidthBps,
+			TopologySequence: r.GetTopologyVersion().GetSequence(), TopologyEpoch: r.GetTopologyVersion().GetEpoch(),
+			DestinationPrefix: r.GetDestinationPrefix(),
+			IntentTemplate:    r.GetIntentTemplate(), SourceAddress: r.GetSourceAddress(), BandwidthBps: s.spec.BandwidthBps,
 		})
 	}
 	if len(installed) == 0 {

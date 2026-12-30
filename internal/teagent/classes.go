@@ -4,6 +4,7 @@
 package teagent
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"sync"
@@ -121,4 +122,41 @@ func (c *classCache) size() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return len(c.m)
+}
+
+// freshKey marks a context whose path checks recompute from the graph.
+type freshKey struct{}
+
+// freshSet is the classes a fresh call has already recomputed: each is
+// computed once and then served from the cache to the call's other paths, so a
+// poll of a thousand paths of one class costs one computation.
+type freshSet struct {
+	mu   sync.Mutex
+	done map[classKey]struct{}
+}
+
+// fresh returns ctx marked so that every class a check needs is computed from
+// the graph instead of being served from the cache.
+func fresh(ctx context.Context) context.Context {
+	return context.WithValue(ctx, freshKey{}, &freshSet{done: map[classKey]struct{}{}})
+}
+
+func freshOf(ctx context.Context) *freshSet {
+	f, _ := ctx.Value(freshKey{}).(*freshSet)
+	return f
+}
+
+// skipCache reports whether the cache must be bypassed for k, and records that
+// the class is then computed.
+func (f *freshSet) skipCache(k classKey) bool {
+	if f == nil {
+		return false
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, ok := f.done[k]; ok {
+		return false
+	}
+	f.done[k] = struct{}{}
+	return true
 }

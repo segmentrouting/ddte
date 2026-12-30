@@ -127,7 +127,7 @@ func (s *Service) Session(stream endpointpb.EndpointService_SessionServer) error
 
 	sess.send(&endpointpb.SessionResponse{Payload: &endpointpb.SessionResponse_Welcome{Welcome: &endpointpb.Welcome{
 		SessionId: sess.id, HeartbeatInterval: durationpb.New(s.cfg.HeartbeatInterval),
-		TopologySequence: s.g.Sequence(),
+		TopologySequence: s.g.Sequence(), TopologyEpoch: s.epoch.String(),
 	}}})
 
 	err = s.serve(ctx, sess, in)

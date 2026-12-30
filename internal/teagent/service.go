@@ -53,6 +53,9 @@ type Options struct {
 	Policy PolicySource
 	Config Config
 	Log    *slog.Logger
+	// Epoch is the agent's topology epoch, shared with the topology builder,
+	// which renews it when the feed changes. Nil makes a new one.
+	Epoch *Epoch
 }
 
 // intent template is an intent template compiled for use.
@@ -99,9 +102,14 @@ type Service struct {
 	colors []*registrypb.ColorEntry
 	// notCompiled counts the templates left out because they did not compile.
 	notCompiled atomic.Uint64
-	ready       atomic.Bool
-	waiting     atomic.Value // func() string
-	leases      *leaseTable
+	// epoch is the topology epoch stamped on every result and poll answer.
+	epoch *Epoch
+	// computations counts path computations the engine ran, as opposed to
+	// answers the class cache served.
+	computations atomic.Uint64
+	ready        atomic.Bool
+	waiting      atomic.Value // func() string
+	leases       *leaseTable
 	// newID makes an opaque ID with a prefix. Tests replace it.
 	newID func(prefix string) string
 
@@ -126,8 +134,11 @@ func New(o Options) (*Service, error) {
 	if log == nil {
 		log = slog.Default()
 	}
+	if o.Epoch == nil {
+		o.Epoch = NewEpoch()
+	}
 	s := &Service{
-		cfg: o.Config.withDefaults(), log: log, g: o.Graph, policy: o.Policy,
+		cfg: o.Config.withDefaults(), log: log, g: o.Graph, policy: o.Policy, epoch: o.Epoch,
 		resolver: &Resolver{Graph: o.Graph, Services: o.Services},
 		leases:   newLeaseTable(), newID: randomID,
 		sessions: map[string]*session{}, limits: map[string]*bucket{}, retry: map[string]struct{}{},
@@ -212,6 +223,24 @@ func (s *Service) whyUnusable(p *registrypb.IntentTemplate) string {
 	return "this agent could not compile it"
 }
 
+// trusts reports whether a sequence an endpoint holds can be compared with this
+// agent's. It can if it comes with this agent's epoch. A sequence with another
+// epoch, or with none, comes from another agent, another run or another feed;
+// no sequence and no epoch claim nothing, and there is nothing to distrust.
+func (s *Service) trusts(epoch string, seq uint64) bool {
+	if epoch == "" {
+		return seq == 0
+	}
+	return epoch == s.epoch.String()
+}
+
+// trustsPoll is trusts for a poll, which also refuses a sequence from the
+// future: inside one epoch sequences only grow, so a larger one is not this
+// agent's.
+func (s *Service) trustsPoll(epoch string, seq uint64) bool {
+	return s.trusts(epoch, seq) && seq <= s.g.Sequence()
+}
+
 // MarkReady lets the agent serve. It starts not ready: until the topology and
 // the registry have been loaded, every call answers UNAVAILABLE, because "no
 // path" from an empty graph would be a wrong answer, not a missing one.
@@ -228,7 +257,10 @@ func (s *Service) notReady() error {
 			msg += ": " + d
 		}
 	}
-	return status.Error(codes.Unavailable, msg)
+	// UNAVAILABLE, as before, and the ErrorDetail names the reason: an agent that
+	// has no topology yet is not serving, as a draining one is not, and a
+	// client that retries or tries the next agent for one does so for both.
+	return reasoned(commonpb.Reason_REASON_DRAINING, codes.Unavailable, msg).status()
 }
 
 // SetWaiting installs a function that says what the agent is still waiting
@@ -279,7 +311,7 @@ func (s *Service) issue(sp pathSpec, p *planned, sessionID string, pending bool)
 func (s *Service) result(l lease, p *planned) *commonpb.PathResult {
 	return &commonpb.PathResult{
 		PathId:          l.PathID,
-		TopologyVersion: &commonpb.TopologyVersion{Sequence: p.Sequence},
+		TopologyVersion: &commonpb.TopologyVersion{Sequence: p.Sequence, Epoch: s.epoch.String()},
 		Lease: &commonpb.Lease{
 			LeaseId: l.LeaseID, ExpiresAt: timestamppb.New(l.Expires),
 			RenewInterval: durationpb.New(s.cfg.RenewInterval),
@@ -548,6 +580,9 @@ func (s *Service) replay(ctx context.Context, caller *commonpb.Principal, caps *
 		if !validName(ip.GetPathId(), maxIDLen) || !validName(ip.GetLeaseId(), maxIDLen) || ip.GetPathId() == "" || ip.GetLeaseId() == "" {
 			return nil, invalid("an installed path needs a path_id and a lease_id of valid length")
 		}
+		if !validName(ip.GetTopologyEpoch(), maxIDLen) {
+			return nil, invalid("an installed path has a topology_epoch that is too long or not printable")
+		}
 		sp, aerr := replaySpec(caller, caps, sources, ip)
 		if aerr != nil {
 			return nil, aerr
@@ -557,7 +592,14 @@ func (s *Service) replay(ctx context.Context, caller *commonpb.Principal, caps *
 			SessionID: sessionID, Expires: now.Add(s.cfg.LeaseDuration),
 			Spec: sp, Instr: ip.GetInstructions(), Sequence: ip.GetTopologySequence(),
 		}
-		upd, p, err := s.recheck(ctx, l, sessionID)
+		// An installed path from another epoch, or from one with no epoch,
+		// carries a sequence that says nothing about this agent's topology: it
+		// is recomputed, not trusted.
+		pctx := ctx
+		if !s.trusts(ip.GetTopologyEpoch(), ip.GetTopologySequence()) {
+			pctx = fresh(ctx)
+		}
+		upd, p, err := s.recheck(pctx, l, sessionID)
 		if err != nil {
 			return nil, unavailable("installed paths could not be checked; retry the replay")
 		}
@@ -611,13 +653,28 @@ func replaySpec(caller *commonpb.Principal, caps *commonpb.Capabilities, sources
 	return sp, nil
 }
 
-// pollUpdates rechecks the listed paths of principal.
+// pollUpdatesSince rechecks the listed paths of principal.
+//
+// A poll that names an epoch other than the agent's, or names none while it
+// names a sequence, holds a sequence that means nothing here, and every listed
+// path is recomputed from the graph rather than answered from the class cache,
+// as after a policy change.
 func (s *Service) pollUpdates(ctx context.Context, principal string, ids []string) (*endpointpb.PollUpdatesResponse, *apiError) {
+	return s.pollUpdatesSince(ctx, principal, ids, 0, "")
+}
+
+func (s *Service) pollUpdatesSince(ctx context.Context, principal string, ids []string, sinceSeq uint64, sinceEpoch string) (*endpointpb.PollUpdatesResponse, *apiError) {
 	if len(ids) > maxListLen {
 		return nil, invalid("too many paths in one poll")
 	}
+	if !validName(sinceEpoch, maxIDLen) {
+		return nil, invalid("since_topology_epoch is too long or not printable")
+	}
 	seq := s.g.Sequence()
-	out := &endpointpb.PollUpdatesResponse{TopologySequence: seq}
+	out := &endpointpb.PollUpdatesResponse{TopologySequence: seq, TopologyEpoch: s.epoch.String()}
+	if !s.trustsPoll(sinceEpoch, sinceSeq) {
+		ctx = fresh(ctx)
+	}
 	now := s.cfg.Now()
 	for _, id := range ids {
 		if !validName(id, maxIDLen) {
@@ -630,7 +687,7 @@ func (s *Service) pollUpdates(ctx context.Context, principal string, ids []strin
 			continue
 		}
 		// since_topology_sequence is only an optimization, and the request may
-		// skip it: policy, intent templates and attribute freshness change without the
+		// skip it (an untrusted one makes the whole poll recompute): policy, intent templates and attribute freshness change without the
 		// topology moving, so every listed path is rechecked, and the class
 		// cache makes that cheap.
 		upd, p, err := s.recheck(ctx, l, l.SessionID)
@@ -731,7 +788,7 @@ func (s *Service) PollUpdates(ctx context.Context, req *endpointpb.PollUpdatesRe
 	if !s.allowUnary(caller.GetPrincipalId()) {
 		return nil, status.Error(codes.ResourceExhausted, "too many requests")
 	}
-	res, aerr := s.pollUpdates(ctx, caller.GetPrincipalId(), req.GetPathIds())
+	res, aerr := s.pollUpdatesSince(ctx, caller.GetPrincipalId(), req.GetPathIds(), req.GetSinceTopologySequence(), req.GetSinceTopologyEpoch())
 	if aerr != nil {
 		return nil, aerr.status()
 	}

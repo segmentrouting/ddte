@@ -29,6 +29,7 @@ import (
 	"github.com/segmentrouting/ddte/internal/devauth"
 	"github.com/segmentrouting/ddte/internal/mtls"
 	"github.com/segmentrouting/ddte/internal/runner"
+	"github.com/segmentrouting/ddte/internal/teagent/feed"
 	"github.com/segmentrouting/ddte/pkg/graph"
 )
 
@@ -67,7 +68,9 @@ type AgentConfig struct {
 	// AllowNonLoopback lets dev mode listen beyond loopback. Static tokens
 	// cross the network in clear text, so this is for lab use only.
 	AllowNonLoopback bool `yaml:"allow-non-loopback"`
-	// Platform is the address of ddte-platform.
+	// Platform is the address of ddte-platform. Empty, with PlatformAttributes
+	// off, starts the agent with no platform: it has no topology feed of its
+	// own then, and stays not ready until another feed supplies one.
 	Platform string `yaml:"platform"`
 	// PlatformToken is read from TokenEnv, never from a flag or a file.
 	PlatformToken string `yaml:"-"`
@@ -163,11 +166,12 @@ func ParseConfig(args []string, getenv func(string) string, readFile func(string
 // Validate rejects settings that cannot work or that would expose static
 // tokens by accident.
 func (c AgentConfig) Validate() error {
-	if c.PlatformToken == "" {
-		return fmt.Errorf("the platform connection runs in dev mode until the platform has mTLS: set the platform token in the environment variable %s", TokenEnv)
-	}
 	if c.Platform == "" {
-		return errors.New("platform is required")
+		if c.PlatformAttributes {
+			return errors.New("platform-attributes needs a platform: set platform, or turn platform-attributes off to run without the platform")
+		}
+	} else if c.PlatformToken == "" {
+		return fmt.Errorf("the platform connection runs in dev mode until the platform has mTLS: set the platform token in the environment variable %s", TokenEnv)
 	}
 	if c.Registry == "" {
 		return errors.New("registry is required: templates and colors come from ddte-registry")
@@ -274,19 +278,31 @@ func dialRegistry(cfg AgentConfig) (*grpc.ClientConn, error) {
 // can use an ephemeral port, and the platform address and file reader so they
 // can point it at a test platform.
 func Run(ctx context.Context, lis net.Listener, cfg AgentConfig, readFile func(string) ([]byte, error), log *slog.Logger) error {
+	return RunFeeds(ctx, lis, cfg, readFile, log)
+}
+
+// RunFeeds is Run with topology feeds besides the platform's. They come first
+// in the builder's order, so the first of them is the active feed, and the
+// platform's, if configured, follows as the fallback.
+func RunFeeds(ctx context.Context, lis net.Listener, cfg AgentConfig, readFile func(string) ([]byte, error), log *slog.Logger, feeds ...feed.Feed) error {
 	services, err := LoadServices(cfg.ServicesFile, readFile)
 	if err != nil {
 		_ = lis.Close()
 		return err
 	}
-	conn, err := grpc.NewClient(cfg.Platform,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithPerRPCCredentials(devauth.Token(cfg.PlatformToken)))
-	if err != nil {
-		_ = lis.Close()
-		return fmt.Errorf("platform: %w", err)
+	// The platform is optional: with no address, and no attributes read from it,
+	// the agent starts with no topology feed from it.
+	var conn *grpc.ClientConn
+	if cfg.Platform != "" {
+		conn, err = grpc.NewClient(cfg.Platform,
+			grpc.WithTransportCredentials(insecure.NewCredentials()),
+			grpc.WithPerRPCCredentials(devauth.Token(cfg.PlatformToken)))
+		if err != nil {
+			_ = lis.Close()
+			return fmt.Errorf("platform: %w", err)
+		}
+		defer func() { _ = conn.Close() }()
 	}
-	defer func() { _ = conn.Close() }()
 	rconn, err := dialRegistry(cfg)
 	if err != nil {
 		_ = lis.Close()
@@ -298,8 +314,9 @@ func Run(ctx context.Context, lis net.Listener, cfg AgentConfig, readFile func(s
 		Client: registrypb.NewPolicyServiceClient(rconn), Path: cfg.PolicyFile, Dev: cfg.Dev, Log: log,
 	}
 	g := graph.New()
+	epoch := NewEpoch()
 	svc, err := New(Options{
-		Graph: g, Services: services, Policy: psync, Log: log,
+		Graph: g, Services: services, Policy: psync, Log: log, Epoch: epoch,
 		Config: Config{
 			LeaseDuration: cfg.LeaseDuration, RenewInterval: cfg.RenewInterval, StaleTimeout: cfg.StaleTimeout,
 			QueueSize: cfg.QueueSize, RequestsPerSecond: cfg.RequestsPerSecond, Burst: cfg.Burst,
@@ -310,9 +327,10 @@ func Run(ctx context.Context, lis net.Listener, cfg AgentConfig, readFile func(s
 		_ = lis.Close()
 		return err
 	}
-	feed := &Feed{
-		Client: topologypb.NewTopologyServiceClient(conn), Graph: g, Log: log,
-		OnReload: svc.Reloaded, OnChange: svc.Changed,
+	builder := &TopologyBuilder{Graph: g, Epoch: epoch, OnReload: svc.Reloaded, OnChange: svc.Changed, Log: log}
+	builder.Feeds = append(builder.Feeds, feeds...)
+	if conn != nil {
+		builder.Feeds = append(builder.Feeds, &Feed{Client: topologypb.NewTopologyServiceClient(conn), Log: log})
 	}
 	tsync := &TemplateSync{
 		Client: registrypb.NewIntentTemplateServiceClient(rconn), Path: cfg.TemplatesFile,
@@ -341,11 +359,11 @@ func Run(ctx context.Context, lis net.Listener, cfg AgentConfig, readFile func(s
 	endpointpb.RegisterEndpointServiceServer(srv, svc)
 
 	warnDevConnections(log, cfg, lis.Addr().String())
-	svc.SetWaiting(func() string { return waitingFor(feed, tsync, psync, attrs) })
+	svc.SetWaiting(func() string { return waitingFor(builder, tsync, psync, attrs) })
 	runners := []func(context.Context) error{
-		feed.Run, tsync.Run, psync.Run, svc.Run,
+		builder.Run, tsync.Run, psync.Run, svc.Run,
 		func(ctx context.Context) error { return runner.ServeGRPC(ctx, srv, lis) },
-		func(ctx context.Context) error { return markReady(ctx, svc, feed, tsync, psync, attrs, log) },
+		func(ctx context.Context) error { return markReady(ctx, svc, builder, tsync, psync, attrs, log) },
 	}
 	if attrs != nil {
 		runners = append(runners, attrs.Run)
@@ -360,8 +378,10 @@ func Run(ctx context.Context, lis net.Listener, cfg AgentConfig, readFile func(s
 // warnDevConnections says, once at startup, which connections run in dev mode.
 // The platform connection always does until the platform has mTLS.
 func warnDevConnections(log *slog.Logger, cfg AgentConfig, listen string) {
-	log.Warn("DEV MODE connection: the platform connection is plaintext with a static token; never use this outside a lab",
-		"platform", cfg.Platform)
+	if cfg.Platform != "" {
+		log.Warn("DEV MODE connection: the platform connection is plaintext with a static token; never use this outside a lab",
+			"platform", cfg.Platform)
+	}
 	if !cfg.listenFiles().Set() {
 		log.Warn("DEV MODE connection: the Endpoint API is plaintext and accepts static tokens; never use this outside a lab",
 			"listen", listen)
@@ -373,12 +393,15 @@ func warnDevConnections(log *slog.Logger, cfg AgentConfig, listen string) {
 }
 
 // waitingFor names what the agent has not loaded yet.
-func waitingFor(feed *Feed, tsync *TemplateSync, psync *PolicySync, attrs *AttributeSync) string {
+func waitingFor(builder *TopologyBuilder, tsync *TemplateSync, psync *PolicySync, attrs *AttributeSync) string {
 	var w []string
+	if t := builder.Waiting(); t != "" {
+		w = append(w, t)
+	}
 	for _, c := range []struct {
 		name string
 		ch   <-chan struct{}
-	}{{"topology", feed.Ready()}, {"intent templates", tsync.Ready()}, {"policy", psync.Ready()}} {
+	}{{"intent templates", tsync.Ready()}, {"policy", psync.Ready()}} {
 		select {
 		case <-c.ch:
 		default:
@@ -402,8 +425,8 @@ func waitingFor(feed *Feed, tsync *TemplateSync, psync *PolicySync, attrs *Attri
 // policy (from the registry or its disk copy), and the platform's attributes if
 // it reads them. With no policy it never becomes ready: every decision would
 // fail closed anyway, and "starting" says why.
-func markReady(ctx context.Context, svc *Service, feed *Feed, tsync *TemplateSync, psync *PolicySync, attrs *AttributeSync, log *slog.Logger) error {
-	waits := []<-chan struct{}{feed.Ready(), tsync.Ready(), psync.Ready()}
+func markReady(ctx context.Context, svc *Service, builder *TopologyBuilder, tsync *TemplateSync, psync *PolicySync, attrs *AttributeSync, log *slog.Logger) error {
+	waits := []<-chan struct{}{builder.Ready(), tsync.Ready(), psync.Ready()}
 	if attrs != nil {
 		waits = append(waits, attrs.Ready())
 	}
@@ -415,7 +438,7 @@ func markReady(ctx context.Context, svc *Service, feed *Feed, tsync *TemplateSyn
 		}
 	}
 	svc.MarkReady()
-	log.Info("ready: topology, templates and policy loaded", "policy", psync.Status().Detail())
+	log.Info("ready: topology, templates and policy loaded", "feed", builder.Active(), "policy", psync.Status().Detail())
 	<-ctx.Done()
 	return nil
 }
