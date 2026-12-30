@@ -91,10 +91,14 @@ func (g *Graph) Topology(sel Selector) (*Topology, error) {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys) // a fixed order, so equal inputs give equal edge lists
+	pairs := newPairs(g.links, sel.MT)
 	for _, k := range keys {
 		l := g.links[k]
 		if l.MtId != sel.MT {
 			continue
+		}
+		if !pairs.twoWay(l) {
+			continue // IS-IS uses a link only when both ends report it
 		}
 		from, ok1 := t.index[l.LocalNodeKey]
 		to, ok2 := t.index[l.RemoteNodeKey]
@@ -111,6 +115,56 @@ func (g *Graph) Topology(sel Selector) (*Topology, error) {
 		t.out[from] = append(t.out[from], Edge{Link: l, From: from, To: to, Cost: cost})
 	}
 	return t, nil
+}
+
+// pairs finds the reverse direction of a link, so the graph can apply the
+// two-way check: IS-IS uses a link only when both of its ends report it, and
+// a router that lost one direction (the two directions of a link are
+// withdrawn separately, up to tens of seconds apart) no longer forwards over
+// it. The check looks only at whether the reverse link is in the graph, not
+// at whether a Flex-Algo admits it.
+type pairs map[pairKey][]*topologypb.Link
+
+type pairKey struct {
+	mt         uint32
+	local, rem string
+}
+
+func newPairs(links map[string]*topologypb.Link, mt uint32) pairs {
+	p := pairs{}
+	for _, l := range links {
+		if l.MtId == mt {
+			k := pairKey{mt, l.LocalNodeKey, l.RemoteNodeKey}
+			p[k] = append(p[k], l)
+		}
+	}
+	return p
+}
+
+// twoWay reports whether the reverse of l is in the graph.
+func (p pairs) twoWay(l *topologypb.Link) bool { return p.reverse(l) != nil }
+
+// reverse returns the link that is l seen from the other router, or nil.
+func (p pairs) reverse(l *topologypb.Link) *topologypb.Link {
+	for _, r := range p[pairKey{l.MtId, l.RemoteNodeKey, l.LocalNodeKey}] {
+		if reverses(l, r) {
+			return r
+		}
+	}
+	return nil
+}
+
+// reverses reports whether r is the other direction of l, given that its nodes
+// are l's swapped. Parallel links are told apart by interface IDs, or by
+// addresses where a source has no IDs; with neither, the nodes decide.
+func reverses(l, r *topologypb.Link) bool {
+	if l.LocalLinkId != nil && l.RemoteLinkId != nil && r.LocalLinkId != nil && r.RemoteLinkId != nil {
+		return *l.LocalLinkId == *r.RemoteLinkId && *l.RemoteLinkId == *r.LocalLinkId
+	}
+	if l.LocalIp != "" && l.RemoteIp != "" && r.LocalIp != "" && r.RemoteIp != "" {
+		return l.LocalIp == r.RemoteIp && l.RemoteIp == r.LocalIp
+	}
+	return true
 }
 
 func participates(n *topologypb.Node, algo uint32) bool {

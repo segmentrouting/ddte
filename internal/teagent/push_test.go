@@ -115,6 +115,46 @@ func TestALinkRemovedPushesToTheAffectedSessionOnly(t *testing.T) {
 	}
 }
 
+// IS-IS stops using a link when either direction is withdrawn, and the two are
+// withdrawn up to tens of seconds apart. A path over the direct link is
+// rechecked when only the direction it does not use goes.
+func TestWithdrawingTheReverseDirectionPushesThePathThatUsedTheLink(t *testing.T) {
+	e := newEnv(t, setup{dataset: "srv6-labs-22", intentTemplates: plainIntentTemplates()})
+	a := e.open(t, hostToken, &endpointpb.Hello{Capabilities: bothModes, SourceAddresses: []string{loopback(3)}})
+	ra := a.ask(t, pathReq("a", toAddress(loopback(4)), "g10-uA-hop-off-shortest-path")).GetResult()
+	if ra == nil {
+		t.Fatal("setup request failed")
+	}
+	from4 := e.net.NodeKey["xrd04"]
+	var reverse []string // the xrd04 to xrd03 direction only
+	for _, k := range e.linksBetween("xrd03", "xrd04") {
+		for _, el := range e.net.Elements {
+			if l := el.GetLink(); l != nil && l.Key == k && l.LocalNodeKey == from4 {
+				reverse = append(reverse, k)
+			}
+		}
+	}
+	if len(reverse) == 0 {
+		t.Fatal("no reverse links found")
+	}
+	seq := e.net.Graph.Sequence()
+	var changes []*topologypb.TopologyChange
+	for _, k := range reverse {
+		seq++
+		changes = append(changes, &topologypb.TopologyChange{Sequence: seq, Op: topologypb.ChangeOp_CHANGE_OP_DELETE,
+			Element: &topologypb.Element{Kind: &topologypb.Element_Link{Link: &topologypb.Link{Key: k}}}})
+	}
+	d, err := e.net.Graph.ApplyDelta(changes...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Changed(d)
+	u := a.nextPushed(t)
+	if u == nil || u.GetPathId() != ra.GetPathId() {
+		t.Fatalf("the session was not told its path changed: %v", u)
+	}
+}
+
 func TestAReplacementIsPushedOnceAndSupersededCleanly(t *testing.T) {
 	e := newEnv(t, setup{dataset: "srv6-labs-22", intentTemplates: plainIntentTemplates()})
 	cl := e.open(t, hostToken, hello(1))

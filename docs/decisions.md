@@ -14,7 +14,7 @@ Each area is a section below. Rows are in the order decided; most from 2026-12-1
 | [Dataset, replay and TE scenarios](#dataset-replay-and-te-scenarios) | 11 | Where expected paths come from, the GoBMP data order, the generator and replay collector, the Python oracle, the lab IPv4 prefixes |
 | [Topology service and feeds](#topology-service-and-feeds) | 30 | The graph store and element keys, the GoBMP and Service Layer feeds, the change stream, the `goBMP` stream, how elements are removed |
 | [ddte-registry](#ddte-registry) | 22 | Intent template attributes without the platform, `end_time`, preemption order among equals, capacity cuts, counters, roles and certificate identities, policy reload and the agent's copy, transport security |
-| [Computation library](#computation-library) | 13 | CEL fields, Flex-Algo and affinity, tie ordering, SID depth and the encoder's choices |
+| [Computation library](#computation-library) | 14 | CEL fields, Flex-Algo and affinity, tie ordering, SID depth and the encoder's choices |
 | [Identity and operator API](#identity-and-operator-api) | 7 | The policy file and tokens, who may call the operator API, limits on operator input |
 | [TE agent](#te-agent) | 17 | Attachment node and prefix resolution, path state, topology source, rechecks and change push |
 | [Linux agent](#linux-agent) | 6 | Which paths it requests, routes on restart, encapsulation modes, the kernel tests |
@@ -128,6 +128,7 @@ To find a decision by topic, search this file; a row's first column is its date 
 | 2026-12-15 | WP4 | What does a headend that declares only the uA mode get? | Refuse; encode hop by hop. | Hop by hop with uAs, never a uN. A headend that declares no modes is taken to support both. |
 | 2026-12-15 | WP4 | Which of several equal-length encodings does the encoder choose? | n/a: rule 10 names ties but not this case. | The one whose routers sort first by (domain, router ID). The scenario carriers do not depend on it; a unit test pins it. |
 | 2026-12-15 | WP4 | Where is the factored form (rule 9) and the service SID? | n/a | Not in WP4. The TE scenarios have no service SIDs and the factored form is a WP6 API feature (`factored_supported`). |
+| 2026-12-30 | Roadmap 1a | Does path computation use a link whose reverse direction is missing? | Use it (as before); use a directed link only when its reverse is in the topology. | Only when the reverse is present, as IS-IS does (the two-way check), in every topology the solvers see. The reverse is the link of the same MT with the nodes swapped; parallel links pair by interface IDs, or by addresses where a source has none. The check looks at the graph, not at whether a Flex-Algo admits the reverse. `Delta.Removed` names a link whose reverse was withdrawn, so a path that used it is rechecked. The Service Layer capture shows the two directions of a link withdrawn up to 26 seconds apart. |
 
 ## Identity and operator API
 

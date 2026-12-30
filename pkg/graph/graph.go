@@ -71,7 +71,9 @@ type Delta struct {
 	// Sequence is the graph's sequence after the batch.
 	Sequence uint64
 	// Added, Modified and Removed are the keys of the nodes and links the batch
-	// added, changed (an upsert whose content differs) and removed. An upsert
+	// added, changed (an upsert whose content differs) and removed. A link
+	// whose reverse direction the batch removed is in Removed too, though the
+	// graph still holds it: no computation uses it any more. An upsert
 	// of identical content, or a delete of an element the graph did not hold,
 	// is in none of them.
 	Added, Modified, Removed []string
@@ -115,6 +117,12 @@ func (g *Graph) ApplyDelta(changes ...*topologypb.TopologyChange) (Delta, error)
 		case *topologypb.Element_Node:
 			note(&d, g.nodes, k.Node.GetKey(), k.Node, del)
 		case *topologypb.Element_Link:
+			if old := g.links[k.Link.GetKey()]; del && old != nil {
+				// The reverse direction stops being usable with this one.
+				if r := g.reverseOf(old); r != nil {
+					d.Removed = append(d.Removed, r.Key)
+				}
+			}
 			note(&d, g.links, k.Link.GetKey(), k.Link, del)
 		case *topologypb.Element_Prefix, *topologypb.Element_PrefixAdvertisement:
 			g.pfx.apply(c.GetElement(), del)
@@ -123,7 +131,25 @@ func (g *Graph) ApplyDelta(changes ...*topologypb.TopologyChange) (Delta, error)
 		g.seq = c.GetSequence()
 	}
 	d.Sequence = g.seq
+	d.Removed = unique(d.Removed)
 	return d, nil
+}
+
+// unique drops repeated keys, keeping the first of each in order. A batch that
+// withdraws both directions of a link names each of them twice otherwise.
+func unique(keys []string) []string {
+	if len(keys) < 2 {
+		return keys
+	}
+	seen := make(map[string]bool, len(keys))
+	out := keys[:0]
+	for _, k := range keys {
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, k)
+		}
+	}
+	return out
 }
 
 // note applies one node or link change to m and records it in d.
@@ -141,4 +167,15 @@ func note[T proto.Message](d *Delta, m map[string]T, key string, v T, del bool) 
 		m[key] = proto.Clone(v).(T)
 		d.Modified = append(d.Modified, key)
 	}
+}
+
+// reverseOf scans for the other direction of l. Deletes of links are rare
+// enough that an index is not worth keeping.
+func (g *Graph) reverseOf(l *topologypb.Link) *topologypb.Link {
+	for _, r := range g.links {
+		if r.MtId == l.MtId && r.LocalNodeKey == l.RemoteNodeKey && r.RemoteNodeKey == l.LocalNodeKey && reverses(l, r) {
+			return r
+		}
+	}
+	return nil
 }

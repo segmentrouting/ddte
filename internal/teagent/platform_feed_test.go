@@ -117,7 +117,7 @@ func upsert() topologypb.ChangeOp { return topologypb.ChangeOp_CHANGE_OP_UPSERT 
 
 func TestFeedSnapshotThenChanges(t *testing.T) {
 	ft := &fakeTopology{
-		snapshots: []fakeSnapshot{{seq: 10, chunks: [][]*topologypb.Element{{nodeEl("a")}, {nodeEl("b"), linkEl("ab", "a", "b", 5)}}}},
+		snapshots: []fakeSnapshot{{seq: 10, chunks: [][]*topologypb.Element{{nodeEl("a")}, {nodeEl("b"), linkEl("ab", "a", "b", 5), linkEl("ba", "b", "a", 5)}}}},
 		watches: []func(*topologypb.WatchChangesRequest, grpc.ServerStreamingServer[topologypb.WatchChangesResponse]) error{
 			func(_ *topologypb.WatchChangesRequest, s grpc.ServerStreamingServer[topologypb.WatchChangesResponse]) error {
 				// An identical upsert first (no delta), then a new node.
@@ -141,7 +141,7 @@ func TestFeedSnapshotThenChanges(t *testing.T) {
 		t.Errorf("graph at %d", f.Graph.Sequence())
 	}
 	top, err := f.Graph.Topology(graph.Selector{MT: 2})
-	if err != nil || top.Len() != 3 || len(top.Edges()) != 1 {
+	if err != nil || top.Len() != 3 || len(top.Edges()) != 2 {
 		t.Errorf("topology: %v, %d nodes", err, top.Len())
 	}
 	if snaps, froms := ft.calls(); snaps != 1 || len(froms) != 1 || froms[0] != 11 {
