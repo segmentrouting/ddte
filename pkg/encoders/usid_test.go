@@ -43,6 +43,13 @@ func chain(t *testing.T, hops int) (native *graph.Topology) {
 				MtId: 2, IgpMetric: cost, LocalLinkId: u32(uint32(k)), RemoteLinkId: u32(0),
 				EndxSids: []*topologypb.Srv6Sid{sid(true, 0xe000+k*2), sid(false, 0xe001+k*2)},
 			}}})
+			// The graph uses a link only when its other direction is present too
+			// (the two-way check); the back links are dropped below, so the
+			// tests see the one-way chain.
+			els = append(els, &topologypb.Element{Kind: &topologypb.Element_Link{Link: &topologypb.Link{
+				Key: fmt.Sprintf("%s-%d-back", name, i), LocalNodeKey: fmt.Sprintf("r%02d", i+1), RemoteNodeKey: fmt.Sprintf("r%02d", i),
+				MtId: 2, IgpMetric: cost, LocalLinkId: u32(0), RemoteLinkId: u32(uint32(k)),
+			}}})
 		}
 	}
 	g := graph.New()
@@ -53,7 +60,7 @@ func chain(t *testing.T, hops int) (native *graph.Topology) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return top
+	return top.Constrain(graph.Constraints{KeepLink: func(l *topologypb.Link) bool { return !strings.HasSuffix(l.Key, "-back") }})
 }
 
 func encode(t *testing.T, native *graph.Topology, keep func(*topologypb.Link) bool, exact encoders.Exactness, caps *commonpb.Capabilities) (encoders.Result, error) {
@@ -219,6 +226,10 @@ func graphOf(t *testing.T, specs ...string) *graph.Topology {
 				{Sid: fmt.Sprintf("fc00:0:%x:%x::", ids[from], 0xe001+2*i), EndpointBehavior: 57},
 			},
 		}}})
+		// The other direction, for the graph's two-way check; dropped below.
+		els = append(els, &topologypb.Element{Kind: &topologypb.Element_Link{Link: &topologypb.Link{
+			Key: key + "-back", LocalNodeKey: to, RemoteNodeKey: from, MtId: 2, IgpMetric: cost, LocalLinkId: u32(0), RemoteLinkId: u32(uint32(i + 1)),
+		}}})
 	}
 	g := graph.New()
 	if err := g.Load(1, els); err != nil {
@@ -228,7 +239,7 @@ func graphOf(t *testing.T, specs ...string) *graph.Topology {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return top
+	return top.Constrain(graph.Constraints{KeepLink: func(l *topologypb.Link) bool { return !strings.HasSuffix(l.Key, "-back") }})
 }
 
 func solveEncode(t *testing.T, native *graph.Topology, from, to string, keep func(*topologypb.Link) bool, exact encoders.Exactness) encoders.Result {

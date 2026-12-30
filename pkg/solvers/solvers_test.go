@@ -45,15 +45,21 @@ func build(t *testing.T, links ...string) (*graph.Topology, map[string]int) {
 		addNode(to)
 		els = append(els, &topologypb.Element{Kind: &topologypb.Element_Link{Link: &topologypb.Link{
 			Key: fmt.Sprintf("l%d", i), LocalNodeKey: from, RemoteNodeKey: to, MtId: 2, IgpMetric: metric, LocalLinkId: u32(uint32(i)), RemoteLinkId: u32(1)}}})
+		// The graph uses a link only when its other direction is present too
+		// (the two-way check), so each gets a back link, which is dropped from
+		// the topology below: a test's links stay one-way in what it sees.
+		els = append(els, &topologypb.Element{Kind: &topologypb.Element_Link{Link: &topologypb.Link{
+			Key: fmt.Sprintf("l%d-back", i), LocalNodeKey: to, RemoteNodeKey: from, MtId: 2, IgpMetric: 1, LocalLinkId: u32(1), RemoteLinkId: u32(uint32(i))}}})
 	}
 	g := graph.New()
 	if err := g.Load(1, els); err != nil {
 		t.Fatal(err)
 	}
-	top, err := g.Topology(graph.Selector{MT: 2})
+	full, err := g.Topology(graph.Selector{MT: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
+	top := full.Constrain(graph.Constraints{KeepLink: func(l *topologypb.Link) bool { return !strings.HasSuffix(l.Key, "-back") }})
 	idx := map[string]int{}
 	for n := range seen {
 		idx[n], _ = top.Index(n)

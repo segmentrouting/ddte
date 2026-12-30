@@ -19,6 +19,9 @@ itself:
 The oracle never writes carriers. expected_carriers.json is derived by hand
 and approved by the maintainer.
 
+Two-way check: a directed link is used only when its reverse (the same
+interfaces, seen from the other router) is also in the data, as IS-IS does.
+
 Parallel links are supported: a hop is a (from, to, link) triple, and equal-cost
 parallel links are equal-cost paths.
 
@@ -122,6 +125,8 @@ def algorithm_graph(net, algo, metric):
     for (src, lid, dst, rid), a in net.links.items():
         if src not in members or dst not in members:
             continue
+        if (dst, rid, src, lid) not in net.links:
+            continue  # IS-IS uses a link only when both ends report it
         if masks is not None and not any((a["affinity"] or 0) & m for m in masks):
             continue
         if metric == "delay":
