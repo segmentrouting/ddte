@@ -57,8 +57,8 @@ The right column is the GoBMP field the existing adapter reads, so the mapping c
 | `LinkAttr.IgpMetric.Metric` | `igp_metric` | big-endian bytes (three here) to an integer |
 | `LinkAttr.MaxBandwidth.Bandwidth` | `max_link_bw_kbps` | a 4-byte IEEE float in bytes per second; multiply by 8 and divide by 1000. The capture's 1 Gbit/s links come out equal to the recording's value. |
 | `LinkAttr.LinkLocRemId` | `local_link_id`, `remote_link_id` | in the attributes, so absent from a delete |
-| `LinkAttr.UniLinkDelay.Delay`, `MinMaxUniLinkDelay`, `UniDelayVar` | `unidir_link_delay`, `unidir_link_delay_min_max`, `unidir_delay_variation` | microseconds; a missing delay is absent, never zero |
-| `LinkAttr.Asla[]` | `app_spec_link_attr` | already decoded: `Sabm` is the standard application bit mask, `ExtAdminGroup.Group` the extended admin group, `MinMaxLinkDelay` the delay in that entry. No sub-TLV type numbers to decode. |
+| `LinkAttr.UniLinkDelay.Delay`, `MinMaxUniLinkDelay`, `UniDelayVar` | `unidir_link_delay`, `unidir_link_delay_min_max`, `unidir_delay_variation` | microseconds; a missing delay is absent, never zero. The stream sends `UniDelayVar{}` (a zero) where GoBMP leaves the field out, and a prefix `Metric` of 0 the same way; the parity test treats absent and zero as equal for these two fields, which nothing reads. The delay's anomalous flag (`0x80`) is kept in the decoder's record and not carried further, because the normalized link has no field for it. |
+| `LinkAttr.Asla[]` | `app_spec_link_attr` | already decoded: `Sabm` is the standard application bit mask with its bytes in reverse of the wire order (`00 00 00 10` is the Flex-Algo bit, where GoBMP's mask is `10 00 00 00`), so the decoder reverses them, `ExtAdminGroup.Group` the extended admin group (bit 0 is the least significant bit), with no legacy admin group, which only GoBMP has, `MinMaxLinkDelay` the delay in that entry. No sub-TLV type numbers to decode. |
 | `LinkAttr.Srv6EndXSid[]` | `srv6_endx_sid` | SID bytes, algorithm, behavior and `SidStruct` |
 | `LinkAttr.AdjSid[]` | `ls_adjacency_sid` | label |
 
@@ -69,8 +69,8 @@ An IS-IS link entry is one address family: `LocalIpv4`/`RemoteIpv4` for MT 0, `L
 | Service Layer | GoBMP | Conversion |
 | --- | --- | --- |
 | `Link.LocalNodeDescr` and `RemoteNodeDescr` (`Asn`, `BgpNodeId.RouterId`) | `local_node_asn`, `bgp_router_id`, `remote_node_asn`, `bgp_remote_router_id` | |
-| `LinkDescr` addresses | `local_link_ip`, `remote_link_ip` | |
-| `LinkAttr.BgpPeerNodeSid[].Sid` | `peer_node_sid.sid` | three bytes, big-endian label |
+| `LinkDescr` addresses | `local_link_ip`, `remote_link_ip` | the IPv4 pair if present, else the IPv6 pair; one family per entry. `LinkDescr.LocalId` and `RemoteId`, if non-zero, are the interface IDs when `LinkAttr.LinkLocRemId` is absent. |
+| `LinkAttr.BgpPeerNodeSid[].Sid` | `peer_node_sid.sid` | a big-endian label: four bytes in the captures, and a three-byte value is masked to 20 bits |
 
 **Prefix** (`Data.Prefix`)
 
@@ -95,7 +95,9 @@ BGP unicast prefixes, L3VPN prefixes and BGP peers are not in this stream. GoBMP
 
 ## 4. Comparison with the GoBMP recording
 
-`srv6-labs-22` holds a GoBMP export and a Service Layer capture taken within two hours of each other (`capture-2026-12-22.jsonl`, 22:05 UTC against the export's 21:18 and 23:50). `lab/tools/slapicompare/compare.py` matches them on natural identity, and its result, recorded in the dataset's README, is that nodes (19), links (112: 108 IS-IS and 4 BGP), prefixes (273) and SRv6 SIDs (61) match one for one, with no element on one side only. For every element in both, the compared values agree: node name and ASN; link IGP metric, delay (absent on the same links), maximum bandwidth, interface IDs and number of adjacency SIDs; prefix metric; SID endpoint behavior, locator block length and topology.
+`srv6-labs-22` holds a GoBMP export and a Service Layer capture taken within two hours of each other (`capture-2026-12-22.jsonl`, 22:05 UTC against the export's 21:18 and 23:50). `lab/tools/slapicompare/compare.py` matches them on natural identity, and its result, recorded in the dataset's README, is that nodes (19), links (112: 108 IS-IS and 4 BGP), prefixes (273) and SRv6 SIDs (61) match one for one, with no element on one side only; the figures count what GoBMP stores, which includes its BGP speakers and sessions. For every element in both, the compared values agree: node name and ASN; link IGP metric, delay (absent on the same links), maximum bandwidth, interface IDs and number of adjacency SIDs; prefix metric; SID endpoint behavior, locator block length and topology.
+
+The decoder's parity test (`internal/topology/sldecode`, `TestParityWithGoBMP`) compares the normalized elements the two decoders give for that pair. Both give 17 IS-IS nodes, 108 IS-IS links, 4 EPE links, 143 prefixes, 273 prefix advertisements and 53 SRv6 SID elements, with the same keys and the same values for the fields in decision 2. The 19 nodes and 112 links above are these plus what only GoBMP reports: 2 BGP nodes. Exactly 13 elements are in the GoBMP result only: 5 BGP speakers and 8 peering links that exist only because of a BGP session. The Service Layer carries no BGP sessions, so a stream-fed topology has none of them, and nothing in path computation reads them. The earlier figure of 61 SIDs is not reproduced by the parity test, which finds 53 SID elements on both sides.
 
 An earlier comparison, against a recording of February 2026, showed 156 more prefixes and 8 more SIDs in the capture and different interface IDs, End.X SIDs and delays. That recording was taken before a Jalapeno key fix that keeps each router's Level 1 and Level 2 advertisements of a SID as separate documents, and it is no longer in the repository; the differences were the lab changing and the fix, not the Service Layer stream.
 
@@ -106,7 +108,7 @@ The DDTE 7-node capture (`lab/datasets/ddte-7-node-xrd/slapi/`) has 7 nodes, 40 
 1. **Keys match.** Every node, link, prefix and SID in the GoBMP export has the same key from the same-hour capture, with the domain ID taken from the message (0), so no key change is needed. The registry shares link keys, so if the keys ever differ, the decoders change, not the key.
 2. **Parity compares keys and what path computation reads.** The test compares element keys exactly and, for each element, the fields the computation reads: node name, router IDs, algorithms and Flex-Algo definitions, SIDs with behavior, structure, algorithm and the B flag, IGP and TE metrics, delays, ASLA affinity, bandwidths, MT, and prefixes with flags and algorithm. It does not compare hashes, timestamps, the reporting router, peer fields or next hops (decision 2).
 3. **Deletes need the element from the descriptors alone.** For a node, prefix or SID the key follows from the descriptors. For a link the interface IDs are missing, so the decoder finds the stored link by nodes, MT and addresses, as the GoBMP adapter does for its withdrawals.
-4. **Level is part of the entry, not the key.** A node in Level 1 and Level 2 arrives as two entries and one DDTE node; a delete of one level's entry must not remove the node while the other level's entry is still present. One normalizer serves both decoders, so the rule is written once. Level 1 deletes are not covered by a capture: neither lab capture of deletes has a Level 1.
+4. **Level is part of the entry, not the key.** A node in Level 1 and Level 2 arrives as two entries and one DDTE node; a delete of one level's entry must not remove the node while the other level's entry is still present. One normalizer serves both decoders, so the rule is written once. Level 1 deletes are not covered by a capture: neither lab capture of deletes has a Level 1. The decoder's tests cover them with entries built or cloned in the test and named as such (`TestSyntheticLevel1...`).
 5. **Order and repetition.** Entries are applied in the order received, and a repeated or unmatched delete is counted and does nothing. A change that arrives as `DELETE`, `UPDATE`, `DELETE` ends at the last message; a consumer that recomputes after every entry would act on states that never lasted, so a burst is applied as one batch.
 
 ## 6. Decisions

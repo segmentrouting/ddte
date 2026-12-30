@@ -119,6 +119,10 @@ type Link struct {
 	MaxBandwidthBps *uint64
 	// The delays are in microseconds; absent is nil, never zero.
 	Delay, DelayMin, DelayMax, DelayVariation *uint32
+	// DelayAnomalous is the A flag of the link's delay (RFC 8571): the router
+	// says the delay is above its threshold. Only the Service Layer carries it
+	// apart from the value, and the normalized Link has no field for it yet.
+	DelayAnomalous bool
 
 	AdjacencySIDs []uint32
 	EndXSIDs      []EndXSID
