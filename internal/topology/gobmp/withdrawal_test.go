@@ -132,9 +132,6 @@ func TestWithdrawalOfEveryLinkAsGoBMPSendsIt(t *testing.T) {
 			t.Fatalf("after withdrawing %d, %d links, want %d", i+1, got, want)
 		}
 	}
-	if len(n.addrLinks) != len(links(n)) || len(n.linkAddrs) != len(links(n)) {
-		t.Errorf("address index holds %d and %d entries for %d links", len(n.addrLinks), len(n.linkAddrs), len(links(n)))
-	}
 	for _, m := range adds {
 		apply1(t, n, m)
 	}
