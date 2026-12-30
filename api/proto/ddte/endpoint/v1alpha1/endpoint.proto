@@ -83,6 +83,10 @@ message Welcome {
   string session_id = 1;
   google.protobuf.Duration heartbeat_interval = 2;
   uint64 topology_sequence = 3;
+  // The epoch that topology_sequence belongs to, the agent's when the session
+  // opens. Opaque; it changes when the agent restarts or changes topology
+  // feed, and an older agent leaves it empty.
+  string topology_epoch = 4;
 }
 
 // InstalledPath is an instruction the endpoint has programmed.
@@ -118,6 +122,12 @@ message InstalledPath {
   ddte.common.v1alpha1.CandidatePathState candidate_path_state = 17;
   optional ddte.common.v1alpha1.CandidatePathInfo backup_candidate_path = 18;
   ddte.common.v1alpha1.CandidatePathState backup_candidate_path_state = 19;
+  // The epoch of the topology version of the result this path was installed
+  // from, echoed on Replay with topology_sequence. Opaque. As for a poll, the
+  // sequence is comparable only within one epoch: when this differs from the
+  // agent's epoch, or is empty while topology_sequence is set, the agent does
+  // not trust the sequence and recomputes the path rather than keeping it.
+  string topology_epoch = 20;
 }
 
 // Replay reports everything the endpoint has programmed, after a restart,
