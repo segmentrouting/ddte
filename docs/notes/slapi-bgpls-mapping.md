@@ -1,8 +1,8 @@
 # Service Layer BGP-LS topology: mapping to the DDTE model
 
-Status: written from one lab capture, for review. It is the input to the SL-API adapter (WP3b part 3). Where the capture does not show something, the text says so.
+Status: written from three lab captures. It is the input to the Service Layer decoder (roadmap item 1a). Where the captures do not show something, the text says so.
 
-The source is `lab/datasets/srv6-labs-22/slapi/capture.jsonl`, taken on 2026-12-21 from the route reflector xrd25 with `ddte-collector-slapi`. The comparisons below are against the GoBMP recording in `lab/datasets/srv6-labs-22/gobmp/`, which the GoBMP adapter already maps (`internal/topology/gobmp`). Element keys come from `internal/topology/keys.go` and must come out the same from both adapters.
+The sources are `lab/datasets/srv6-labs-22/slapi/capture.jsonl` (2026-12-21) and `capture-2026-12-22.jsonl`, both from the route reflector xrd25, and `lab/datasets/ddte-7-node-xrd/slapi/capture.jsonl` (2026-12-30) from the route reflectors r05 and r06 of the DDTE 7-node lab, all taken with `ddte-collector-slapi`; that dataset's README has the timeline of the third. The comparisons below are against the GoBMP recording in `lab/datasets/srv6-labs-22/gobmp/`, which the GoBMP decoder already maps. Element keys come from `internal/topology/keys.go` and must come out the same from both decoders.
 
 ## 1. What the stream does
 
@@ -10,20 +10,22 @@ Observed in the capture:
 
 - **Framing.** A subscription yields `Start`, data messages, `End`, then live updates. The capture has one dump of 465 data messages between `Start` and `End`.
 - **One entry per message.** Every `Data` message holds exactly one entry; the collector never had to split one. The adapter must still accept several entries per message.
-- **Update and delete.** Each entry is `UPDATE` or `DELETE`. A delete carries only the element's identifying fields (its descriptors) and no attributes, so the adapter finds the element by key.
+- **Update and delete.** Each entry is `UPDATE` or `DELETE`. A delete carries only the element's identifying fields (its descriptors) and no attributes. For a link the descriptors are the two node IDs and the interface addresses (and `MtId` for IPv6): the interface IDs (`LinkLocRemId`) are in the attributes, so a link delete does not carry them. A decoder that derives a key from the interface IDs when present computes a different key for the delete than for the update and removes nothing; this is the same bug GoBMP's link withdrawal had (`docs/decisions.md`, 2026-12-30), and the same fix applies: find the stored link with the same nodes, MT and addresses.
+- **Repeated deletes.** A delete for an element that is already gone arrives often (a router reports a change as `DELETE`, `UPDATE`, `DELETE` within tens of milliseconds, and the same delete reaches both route reflectors). A delete that matches nothing is a counted no-op, not an error.
 - **No end of live updates.** After `End` the stream stays open and carries live changes. Flapping the link between xrd02 and xrd03 produced `DELETE` entries for that link's IPv4 and IPv6 entries and its two point-to-point prefixes, and `UPDATE` entries when it returned. A link is two directed entries, so a flap is reported once per direction, at different times: the first direction's deletes at 05:44:29 and the other's at 05:44:41.
 - **Not ready.** Before BGP-LS was up on the router, subscribing returned an `ErrStatus` of `SL_BGPLS_SERVER_NOT_AVAILABLE` six times, about one second apart at first. The collector retries with backoff, and the first successful subscription followed.
+- **Changes come in bursts.** In the DDTE 7-node capture (r05 and r06, `lab/datasets/ddte-7-node-xrd/slapi/`) a link, prefix or SID going down or coming back reached the collector at once, the same events within about 5 ms on both routers. A link is two directed entries, one per router, so a link going down is reported twice, 25.7 seconds apart there. Removing a node took about 30 seconds to be reported and then arrived as one burst: deletes of the node's SIDs, prefixes and links (some after the node's own delete), the same entries as updates 2 ms later, and deletes again within 40 ms. Only the last message of each run says what the topology is, so a decoder must apply entries in order and never act on one alone.
 - **Order inside the dump.** Nodes first, then mostly links, prefixes and SRv6 SIDs, with some links and prefixes arriving last. The adapter must not depend on the order.
-- **Not observed: a restart.** Restarting BGP on the router, several times, with a collector connected, produced no message at all: no `Start`, no error, no dropped connection. Either that restart does not touch the process that serves this stream, or a router-side restart is invisible to a subscriber. The capture cannot say which, and a restart of the process that serves the API was not tried. Consequence for the adapter: it cannot assume a `Start` follows every router-side change, and it needs its own staleness handling (open question 3).
+- **Not observed: a restart.** Restarting BGP on the router, several times, with a collector connected, produced no message at all: no `Start`, no error, no dropped connection. Either that restart does not touch the process that serves this stream, or a router-side restart is invisible to a subscriber. The capture cannot say which, and a restart of the process that serves the API was not tried. The restart in the DDTE 7-node capture did the same: no `Start`, `End`, error or disconnect on either stream, which stayed open and went on carrying later events. Consequence for the decoder: it cannot assume a `Start` follows every router-side change, and it needs its own liveness handling (section 6, decision 3).
 
 ## 2. Identity
 
 | DDTE key part | Service Layer source | Notes |
 | --- | --- | --- |
-| Domain ID | None in the stream | `InstanceId` is empty (0) in every entry. GoBMP's `domain_id` is also 0 in the recording. The adapter takes the domain ID from configuration (open question 1). |
+| Domain ID | `InstanceId.Identifier`, the BGP-LS identifier | Empty (0) in every entry of all three captures; GoBMP's `domain_id` is also 0 in the recordings. The decoder takes it from the message, and a per-source setting may override it; 0 when absent. GoBMP's decoder reads its `domain_id` the same way, so both give one value for one network (section 6, decision 1). |
 | IGP router ID | `IsisNodeId.SystemId` | Six bytes, rendered as GoBMP does: hex in three dotted groups, so bytes `00 00 00 00 00 16` give `0000.0000.0016`. `PsnId` is `00` throughout. |
 | Level | `Protocol` | `ISIS_L1` and `ISIS_L2`, as GoBMP's protocol IDs 1 and 2. A router in both levels appears twice and is one DDTE node, as in `NodeKey`. `BGP` marks BGP peering links. |
-| MT ID | `MtId` in the link, prefix or SID descriptor, `0` when absent | A node carries a list (0 and 2 here), as GoBMP does. |
+| MT ID | `MtId` in the link, prefix or SID descriptor, `0` when absent | A node carries a list (0 and 2 here), as GoBMP does. The value holds the MT ID in its low 12 bits and flag bits above them: node attributes of two Level 1 nodes in the 22-node capture carry `16386` (0x4002), which is MT 2 with the A flag, where GoBMP gives `mt_id: 2, a_flag: true`. Both decoders mask the MT ID to the low 12 bits (`& 0x0FFF`) wherever they read one. |
 | Link ends | `LocalIpv4`/`LocalIpv6` and `RemoteIpv4`/`RemoteIpv6` in `LinkDescr` | Raw bytes (4 or 16). Interface IDs come separately in `LinkAttr.LinkLocRemId`. |
 | Prefix | `PrefixDescr.Prefix` and `PrefixLength` | Raw bytes. |
 | BGP node | `Asn` and `BgpNodeId.RouterId` | For peering (EPE) links. |
@@ -44,7 +46,7 @@ The right column is the GoBMP field the existing adapter reads, so the mapping c
 | `NodeAttr.SrAlgorithm.Algorithms` | `sr_algorithm` | one byte per algorithm |
 | `NodeAttr.Fad[]` | `flex_algo_definition` | algorithm, metric type, calculation type and priority are single bytes; `IncAnyAff` is the include-any list |
 | `NodeAttr.NodeMsd[]` | `node_msd` | |
-| `NodeAttr.MtId[]` | `mt_id_tlv` | |
+| `NodeAttr.MtId[]` | `mt_id_tlv` | masked to the low 12 bits |
 | `NodeAttr.Srgb`, `Srlb` | `ls_sr_capabilities`, `sr_local_block` | start label and range |
 
 **Link** (`Data.Link`)
@@ -54,7 +56,7 @@ The right column is the GoBMP field the existing adapter reads, so the mapping c
 | `LocalNodeDescr`, `RemoteNodeDescr` | `igp_router_id`, `remote_igp_router_id` | |
 | `LinkAttr.IgpMetric.Metric` | `igp_metric` | big-endian bytes (three here) to an integer |
 | `LinkAttr.MaxBandwidth.Bandwidth` | `max_link_bw_kbps` | a 4-byte IEEE float in bytes per second; multiply by 8 and divide by 1000. The capture's 1 Gbit/s links come out equal to the recording's value. |
-| `LinkAttr.LinkLocRemId` | `local_link_id`, `remote_link_id` | |
+| `LinkAttr.LinkLocRemId` | `local_link_id`, `remote_link_id` | in the attributes, so absent from a delete |
 | `LinkAttr.UniLinkDelay.Delay`, `MinMaxUniLinkDelay`, `UniDelayVar` | `unidir_link_delay`, `unidir_link_delay_min_max`, `unidir_delay_variation` | microseconds; a missing delay is absent, never zero |
 | `LinkAttr.Asla[]` | `app_spec_link_attr` | already decoded: `Sabm` is the standard application bit mask, `ExtAdminGroup.Group` the extended admin group, `MinMaxLinkDelay` the delay in that entry. No sub-TLV type numbers to decode. |
 | `LinkAttr.Srv6EndXSid[]` | `srv6_endx_sid` | SID bytes, algorithm, behavior and `SidStruct` |
@@ -93,37 +95,25 @@ BGP unicast prefixes, L3VPN prefixes and BGP peers are not in this stream. GoBMP
 
 ## 4. Comparison with the GoBMP recording
 
-This section records the first comparison, made against the original recording of February 2026, which Jalapeno's `ls_srv6_sid` key bug affected and which `srv6-labs-22` no longer holds. `srv6-labs-22` has since been replaced with an export taken the same day as a new capture; its README gives that comparison, in which nodes, links, prefixes and SIDs match one for one.
+`srv6-labs-22` holds a GoBMP export and a Service Layer capture taken within two hours of each other (`capture-2026-12-22.jsonl`, 22:05 UTC against the export's 21:18 and 23:50). `lab/tools/slapicompare/compare.py` matches them on natural identity, and its result, recorded in the dataset's README, is that nodes (19), links (112: 108 IS-IS and 4 BGP), prefixes (273) and SRv6 SIDs (61) match one for one, with no element on one side only. For every element in both, the compared values agree: node name and ASN; link IGP metric, delay (absent on the same links), maximum bandwidth, interface IDs and number of adjacency SIDs; prefix metric; SID endpoint behavior, locator block length and topology.
 
-The comparison script decoded the capture's one dump and matched it against the recording by element key. The capture is from December 2026 and the recording from February 2026.
+An earlier comparison, against a recording of February 2026, showed 156 more prefixes and 8 more SIDs in the capture and different interface IDs, End.X SIDs and delays. That recording was taken before a Jalapeno key fix that keeps each router's Level 1 and Level 2 advertisements of a SID as separate documents, and it is no longer in the repository; the differences were the lab changing and the fix, not the Service Layer stream.
 
-| Element | Capture | Recording | Same key in both |
-| --- | --- | --- | --- |
-| Nodes (IS-IS) | 19 | 19 | 19 |
-| IS-IS links | 108 | 108 | 108 |
-| BGP peering links | 4 | 4 | 4 |
-| Prefixes | 273 | 117 | 117 |
-| SRv6 SIDs | 61 | 53 | 53 |
-
-For the elements present in both:
-
-- **Same value:** node name, router ID, SR algorithms, Flex-Algo definitions, MSD; link IGP metric and bandwidth (after the conversion above), ASLA entry count; prefix metric, prefix SIDs and locator metric; SID behavior and algorithm; the BGP peering links' addresses and AS numbers. Area ID differs only in how it is written. Not compared: SRGB and SRLB, prefix flags, the prefix source router ID, adjacency SID labels and the SID structure lengths.
-- **Different value, because the lab changed:** interface IDs on 80 of the 108 links, End.X SIDs on 41 links, the unidirectional delay, its minimum, maximum and variation on 4 links (a measured value), and the peer node SID labels on the BGP links (24020 against 24022).
-- **In the capture only:** 156 prefixes and 8 SRv6 SIDs. The 156 prefixes are all IS-IS Level 2 entries: the point-to-point subnets of the links (54 IPv4 `/31` and 54 IPv6 `/127`) and 14 IPv4 `/32`, 14 IPv6 `/128` and 20 IPv6 `/48` locator prefixes. The 8 SIDs are the locators of xrd15 and xrd16 as Level 1 entries; the recording has them only as Level 2. This note does not establish whether the recording filtered these out, the export dropped them, or the lab configuration changed; the three explanations look the same from the data.
-- **In the recording only:** nothing.
+The DDTE 7-node capture (`lab/datasets/ddte-7-node-xrd/slapi/`) has 7 nodes, 40 IS-IS links (each in MT 0 and MT 2), 79 prefixes and 21 SRv6 SIDs per router, all Level 2, and no GoBMP recording. The generated `lab/datasets/ddte-7-node` dataset is not that lab's data: its interface IDs and point-to-point addresses differ, and none of its 40 link keys are the capture's.
 
 ## 5. Consequences for the adapter and the parity test
 
-1. **Keys match.** Every node and link in the recording has the same key from the capture, given a configured domain ID of 0, so no key change is needed.
-2. **The acceptance test needs a rule for differing values.** The WP3b acceptance says GoBMP replay and Service Layer replay of srv6-labs-22 produce identical graph state apart from fields only one source carries. The two recordings here were taken ten months apart, so attributes that the lab changes (interface IDs, SIDs, measured delay, labels) differ and the capture has extra prefixes. Two ways to make the test meaningful: record both feeds from the router in the same session, or compare keys exactly and compare attributes only on the fields the lab does not change. The first is stronger and needs a GoBMP capture from the same router at the same time (open question 2).
-3. **Deletes need the element key from the descriptors alone.** The adapter derives the key from the delete entry's identifying fields, the same as for an update.
-4. **Level is part of the entry, not the key.** A node in Level 1 and Level 2 arrives as two entries and one DDTE node; a delete of one level's entry must not remove the node while the other level's entry is still present. The GoBMP adapter has the same rule and the code can be shared.
+1. **Keys match.** Every node, link, prefix and SID in the GoBMP export has the same key from the same-hour capture, with the domain ID taken from the message (0), so no key change is needed. The registry shares link keys, so if the keys ever differ, the decoders change, not the key.
+2. **Parity compares keys and what path computation reads.** The test compares element keys exactly and, for each element, the fields the computation reads: node name, router IDs, algorithms and Flex-Algo definitions, SIDs with behavior, structure, algorithm and the B flag, IGP and TE metrics, delays, ASLA affinity, bandwidths, MT, and prefixes with flags and algorithm. It does not compare hashes, timestamps, the reporting router, peer fields or next hops (decision 2).
+3. **Deletes need the element from the descriptors alone.** For a node, prefix or SID the key follows from the descriptors. For a link the interface IDs are missing, so the decoder finds the stored link by nodes, MT and addresses, as the GoBMP adapter does for its withdrawals.
+4. **Level is part of the entry, not the key.** A node in Level 1 and Level 2 arrives as two entries and one DDTE node; a delete of one level's entry must not remove the node while the other level's entry is still present. One normalizer serves both decoders, so the rule is written once. Level 1 deletes are not covered by a capture: neither lab capture of deletes has a Level 1.
+5. **Order and repetition.** Entries are applied in the order received, and a repeated or unmatched delete is counted and does nothing. A change that arrives as `DELETE`, `UPDATE`, `DELETE` ends at the last message; a consumer that recomputes after every entry would act on states that never lasted, so a burst is applied as one batch.
 
-## 6. Open questions
+## 6. Decisions
 
-These go in `docs/open-questions.md` with this note's PR.
+These were open questions in this note's first version. The maintainer decided them for item 1a; `docs/decisions.md` records them.
 
-1. **Domain ID.** `InstanceId` is 0 in every entry, so the domain ID cannot come from the stream. Proposal: a collector or adapter setting, default 0, which equals the recording's value.
-2. **Parity test design.** Whether to take a GoBMP capture from the same router at the same time as a new Service Layer capture, or to compare keys exactly and a fixed list of stable fields on the existing recording.
-3. **Silent staleness.** A BGP restart on the router produced nothing on the stream. If a router-side event can leave the stream open and silent while the topology it described is gone, the adapter has no `Start` to mark and sweep on. A restart of the process that serves the API was not tried. Options: a configurable maximum age for an element not refreshed, a periodic resubscribe, or accept the risk for v1.0 and rely on the BMP session for the same data.
-4. **Extra prefixes and SIDs.** Whether the 156 prefixes and 8 SIDs belong in the model. The adapter would carry them as it carries the others unless told otherwise; a path computation ignores point-to-point subnets already (`PrefixClass`).
+1. **Domain ID.** From the message's BGP-LS identifier (`InstanceId.Identifier`; GoBMP's `domain_id`), overridable per source, 0 when absent. Both decoders give the same value.
+2. **Parity test.** Compares element keys and the fields in section 5, point 2, using the same-hour pair for `srv6-labs-22` as the baseline.
+3. **Liveness.** gRPC keepalives, and a periodic full resubscribe per source (default 15 minutes) whose `Start` and `End` mark and sweep under the hold-down, so it cannot flap the topology. The time since each source's last `End` is exported. The captures show a restart of BGP on a route reflector sends nothing; they do not show what a restart of the process that serves the API does.
+4. **Extra prefixes and SIDs.** None remain: the current export matches the capture one for one (section 4).
