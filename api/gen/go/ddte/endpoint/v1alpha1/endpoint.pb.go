@@ -547,8 +547,12 @@ type Welcome struct {
 	SessionId         string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	HeartbeatInterval *durationpb.Duration   `protobuf:"bytes,2,opt,name=heartbeat_interval,json=heartbeatInterval,proto3" json:"heartbeat_interval,omitempty"`
 	TopologySequence  uint64                 `protobuf:"varint,3,opt,name=topology_sequence,json=topologySequence,proto3" json:"topology_sequence,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// The epoch that topology_sequence belongs to, the agent's when the session
+	// opens. Opaque; it changes when the agent restarts or changes topology
+	// feed, and an older agent leaves it empty.
+	TopologyEpoch string `protobuf:"bytes,4,opt,name=topology_epoch,json=topologyEpoch,proto3" json:"topology_epoch,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Welcome) Reset() {
@@ -602,6 +606,13 @@ func (x *Welcome) GetTopologySequence() uint64 {
 	return 0
 }
 
+func (x *Welcome) GetTopologyEpoch() string {
+	if x != nil {
+		return x.TopologyEpoch
+	}
+	return ""
+}
+
 // InstalledPath is an instruction the endpoint has programmed.
 type InstalledPath struct {
 	state            protoimpl.MessageState  `protogen:"open.v1"`
@@ -636,8 +647,14 @@ type InstalledPath struct {
 	CandidatePathState       v1alpha1.CandidatePathState `protobuf:"varint,17,opt,name=candidate_path_state,json=candidatePathState,proto3,enum=ddte.common.v1alpha1.CandidatePathState" json:"candidate_path_state,omitempty"`
 	BackupCandidatePath      *v1alpha1.CandidatePathInfo `protobuf:"bytes,18,opt,name=backup_candidate_path,json=backupCandidatePath,proto3,oneof" json:"backup_candidate_path,omitempty"`
 	BackupCandidatePathState v1alpha1.CandidatePathState `protobuf:"varint,19,opt,name=backup_candidate_path_state,json=backupCandidatePathState,proto3,enum=ddte.common.v1alpha1.CandidatePathState" json:"backup_candidate_path_state,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	// The epoch of the topology version of the result this path was installed
+	// from, echoed on Replay with topology_sequence. Opaque. As for a poll, the
+	// sequence is comparable only within one epoch: when this differs from the
+	// agent's epoch, or is empty while topology_sequence is set, the agent does
+	// not trust the sequence and recomputes the path rather than keeping it.
+	TopologyEpoch string `protobuf:"bytes,20,opt,name=topology_epoch,json=topologyEpoch,proto3" json:"topology_epoch,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *InstalledPath) Reset() {
@@ -801,6 +818,13 @@ func (x *InstalledPath) GetBackupCandidatePathState() v1alpha1.CandidatePathStat
 		return x.BackupCandidatePathState
 	}
 	return v1alpha1.CandidatePathState(0)
+}
+
+func (x *InstalledPath) GetTopologyEpoch() string {
+	if x != nil {
+		return x.TopologyEpoch
+	}
+	return ""
 }
 
 // Replay reports everything the endpoint has programmed, after a restart,
@@ -2535,12 +2559,13 @@ const file_ddte_endpoint_v1alpha1_endpoint_proto_rawDesc = "" +
 	"\fcapabilities\x18\x01 \x01(\v2\".ddte.common.v1alpha1.CapabilitiesR\fcapabilities\x12#\n" +
 	"\ragent_version\x18\x02 \x01(\tR\fagentVersion\x12#\n" +
 	"\rendpoint_name\x18\x03 \x01(\tR\fendpointName\x12)\n" +
-	"\x10source_addresses\x18\x04 \x03(\tR\x0fsourceAddresses\"\x9f\x01\n" +
+	"\x10source_addresses\x18\x04 \x03(\tR\x0fsourceAddresses\"\xc6\x01\n" +
 	"\aWelcome\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12H\n" +
 	"\x12heartbeat_interval\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x11heartbeatInterval\x12+\n" +
-	"\x11topology_sequence\x18\x03 \x01(\x04R\x10topologySequence\"\x86\v\n" +
+	"\x11topology_sequence\x18\x03 \x01(\x04R\x10topologySequence\x12%\n" +
+	"\x0etopology_epoch\x18\x04 \x01(\tR\rtopologyEpoch\"\xad\v\n" +
 	"\rInstalledPath\x12\x17\n" +
 	"\apath_id\x18\x01 \x01(\tR\x06pathId\x12\x19\n" +
 	"\blease_id\x18\x02 \x01(\tR\aleaseId\x12E\n" +
@@ -2562,7 +2587,8 @@ const file_ddte_endpoint_v1alpha1_endpoint_proto_rawDesc = "" +
 	"\x0ecandidate_path\x18\x10 \x01(\v2'.ddte.common.v1alpha1.CandidatePathInfoH\bR\rcandidatePath\x88\x01\x01\x12Z\n" +
 	"\x14candidate_path_state\x18\x11 \x01(\x0e2(.ddte.common.v1alpha1.CandidatePathStateR\x12candidatePathState\x12`\n" +
 	"\x15backup_candidate_path\x18\x12 \x01(\v2'.ddte.common.v1alpha1.CandidatePathInfoH\tR\x13backupCandidatePath\x88\x01\x01\x12g\n" +
-	"\x1bbackup_candidate_path_state\x18\x13 \x01(\x0e2(.ddte.common.v1alpha1.CandidatePathStateR\x18backupCandidatePathStateB\x10\n" +
+	"\x1bbackup_candidate_path_state\x18\x13 \x01(\x0e2(.ddte.common.v1alpha1.CandidatePathStateR\x18backupCandidatePathState\x12%\n" +
+	"\x0etopology_epoch\x18\x14 \x01(\tR\rtopologyEpochB\x10\n" +
 	"\x0e_bandwidth_bpsB\f\n" +
 	"\n" +
 	"_sr_policyB\x1d\n" +
