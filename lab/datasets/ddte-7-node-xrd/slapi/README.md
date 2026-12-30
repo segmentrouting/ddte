@@ -2,7 +2,7 @@
 
 One capture of the IOS XR Service Layer BGP-LS stream (`SLBgplsTopoNotifStream`) from the two route reflectors of the srv6-labs DDTE 7-node lab, `r05` and `r06`, taken on 2026-12-30 with `ddte-collector-slapi -capture` against both at once. `capture.jsonl` has one JSON Lines record per event, in the format of `internal/slapi` (`connect`, `start`, `data`, `end`, `disconnect`; messages as protobuf JSON, bytes in base64). Router names are the lab's. It holds no credentials.
 
-The lab is IOS XR 25.4.1 XRd with IS-IS Level 2 only, MT 0 and MT 2, Flex-Algo 128 and 129. There is no Level 1. This is not the `ddte-7-node` dataset: that one is generated, and its interface IDs and point-to-point addresses differ from the real lab's (none of the 40 link keys are the same), so this capture has no GoBMP recording to compare with yet. The live check in the item 1a proposal takes that recording from the same lab.
+The lab is IOS XR 25.4.2 XRd with IS-IS Level 2 only, MT 0 and MT 2, Flex-Algo 128 and 129. There is no Level 1. This is not the `ddte-7-node` dataset: that one is generated, and its interface IDs and point-to-point addresses differ from the real lab's (none of the 40 link keys are the same), so this capture has no GoBMP recording to compare with yet. The live check in the item 1a proposal takes that recording from the same lab.
 
 ## Timeline (UTC, 2026-12-30)
 
