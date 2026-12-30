@@ -118,29 +118,60 @@ type peeringState struct {
 	epe     *EPELink
 }
 
+// Config configures a Normalizer with several sources of records.
+type Config struct {
+	Log *slog.Logger
+	// Source names the adapter on every change, for example "gobmp".
+	Source string
+	// Kinds and Sources are the tracker's: kinds in priority order, and the
+	// sources of records, each of one kind.
+	Kinds   []sources.Kind
+	Sources []sources.SourceConfig
+	// Now is the clock the tracker uses for recency and hold-downs. The
+	// default is time.Now.
+	Now func() time.Time
+}
+
 // New returns an empty Normalizer whose changes name source as theirs. It has
 // one source of records, which is never lost and never sends a Start or End:
 // the records it is given hold until they are withdrawn, which is how the
 // platform's GoBMP feed works. A nil logger discards logs.
 func New(log *slog.Logger, source string) *Normalizer {
-	if log == nil {
-		log = slog.New(slog.NewTextHandler(io.Discard, nil))
-	}
-	tr, err := sources.New[rawKey, Record](sources.Config[Record]{
+	n, err := NewWithSources(Config{
+		Log: log, Source: source,
 		Kinds:   []sources.Kind{{Name: "default"}},
 		Sources: []sources.SourceConfig{{Name: source, Kind: "default"}},
-		Equal:   equalRecords,
-		Now:     time.Now,
 	})
 	if err != nil {
 		panic("normalize: the built-in tracker configuration is invalid: " + err.Error())
 	}
-	self, _ := tr.Source(source)
+	n.self, _ = n.tracker.Source(source)
+	return n
+}
+
+// NewWithSources returns an empty Normalizer with the sources in cfg. A source
+// that sends Start and End has what it did not send again removed at End, and
+// a source that is lost keeps its records for its kind's hold-down (see
+// internal/topology/sources).
+func NewWithSources(cfg Config) (*Normalizer, error) {
+	log := cfg.Log
+	if log == nil {
+		log = slog.New(slog.NewTextHandler(io.Discard, nil))
+	}
+	now := cfg.Now
+	if now == nil {
+		now = time.Now
+	}
+	tr, err := sources.New[rawKey, Record](sources.Config[Record]{
+		Kinds: cfg.Kinds, Sources: cfg.Sources, Equal: equalRecords, Now: now,
+	})
+	if err != nil {
+		return nil, err
+	}
 	return &Normalizer{
 		log:           log,
-		source:        source,
+		source:        cfg.Source,
 		tracker:       tr,
-		self:          self,
 		nodes:         map[string]*nodeState{},
 		links:         map[string]map[int]*Link{},
 		linkAddrs:     map[string]map[string]bool{},
@@ -159,11 +190,50 @@ func New(log *slog.Logger, source string) *Normalizer {
 		deps:          map[string][]string{},
 		rev:           map[string]map[string]bool{},
 		dirty:         map[string]bool{},
-	}
+	}, nil
 }
 
-// Source is the tracker's handle for the one source New made.
+// Source is the tracker's handle for the one source New made. A Normalizer
+// made with NewWithSources has none; use SourceByName.
 func (n *Normalizer) Source() sources.Source { return n.self }
+
+// SourceByName returns the handle of a configured source.
+func (n *Normalizer) SourceByName(name string) (sources.Source, bool) { return n.tracker.Source(name) }
+
+// SourceStart begins a source's dump: what it holds is marked, and what it does not
+// send again before End is removed then.
+func (n *Normalizer) SourceStart(src sources.Source) { n.tracker.Start(src) }
+
+// SourceEnd finishes a source's dump, removes what it did not send again, and
+// returns the changes to the normalized elements.
+func (n *Normalizer) SourceEnd(src sources.Source, st Stamp) ([]topology.Change, error) {
+	n.topic = st.Topic
+	n.absorb(n.tracker.End(src))
+	n.lastTS = st.At
+	return n.flush(st.At), nil
+}
+
+// SourceLost says a source's session dropped. Its records are held until the
+// hold-down of its kind passes; see Advance.
+func (n *Normalizer) SourceLost(src sources.Source) { n.tracker.Lost(src) }
+
+// Advance expires the hold-downs that have passed and returns the changes to
+// the normalized elements. The owner calls it from its own loop.
+func (n *Normalizer) Advance(st Stamp) []topology.Change {
+	n.topic = st.Topic
+	n.absorb(n.tracker.Advance())
+	n.lastTS = st.At
+	return n.flush(st.At)
+}
+
+// SourceState is where a source stands: up, lost or expired.
+func (n *Normalizer) SourceState(src sources.Source) sources.State { return n.tracker.State(src) }
+
+// LastEnd is when a source last finished a dump, and false if it never has.
+func (n *Normalizer) LastEnd(src sources.Source) (time.Time, bool) { return n.tracker.LastEnd(src) }
+
+// TrackerCounters returns the source tracker's counters.
+func (n *Normalizer) TrackerCounters() sources.Counters { return n.tracker.Counters() }
 
 func equalRecords(a, b Record) bool { return reflect.DeepEqual(a, b) }
 

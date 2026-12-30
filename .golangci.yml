@@ -42,6 +42,7 @@ linters:
             - "**/internal/slapi/**"
             - "**/internal/topology/sources/**"
             - "**/internal/topology/normalize/**"
+            - "**/internal/topology/sldecode/**"
             - "**/internal/registry/**"
             - "**/internal/policy/**"
             - "**/internal/mtls/**"
@@ -66,6 +67,19 @@ linters:
               desc: DDTE never imports the platform
             - pkg: github.com/segmentrouting/ddte/internal/topology/store
               desc: DDTE never imports the platform
+        # Service Layer types stay at the edge (AGENTS.md, Architecture): the
+        # decoder, the client code, the capture tool and the agent's Service
+        # Layer feed read them, and nothing else does, tests included.
+        service-layer-types-stay-at-the-edge:
+          files:
+            - "$all"
+            - "!**/internal/topology/sldecode/**"
+            - "!**/internal/slapi/**"
+            - "!**/cmd/ddte-collector-slapi/**"
+            - "!**/internal/teagent/slfeed/**"
+          deny:
+            - pkg: github.com/segmentrouting/ddte/third_party/cisco-service-layer
+              desc: Service Layer types stay in internal/topology/sldecode, internal/slapi, cmd/ddte-collector-slapi and internal/teagent/slfeed
   exclusions:
     paths:
       # Generated protobuf and gRPC code. Matches from the root and from api/.
