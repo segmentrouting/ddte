@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
+	"github.com/segmentrouting/ddte/internal/teagent/feed"
 	"github.com/segmentrouting/ddte/pkg/graph"
 )
 
@@ -30,6 +31,10 @@ var feedLayers = []topologypb.Layer{topologypb.Layer_LAYER_COMPOSITE_V4, topolog
 // service's change log no longer reaches that far (OUT_OF_RANGE), or it
 // fails otherwise, the feed takes a new snapshot or resumes, and the agent's
 // state is always rebuilt from the feed, never repaired by hand.
+//
+// Feed is the first implementation of feed.Feed (Follow, with the builder as
+// the sink). Run is the same loop writing to Graph and the two callbacks
+// below, which is how it ran before the builder and how its tests use it.
 type Feed struct {
 	Client topologypb.TopologyServiceClient
 	Graph  *graph.Graph
@@ -52,9 +57,54 @@ func (f *Feed) Ready() <-chan struct{} {
 	return f.ready
 }
 
-// Run follows the topology until ctx ends.
+// Name implements feed.Feed.
+func (f *Feed) Name() string { return "platform" }
+
+// Sequenced implements feed.Feed: the platform's topology service numbers its
+// snapshots and changes, and the agent keeps those numbers.
+func (f *Feed) Sequenced() bool { return true }
+
+// Run follows the topology into Graph until ctx ends, calling OnReload and
+// OnChange, and closes Ready after the first snapshot.
 func (f *Feed) Run(ctx context.Context) error {
 	f.Ready()
+	return f.Follow(ctx, &graphSink{f: f})
+}
+
+// graphSink is the sink Run uses: the feed's own graph and callbacks.
+type graphSink struct{ f *Feed }
+
+func (g *graphSink) Sequence() uint64 { return g.f.Graph.Sequence() }
+
+func (g *graphSink) Snapshot(seq uint64, elements []*topologypb.Element) error {
+	if err := g.f.Graph.Load(seq, elements); err != nil {
+		return err
+	}
+	if g.f.OnReload != nil {
+		g.f.OnReload(seq)
+	}
+	select {
+	case <-g.f.ready:
+	default:
+		close(g.f.ready)
+	}
+	return nil
+}
+
+func (g *graphSink) Changes(changes []*topologypb.TopologyChange) error {
+	d, err := g.f.Graph.ApplyDelta(changes...)
+	if err != nil {
+		return err
+	}
+	if !d.Empty() && g.f.OnChange != nil {
+		g.f.OnChange(d)
+	}
+	return nil
+}
+
+// Follow implements feed.Feed: it delivers the platform's topology to sink
+// until ctx ends.
+func (f *Feed) Follow(ctx context.Context, sink feed.Sink) error {
 	log := f.Log
 	if log == nil {
 		log = slog.Default()
@@ -66,7 +116,7 @@ func (f *Feed) Run(ctx context.Context) error {
 	needSnapshot := true
 	for ctx.Err() == nil {
 		if needSnapshot {
-			if err := f.snapshot(ctx); err != nil {
+			if err := f.snapshot(ctx, sink); err != nil {
 				log.Warn("topology snapshot failed", "error", err)
 				if !wait(ctx, backoff) {
 					break
@@ -74,13 +124,8 @@ func (f *Feed) Run(ctx context.Context) error {
 				continue
 			}
 			needSnapshot = false
-			select {
-			case <-f.ready:
-			default:
-				close(f.ready)
-			}
 		}
-		err := f.watch(ctx)
+		err := f.watch(ctx, sink)
 		if ctx.Err() != nil {
 			break
 		}
@@ -110,8 +155,8 @@ func wait(ctx context.Context, d time.Duration) bool {
 	}
 }
 
-// snapshot loads a full snapshot into the graph.
-func (f *Feed) snapshot(ctx context.Context) error {
+// snapshot hands a full snapshot to sink.
+func (f *Feed) snapshot(ctx context.Context, sink feed.Sink) error {
 	stream, err := f.Client.GetSnapshot(ctx, &topologypb.GetSnapshotRequest{Layers: feedLayers})
 	if err != nil {
 		return err
@@ -139,21 +184,15 @@ func (f *Feed) snapshot(ctx context.Context) error {
 			break
 		}
 	}
-	if err := f.Graph.Load(seq, elements); err != nil {
-		return err
-	}
-	if f.OnReload != nil {
-		f.OnReload(seq)
-	}
-	return nil
+	return sink.Snapshot(seq, elements)
 }
 
-// watch applies changes until the stream ends. A batch the graph rejects ends
-// the watch, and the feed resumes from the graph's own sequence.
-func (f *Feed) watch(ctx context.Context) error {
+// watch applies changes until the stream ends. A batch the sink rejects ends
+// the watch, and the feed resumes from the sink's own sequence.
+func (f *Feed) watch(ctx context.Context, sink feed.Sink) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	stream, err := f.Client.WatchChanges(ctx, &topologypb.WatchChangesRequest{FromSequence: f.Graph.Sequence() + 1, Layers: feedLayers})
+	stream, err := f.Client.WatchChanges(ctx, &topologypb.WatchChangesRequest{FromSequence: sink.Sequence() + 1, Layers: feedLayers})
 	if err != nil {
 		return err
 	}
@@ -162,12 +201,8 @@ func (f *Feed) watch(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		d, err := f.Graph.ApplyDelta(r.GetChanges()...)
-		if err != nil {
+		if err := sink.Changes(r.GetChanges()); err != nil {
 			return err
-		}
-		if !d.Empty() && f.OnChange != nil {
-			f.OnChange(d)
 		}
 	}
 }

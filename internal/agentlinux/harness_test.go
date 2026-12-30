@@ -134,9 +134,17 @@ func (s *srvSession) close() { close(s.end) }
 type fakeServer struct {
 	endpointpb.UnimplementedEndpointServiceServer
 	sessions chan *srvSession
+	// refuse, if set, is asked at each Session; an error it returns is the
+	// session's status, as a TE agent that is not ready would answer.
+	refuse func() error
 }
 
 func (f *fakeServer) Session(stream endpointpb.EndpointService_SessionServer) error {
+	if f.refuse != nil {
+		if err := f.refuse(); err != nil {
+			return err
+		}
+	}
 	ss := &srvSession{in: make(chan *endpointpb.SessionRequest, 64), out: make(chan *endpointpb.SessionResponse, 64), end: make(chan struct{})}
 	f.sessions <- ss
 	go func() {

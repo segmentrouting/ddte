@@ -52,10 +52,15 @@ type fakeEndpoint struct {
 	endpointpb.UnimplementedEndpointServiceServer
 	got  *endpointpb.RequestPathRequest
 	resp *endpointpb.PathResponse
+	// err, if set, is the gRPC status every RequestPath answers with.
+	err error
 }
 
 func (f *fakeEndpoint) RequestPath(_ context.Context, r *endpointpb.RequestPathRequest) (*endpointpb.RequestPathResponse, error) {
 	f.got = r
+	if f.err != nil {
+		return nil, f.err
+	}
 	return &endpointpb.RequestPathResponse{Response: f.resp}, nil
 }
 
@@ -603,6 +608,24 @@ func TestPathRequestRefused(t *testing.T) {
 		t.Fatal("a refusal exited cleanly: scripts could not tell")
 	}
 	mustContain(t, "error", err.Error(), "NO_PATH", "no route to the destination")
+}
+
+// A TE agent with no topology yet answers UNAVAILABLE with a REASON_DRAINING
+// detail. The CLI reports it as it reports any UNAVAILABLE: a failure, with the
+// agent's own words, and a non-zero exit.
+func TestPathRequestToAnAgentThatIsStarting(t *testing.T) {
+	r := newRig(t)
+	st, err := status.New(codes.Unavailable, "the agent is starting: waiting for topology (feed: service-layer)").
+		WithDetails(&commonpb.ErrorDetail{Reason: commonpb.Reason_REASON_DRAINING, Message: "the agent is starting"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.endpoint.err = st.Err()
+	_, _, err = r.run("path", "request", "2001:db8:bb::2", "--intent-template", "p", "--source", "2001:db8:aa::2")
+	if err == nil {
+		t.Fatal("an agent that is starting exited cleanly")
+	}
+	mustContain(t, "error", err.Error(), "Unavailable", "the agent is starting", "waiting for topology")
 }
 
 func TestColors(t *testing.T) {

@@ -189,9 +189,15 @@ func (e *apiError) withDepth(d uint32) *apiError {
 func (s *Service) class(ctx context.Context, st *registry, caps *commonpb.Capabilities, from, to string, prof *intentTemplate, exact encoders.Exactness) classResult {
 	key := classKey{From: from, To: to, IntentTemplate: prof.name, Exact: exact, Caps: capsKey(caps)}
 	seq, now := s.g.Sequence(), s.cfg.Now()
-	if e, ok := st.classes.get(key, seq, now); ok {
-		return e
+	fr := freshOf(ctx)
+	// A fresh call computes each class once from the graph (skipCache says so)
+	// and serves the rest of its paths from what it computed.
+	if !fr.skipCache(key) {
+		if e, ok := st.classes.get(key, seq, now); ok {
+			return e
+		}
 	}
+	s.computations.Add(1)
 	res, err := st.engine.Compute(ctx, compute.Request{
 		Source: from, Destination: to, IntentTemplate: prof.prepared, Exact: exact, Capabilities: caps,
 	})
