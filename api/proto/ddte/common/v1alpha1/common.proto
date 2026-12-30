@@ -298,7 +298,15 @@ message FactoredInstructions {
 
 // TopologyVersion identifies the topology state a result was computed against.
 message TopologyVersion {
+  // Orders topology states within one epoch. Sequence numbers are comparable
+  // only between versions with the same epoch; across epochs the number says
+  // nothing.
   uint64 sequence = 1;
+  // The epoch the sequence belongs to. It is opaque: a client compares it for
+  // equality and never parses or orders it. It changes when the agent
+  // restarts or changes topology feed, since the new feed's sequence numbers
+  // mean something else. An older agent leaves it empty.
+  string epoch = 2;
 }
 
 // Lease bounds how long an instruction stays valid without renewal.

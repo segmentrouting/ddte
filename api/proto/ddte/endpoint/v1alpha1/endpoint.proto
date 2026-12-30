@@ -375,6 +375,13 @@ message PollUpdatesRequest {
   // topology-based recomputation for paths no change after it touched; all
   // other checks still run.
   uint64 since_topology_sequence = 3;
+  // The epoch of the topology version that sequence came from (the epoch of
+  // a PathResult's topology_version or of a previous PollUpdatesResponse).
+  // Opaque. The sequence is comparable only within one epoch, so when this
+  // differs from the agent's epoch, or is empty while since_topology_sequence
+  // is set, the agent ignores the sequence and recomputes every listed path,
+  // as it does after a policy change.
+  string since_topology_epoch = 4;
 }
 
 message PollUpdatesResponse {
@@ -385,4 +392,8 @@ message PollUpdatesResponse {
   // The topology sequence this answer was computed against. The endpoint
   // sends it as since_topology_sequence in its next poll.
   uint64 topology_sequence = 3;
+  // The epoch that topology_sequence belongs to; the endpoint sends it as
+  // since_topology_epoch in its next poll. Opaque, and it changes when the
+  // agent restarts or changes topology feed.
+  string topology_epoch = 4;
 }
