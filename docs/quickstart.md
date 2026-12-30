@@ -37,10 +37,10 @@ Both options use the same network: seven IS-IS routers with SRv6 uSID, `r01` to 
   Topology
 
                  r02--r03--r04
-                /   \\  /    \
-      h1 -- r01       X      r07 -- h2
-                \    / \\    /
-                 \_r05__r06_/
+                /   \\   /    \
+      h1 -- r01        X      r07 -- h2
+                \    /  \\    /
+                 \_r05__r06__/
 
 ```
 
@@ -337,25 +337,13 @@ The Linux agent (`ddte-agent-linux`) is the endpoint on `h1`. It reads the route
    docker cp /tmp/routes.yaml h1:/routes.yaml
    ```
 
-6. **Define two helper functions.** `start_agent` starts the Linux agent in the background inside `h1`, with the TE agent's name, the credentials from step 3, the routes file and `h1`'s address, and writes its log to `/agent.log`. `use_template` switches the route to another intent template: it edits the routes file, copies it in, stops the agent (which removes its routes as it stops), starts it again and shows the new route.
+6. **Start the agent with the `plain` intent template.** `start_agent` runs the Linux agent in the background inside `h1`: it dials `te-agent:8444` with the credentials from step 3, reads the routes file from step 5, declares `h1`'s address, and writes its log to `/agent.log`. The agent then asks the TE agent for a path to `h2` with the intent template in the routes file, `plain`, and programs the answer:
 
    ```sh
    start_agent() {
      docker exec -d h1 sh -c \
        "exec ddte-agent-linux -agents te-agent:8444 -tls-ca /certs/ca.pem -tls-cert /certs/host-client.pem -tls-key /certs/host-client.key -routes-file /routes.yaml -source-addresses fc00:0:101:1::2 -endpoint-name h1 >/agent.log 2>&1"
    }
-   use_template() {
-     sed -i "s/intent_template: .*/intent_template: $1/" /tmp/routes.yaml
-     docker cp /tmp/routes.yaml h1:/routes.yaml
-     docker exec h1 pkill -TERM -f ddte-agent-linux
-     sleep 1; start_agent; sleep 3
-     docker exec h1 ip -6 route show proto 201
-   }
-   ```
-
-7. **Start the agent and check what it did.**
-
-   ```sh
    start_agent; sleep 3
    docker exec h1 cat /agent.log
    docker exec h1 ip -6 route show proto 201
@@ -369,12 +357,40 @@ The Linux agent (`ddte-agent-linux`) is the endpoint on `h1`. It reads the route
 
    A `path refused` line in the log gives the reason; the troubleshooting table below lists the common ones.
 
+7. **Switch the route to another intent template.** The Linux agent asks for the intent template named in its routes file, so switching means changing the file and restarting the agent. `use_template <name>` does that: it writes the new name into the routes file, copies it into `h1`, stops the agent (which removes its route as it stops), starts it again, and shows the new route. For example, to switch to `low-delay`:
+
+   ```sh
+   use_template() {
+     sed -i "s/intent_template: .*/intent_template: $1/" /tmp/routes.yaml
+     docker cp /tmp/routes.yaml h1:/routes.yaml
+     docker exec h1 pkill -TERM -f ddte-agent-linux
+     sleep 1; start_agent; sleep 3
+     docker exec h1 ip -6 route show proto 201
+   }
+   use_template low-delay
+   ```
+   ```
+   fc00:0:107:1::/64  encap seg6 mode encap.red segs 1 [ fc00:0:3:7:: ] dev eth1 ...
+   ```
+
+   Any of the six names in the [intent template table](#intent-templates) works; the next section uses each in turn.
+
 ### Watch the packets in transit
 
-Keep a ping running from `h1` and capture with this machine's tcpdump inside each container's network namespace (containerlab names them after the containers). The filter `ip6 proto 41` matches only encapsulated packets, an IPv6 header carrying another IPv6 packet, so the replies, which return by plain IPv6 routing, do not show:
+Switch the route back to `plain` (`use_template plain`), then start a ping running from `h1`:
 
 ```sh
-docker exec -d h1 ping -6 fc00:0:107:1::2
+docker exec -d h1 ping -6 fc00:0:107:1::2 -I fc00:0:101:1::2
+```
+
+Run a simple tcpdump on `r01` to capture packets in transit:
+```sh
+docker exec -it r01 tcpdump -lni any -c 4 'ip6 proto 41' 
+```
+You should see packets with an outer destination address of `fc00:0:7::`
+
+Run a packet capture across all routers in the topology:
+```sh
 cap() { echo "== $1"; sudo ip netns exec "$1" timeout 3 tcpdump -lni any -c 4 'ip6 proto 41' 2>/dev/null; }
 cap h1          # leaving the host: the outer destination is the carrier
 for r in r02 r03 r04 r05 r06; do cap $r; done
