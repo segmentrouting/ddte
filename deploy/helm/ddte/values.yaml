@@ -17,6 +17,8 @@ images:
   pullPolicy: IfNotPresent
   nats: nats:2.11-alpine
   postgres: apache/age:release_PG18_1.7.0
+  # The registry's own database: plain Postgres, no graph.
+  registryPostgres: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
   # Pinned by digest, never :latest. See "goBMP image" in the README before
   # changing it.
   gobmp: ghcr.io/sbezverk/gobmp@sha256:27aafcaf19fd9f63230c19f88a42e5fdf7e47ea3e20112f47bac059053dd8707
@@ -99,5 +101,6 @@ persistence:
   storageClass: ""
   natsSize: 1Gi
   postgresSize: 2Gi
+  registryPostgresSize: 1Gi
 
 resources: {}

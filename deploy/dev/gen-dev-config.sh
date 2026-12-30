@@ -65,6 +65,7 @@ sha() { printf '%s' "$1" | if command -v sha256sum >/dev/null 2>&1; then sha256s
 ops=$(rand)
 endpoint=$(rand)
 pg=$(rand)
+regpg=$(rand)
 
 # NATS certificates. The containers run as other users, so the files must be
 # world-readable; they are throwaway lab keys in an ignored directory.
@@ -108,6 +109,7 @@ DDTE_DATASET=$dataset
 DDTE_OPS_TOKEN=$ops
 DDTE_ENDPOINT_TOKEN=$endpoint
 DDTE_PG_PASSWORD=$pg
+DDTE_REGISTRY_PG_PASSWORD=$regpg
 ENV
 
 {

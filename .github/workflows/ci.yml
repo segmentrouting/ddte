@@ -129,6 +129,40 @@ jobs:
       # The Linux agent's seg6 tests need root and a network namespace.
       - run: make test-netns
 
+  # The registry needs only plain Postgres: no AGE image, no NATS, no platform.
+  # This job shows it, by running its integration tests, and the client's
+  # contract tests against the real registry, with nothing else running. The
+  # integration job above runs them too, with everything.
+  registry:
+    name: registry (postgres)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        # Plain Postgres, pinned by digest. Trust authentication needs no
+        # password, and the container is reachable only from this runner.
+        image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_USER: ddte
+          POSTGRES_DB: ddte
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ddte -d ddte"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DDTE_TEST_POSTGRES_DSN: postgres://ddte@127.0.0.1:5432/ddte?sslmode=disable
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go test -p 1 -count=1 -tags integration ./internal/registry/...
+
   api:
     name: api (buf, generated code)
     needs: changes

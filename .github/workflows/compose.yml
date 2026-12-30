@@ -3,7 +3,8 @@
 #
 # Builds the images and runs the compose stack's smoke test: the platform, the
 # TE agent and a replay of the 5-node dataset, asked for two paths through
-# ddtectl; then goBMP over mutual TLS and NATS's access rules.
+# ddtectl; reservations against the registry on its own Postgres (reserve,
+# refuse, preempt, release); then goBMP over mutual TLS and NATS's access rules.
 
 name: compose
 
@@ -17,6 +18,7 @@ on:
       - 'api/**'
       - 'lab/datasets/**'
       - 'lab/tools/natscheck/**'
+      - 'lab/tools/registrysmoke/**'
       - 'go.mod'
       - '.github/workflows/compose.yml'
   push:

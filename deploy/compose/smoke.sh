@@ -3,7 +3,9 @@
 # Copyright 2026 The DDTE Authors
 #
 # Brings the compose stack up with the 5-node dataset, asks it for the two paths
-# the lab test uses through ddtectl, checks the carriers, then starts goBMP over
+# the lab test uses through ddtectl, checks the carriers, makes reservations
+# against the registry (which has its own Postgres: it reserves, refuses,
+# preempts and releases), then starts goBMP over
 # mutual TLS without replay, checks NATS's access rules (a client without a
 # certificate is refused, goBMP may publish only under gobmp.>), and tears it
 # down.
@@ -29,7 +31,7 @@ cleanup() {
 	status=$?
 	if [ "$status" -ne 0 ]; then
 		$live ps -a || true
-		$live logs --tail 40 platform registry te-agent replay nats gobmp || true
+		$live logs --tail 40 platform registry registry-postgres te-agent replay nats gobmp || true
 	fi
 	$live down -v >/dev/null 2>&1 || true
 	rm -rf .env policy.yaml certs
@@ -82,6 +84,16 @@ ask() {
 }
 ask low-delay fc00:1:5::
 ask avoid-r2 fc00:0:3:5::
+
+# The registry keeps its state in its own plain Postgres, and a TE agent's
+# client reserves and refuses against it with the agent's certificate.
+echo "== registry on its own database"
+[ "$($compose exec -T registry-postgres psql -U ddte -d ddte -tAc "select count(*) from information_schema.tables where table_name = 'reservations'")" = 1 ] ||
+	{ echo "the registry's tables are not in its own database" >&2; exit 1; }
+[ "$($compose exec -T postgres psql -U ddte -d ddte -tAc "select count(*) from information_schema.tables where table_name = 'reservations'")" = 0 ] ||
+	{ echo "the platform's database holds registry tables" >&2; exit 1; }
+(cd ../.. && go run ./lab/tools/registrysmoke -addr 127.0.0.1:8445 -ca deploy/compose/certs/ca.pem \
+	-cert deploy/compose/certs/agent-client.pem -key deploy/compose/certs/agent-client.key)
 
 # goBMP connects to NATS over mutual TLS with its own certificate. The replay
 # collector creates the goBMP stream with a subject goBMP cannot extend, and

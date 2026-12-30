@@ -5,9 +5,10 @@ The stack on one machine with Docker Compose. The registry and the TE agent's En
 | Service | What it is | Host port |
 | --- | --- | --- |
 | `nats` | NATS with JetStream (the bus) | 4222 (mutual TLS) |
-| `postgres` | Postgres on the Apache AGE image (v0.1 writes plain tables; the graph is v1.0) | none |
+| `postgres` | The platform's Postgres, on the Apache AGE image (v0.1 writes plain tables; the graph is v1.0) | none |
+| `registry-postgres` | The registry's own plain Postgres (not the AGE image), with its own volume and password | none |
 | `platform` | `ddte-platform`: topology service, identity and policy, operator API | 8443 |
-| `registry` | `ddte-registry`: intent templates and the color map, bandwidth and group registries (own schema in the same Postgres); mTLS, identities from the policy | 8445 |
+| `registry` | `ddte-registry`: intent templates and the color map, bandwidth and group registries, in its own database (`registry-postgres`), which is all it depends on; `-platform` is optional; mTLS, identities from the policy | 8445 |
 | `te-agent` | `ddte-te-agent`: the TE agent (the Endpoint API) | 8444 |
 | `replay` | `ddte-replay`: publishes a dataset to NATS once and exits | none |
 | `ctl` (profile `tools`) | `ddtectl` inside the network | none |

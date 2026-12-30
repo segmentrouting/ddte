@@ -1,6 +1,6 @@
 # Proposal: ddte-registry
 
-Status: in progress. Packages 0 (API additions), 1 (skeleton and store), 2 (bandwidth core), 3 (streams and expiry), 4 (group registry) and 5 (intent templates and the color map) are built; package 6 (basic policy and authentication) is built in three parts: the API addition and the registry side are merged and the agent side is in review; package 7 is not. The API it serves is merged (item 19). Roadmap item 20; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup.
+Status: done. Packages 0 to 7 are merged; the handoff is `docs/handoffs/ddte-registry.md`. The API it serves is item 19's. Roadmap item 20; target release: v1.0. `docs/roadmap.md` tracked it; this file is its writeup.
 
 ## Scope
 
@@ -13,13 +13,14 @@ Status: in progress. Packages 0 (API additions), 1 (skeleton and store), 2 (band
 
 It runs without the platform.
 
-## What exists today
+## What exists
 
-- **The API** (`api/`, item 19): `ddte.registry.v1alpha1` (`BandwidthService`, `GroupService`, `RegistryViewService`, `IntentTemplateService` with the color map and `WatchTemplates`) and the internal `ddte.agentinternal.v1alpha1` relay service. `ddte-registry` serves all of `BandwidthService` (packages 2 and 3), `GroupService` and `RegistryViewService.ListAssociationGroups` (package 4), and `IntentTemplateService` with the color map and `WatchTemplates` (package 5); `PolicyService` and `ListReservations` are not served yet.
-- **Intent templates** are served by the platform, in memory, from `internal/operator` (`Store` and `Service`, with CEL checking against the attribute registry through `pkg/constraints`). The TE agent polls them every 30 seconds (`internal/teagent/registry.go`) from the same endpoint as the attribute registry, and is not ready until it has both.
-- **The basic policy** is `internal/identity`: a policy file of principals (tokens hashed, tenant, tier, allowed intent templates and prefixes), the `IdentityService` that answers `Authenticate` and `Authorize`, and the interceptor. The platform runs it today; the TE agent calls it for every request. In v1.0 the agent holds the policy itself.
-- **Postgres patterns** to follow are in `internal/topology/store`: embedded numbered migrations under an exclusive lock, one schema per test, `DDTE_TEST_POSTGRES_DSN`.
-- **The boundary**: `internal/registry/` and `cmd/ddte-registry/` are already on the lint rule's DDTE list, so the registry cannot import `internal/operator` or `internal/identity` (both platform or mixed). What it needs from them moves or is rewritten.
+- **The API** (`api/`, item 19): `ddte.registry.v1alpha1` (`BandwidthService`, `GroupService`, `RegistryViewService`, `IntentTemplateService` with the color map and `WatchTemplates`, `PolicyService`) and the internal `ddte.agentinternal.v1alpha1` relay service. `ddte-registry` serves all of them except `RegistryViewService.ListReservations`.
+- **Intent templates and the color map** are served by the registry from Postgres (`internal/registry/templates`). The platform no longer serves them; `internal/operator` holds only the attribute registry. The TE agent takes templates and colors from `WatchTemplates`.
+- **The basic policy** is `internal/policy` (the file, `Authenticate` and `Authorize`, DDTE's), distributed by `internal/registry/policy` and held by each agent. The platform's `internal/identity` wraps the same code.
+- **The client** is `internal/registry/client`, with a fake in `internal/registry/client/fake`.
+- **Deployment.** Compose and the Helm chart run the registry with its own plain Postgres, not the AGE image.
+- **The boundary**: `internal/registry/` and `cmd/ddte-registry/` are on the lint rule's DDTE list, so the registry cannot import `internal/operator` or `internal/identity`.
 
 ## Layout
 

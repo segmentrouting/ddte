@@ -77,8 +77,8 @@ func (s *Service) rebuildEnvLocked() error {
 
 // RegisterAttribute adds an attribute definition. Registering an identical
 // definition again succeeds, so a client can retry; a different one under the
-// same name is ALREADY_EXISTS, because intent templates already compiled against the
-// old type would change meaning.
+// same name is ALREADY_EXISTS, because intent templates (held by ddte-registry)
+// already compiled against the old type would change meaning.
 func (s *Service) RegisterAttribute(_ context.Context, req *operatorpb.RegisterAttributeRequest) (*operatorpb.RegisterAttributeResponse, error) {
 	d := req.GetDefinition()
 	if err := validateDefinition(d); err != nil {

@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -73,6 +74,9 @@ type availStream struct {
 }
 
 func (s *availStream) Context() context.Context { return s.ctx }
+
+// SendHeader is the server telling the client the subscription is live.
+func (s *availStream) SendHeader(metadata.MD) error { return nil }
 func (s *availStream) Send(m *registrypb.WatchAvailableResponse) error {
 	if s.block != nil {
 		select {
@@ -384,6 +388,9 @@ type eventStream struct {
 }
 
 func (s *eventStream) Context() context.Context { return s.ctx }
+
+// SendHeader is the server telling the client the subscription is live.
+func (s *eventStream) SendHeader(metadata.MD) error { return nil }
 func (s *eventStream) Send(m *registrypb.WatchPreemptionsResponse) error {
 	s.out <- m
 	return nil
