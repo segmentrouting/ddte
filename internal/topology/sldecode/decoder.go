@@ -40,6 +40,9 @@ type Config struct {
 	HoldDown time.Duration
 	// Now is the clock for recency and the hold-down. The default is time.Now.
 	Now func() time.Time
+	// KeepLast keeps the elements of the last live router when it is lost, past
+	// its hold-down, until some router is live again (see Frozen).
+	KeepLast bool
 }
 
 // Decoder turns the Service Layer messages of several routers into normalized
@@ -65,7 +68,7 @@ func New(cfg Config) (*Decoder, error) {
 		scs[i] = sources.SourceConfig{Name: r.Name, Kind: Kind}
 	}
 	norm, err := normalize.NewWithSources(normalize.Config{
-		Log: cfg.Log, Source: Source, Now: cfg.Now,
+		Log: cfg.Log, Source: Source, Now: cfg.Now, KeepLast: cfg.KeepLast,
 		Kinds:   []sources.Kind{{Name: Kind, HoldDown: cfg.HoldDown}},
 		Sources: scs,
 	})
@@ -115,6 +118,10 @@ func (d *Decoder) Lost(router string) error {
 	d.norm.SourceLost(r.src)
 	return nil
 }
+
+// Frozen reports whether the topology is held past a hold-down because no
+// router is live, and since when. It needs Config.KeepLast.
+func (d *Decoder) Frozen() (time.Time, bool) { return d.norm.Frozen() }
 
 // Advance expires the hold-downs that have passed by the clock and returns the
 // changes. The feed calls it from its own loop.

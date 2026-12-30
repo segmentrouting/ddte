@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -483,5 +485,34 @@ func TestAFlavorTheHostDidNotDeclareIsRefused(t *testing.T) {
 	}
 	if rel := s.recv(t).GetRelease(); !slices.Equal(rel.GetLeaseIds(), []string{"lease1"}) {
 		t.Errorf("release %v", rel)
+	}
+}
+
+// A TE agent whose topology is frozen refuses new sessions with UNAVAILABLE
+// and REASON_DRAINING, and an endpoint keeps the routes it has until their
+// leases end: the answers are refused, the routes are not withdrawn.
+func TestAnEndpointKeepsItsRoutesWhileTheAgentRefusesItWithUnavailable(t *testing.T) {
+	r := newRig(t, testConfig(), route("a", dest, "p"))
+	s := r.install("a", r.pathResult("path1", "lease1", prefix, carrier))
+	r.server.refuse = func() error {
+		st, err := status.New(codes.Unavailable, "the agent is not ready: topology (feed: service-layer: no topology source; frozen since 2026-12-30T04:00:31Z)").
+			WithDetails(&commonpb.ErrorDetail{Reason: commonpb.Reason_REASON_DRAINING, Message: "frozen"})
+		if err != nil {
+			t.Error(err)
+		}
+		return st.Err()
+	}
+	s.close()
+	for range 5 { // the agent tries again, and is refused each time
+		r.clock.advance(10 * time.Second)
+		r.settle()
+		if _, ok := r.kernel.route(mainTable, prefix); !ok {
+			t.Fatal("the route went while the TE agent only refused to answer, before its lease ran out")
+		}
+	}
+	r.clock.advance(15 * time.Second)
+	r.settle()
+	if _, ok := r.kernel.route(mainTable, prefix); ok {
+		t.Error("the route outlived its lease")
 	}
 }

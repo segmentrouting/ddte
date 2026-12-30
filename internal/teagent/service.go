@@ -109,6 +109,7 @@ type Service struct {
 	computations atomic.Uint64
 	ready        atomic.Bool
 	waiting      atomic.Value // func() string
+	frozen       atomic.Value // func() string
 	leases       *leaseTable
 	// newID makes an opaque ID with a prefix. Tests replace it.
 	newID func(prefix string) string
@@ -261,6 +262,25 @@ func (s *Service) notReady() error {
 	return reasoned(commonpb.Reason_REASON_DRAINING, codes.Unavailable, msg).status()
 }
 
+// SetFrozen installs a function that says why the topology is frozen, or ""
+// when it is not. While it says something, the agent answers the paths it has
+// handed out (renewals, polls, replays) from the graph it holds, and refuses a
+// new path computation with UNAVAILABLE and REASON_DRAINING: the graph is
+// unchanged, and a path computed from it now would be guessing.
+func (s *Service) SetFrozen(f func() string) { s.frozen.Store(f) }
+
+// refuseWhileFrozen is the error for a new path computation while frozen.
+func (s *Service) refuseWhileFrozen() *apiError {
+	f, ok := s.frozen.Load().(func() string)
+	if !ok || f == nil {
+		return nil
+	}
+	if why := f(); why != "" {
+		return reasoned(commonpb.Reason_REASON_DRAINING, codes.Unavailable, "the agent is not ready: "+why)
+	}
+	return nil
+}
+
 // SetWaiting installs a function that says what the agent is still waiting
 // for, so the answer to a call before MarkReady names it.
 func (s *Service) SetWaiting(f func() string) { s.waiting.Store(f) }
@@ -339,6 +359,9 @@ func (s *Service) requestPath(ctx context.Context, caller *commonpb.Principal, c
 }
 
 func (s *Service) tryRequest(ctx context.Context, caller *commonpb.Principal, caps *commonpb.Capabilities, sources []netip.Addr, req *endpointpb.PathRequest, sessionID string) (*commonpb.PathResult, *apiError) {
+	if aerr := s.refuseWhileFrozen(); aerr != nil {
+		return nil, aerr
+	}
 	sp, aerr := validatePathRequest(caller, caps, sources, req)
 	if aerr != nil {
 		return nil, aerr
@@ -708,6 +731,9 @@ func (s *Service) RequestPath(ctx context.Context, req *endpointpb.RequestPathRe
 	}
 	if err := s.notReady(); err != nil {
 		return nil, err
+	}
+	if aerr := s.refuseWhileFrozen(); aerr != nil {
+		return nil, aerr.status()
 	}
 	if !s.allowUnary(caller.GetPrincipalId()) {
 		return nil, status.Error(codes.ResourceExhausted, "too many requests")

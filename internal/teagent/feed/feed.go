@@ -10,6 +10,7 @@ package feed
 
 import (
 	"context"
+	"time"
 
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
 )
@@ -56,4 +57,13 @@ type Sink interface {
 // example which router has refused its login.
 type Detailer interface {
 	Detail() string
+}
+
+// Freezer is implemented by a feed that can lose every one of its sources.
+// While it has no live source it keeps the topology it last built (nothing is
+// removed, nothing is recomputed) and reports that here, so the agent can say
+// so and refuse new path computations.
+type Freezer interface {
+	// Frozen reports whether the feed is frozen, and since when.
+	Frozen() (since time.Time, frozen bool)
 }

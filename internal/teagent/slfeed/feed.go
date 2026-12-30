@@ -117,6 +117,10 @@ type Feed struct {
 	order   []string
 	ready   bool
 	stats   decoderStats
+	// frozen is true while the topology is held with no live router, since
+	// frozenSince.
+	frozen      bool
+	frozenSince time.Time
 }
 
 type decoderStats struct {
@@ -221,6 +225,11 @@ type Status struct {
 	Changes, Disagreements, Swept, Expiries uint64
 	// Skipped counts entries left out, by topic and reason.
 	Skipped map[string]uint64
+	// Frozen is true while no router is live and a router's hold-down has
+	// passed: the topology is held as it was, nothing removed. FrozenSeconds
+	// is how long it has been, and 0 when it is not.
+	Frozen        bool
+	FrozenSeconds float64
 }
 
 // Status returns a copy of the feed's counters.
@@ -233,6 +242,9 @@ func (f *Feed) Status() Status {
 	for k, v := range f.stats.skipped {
 		st.Skipped[k] = v
 	}
+	if f.frozen {
+		st.Frozen, st.FrozenSeconds = true, now.Sub(f.frozenSince).Seconds()
+	}
 	for _, n := range f.order {
 		r := f.routers[n]
 		rs := RouterStatus{Name: n, State: r.conn, Held: r.held.String(), Sessions: r.sessions, Messages: r.messages,
@@ -243,6 +255,14 @@ func (f *Feed) Status() Status {
 		st.Routers = append(st.Routers, rs)
 	}
 	return st
+}
+
+// Frozen implements feed.Freezer: whether every router has been lost past its
+// hold-down, so the topology is held as it was, and since when.
+func (f *Feed) Frozen() (since time.Time, frozen bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.frozenSince, f.frozen
 }
 
 // Detail implements feed.Detailer: what each router is doing, for the readiness
@@ -294,7 +314,7 @@ func (f *Feed) Follow(ctx context.Context, sink feed.Sink) error {
 	for _, r := range f.cfg.Routers {
 		rcs = append(rcs, sldecode.RouterConfig{Name: r.Name, Domain: r.Domain})
 	}
-	dec, err := sldecode.New(sldecode.Config{Routers: rcs, HoldDown: f.cfg.HoldDown, Now: f.clk.Now, Log: f.log})
+	dec, err := sldecode.New(sldecode.Config{Routers: rcs, HoldDown: f.cfg.HoldDown, Now: f.clk.Now, Log: f.log, KeepLast: true})
 	if err != nil {
 		return err
 	}
@@ -372,6 +392,7 @@ func (f *Feed) Follow(ctx context.Context, sink feed.Sink) error {
 			}
 		case evConnected:
 			f.update(ev.router, func(r *routerState) { r.conn = StateSyncing; r.sessions++ })
+			f.log.Info("connected to a router", "router", f.router(ev.router))
 		case evRefresh:
 			// A resubscription is not a loss: the elements stay, and the new
 			// dump's End sweeps what the router no longer holds.
@@ -435,14 +456,19 @@ func (f *Feed) apply(dec *sldecode.Decoder, router string, msgs []*sl.SLBgplsTop
 			}
 		}
 	}
+	first := false
 	f.update(router, func(r *routerState) {
 		r.messages += uint64(len(msgs))
 		r.entries += entries
 		r.sweeps += removed
 		if ended {
+			first = !r.haveEnd
 			r.conn, r.haveEnd, r.lastEnd = StateUp, true, now
 		}
 	})
+	if first {
+		f.log.Info("a router's first dump ended", "router", f.router(router))
+	}
 	return changes, ended
 }
 
@@ -477,6 +503,15 @@ func (f *Feed) refresh(dec *sldecode.Decoder) {
 		}
 		r.held = st
 	}
+	since, frozen := dec.Frozen()
+	switch {
+	case frozen && !f.frozen:
+		f.log.Warn("no topology source is live: the topology is frozen as it is, with nothing removed and no path recomputed, until a router returns",
+			"since", since.UTC().Format(time.RFC3339))
+	case !frozen && f.frozen:
+		f.log.Info("a topology source is live again: the topology is followed again")
+	}
+	f.frozen, f.frozenSince = frozen, since
 }
 
 // toChanges turns the decoder's net changes into the topology service's
