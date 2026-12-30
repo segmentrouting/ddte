@@ -8,7 +8,7 @@ An end-to-end test in `lab/e2e/` that runs DDTE without the platform: TE agents 
 
 ## Depends on
 
-Items 24 (recorded feed) and 20 (`ddte-registry`); the Linux lab (WP8).
+Item 24 (recorded feed); `ddte-registry` (item 20, built); the Linux lab (WP8).
 
 ## Acceptance criteria
 

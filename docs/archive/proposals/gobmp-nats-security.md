@@ -1,6 +1,6 @@
 # Proposal: GoBMP connection to NATS over mutual TLS
 
-Status: built. Roadmap sub-project 23; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup. The decision is in `docs/decisions.md` (2026-12-28), and the handoff, with the live lab checklist, is `docs/handoffs/gobmp-nats-mtls.md`.
+Status: built. Roadmap sub-project 23; target release: v1.0. `docs/roadmap.md` tracks it; this file is its writeup. The decision is in `docs/decisions.md` (2026-12-28), and the handoff, with the live lab checklist, is `docs/archive/handoffs/gobmp-nats-mtls.md`.
 
 ## Scope
 
