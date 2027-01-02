@@ -200,6 +200,27 @@ func (st *slStack) bring(name string, recs []slapi.Record) {
 	})
 }
 
+// awaitUpdate renews until the stream has pushed at least one update, and
+// returns what it pushed.
+func awaitUpdate(t *testing.T, cl *client) []*endpointpb.PathUpdate {
+	t.Helper()
+	var out []*endpointpb.PathUpdate
+	waitFor(t, func() bool {
+		cl.send(&endpointpb.SessionRequest{Payload: &endpointpb.SessionRequest_Renew{Renew: &endpointpb.Renew{}}})
+		for {
+			r := cl.recv(t)
+			if r.GetRenewResult() != nil {
+				break
+			}
+			if u := r.GetPathUpdate(); u != nil {
+				out = append(out, u)
+			}
+		}
+		return len(out) > 0
+	})
+	return out
+}
+
 // drain reads what the stream pushes until it has been quiet for a while, and
 // returns the updates.
 func drainUpdates(t *testing.T, cl *client) []*endpointpb.PathUpdate {
@@ -290,7 +311,11 @@ func TestARouterReturningToAFrozenAgentReplacesThePathsThatChanged(t *testing.T)
 	st.clk.Advance(2 * time.Second) // r06's passed hold-down is settled now a router is live
 	waitFor(t, func() bool { return !st.feed.Status().Frozen })
 
-	ups := drainUpdates(t, cl)
+	// The sweep that produces the replacement is applied by the feed's loop,
+	// which on a loaded machine can run after the agent unfroze, so wait for
+	// the first update before counting, then check that no second one follows.
+	ups := awaitUpdate(t, cl)
+	ups = append(ups, drainUpdates(t, cl)...)
 	if len(ups) != 1 {
 		t.Fatalf("%d updates, want one replacement: %v", len(ups), ups)
 	}

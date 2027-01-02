@@ -31,7 +31,7 @@ Production DDTE for IOS XR headends, with no platform deployed.
 | 18 | [Carriers that end on a uA](proposals/carriers-ending-on-ua.md) | DDTE | Not started |  |
 | 21 | [DDTE v1.0 features](proposals/ddte-v1.md) | DDTE | Not started; the agent's Service Layer feed it runs on is built (item 1a) | 8, 24; 7 for binding SIDs |
 | 22 | [High availability](proposals/high-availability.md) | DDTE | Not started | 13, 24 |
-| 24 | [The recorded feed for TE agents](proposals/recorded-feed.md) | DDTE | Plan in review: the plan is in the proposal; no code yet. Item 1a is done, and the decoder, the feed interface and the fake Service Layer server it reuses are built |  |
+| 24 | [The recorded feed for TE agents](proposals/recorded-feed.md) | DDTE | In progress: the plan is in the proposal; package 1 (push deduplication, and a recheck when a replacement is adopted) is built; packages 2 to 7 are not started. Item 1a is done, and the decoder, the feed interface and the fake Service Layer server it reuses are built |  |
 | 25 | [End-to-end test of DDTE with no platform](proposals/ddte-e2e-no-platform.md) | DDTE | Not started | 24 |
 | 29 | [A read-only topology view on the TE agent](proposals/agent-topology-view.md) | DDTE | Plan in review: the plan is in the proposal; no code yet. Item 1a is done, and the agent's graph, its feed status and the policy's operator principals are built |  |
 

@@ -465,15 +465,20 @@ func (s *Service) authorizeSession(caller *commonpb.Principal, sources []netip.A
 // --- Leases ----------------------------------------------------------------------
 
 // renew renews leases for principal.
-func (s *Service) renew(principal string, in []*endpointpb.LeaseRenewal) (*endpointpb.RenewResult, *apiError) {
+//
+// It also returns the replacements this renewal made live (the endpoint
+// adopted them), which the caller rechecks with recheckAdopted after it has
+// answered, so the answer comes before anything the recheck pushes.
+func (s *Service) renew(principal string, in []*endpointpb.LeaseRenewal) (*endpointpb.RenewResult, []lease, *apiError) {
 	if len(in) > maxListLen {
-		return nil, invalid("too many leases in one renewal")
+		return nil, nil, invalid("too many leases in one renewal")
 	}
+	var adopted []lease
 	out := &endpointpb.RenewResult{}
 	now := s.cfg.Now()
 	for _, r := range in {
 		if !validName(r.GetLeaseId(), maxIDLen) {
-			return nil, invalid("lease_id is too long or not printable")
+			return nil, nil, invalid("lease_id is too long or not printable")
 		}
 		// A policy change takes effect here: a lease its owner may no longer
 		// hold is reported expired and left to run out. Nothing is withdrawn.
@@ -482,17 +487,20 @@ func (s *Service) renew(principal string, in []*endpointpb.LeaseRenewal) (*endpo
 			continue
 		}
 		// observed_bps is accepted and ignored: nothing is reserved in v0.1.
-		l, ok := s.leases.renew(principal, r.GetLeaseId(), now, s.cfg.LeaseDuration)
+		l, wasPending, ok := s.leases.renewAdopting(principal, r.GetLeaseId(), now, s.cfg.LeaseDuration)
 		if !ok {
 			out.ExpiredLeaseIds = append(out.ExpiredLeaseIds, r.GetLeaseId())
 			continue
+		}
+		if wasPending {
+			adopted = append(adopted, l)
 		}
 		out.Renewed = append(out.Renewed, &commonpb.Lease{
 			LeaseId: l.LeaseID, ExpiresAt: timestamppb.New(l.Expires),
 			RenewInterval: durationpb.New(s.cfg.RenewInterval),
 		})
 	}
-	return out, nil
+	return out, adopted, nil
 }
 
 // mayRenew reports whether the current policy still allows the lease's owner
@@ -772,10 +780,11 @@ func (s *Service) RenewLeases(ctx context.Context, req *endpointpb.RenewLeasesRe
 	if !s.allowUnary(caller.GetPrincipalId()) {
 		return nil, status.Error(codes.ResourceExhausted, "too many requests")
 	}
-	res, aerr := s.renew(caller.GetPrincipalId(), req.GetRenewals())
+	res, adopted, aerr := s.renew(caller.GetPrincipalId(), req.GetRenewals())
 	if aerr != nil {
 		return nil, aerr.status()
 	}
+	s.recheckAdopted(adopted)
 	return &endpointpb.RenewLeasesResponse{Result: res}, nil
 }
 
