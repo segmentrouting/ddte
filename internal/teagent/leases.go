@@ -4,6 +4,7 @@
 package teagent
 
 import (
+	"strings"
 	"sync"
 	"time"
 
@@ -39,8 +40,12 @@ type lease struct {
 	// adopted. It becomes live when the endpoint renews it, and until then the
 	// path it replaces is the one that is checked.
 	Pending bool
-	// Pushed is the last update pushed for this path ("replace:<path>" or
-	// "withdraw"), so an unchanged situation is not pushed twice.
+	// Pushed is the last update pushed for this path ("replace:<new path ID>"
+	// or "withdraw:<reason>"), so the same update is not pushed twice. It is
+	// kept while a replacement it names is still pending and after a
+	// withdrawal, whatever the topology does in between, and cleared when a
+	// recheck finds the path right and nothing is outstanding (see
+	// outstanding).
 	Pushed string
 }
 
@@ -137,19 +142,49 @@ func (t *leaseTable) byPathID(principal, pathID string) (lease, bool) {
 // renew extends a live lease and returns it. An unknown, foreign or expired
 // lease is reported false; an expired one is removed.
 func (t *leaseTable) renew(principal, leaseID string, now time.Time, d time.Duration) (lease, bool) {
+	l, _, ok := t.renewAdopting(principal, leaseID, now, d)
+	return l, ok
+}
+
+// renewAdopting is renew, and also reports whether the lease was a pending
+// replacement this renewal made live: the endpoint has adopted it.
+func (t *leaseTable) renewAdopting(principal, leaseID string, now time.Time, d time.Duration) (l lease, adopted, ok bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	p, found := t.byID[leaseID]
+	if !found || p.PrincipalID != principal {
+		return lease{}, false, false
+	}
+	if !now.Before(p.Expires) {
+		t.remove(p)
+		return lease{}, false, false
+	}
+	adopted = p.Pending
+	p.Expires = now.Add(d)
+	p.Pending = false
+	return *p, adopted, true
+}
+
+// outstanding reports whether the last update pushed for a lease is still
+// something the endpoint has not acted on, so that pushing it again would tell
+// it nothing: a replacement the endpoint has not adopted (it is still pending)
+// or a withdrawal. It is false once the replacement was adopted or dropped (by
+// a newer one, or because it expired), and for a lease that is gone.
+func (t *leaseTable) outstanding(principal, leaseID string) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	l, ok := t.byID[leaseID]
 	if !ok || l.PrincipalID != principal {
-		return lease{}, false
+		return false
 	}
-	if !now.Before(l.Expires) {
-		t.remove(l)
-		return lease{}, false
+	if strings.HasPrefix(l.Pushed, "withdraw:") {
+		return true
 	}
-	l.Expires = now.Add(d)
-	l.Pending = false
-	return *l, true
+	if l.Replacement == "" || l.Pushed != "replace:"+l.Replacement {
+		return false
+	}
+	r, ok := t.byID[t.byPath[l.Replacement]]
+	return ok && r.Pending
 }
 
 // release removes the leases principal owns among ids.

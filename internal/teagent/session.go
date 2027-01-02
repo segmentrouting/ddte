@@ -206,11 +206,12 @@ func (s *Service) handle(ctx context.Context, sess *session, m *endpointpb.Sessi
 			Error: &commonpb.ErrorDetail{Reason: commonpb.Reason_REASON_UNIMPLEMENTED, Message: "association group requests are not implemented"},
 		}}})
 	case *endpointpb.SessionRequest_Renew:
-		res, aerr := s.renew(sess.principal.GetPrincipalId(), p.Renew.GetRenewals())
+		res, adopted, aerr := s.renew(sess.principal.GetPrincipalId(), p.Renew.GetRenewals())
 		if aerr != nil {
 			return aerr.status()
 		}
 		sess.send(&endpointpb.SessionResponse{Payload: &endpointpb.SessionResponse_RenewResult{RenewResult: res}})
+		s.recheckAdopted(adopted)
 	case *endpointpb.SessionRequest_Release:
 		if aerr := s.release(sess.principal.GetPrincipalId(), p.Release.GetLeaseIds()); aerr != nil {
 			return aerr.status()

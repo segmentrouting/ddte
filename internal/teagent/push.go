@@ -78,7 +78,12 @@ func (s *Service) pushOne(ctx context.Context, l lease) {
 	}
 	if upd == nil {
 		s.leases.refresh(l.PrincipalID, l.LeaseID, p.Basis, p.Broad, p.Sequence)
-		s.leases.setPushed(l.PrincipalID, l.LeaseID, "")
+		// The path is right again, but what the endpoint was last told still
+		// stands until it acts on it: forgetting it here would push the same
+		// replacement a second time if the topology changed back.
+		if !s.leases.outstanding(l.PrincipalID, l.LeaseID) {
+			s.leases.setPushed(l.PrincipalID, l.LeaseID, "")
+		}
 		return
 	}
 	key := pushKey(upd)
@@ -96,6 +101,23 @@ func pushKey(u *endpointpb.PathUpdate) string {
 		return "replace:" + u.GetReplacement().GetPathId()
 	}
 	return "withdraw:" + u.GetReason().String()
+}
+
+// recheckAdopted checks, at once, each replacement an endpoint has just adopted
+// if the topology has changed since it was computed. A replacement is pending
+// until adopted and pending leases are not rechecked, so a change that made it
+// wrong (or the old path right again) while it was pending would otherwise wait
+// for the next topology change. An adopted replacement whose graph has not
+// moved needs no check.
+func (s *Service) recheckAdopted(adopted []lease) {
+	now := s.g.Sequence()
+	var due []lease
+	for _, l := range adopted {
+		if l.SessionID != "" && now > l.Sequence {
+			due = append(due, l)
+		}
+	}
+	s.process(due)
 }
 
 // Retry rechecks the paths an earlier check could not complete. Run calls it on
