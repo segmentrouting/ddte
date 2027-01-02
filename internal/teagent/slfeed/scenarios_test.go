@@ -92,8 +92,7 @@ func TestARouterReturningWithALinkMissing(t *testing.T) {
 	back := startRouter(t, "r06", capture(t))
 	back.dump = withoutLink(3, 4)
 	rig.subs["r06"].set(back)
-	rig.clock.Advance(time.Second) // the feed's backoff
-	back.sub(t, 1)
+	back.subAdvancing(t, rig.clock, 1)
 	eventually(t, "r06 up again", func() bool {
 		s := rig.routerStatus("r06")
 		return s.State == slfeed.StateUp && s.Sessions == 2

@@ -78,8 +78,7 @@ func TestARouterReturningAfterAFreezeSweepsWhatItLacks(t *testing.T) {
 	back := startRouter(t, "r05", capture(t))
 	back.dump = withoutLink(3, 4)
 	rig.subs["r05"].set(back)
-	rig.clock.Advance(time.Minute) // past the backoff
-	back.sub(t, 1)
+	back.subAdvancing(t, rig.clock, 1)
 	eventually(t, "the freeze to end", func() bool { return !rig.feed.Status().Frozen })
 	// Its dump has no r03-r04 link, in either direction; r06's elements, held
 	// since the loss, still have it, so it stays until r06's hold-down is
@@ -111,8 +110,7 @@ func TestARouterReturningAfterAFreezeWithNothingChangedChangesNothing(t *testing
 
 	back := startRouter(t, "r05", capture(t))
 	rig.subs["r05"].set(back)
-	rig.clock.Advance(time.Minute)
-	back.sub(t, 1)
+	back.subAdvancing(t, rig.clock, 1)
 	eventually(t, "the freeze to end", func() bool { return !rig.feed.Status().Frozen })
 	rig.clock.Advance(5 * time.Second)
 	if n, l := rig.rec.counts(); n != baselineNodes || l != baselineLinks {
@@ -146,8 +144,7 @@ func TestASingleRouterFreezesAndReturns(t *testing.T) {
 	back := startRouter(t, "r05", recs)
 	back.dump = withoutLink(3, 4)
 	rig.subs["r05"].set(back)
-	rig.clock.Advance(time.Minute)
-	back.sub(t, 1)
+	back.subAdvancing(t, rig.clock, 1)
 	eventually(t, "the sweep", func() bool { _, l := rig.rec.counts(); return l == baselineLinks-2 })
 	eventually(t, "the freeze to end", func() bool { return !rig.feed.Status().Frozen })
 	if s, b := rig.rec.calls(); s != snaps || b != before+1 {
