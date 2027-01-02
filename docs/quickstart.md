@@ -1,16 +1,16 @@
 # Quickstart
 
-This page walks through two ways to get DDTE running on the same 7-router network: as a simulation on your laptop, and on an Ubuntu host or VM with live XRd routers. Both use throwaway dev credentials: the registry and the TE agent serve mTLS with certificates from a local dev CA, and the platform still takes static tokens over plaintext gRPC. Use them only in a lab or on a development machine.
+This page walks through two ways to get DDTE running on the same 7-router network: as a simulation on your laptop, and on an Ubuntu host or VM with live XRd routers. Both use throwaway dev credentials: the registry and the TE agent serve mTLS with certificates from a local dev CA, and option 1's platform still takes static tokens over plaintext gRPC. Use them only in a lab or on a development machine.
 
 | | Option 1: your laptop | Option 2: an XRd lab |
 | --- | --- | --- |
-| What runs | DDTE over a replayed copy of the network's topology data; no routers | DDTE over seven live XRd routers and two Linux hosts |
+| What runs | DDTE and the platform over a replayed copy of the network's topology data; no routers | DDTE alone over seven live XRd routers and two Linux hosts; no platform |
 | What you see | The paths DDTE computes for each intent | The same paths carrying real traffic, and DDTE reacting to a link failure |
 | Requirements | Docker with compose, openssl and Go, on macOS or Linux | A Linux host or VM that runs containerlab and XRd, with a seg6 kernel, plus option 1's needs |
 
 ## How DDTE fits together
 
-DDTE's TE agents compute paths against a topology. In this quickstart they take it from the platform, which builds it from BGP-LS messages on a NATS bus: in option 1 a replay collector publishes a recorded copy of the topology, and in option 2 GoBMP publishes what the routers send over BMP. From v1.0, TE agents can also read the topology straight from IOS XR routers through the Service Layer API (roadmap item 1a), with no platform.
+DDTE's TE agents compute paths against a topology, which they take from one of two feeds. In option 1 they take it from the platform, which builds it from BGP-LS messages on a NATS bus, published there by a replay collector from a recorded copy of the topology. In option 2 they read it straight from the IOS XR route reflectors through the Service Layer API, and no platform runs. The diagram shows option 1.
 
 ```
  dataset ──replay──▶ NATS ──▶ platform ◀──── ddtectl (operator: topology)
@@ -22,8 +22,8 @@ DDTE's TE agents compute paths against a topology. In this quickstart they take 
                                Postgres             └── hosts ask for a path, get an instruction
 ```
 
-- **Replay** (`ddte-replay`, option 1) publishes a recorded or generated BGP-LS dataset to NATS, the way GoBMP (option 2) does from live routers. The platform builds the same graph either way.
-- **Platform** (`ddte-platform`) turns those messages into a topology graph in Postgres and serves it.
+- **Replay** (`ddte-replay`, option 1) publishes a recorded or generated BGP-LS dataset to NATS, the way GoBMP does from live routers. The platform builds the same graph either way.
+- **Platform** (`ddte-platform`) turns those messages into a topology graph in Postgres and serves it. In option 2 the TE agent builds the graph itself from the routers' Service Layer, and the replay, NATS, the platform and its Postgres are not there.
 - **Registry** (`ddte-registry`) holds the intent templates, the color map and the policy, and the TE agent watches it.
 - **TE agent** (`ddte-te-agent`) answers path requests from endpoints with an SRv6 instruction, and pushes a replacement when the topology changes.
 - **Endpoints** ask a TE agent for paths and program the answers: a host, a router headend or a gateway. The Linux agent (`ddte-agent-linux`) is the endpoint for a Linux host: it asks for paths and programs each answer as a route on the host.
@@ -203,16 +203,16 @@ The generated `.env`, `policy.yaml` and `certs/` in `deploy/compose/` are ignore
 
 ## Option 2: an XRd lab with live traffic
 
-DDTE takes its topology from live XRd routers through GoBMP, a Linux host asks it for paths, the Linux agent programs them as seg6 routes on the host, and the traffic crosses the routers on the computed paths. The routers are transit only: DDTE programs nothing on them (XR headends are roadmap item 7).
+DDTE takes its topology straight from the lab's route reflectors, `r05` and `r06`, through the IOS XR Service Layer API. A Linux host asks the TE agent for paths, the Linux agent programs them as seg6 routes on the host, and the traffic crosses the routers on the computed paths. Nothing else runs: no platform, no bus and no GoBMP, only the TE agent and the registry with its database. The routers are transit only: DDTE programs nothing on them (XR headends are roadmap item 7).
 
 **You need:**
 - A Linux host or VM with:
   - containerlab installed
   - A Cisco XRd image. The XRd images are not redistributable; you need your own (`ios-xr/xrd-control-plane:25.4.2`).
-  - Option 1's requirements (go, etc.)
+  - Option 1's requirements (go, etc.), and `jq`
   - kernel with seg6 support (`lab/preflight.sh` checks it) so the `h1` and `h2` hosts can perform SRv6 encapsulate and decapsulate actions
 
-In the lab, the routers' host-facing networks are passive IS-IS interfaces, so they reach BGP-LS. The route reflectors `r05` and `r06` send BMP to `172.20.7.1:5000`: the gateway of the lab's management network `mgmt7`, which is the machine running containerlab, where GoBMP listens. The containers are named `r01` to `r07`, `h1` and `h2`.
+In the lab, the routers' host-facing networks are passive IS-IS interfaces, so they reach BGP-LS. `r05` and `r06` serve the Service Layer API on port 57777 (the gRPC server `ddte-slapi`, with TLS), and their `lslib-server` feeds it the BGP-LS topology they hold. Their addresses on the lab's management network `mgmt7` are `172.20.7.205` and `172.20.7.206`. The containers are named `r01` to `r07`, `h1` and `h2`.
 
 ### Deploy the topology from SRv6-Labs
 
@@ -224,21 +224,25 @@ sudo containerlab deploy -t topology.yaml
 
 The routers take a few minutes to boot. When `docker exec h1 ping -6 -c 3 fc00:0:107:1::2` succeeds, the lab is up.
 
-### Start DDTE with GoBMP connected to the routers
+### Start DDTE on the routers' Service Layer
 
-In the `ddte` repository generate the configuration:
+In the `ddte` repository, build the commands and generate the configuration:
 
 ```sh
+make build
 deploy/dev/gen-dev-config.sh --force
 ```
 
-The TE agent publishes its port on loopback only, so `h1` cannot reach it there. A small override file, kept outside the repository, also attaches the TE agent to the lab's management network:
+The Compose file `deploy/compose/compose.service-layer.yaml` runs the registry, its database and a TE agent, with no platform. The TE agent must reach the routers' management addresses, and `h1` must reach the TE agent, whose port is published on loopback only. A small override file, kept outside the repository, therefore attaches the TE agent to `mgmt7`. It also turns on dev mode, so the TE agent can write its topology to a file for you to inspect:
 
 ```sh
-cat > ~/ddte-live-lab.yaml <<'YAML'
+cat > ~/ddte-sl-lab.yaml <<'YAML'
 services:
   te-agent:
     networks: [default, lab]
+    environment:
+      DDTE_TE_AGENT_DEV: "true"
+      DDTE_TE_AGENT_TOPOLOGY_DUMP: /tmp/topology.json
 networks:
   lab:
     name: mgmt7
@@ -246,48 +250,64 @@ networks:
 YAML
 ```
 
+Name the routers and give the TE agent their login, which is `cisco` / `cisco123` in this lab (see its README). The login stays in your shell's environment: Compose passes it to the TE agent, and no file holds it. The lab routers' certificates are self-signed, so the lab skips verifying them; the TE agent warns about that at startup.
+
+```sh
+export DDTE_SL_ROUTERS=r05=172.20.7.205:57777,r06=172.20.7.206:57777
+export DDTE_SL_SKIP_VERIFY=true
+export DDTE_TE_AGENT_SL_USERNAME=cisco DDTE_TE_AGENT_SL_PASSWORD=cisco123
+```
+
 Start the stack. `down -v` first clears anything an earlier run stored:
 
 ```sh
-COMPOSE="docker compose -f deploy/compose/compose.yaml -f $HOME/ddte-live-lab.yaml --profile live"
-$COMPOSE down -v
-$COMPOSE up --build -d nats postgres registry-postgres platform registry te-agent gobmp
+SL="docker compose -f deploy/compose/compose.service-layer.yaml -f $HOME/ddte-sl-lab.yaml"
+$SL down -v
+$SL up --build -d
 ```
 
-The routers' BMP sessions come up within a minute of GoBMP starting. 
+1. **Check that the TE agent has the topology.** Within a few seconds its log shows each router connecting and sending its first dump, and the agent becoming ready:
 
-1. ssh to one of the route-reflectors and verify ISIS, BGP, and BMP:
-```sh
-ssh cisco@r05
+   ```sh
+   $SL logs te-agent
+   ```
+   ```
+   ... msg="connected to a router" router.name=r05 ...
+   ... msg="a router's first dump ended" router.name=r05 ...
+   ... msg="ready: topology, templates and policy loaded" feed=service-layer ...
+   ```
 
-show isis database
-show bgp ipv4 unicast summary
-show bgp ipv6 unicast summary
-show bgp bmp server 1
-```
+   The same two lines appear for `r06`. If a router's subscription fails, the [troubleshooting table](#troubleshooting) gives the common causes.
 
-2. Set DDTE's operator token and use `ddtectl` to view DDTE's topology data coming in from the network
-```sh
-export DDTE_CTL_TOKEN=$(sed -n 's/^DDTE_OPS_TOKEN=//p' deploy/compose/.env)
-export DDTE_CTL_TLS_CA=deploy/compose/certs/ca.pem DDTE_CTL_TLS_CERT=deploy/compose/certs/operator-client.pem DDTE_CTL_TLS_KEY=deploy/compose/certs/operator-client.key
+2. **Count what it holds.** `ddtectl topology show` reads the platform, which this option does not run. Instead, in dev mode, `SIGUSR1` makes the TE agent write its topology to the file the override names. Copy it out and count the elements by kind:
 
-bin/ddtectl topology show
-```
+   ```sh
+   docker kill -s USR1 ddte-sl-te-agent-1
+   docker cp ddte-sl-te-agent-1:/tmp/topology.json /tmp/agent.json
+   jq -r '.elements[] | del(.layers) | keys[0]' /tmp/agent.json | sort | uniq -c
+   ```
+   ```
+        40 link
+         7 node
+        59 prefix
+        79 prefixAdvertisement
+   ```
 
-If the topology is empty, read GoBMP's log (`$COMPOSE logs gobmp`) and check the BMP sessions on `r05` and `r06`.
+   Each of the ten links is counted once in each direction, for IPv4 and for IPv6. The live lab also advertises the hosts' IPv4 networks (`10.101.1.0/24`, `10.107.1.0/24`), which option 1's replayed copy leaves out, so it has two more prefixes and two more advertisements than option 1; the paths and carriers are the same. Fewer than 40 links means a link is down. The file's `serviceLayer` section gives each router's state.
 
-3. Create the intent templates, as the operator:
-```sh
-bin/ddtectl intent-template create plain
-bin/ddtectl intent-template create low-delay --cost 'link.delay_us'
-bin/ddtectl intent-template create flex-128 --flex-algo 128
-bin/ddtectl intent-template create avoid-r05 --node-filter '!(node.name in ["r05"])'
-bin/ddtectl intent-template create flex-129 --flex-algo 129
-bin/ddtectl intent-template create avoid-r06 --node-filter '!(node.name in ["r06"])'
-bin/ddtectl intent-template list
-```
-  
-With every link up, `ddtectl topology show` counts 7 nodes, 40 links, 79 prefix advertisements and 59 prefixes. The live lab also advertises the hosts' IPv4 networks (`10.101.1.0/24`, `10.107.1.0/24`), which the replayed copy leaves out, so it has two more of each than option 1; the paths and carriers are the same. Both host networks must be in `ddtectl topology show prefixes`. Fewer than 40 links means a link is down: `ddtectl topology show links` shows which router pair is short (`r02` to `r06` appears four times, once per parallel link and address family).
+3. **Create the intent templates, as the operator.** With no platform, the operator needs only the certificate, for the registry:
+
+   ```sh
+   export DDTE_CTL_TLS_CA=deploy/compose/certs/ca.pem DDTE_CTL_TLS_CERT=deploy/compose/certs/operator-client.pem DDTE_CTL_TLS_KEY=deploy/compose/certs/operator-client.key
+
+   bin/ddtectl intent-template create plain
+   bin/ddtectl intent-template create low-delay --cost 'link.delay_us'
+   bin/ddtectl intent-template create flex-128 --flex-algo 128
+   bin/ddtectl intent-template create avoid-r05 --node-filter '!(node.name in ["r05"])'
+   bin/ddtectl intent-template create flex-129 --flex-algo 129
+   bin/ddtectl intent-template create avoid-r06 --node-filter '!(node.name in ["r06"])'
+   bin/ddtectl intent-template list
+   ```
 
 ### Run the Linux agent on h1
 
@@ -300,7 +320,7 @@ The Linux agent (`ddte-agent-linux`) is the endpoint on `h1`. It reads the route
    bin/ddtectl path request fc00:0:107:1::2 --intent-template plain --source fc00:0:101:1::2
    ```
 
-   The outer destination must be `fc00:0:7::`. `unknown intent template` means the intent templates are not in the registry: switch back to the operator certificate and run step 3, `intent creation` of the previous section again (a `down -v` deletes them).
+   The outer destination must be `fc00:0:7::`. `unknown intent template` means the intent templates are not in the registry: switch back to the operator certificate and run step 3 of the previous section again (a `down -v` deletes them).
 
 2. **Build** the Linux agent for the Alpine `h1` container:
 
@@ -319,7 +339,7 @@ The Linux agent (`ddte-agent-linux`) is the endpoint on `h1`. It reads the route
 4. **Let h1 reach the TE agent by name.** The TE agent's certificate is issued for the name `te-agent`, and the agent checks the name it dials against the certificate, so `h1` must dial `te-agent`, not an address. Point the name at the TE agent's address on `mgmt7`:
 
    ```sh
-   AGENT_IP=$(docker inspect -f '{{(index .NetworkSettings.Networks "mgmt7").IPAddress}}' ddte-te-agent-1)
+   AGENT_IP=$(docker inspect -f '{{(index .NetworkSettings.Networks "mgmt7").IPAddress}}' ddte-sl-te-agent-1)
    docker exec h1 sh -c "grep -v ' te-agent$' /etc/hosts > /tmp/hosts; cat /tmp/hosts > /etc/hosts; echo '$AGENT_IP te-agent' >> /etc/hosts"
    ```
 
@@ -415,10 +435,10 @@ Where a carrier changes inside a router, that router's uN was the active uSID: i
 
 ### Watch DDTE react
 
-DDTE keeps a path's intent as the network changes. With `low-delay` in place, `h1`'s route uses `fc00:0:3:7::`: the 40 us route through `r03` and `r04`. Shut the `r03` to `r04` link and watch the route change, with the topology count running in a second terminal:
+DDTE keeps a path's intent as the network changes. With `low-delay` in place, `h1`'s route uses `fc00:0:3:7::`: the 40 us route through `r03` and `r04`. Shut the `r03` to `r04` link and watch the route change, with the Linux agent's log running in a second terminal:
 
 ```sh
-watch -n 5 'bin/ddtectl topology show | grep -E "sequence|links"'     # second terminal, as the operator
+docker exec h1 tail -f /agent.log             # second terminal
 ```
 ```sh
 use_template low-delay                        # segs 1 [ fc00:0:3:7:: ]
@@ -426,29 +446,51 @@ docker exec -it r03 /pkg/bin/xr_cli.sh        # then: configure / interface Giga
 docker exec h1 ip -6 route show proto 201     # within seconds: segs 1 [ fc00:0:7:: ]
 ```
 
-The link's withdrawal reaches the platform through BMP (links drop from 40 to 36), and the TE agent recomputes every path that used the link. The old carrier would still deliver, but by going to `r03` and back through `r02`, about 90 us. The best paths left are the three 3-hop routes at 70 us, which are exactly the routers' own shortest paths, so the lowest-delay answer is now natural routing, one uSID: `fc00:0:7::`. The TE agent pushes it to the Linux agent, which replaces the route; nothing on `h1` asked again. `docker exec h1 cat /agent.log` shows the replacement.
+`r05` and `r06` send the link's withdrawal to the TE agent over the Service Layer, and the TE agent recomputes every path that used the link. The old carrier would still deliver, but by going to `r03` and back through `r02`, about 90 us. The best paths left are the three 3-hop routes at 70 us, which are exactly the routers' own shortest paths, so the lowest-delay answer is now natural routing, one uSID: `fc00:0:7::`. The TE agent pushes it to the Linux agent, which replaces the route; nothing on `h1` asked again. The second terminal shows one new `path installed` line.
 
-Bring the link back with `no shutdown` and `commit`. Links return to 40, the 40 us route is available again, and the TE agent moves `h1` back to `fc00:0:3:7::`.
+Bring the link back with `no shutdown` and `commit`. The 40 us route is available again, and the TE agent moves `h1` back to `fc00:0:3:7::`.
+
+### Lose the topology feed
+
+The TE agent follows the topology as long as one route reflector serves it. If both stop, it keeps the last topology and every path it has handed out, instead of withdrawing them: losing the feed says nothing about the network itself.
+
+On `r05`, remove the Service Layer server: `docker exec -it r05 /pkg/bin/xr_cli.sh`, then `configure` / `grpc` / `no server ddte-slapi` / `commit` / `end`. The TE agent's log shows `r05` lost, and after the 30-second hold-down its elements go; `r06` still holds them all, so nothing changes for `h1`. Do the same on `r06`. When its hold-down passes, the log shows:
+
+```
+... level=WARN msg="no topology source is live: the topology is frozen as it is, with nothing removed and no path recomputed, until a router returns" ...
+```
+
+`h1` keeps its route, and its traffic still flows. A new request, with the endpoint certificate from the previous section, is refused until a router returns:
+
+```sh
+bin/ddtectl path request fc00:0:107:1::2 --intent-template avoid-r05 --source fc00:0:101:1::2
+```
+```
+ddtectl: request path: rpc error: code = Unavailable desc = the agent is not ready: no topology source; frozen since <time>
+```
+
+Put the server back on both routers: the `server ddte-slapi` block from the lab's `config/r05.cfg` and `config/r06.cfg`. The first router back ends the freeze (`a topology source is live again`), and if the network changed in the meantime, only the paths the change affected are replaced. Reconnecting can take up to a minute, because the TE agent's retries back off to once a minute.
 
 ### Clean up
 
-`docker exec h1 pkill ping`, `docker exec h1 pkill -TERM -f ddte-agent-linux` (the agent removes its routes), `$COMPOSE down -v`, and `sudo containerlab destroy -t topology.yaml --cleanup` in the lab's folder.
+`docker exec h1 pkill ping`, `docker exec h1 pkill -TERM -f ddte-agent-linux` (the agent removes its routes), `$SL down -v`, and `sudo containerlab destroy -t topology.yaml --cleanup` in the lab's folder.
 
-**What changes next.** Here the TE agent still takes its topology from GoBMP via the platform. With the Service Layer feed (roadmap item 1a), the TE agent reads the topology straight from `r05` and `r06`, and the XRd topology option 2 runs with just the TE agent. Roadmap item 7 then installs SR policies on `r01` and `r07` themselves.
+**What changes next.** Roadmap item 7 installs SR policies on `r01` and `r07` themselves, so the routers become DDTE's headends. Roadmap item 24 gives the TE agent a recorded feed, which reads a Service Layer capture from a file.
 
 ## Troubleshooting
 
 | What you see | Why, and what to do |
 | --- | --- |
-| `OUT_OF_POLICY` on `path request`, or in the Linux agent's log | The intent template is not in the policy, or an address is outside the policy's prefixes (default `fc00::/16`). Run `gen-dev-config.sh --force` with the right `--intent-templates`, then recreate the platform, registry and TE agent (`up -d --force-recreate platform registry te-agent`) |
+| `OUT_OF_POLICY` on `path request`, or in the Linux agent's log | The intent template is not in the policy, or an address is outside the policy's prefixes (default `fc00::/16`). Run `gen-dev-config.sh --force` with the right `--intent-templates`, then recreate the platform, registry and TE agent (`up -d --force-recreate platform registry te-agent`; in option 2, `$SL up -d --force-recreate registry te-agent`) |
 | `permission denied` or `OUT_OF_POLICY` on `topology show` or `intent-template` | You used the endpoint's certificate, or another certificate that is not the operator's. `topology` needs the operator token; `intent-template` and `color` need the operator certificate |
 | `set DDTE_CTL_TOKEN to your dev-mode token` | Export the token: `ddtectl` reads it only from the environment, never a flag |
 | `... is not a loopback address; ... pass --allow-non-loopback` | Dev mode sends the token in clear text, so `ddtectl` refuses a remote address unless you say so. Use the published loopback ports, or the flag on a trusted network |
 | `UNAVAILABLE` on `path request`, or `no path` right after start | The TE agent has not loaded the topology or the intent templates yet. Wait a few seconds and retry |
 | Compose: `variable is not set: run deploy/dev/gen-dev-config.sh first` | Run the script once; it makes `.env`, `policy.yaml` and `certs/` |
 | Option 1: the platform keeps restarting, or `topology show` shows nothing | The replay has not created the bus stream or has failed: `docker compose -f deploy/compose/compose.yaml logs replay`, and run it again with `docker compose -f deploy/compose/compose.yaml run --rm replay` |
-| Option 2: the topology stays empty | GoBMP has no BMP sessions: `$COMPOSE logs gobmp`, and check BMP on `r05` and `r06` |
-| Option 2: the Linux agent's log shows that the source has no router, or `NO_PATH` | A host network is not in the topology: check `topology show prefixes` |
+| Option 2: `a router's subscription failed` in the TE agent's log | `connection refused`: the router has no `ddte-slapi` server (`show running-config grpc` on `r05` and `r06`). A timeout: the TE agent is not on `mgmt7` (the override file), or `DDTE_SL_ROUTERS` has the wrong addresses. A login error: check `DDTE_TE_AGENT_SL_USERNAME` and `DDTE_TE_AGENT_SL_PASSWORD`. A certificate error: set `DDTE_SL_SKIP_VERIFY=true` for the lab's self-signed certificates. After a fix, `$SL up -d --force-recreate te-agent` |
+| Option 2: `the agent is not ready: no topology source; frozen since ...` | Neither route reflector serves the Service Layer: the TE agent keeps the paths it handed out and refuses new ones. Restore `server ddte-slapi` on `r05` or `r06` |
+| Option 2: the Linux agent's log shows that the source has no router, or `NO_PATH` | A host network is not in the topology: dump it (step 2 of [Start DDTE](#start-ddte-on-the-routers-service-layer)) and check for the hosts' networks with `grep -E 'fc00:0:10[17]:1::' /tmp/agent.json` |
 | `unknown intent template` from `path request`, or `path refused ... unknown intent template` in the Linux agent's log | The intent template was never created in this registry, or a `down -v` deleted it. Create the intent templates again with the operator certificate (`intent-template list` shows what exists) |
 | Option 2: the Linux agent cannot connect | The TE agent must be on `mgmt7` (the override file), and `te-agent` in `h1`'s `/etc/hosts` must be its address there. A certificate error naming another address means the agent was given an IP instead of `te-agent` |
 | Option 2: `ping` fails once the route is installed | Check `h2`'s IPv6 default route through `r07`, and that `show segment-routing srv6 sid` on `r07` lists its uN with the USD flavor, so it decapsulates |
