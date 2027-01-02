@@ -31,7 +31,7 @@ Production DDTE for IOS XR headends, with no platform deployed.
 | 18 | [Carriers that end on a uA](proposals/carriers-ending-on-ua.md) | DDTE | Not started |  |
 | 21 | [DDTE v1.0 features](proposals/ddte-v1.md) | DDTE | Not started; the agent's Service Layer feed it runs on is built (item 1a) | 8, 24; 7 for binding SIDs |
 | 22 | [High availability](proposals/high-availability.md) | DDTE | Not started | 13, 24 |
-| 24 | [The recorded feed for TE agents](proposals/recorded-feed.md) | DDTE | Not started; can start now: item 1a is done, and the decoder, the feed interface and the fake Service Layer server it reuses are built |  |
+| 24 | [The recorded feed for TE agents](proposals/recorded-feed.md) | DDTE | Plan in review: the plan is in the proposal; no code yet. Item 1a is done, and the decoder, the feed interface and the fake Service Layer server it reuses are built |  |
 | 25 | [End-to-end test of DDTE with no platform](proposals/ddte-e2e-no-platform.md) | DDTE | Not started | 24 |
 | 29 | [A read-only topology view on the TE agent](proposals/agent-topology-view.md) | DDTE | Not started; can start now: item 1a is done, and the agent's graph, its feed status and the policy's operator principals are built |  |
 
@@ -48,6 +48,7 @@ DDTE with other vendors' routers; the platform's telemetry, enrichers and identi
 | 10 | [Agent conformance suite](proposals/agent-conformance-suite.md) | DDTE | Not started |  |
 | 12 | [Identity and security](proposals/identity-security.md) | Platform | Not started |  |
 | 28 | [Fallback to the platform's feed](proposals/fallback-to-platform-feed.md) | DDTE | Not started; until it is built, the agent freezes its topology when every Service Layer source is lost | 1a (done) |
+| 30 | [A recorded feed from a GoBMP dataset](proposals/recorded-gobmp-dataset.md) | DDTE | Not started; the GoBMP decoder moves DDTE-side first | 24 |
 
 ### v1.2
 

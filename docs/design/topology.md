@@ -44,7 +44,7 @@ A TE agent that holds topology from several sources tracks which elements each s
 | --- | --- | --- | --- |
 | BGP-LS topology (IOS XR) | Service Layer API, `SLBgplsTopo.SLBgplsTopoNotifStream` | v1.0 | Each agent subscribes to two or more route reflectors or SR-PCEs and embeds the Service Layer adapter |
 | IGP topology (other vendors) | IS-IS link-state database over gNMI, through gnmic beside the agent | v1.1 | One or two Level 1-2 routers per area; a capture from each vendor comes first |
-| Recorded feed | A Service Layer capture or a generator dataset, read from a file | v1.0 | Labs, CI and research; no routers and no platform needed |
+| Recorded feed | A Service Layer capture, read from a file (v1.0); a generator dataset (v1.1) | v1.0 | Labs, CI and research; no routers and no platform needed |
 | The platform's topology feed | Snapshots and changes from the topology service | v0.1 (with the platform) | One more source when DDTE runs with the platform; never required |
 
 **The platform's central topology collection**

@@ -16,7 +16,7 @@ Each area is a section below. Rows are in the order decided; most from 2026-12-1
 | [ddte-registry](#ddte-registry) | 22 | Intent template attributes without the platform, `end_time`, preemption order among equals, capacity cuts, counters, roles and certificate identities, policy reload and the agent's copy, transport security |
 | [Computation library](#computation-library) | 14 | CEL fields, Flex-Algo and affinity, tie ordering, SID depth and the encoder's choices |
 | [Identity and operator API](#identity-and-operator-api) | 7 | The policy file and tokens, who may call the operator API, limits on operator input |
-| [TE agent](#te-agent) | 17 | Attachment node and prefix resolution, path state, topology source, rechecks and change push |
+| [TE agent](#te-agent) | 19 | Attachment node and prefix resolution, path state, topology source, rechecks and change push |
 | [Linux agent](#linux-agent) | 6 | Which paths it requests, routes on restart, encapsulation modes, the kernel tests |
 | [Lab and end-to-end tests](#lab-and-end-to-end-tests) | 6 | The lab routers, hosts, forwarding and uSID routes |
 | [CLI](#cli) | 4 | `ddtectl` settings, output, leases and declared capabilities |
@@ -190,6 +190,8 @@ To find a decision by topic, search this file; a row's first column is its date 
 | 2026-12-15 | WP6 | Who gets a push? | Every session; the session that owns the lease. | The session that holds the lease, when it is live. A lease with no live session (unary requests, or a dropped session) learns by `PollUpdates` or Replay. |
 | 2026-12-15 | WP6 | What if a recheck cannot finish (identity service down)? | Withdraw; drop it; retry. | Keep the path, remember it, and retry on every agent tick until it can be checked. |
 | 2026-12-15 | WP6 | Which topology layers does the agent follow? | The IGP layers; the composite layers. | The composite layers: the platform places prefixes only in them, and they hold the IGP elements too. The first version asked for the IGP layers and never resolved a destination against a real platform; the integration test found it. |
+| 2027-01-01 | Roadmap 24 | How does the agent avoid a change in a burst of records being applied in pieces, so one change gives several replacements? | Assert the bound found; a settle time before a batch is applied; deduplicate at the push only. | A settle time in the Service Layer feed's loop, used by the live feed and the recorded feed: a batch is applied when no message has arrived from any router for the quiet time (`--sl-settle`, default 250 ms: 3 times the longest run measured on the two captures, 72 ms, rounded up to the next 50 ms, not under 100 ms), and at the latest the maximum after the first message (`--sl-settle-max`, default 1 s). A router's first dump is applied at its End with no wait, and the hold-down's expiry and the freeze are not held. The acceptance tests assert exactly one replacement per change. |
+| 2027-01-01 | Roadmap 24 | When does the agent push a replacement again? | Whenever a recheck finds the held path wrong again; never the same replacement twice in a row; remember the last push until the endpoint adopts it. | `pushOne` never sends a replacement identical to the last one sent for that path while the endpoint has not adopted it; it is tested on its own, independent of batching. A flap longer than the quiet time is two real changes and the agent reports each as it finds it; damping a flapping link is a separate feature if a deployment asks for it. |
 
 ## Linux agent
 

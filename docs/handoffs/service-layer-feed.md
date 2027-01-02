@@ -61,7 +61,7 @@ go run ./lab/tools/topocompare agent-dump.json platform.json
 ## Known limits
 
 - **Keepalive.** The default is 5 minutes with a 20 s timeout, because a router may close connections whose client pings more often than its policy allows. A silent connection is found within about 5 minutes 20 s; `--sl-keepalive` lowers it.
-- **Replacements per change.** Live, one per change. Replayed back to back from a recording, 2 of 30 runs gave more (2 for a link going down, 4 for it coming back), because a burst can arrive in more than one batch. There is no coalescing. Item 24's replays count replacements per change.
+- **Replacements per change.** Live, one per change. Replayed back to back from a recording, about a quarter of the runs gave two updates for a link going down, because the feed applies a burst of records in more than one batch and the agent sends the same replacement again; the link coming back gave one. The "4 for it coming back" that this note first recorded was a window that also held prefix and SID events. Item 24's proposal has the measurements and the fix (a settle time before a batch is applied).
 - **TLS settings are global** to all routers; only the login can be per router.
 - **Metrics** are in-process values carried by the dump (per router: state, time since the last End, messages, elements, sweep removals; per feed: disagreements, `Frozen`, `FrozenSeconds`; per agent: the active feed and the sequence). Item 13 exports them.
 - **Fail-static has no time limit**, and the platform's feed has no frozen state: if the platform is lost and stays lost, its feed retries forever, keeps the last graph, stays ready and says nothing (item 28's open questions).
