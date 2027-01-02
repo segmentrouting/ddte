@@ -8,7 +8,7 @@ A TE agent feed for networks whose route reflectors do not offer the Service Lay
 
 ## Depends on
 
-Item 1a (the agent feed interface and the shared source tracking). The captures and the mapping note can be done first.
+Item 1a, which is done: the agent's feed interface (`internal/teagent/feed`, `TopologyBuilder`), the shared source tracking (`internal/topology/sources`, with its hold-down and the fail-static option `KeepLast`), the normalizer in `internal/topology/normalize`, and the Service Layer feed in `internal/teagent/slfeed`, which is the pattern to follow: one worker per source, one goroutine that owns the decoder and the sink, an injected clock, and `feed.Detailer` and `feed.Freezer` for readiness. It can reuse `internal/topology/parity` and `lab/tools/topocompare` for the element-for-element comparison, the dump (`--topology-dump`) to read the agent's graph, and `internal/slapi/slapitest` as the model of a fake server. The captures and the mapping note can be done first.
 
 ## Acceptance criteria
 

@@ -8,8 +8,8 @@ A TE agent feed that reads a recording from a file instead of a router, through 
 
 ## Depends on
 
-Item 1a's Service Layer decoder (package 2b) and the agent's feed interface (package 3), both built; the captures, which exist.
+Item 1a, which is done: its Service Layer decoder (`internal/topology/sldecode`), the agent's feed interface (`internal/teagent/feed`), the Service Layer feed in `internal/teagent/slfeed` (the recorded feed can drive the same decoder, source tracking and sink), and `internal/slapi/slapitest`, the fake server whose `Live` and `SendDump` already replay a capture's dump and live records; the captures, which exist.
 
 ## Acceptance criteria
 
-A TE agent started with only a recorded feed holds the graph of `srv6-labs-22` and answers the scenario requests of `lab/datasets/srv6-labs-22/scenarios/README.md` with the committed expectations, with no router, bus, database or platform. A capture with a link withdrawal changes the agent's answers. Feeding the same capture to the agent and to the platform's Service Layer replay gives the same graph apart from fields only one carries, which `docs/notes/slapi-bgpls-mapping.md` lists.
+A TE agent started with only a recorded feed holds the graph of `srv6-labs-22` and answers the scenario requests of `lab/datasets/srv6-labs-22/scenarios/README.md` with the committed expectations, with no router, bus, database or platform. A capture with a link withdrawal changes the agent's answers. Replays count the replacements the agent pushes per change, and the acceptance test says how many it expects: live on the 7-node lab a change produced exactly one, but replayed back to back 2 of 30 runs produced more (2 for a link going down, 4 for it coming back), because a burst of records can arrive in more than one batch (`docs/handoffs/service-layer-feed.md`). The test either asserts one, and fixes the batching, or asserts the bound it finds. Feeding the same capture to the agent and to the platform's Service Layer replay gives the same graph apart from fields only one carries, which `docs/notes/slapi-bgpls-mapping.md` lists.

@@ -12,7 +12,7 @@
 // topology. Where sources disagree about one element, the kind of source
 // decides by priority, and among sources of one kind the most recent change
 // wins. See docs/archive/proposals/topology-feeds.md, section 2, and
-// docs/proposals/service-layer-feed.md, package 1.
+// docs/archive/proposals/service-layer-feed.md, package 1.
 //
 // The package knows nothing about topology: keys and values are opaque, and
 // the owner says when two values are equal. A Tracker is not safe for
