@@ -8,6 +8,30 @@ This page walks through two ways to get DDTE running on the same 7-router networ
 | What you see | The paths DDTE computes for each intent | The same paths carrying real traffic, and DDTE reacting to a link failure |
 | Requirements | Docker with compose, openssl and Go, on macOS or Linux | A Linux host or VM that runs containerlab and XRd, with a seg6 kernel, plus option 1's needs |
 
+## Contents
+
+- [How DDTE fits together](#how-ddte-fits-together)
+- [The network](#the-network)
+  - [Intent templates](#intent-templates)
+- [Option 1: on your laptop](#option-1-on-your-laptop)
+  - [Build and deploy](#build-and-deploy)
+  - [Identities](#identities)
+  - [Operator actions](#operator-actions)
+  - [Review DDTE's topology data](#review-ddtes-topology-data)
+  - [Create the intent templates](#create-the-intent-templates)
+  - [Ask for paths](#ask-for-paths)
+  - [Clean up](#clean-up)
+- [Option 2: an XRd lab with live traffic](#option-2-an-xrd-lab-with-live-traffic)
+  - [Deploy the topology from SRv6-Labs](#deploy-the-topology-from-srv6-labs)
+  - [Start DDTE on the routers' Service Layer](#start-ddte-on-the-routers-service-layer)
+  - [Run the Linux agent on h1](#run-the-linux-agent-on-h1)
+  - [Watch the packets in transit](#watch-the-packets-in-transit)
+  - [Watch DDTE react](#watch-ddte-react)
+  - [Lose the topology feed](#lose-the-topology-feed)
+  - [Clean up](#clean-up-1)
+- [Troubleshooting](#troubleshooting)
+- [Where next](#where-next)
+
 ## How DDTE fits together
 
 DDTE's TE agents compute paths against a topology, which they take from one of two feeds. In option 1 they take it from the platform, which builds it from BGP-LS messages on a NATS bus, published there by a replay collector from a recorded copy of the topology. In option 2 they read it straight from the IOS XR route reflectors through the Service Layer API, and no platform runs. The diagram shows option 1.
