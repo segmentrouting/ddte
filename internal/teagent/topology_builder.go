@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	topologypb "github.com/segmentrouting/ddte/api/gen/go/ddte/topology/v1alpha1"
 	"github.com/segmentrouting/ddte/internal/teagent/feed"
@@ -88,12 +89,35 @@ func (b *TopologyBuilder) Active() string {
 	return b.Feeds[b.active].Name()
 }
 
+// Frozen says why the topology is held and not followed, or "" when it is
+// followed: the active feed has no live source, so the agent keeps the graph it
+// has, unchanged, and refuses new path computations (see feed.Freezer).
+func (b *TopologyBuilder) Frozen() string {
+	b.init()
+	b.mu.Lock()
+	var f feed.Feed
+	if b.active >= 0 {
+		f = b.Feeds[b.active]
+	}
+	b.mu.Unlock()
+	if fz, ok := f.(feed.Freezer); ok {
+		if since, frozen := fz.Frozen(); frozen {
+			return "no topology source; frozen since " + since.UTC().Format(time.RFC3339)
+		}
+	}
+	return ""
+}
+
 // Waiting says what the builder is waiting for, or "" when it is ready: the
-// topology, and from which feed.
+// topology, and from which feed. A frozen topology is not ready either, and
+// says why.
 func (b *TopologyBuilder) Waiting() string {
 	b.init()
 	select {
 	case <-b.ready:
+		if fz := b.Frozen(); fz != "" {
+			return "topology (feed: " + b.Active() + ": " + fz + ")"
+		}
 		return ""
 	default:
 	}

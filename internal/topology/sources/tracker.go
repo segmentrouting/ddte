@@ -41,6 +41,11 @@ type Config[V any] struct {
 	Equal func(a, b V) bool
 	// Now is the clock. Recency between sources and hold-downs use it.
 	Now func() time.Time
+	// KeepLast holds a lost source's elements, past its hold-down, for as long
+	// as no other source is live (up, and past its first End). The elements
+	// then go only when some source is live to say what the network is: a
+	// feed outage is not evidence that the network is empty. See Frozen.
+	KeepLast bool
 }
 
 // Source identifies a source to a Tracker. Get one with Tracker.Source.
@@ -153,6 +158,7 @@ type Tracker[K comparable, V any] struct {
 	winners  map[K]V
 	disputed map[K]struct{}
 	counters Counters
+	keepLast bool
 }
 
 // New returns a Tracker, or an error if the configuration is not usable.
@@ -173,7 +179,7 @@ func New[K comparable, V any](cfg Config[V]) (*Tracker[K, V], error) {
 		}
 		kinds[k.Name] = i
 	}
-	t := &Tracker[K, V]{equal: cfg.Equal, now: cfg.Now, byName: map[string]Source{}, winners: map[K]V{}, disputed: map[K]struct{}{}}
+	t := &Tracker[K, V]{equal: cfg.Equal, now: cfg.Now, byName: map[string]Source{}, winners: map[K]V{}, disputed: map[K]struct{}{}, keepLast: cfg.KeepLast}
 	for i, s := range cfg.Sources {
 		ki, ok := kinds[s.Kind]
 		if !ok {
@@ -298,8 +304,11 @@ func (t *Tracker[K, V]) Advance() []Change[K, V] {
 	// two sources expiring together do not report a key twice.
 	seen := map[K]struct{}{}
 	var keys []K
+	// With KeepLast, a source that expires needs another one to be live, or
+	// nothing would be left to say what the network is.
+	live := !t.keepLast || t.anyLive()
 	for _, src := range t.sources {
-		if src.state != Lost || now.Sub(src.lostAt) < src.holdDown {
+		if src.state != Lost || now.Sub(src.lostAt) < src.holdDown || !live {
 			continue
 		}
 		src.state = Expired
@@ -317,6 +326,41 @@ func (t *Tracker[K, V]) Advance() []Change[K, V] {
 		out = t.settle(out, k)
 	}
 	return out
+}
+
+// anyLive reports whether some source is up and has finished a dump, and is
+// not in the middle of another.
+func (t *Tracker[K, V]) anyLive() bool {
+	for _, src := range t.sources {
+		if src.state == Up && src.ended && !src.marking {
+			return true
+		}
+	}
+	return false
+}
+
+// Frozen reports, for a Tracker with KeepLast, whether its elements are being
+// held past a hold-down because no source is live: some source is lost with
+// its hold-down passed, and none is up with a finished dump. since is when
+// that began, the moment the last such hold-down passed. A source that returns
+// ends it; what it does not send again goes at its End.
+func (t *Tracker[K, V]) Frozen() (since time.Time, frozen bool) {
+	if !t.keepLast || t.anyLive() {
+		return time.Time{}, false
+	}
+	now := t.now()
+	for _, src := range t.sources {
+		if src.state != Lost {
+			continue
+		}
+		if at := src.lostAt.Add(src.holdDown); !now.Before(at) {
+			frozen = true
+			if at.After(since) {
+				since = at
+			}
+		}
+	}
+	return since, frozen
 }
 
 // heardFrom marks a source that was lost as up again: it is talking. Its

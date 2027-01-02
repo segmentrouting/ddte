@@ -92,8 +92,7 @@ func TestARouterReturningWithALinkMissing(t *testing.T) {
 	back := startRouter(t, "r06", capture(t))
 	back.dump = withoutLink(3, 4)
 	rig.subs["r06"].set(back)
-	rig.clock.Advance(time.Second) // the feed's backoff
-	back.sub(t, 1)
+	back.subAdvancing(t, rig.clock, 1)
 	eventually(t, "r06 up again", func() bool {
 		s := rig.routerStatus("r06")
 		return s.State == slfeed.StateUp && s.Sessions == 2
@@ -187,8 +186,13 @@ func TestASilentConnectionFoundByKeepaliveIsALoss(t *testing.T) {
 	// the router does not answer a new subscription.
 	r.mem.Stop()
 	eventually(t, "the loss", func() bool { return rig.routerStatus("r05").Held == "lost" })
+	// The only router is lost and nothing else is live: its elements are held
+	// past the hold-down, not removed (see the frozen tests).
 	rig.clock.Advance(31 * time.Second)
-	eventually(t, "the elements to go", func() bool { n, _ := rig.rec.counts(); return n == 0 })
+	eventually(t, "the topology to freeze", func() bool { return rig.feed.Status().Frozen })
+	if n, l := rig.rec.counts(); n != baselineNodes || l != baselineLinks {
+		t.Errorf("%d nodes, %d links after the only router's hold-down: the topology must stay", n, l)
+	}
 }
 
 // A refused login is retried with backoff, reported, and a loss only after the
@@ -243,9 +247,11 @@ func TestARefusedLoginIsRetriedReportedAndALossAfterTheHoldDown(t *testing.T) {
 		t.Fatalf("%d nodes while the login is refused inside the hold-down", n)
 	}
 	rig.clock.Advance(30 * time.Second)
-	eventually(t, "the hold-down to expire", func() bool { n, _ := rig.rec.counts(); return n == 0 })
-	if h := rig.routerStatus("r05").Held; h != "expired" {
-		t.Errorf("held %q", h)
+	// The loss counts only now, and as nothing else is live it freezes the
+	// topology instead of emptying it.
+	eventually(t, "the hold-down to pass", func() bool { return rig.feed.Status().Frozen })
+	if n, _ := rig.rec.counts(); n != baselineNodes {
+		t.Errorf("%d nodes after the hold-down of the only router", n)
 	}
 }
 

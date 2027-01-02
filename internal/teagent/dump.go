@@ -22,8 +22,11 @@ import (
 type Status struct {
 	// Feed is the active feed's name, or "" for none.
 	Feed string
-	// Ready is true once a feed has delivered a snapshot.
+	// Ready is true once a feed has delivered a snapshot, and while the
+	// topology is not frozen.
 	Ready bool
+	// Frozen says why the topology is held and not followed, or is empty.
+	Frozen string
 	// Epoch and Sequence are what the agent stamps on its answers.
 	Epoch    string
 	Sequence uint64
@@ -34,7 +37,8 @@ type Status struct {
 // Status returns the builder's status.
 func (b *TopologyBuilder) Status() Status {
 	b.init()
-	st := Status{Feed: b.Active(), Ready: isClosed(b.ready), Epoch: b.Epoch.String(), Sequence: b.Graph.Sequence()}
+	frozen := b.Frozen()
+	st := Status{Feed: b.Active(), Ready: isClosed(b.ready) && frozen == "", Frozen: frozen, Epoch: b.Epoch.String(), Sequence: b.Graph.Sequence()}
 	b.mu.Lock()
 	var f any
 	if b.active >= 0 {
@@ -76,10 +80,11 @@ func WriteDump(path string, b *TopologyBuilder) error {
 	doc := struct {
 		Feed         string            `json:"feed"`
 		Ready        bool              `json:"ready"`
+		Frozen       string            `json:"frozen,omitempty"`
 		Sequence     uint64            `json:"sequence"`
 		ServiceLayer *slfeed.Status    `json:"serviceLayer,omitempty"`
 		Elements     []json.RawMessage `json:"elements"`
-	}{st.Feed, st.Ready, st.Sequence, st.ServiceLayer, els}
+	}{st.Feed, st.Ready, st.Frozen, st.Sequence, st.ServiceLayer, els}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetIndent("", "  ")

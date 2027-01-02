@@ -184,3 +184,30 @@ func Live(recs []slapi.Record, router string) []slapi.Record {
 	}
 	return out
 }
+
+// DropLink returns recs with the link entries between two routers (the last
+// byte of their IS-IS system IDs, from to) left out of every data message, in
+// both MTs and in the direction from to. A router that sends the result has
+// no such link in its dump, as one that lost the adjacency would. recs is not
+// changed.
+func DropLink(recs []slapi.Record, from, to byte) []slapi.Record {
+	out := make([]slapi.Record, len(recs))
+	copy(out, recs)
+	for i, r := range out {
+		d := r.Msg.GetData()
+		if r.Kind != slapi.KindData || d == nil {
+			continue
+		}
+		var keep []*sl.SLBgplsTopoEntry
+		for _, e := range d.GetEntries() {
+			l := e.GetData().GetLink().GetLink()
+			a, b := l.GetLocalNodeDescr().GetIsisNodeId().GetSystemId(), l.GetRemoteNodeDescr().GetIsisNodeId().GetSystemId()
+			if len(a) == 6 && len(b) == 6 && a[5] == from && b[5] == to {
+				continue
+			}
+			keep = append(keep, e)
+		}
+		out[i].Msg = &sl.SLBgplsTopoNotifMsg{Event: &sl.SLBgplsTopoNotifMsg_Data{Data: &sl.SLBgplsTopoNotif{Entries: keep}}}
+	}
+	return out
+}

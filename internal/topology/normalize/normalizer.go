@@ -130,6 +130,9 @@ type Config struct {
 	// Now is the clock the tracker uses for recency and hold-downs. The
 	// default is time.Now.
 	Now func() time.Time
+	// KeepLast is the tracker's: elements of a lost source stay past its
+	// hold-down while no other source is live.
+	KeepLast bool
 }
 
 // New returns an empty Normalizer whose changes name source as theirs. It has
@@ -163,7 +166,7 @@ func NewWithSources(cfg Config) (*Normalizer, error) {
 		now = time.Now
 	}
 	tr, err := sources.New[rawKey, Record](sources.Config[Record]{
-		Kinds: cfg.Kinds, Sources: cfg.Sources, Equal: equalRecords, Now: now,
+		Kinds: cfg.Kinds, Sources: cfg.Sources, Equal: equalRecords, Now: now, KeepLast: cfg.KeepLast,
 	})
 	if err != nil {
 		return nil, err
@@ -231,6 +234,10 @@ func (n *Normalizer) SourceState(src sources.Source) sources.State { return n.tr
 
 // LastEnd is when a source last finished a dump, and false if it never has.
 func (n *Normalizer) LastEnd(src sources.Source) (time.Time, bool) { return n.tracker.LastEnd(src) }
+
+// Frozen reports whether the topology is being held past a hold-down because no
+// source is live (Config.KeepLast), and since when.
+func (n *Normalizer) Frozen() (time.Time, bool) { return n.tracker.Frozen() }
 
 // TrackerCounters returns the source tracker's counters.
 func (n *Normalizer) TrackerCounters() sources.Counters { return n.tracker.Counters() }

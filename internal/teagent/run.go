@@ -445,6 +445,7 @@ func RunFeeds(ctx context.Context, lis net.Listener, cfg AgentConfig, readFile f
 		log.Warn("the Service Layer connections are plaintext (sl-insecure); never use this outside a lab")
 	}
 	svc.SetWaiting(func() string { return waitingFor(builder, tsync, psync, attrs) })
+	svc.SetFrozen(builder.Frozen)
 	runners := []func(context.Context) error{
 		builder.Run, tsync.Run, psync.Run, svc.Run,
 		func(ctx context.Context) error { return runner.ServeGRPC(ctx, srv, lis) },

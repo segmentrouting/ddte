@@ -255,6 +255,24 @@ func (r *router) sub(t *testing.T, n int) *slapitest.Subscription {
 	return s
 }
 
+// subAdvancing is sub for a router the feed has to reconnect to: the feed's
+// backoff timer may not be set yet when the test first moves the clock, so it
+// moves the clock a second at a time until the subscription arrives.
+func (r *router) subAdvancing(t *testing.T, clk *fakeClock, n int) *slapitest.Subscription {
+	t.Helper()
+	eventually(t, fmt.Sprintf("subscription %d of %s", n, r.name), func() bool {
+		r.mu.Lock()
+		have := len(r.subs)
+		r.mu.Unlock()
+		if have >= n {
+			return true
+		}
+		clk.Advance(time.Second)
+		return false
+	})
+	return r.sub(t, n)
+}
+
 // withoutLink drops a link entry between two routers (in both MTs) from a
 // message, as a router whose snapshot lacks the link would.
 func withoutLink(from, to byte) func(*sl.SLBgplsTopoNotifMsg) *sl.SLBgplsTopoNotifMsg {
