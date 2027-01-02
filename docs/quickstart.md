@@ -279,7 +279,7 @@ $SL up --build -d
 
    The same two lines appear for `r06`. If a router's subscription fails, the [troubleshooting table](#troubleshooting) gives the common causes.
 
-2. **Count what it holds.** `ddtectl topology show` reads the platform, which this option does not run. Instead, in dev mode, `SIGUSR1` makes the TE agent write its topology to the file the override names. Copy it out and count the elements by kind:
+2. **Count what it holds.** `ddtectl topology show` reads the platform, which this option does not run, and a read-only topology view on the TE agent is roadmap item 29. Until then, in dev mode, `SIGUSR1` makes the TE agent write its topology to the file the override names. Copy it out and count the elements by kind:
 
    ```sh
    docker kill -s USR1 ddte-sl-te-agent-1
