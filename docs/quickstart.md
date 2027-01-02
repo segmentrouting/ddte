@@ -320,7 +320,7 @@ The Linux agent (`ddte-agent-linux`) is the endpoint on `h1`. It reads the route
 
    ```sh
    AGENT_IP=$(docker inspect -f '{{(index .NetworkSettings.Networks "mgmt7").IPAddress}}' ddte-te-agent-1)
-   docker exec h1 sh -c "sed -i '/ te-agent$/d' /etc/hosts; echo '$AGENT_IP te-agent' >> /etc/hosts"
+   docker exec h1 sh -c "grep -v ' te-agent$' /etc/hosts > /tmp/hosts; cat /tmp/hosts > /etc/hosts; echo '$AGENT_IP te-agent' >> /etc/hosts"
    ```
 
 5. **Write the routes file.** One route: a path to `h2`'s address with the `plain` intent template, programmed on `h1`'s lab interface `eth1`, from `h1`'s own address. Write it on this machine and copy it into `h1`:

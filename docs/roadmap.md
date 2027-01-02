@@ -15,7 +15,7 @@ A new idea gets a proposal and a row. The proposal can start as a short scope ca
 
 The phasing table in the [overview](hld.md#scope-and-phasing) sets what each release delivers. An item that spans releases is listed under its first.
 
-Items that can start now, with no unfinished dependency: 1b (vendor captures), 3, 6 (the nightly job), 8, 11 (test topologies), 14, 18 and 24.
+Items that can start now, with no unfinished dependency: 1b (vendor captures), 3, 6 (the nightly job), 8, 11 (test topologies), 14, 18, 24 and 28.
 
 ### v1.0
 
@@ -23,16 +23,15 @@ Production DDTE for IOS XR headends, with no platform deployed.
 
 | # | Item (proposal) | For | Status | Depends on |
 | --- | --- | --- | --- | --- |
-| 1a | [Service Layer feed for TE agents](proposals/service-layer-feed.md) | DDTE | In progress: packages 0 to 3 are built (the topology epoch, shared source tracking, the normalizer moved DDTE-side, the Service Layer decoder, the agent's feed interface); package 4, the Service Layer feed in the agent, is built; the live check on the 7-node XRd lab is pending; package 5 is not started |  |
 | 6 | [XRd lab and nightly conformance](proposals/xrd-lab-nightly.md) | Both | In progress: the 7-node XRd lab is in srv6-labs (`2-use-case-topologies/ddte`); the nightly job is not started |  |
 | 7 | [Southbound push](proposals/southbound-push.md) (IOS XR; SONiC in v1.2) | DDTE | Not started: who asks for a headend's paths (operator intent, or the headend over PCEP) is to be decided first |  |
 | 8 | [Solvers](proposals/solvers.md) | DDTE | Not started |  |
 | 11 | [Scale and performance](proposals/scale-performance.md) | Both | Not started |  |
 | 13 | [Deployment and observability](proposals/deployment-observability.md) (charts and HA packaging; the rest later) | Both | In progress: the Compose stack and Helm chart run DDTE with `ddte-registry` on its own Postgres and mTLS for the registry and the TE agent; the three charts, high availability packaging and the rest are not started |  |
 | 18 | [Carriers that end on a uA](proposals/carriers-ending-on-ua.md) | DDTE | Not started |  |
-| 21 | [DDTE v1.0 features](proposals/ddte-v1.md) | DDTE | Not started | 1a, 8, 24; 7 for binding SIDs |
+| 21 | [DDTE v1.0 features](proposals/ddte-v1.md) | DDTE | Not started; the agent's Service Layer feed it runs on is built (item 1a) | 8, 24; 7 for binding SIDs |
 | 22 | [High availability](proposals/high-availability.md) | DDTE | Not started | 13, 24 |
-| 24 | [The recorded feed for TE agents](proposals/recorded-feed.md) | DDTE | Not started; can start now, since the parts of 1a it needs are built |  |
+| 24 | [The recorded feed for TE agents](proposals/recorded-feed.md) | DDTE | Not started; can start now: item 1a is done, and the decoder, the feed interface and the fake Service Layer server it reuses are built |  |
 | 25 | [End-to-end test of DDTE with no platform](proposals/ddte-e2e-no-platform.md) | DDTE | Not started | 24 |
 
 ### v1.1
@@ -41,12 +40,13 @@ DDTE with other vendors' routers; the platform's telemetry, enrichers and identi
 
 | # | Item (proposal) | For | Status | Depends on |
 | --- | --- | --- | --- | --- |
-| 1b | [IS-IS LSDB over gNMI, a TE agent feed](proposals/isis-lsdb-gnmi.md) | DDTE | Not started | 1a |
+| 1b | [IS-IS LSDB over gNMI, a TE agent feed](proposals/isis-lsdb-gnmi.md) | DDTE | Not started; can start now: item 1a is done, and the feed interface, the source tracking and the Service Layer feed it follows are built |  |
 | 3 | [Python SDK](proposals/python-sdk.md) | DDTE | Not started |  |
 | 4 | [Telemetry and measured attributes](proposals/telemetry-measured-attributes.md) | Platform | Not started |  |
 | 5 | [Enricher plugins](proposals/enricher-plugins.md) | Platform | Not started |  |
 | 10 | [Agent conformance suite](proposals/agent-conformance-suite.md) | DDTE | Not started |  |
 | 12 | [Identity and security](proposals/identity-security.md) | Platform | Not started |  |
+| 28 | [Fallback to the platform's feed](proposals/fallback-to-platform-feed.md) | DDTE | Not started; until it is built, the agent freezes its topology when every Service Layer source is lost | 1a (done) |
 
 ### v1.2
 
@@ -81,4 +81,4 @@ The platform moves to its own repository.
 | 14 | [Documentation site](proposals/documentation-site.md) | Both | Not started |  |
 | 15 | [Inter-domain topology and egress steering](proposals/inter-domain-egress.md) | Platform | Not started | 4 |
 
-Item numbers are stable IDs: they are never reused or changed, so references in commits, pull requests, decisions and handoffs keep their meaning. When an item moves to another release, its row moves and its number stays. Completed items (17, 19, 20, 23, 26) and retired ones (1c) are listed in the [archive](archive/README.md#completed-roadmap-items).
+Item numbers are stable IDs: they are never reused or changed, so references in commits, pull requests, decisions and handoffs keep their meaning. When an item moves to another release, its row moves and its number stays. Completed items (1a, 17, 19, 20, 23, 26) and retired ones (1c) are listed in the [archive](archive/README.md#completed-roadmap-items).
